@@ -455,7 +455,9 @@ const AU = {
     try { this.ctx = new AC(); } catch (e) { return; }
     const c = this.ctx;
     this.master = c.createGain(); this.master.gain.value = 0.7; this.master.connect(c.destination);
-    this.sfx = c.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.master);
+    // 音效先过一个压缩器再进总音量：打击音效叠了好几层，压一下免得爆音（语音压低音效用的是 this.sfx 的音量，不受影响）
+    this.sfx = c.createGain(); this.sfx.gain.value = 0.9;
+    try { const k = c.createDynamicsCompressor(); k.threshold.value = -14; k.knee.value = 10; k.ratio.value = 5; k.attack.value = 0.002; k.release.value = 0.12; this.sfx.connect(k); k.connect(this.master); } catch (e) { this.sfx.connect(this.master); }
     this.mus = c.createGain(); this.mus.gain.value = 0.2; this.mus.connect(this.master);
     const len = c.sampleRate * 1.5;
     this.nb = c.createBuffer(1, len, c.sampleRate);
@@ -519,10 +521,10 @@ const AU = {
       }
     } catch (e) { /* ignore */ }
   },
-  play(name) {
+  play(name, v) {
     if (!this.ctx || !this.sfxOn || game.demo) return;
     const S = SOUNDS[name];
-    if (S) try { S(this); } catch (e) { /* ignore */ }
+    if (S) try { S(this, v); } catch (e) { /* ignore */ }
   },
   startMusic() {
     if (!this.ctx || this.playing) return;
@@ -555,9 +557,20 @@ const LEAD = [69, 0, 72, 74, 0, 76, 74, 72, 69, 0, 67, 69, 0, 0, 0, 0,
   65, 0, 69, 72, 0, 74, 76, 74, 72, 0, 69, 67, 69, 0, 0, 0];
 const SOUNDS = {
   swing: a => a.n(0.11, 0.22, 'bandpass', 900, 3200, 0, 1.2),
-  hit: a => { a.n(0.09, 0.55, 'lowpass', 2600, 500); a.o('square', 190, 60, 0.09, 0.2); },
-  heavy: a => { a.n(0.25, 0.8, 'lowpass', 1800, 200); a.o('sine', 140, 38, 0.3, 0.6); a.o('square', 90, 40, 0.15, 0.14); },
-  block: a => { a.o('triangle', 1100, 700, 0.08, 0.25); a.n(0.05, 0.3, 'highpass', 3000, 3000); },
+  // 打击音效（每次音高随机偏一点，连着打不会像复读机）：轻击清脆、中击带肉感、重击有低频轰、爆击再加碎裂声
+  hit: a => { const p = rnd(0.88, 1.15); a.n(0.03, 0.5, 'highpass', 2600, 2600, 0, 0.7); a.n(0.09, 0.55, 'lowpass', 2600 * p, 500); a.o('square', 190 * p, 60, 0.09, 0.2); a.o('sine', 120 * p, 50, 0.08, 0.35); },
+  hitM: a => { const p = rnd(0.9, 1.1); a.n(0.03, 0.6, 'highpass', 2200, 2200, 0, 0.7); a.n(0.14, 0.7, 'lowpass', 2200 * p, 300); a.o('sine', 160 * p, 45, 0.16, 0.5); a.o('square', 230 * p, 70, 0.07, 0.16); },
+  heavy: a => { const p = rnd(0.92, 1.08); a.n(0.03, 0.7, 'highpass', 1800, 1800, 0, 0.7); a.n(0.25, 0.8, 'lowpass', 1800 * p, 200); a.o('sine', 140 * p, 38, 0.3, 0.6); a.o('square', 90 * p, 40, 0.15, 0.14); a.o('sine', 60, 32, 0.4, 0.45, 0.01); },
+  crush: a => { SOUNDS.heavy(a); a.n(0.35, 0.55, 'bandpass', 900, 160, 0.02, 1.4); a.o('sawtooth', 70, 28, 0.5, 0.22); a.n(0.12, 0.5, 'highpass', 4200, 1500, 0.04, 0.8); },
+  thump: a => { a.o('sine', 130 * rnd(0.9, 1.1), 50, 0.1, 0.35); a.n(0.07, 0.35, 'lowpass', 1200, 300); },
+  // 连击递进：连得越多这一声越高越亮（3 连起，到 12 连封顶）
+  combo: (a, n) => { const k = Math.min(12, n || 3) - 3, f = 660 * Math.pow(2, k / 12 * 1.5); a.o('triangle', f, f * 1.02, 0.09, 0.07 + k * 0.006); a.o('sine', f * 2, f * 2, 0.06, 0.035, 0.015); },
+  counter: a => { a.o('sawtooth', 220, 110, 0.18, 0.12); a.o('square', 440, 440, 0.07, 0.08); a.n(0.1, 0.45, 'bandpass', 1500, 600, 0, 2); },
+  cancel: (a, n) => { const f = n >= 3 ? 1.5 : n === 2 ? 1.25 : 1; a.n(0.12, 0.45, 'bandpass', 1500 * f, 6000, 0, 1.6); a.o('triangle', 1250 * f, 2400 * f, 0.1, 0.1); a.o('sine', 2500 * f, 2500 * f, 0.18, 0.05, 0.04); },
+  block: a => { const p = rnd(0.92, 1.08); a.o('triangle', 1100 * p, 700, 0.08, 0.25); a.o('sine', 2300 * p, 2100, 0.12, 0.06); a.n(0.05, 0.3, 'highpass', 3000, 3000); a.o('sine', 170, 90, 0.06, 0.2); },
+  blockH: a => { SOUNDS.block(a); a.o('square', 520, 380, 0.14, 0.08); a.n(0.16, 0.5, 'lowpass', 1400, 250); a.o('sine', 110, 50, 0.18, 0.4); },
+  slam: a => { a.n(0.22, 0.7, 'lowpass', 900, 120); a.o('sine', 95, 35, 0.28, 0.6); a.n(0.3, 0.2, 'bandpass', 600, 200, 0.05, 0.8); },
+  wall: a => { a.n(0.2, 0.6, 'bandpass', 500, 180, 0, 1.2); a.o('square', 75, 40, 0.2, 0.15); a.n(0.05, 0.5, 'highpass', 2500, 2500, 0.01); },
   jump: a => a.o('square', 260, 620, 0.1, 0.06),
   dash: a => a.n(0.18, 0.3, 'bandpass', 700, 2600, 0, 1.5),
   land: a => a.n(0.08, 0.22, 'lowpass', 600, 200),
@@ -1228,7 +1241,7 @@ function applyHit(att, def, p) {
     def.blockstun = Math.round(8 + (p.stun || 16) * 0.5);
     def.vx = dirX * Math.min(8, Math.abs(p.kb || 3) * 0.8 + 1);
     def.en = Math.min(100, def.en + 2.5);
-    hitFx(hx, hy, 'block', false); sfx('block');
+    hitFx(hx, hy, 'block', false); sfx(p.heavy || p.dmg >= 55 ? 'blockH' : 'block');
     game.hitstop = Math.max(game.hitstop, 3);
     return 'block';
   }
@@ -1241,6 +1254,7 @@ function applyHit(att, def, p) {
   const burn = p.burn || 0;
   const boom = burn > 0 && def.burn >= 3 && (p.heavy || dmg >= 55);
   if (boom) dmg += 60;
+  def.comboDmg = (def.combo ? def.comboDmg : 0) + dmg;
   def.hp -= dmg; def.combo++; def.hurtT = 45;   // 换成受击脸（纯画面用）
   if (game.dmgLog) { const kk = att.id + ':' + (p.src || att.actName || '?'); game.dmgLog[kk] = (game.dmgLog[kk] || 0) + dmg; }
   att.stats.dmg += dmg; att.stats.maxCombo = Math.max(att.stats.maxCombo, def.combo);
@@ -1287,7 +1301,11 @@ function applyHit(att, def, p) {
   hitFx(hx, hy, p.fx || att.id, big);
   vfxHit(att, def, hx, hy, dmg, big, !!ULT_SRC[p.src], dirX);   // 特效 2.0（纯画面）
   if (ULT_SRC[p.src] && p.type === 'launch') vfxUltFinish(att, hx, hy);
-  sfx(p.sfx || (dmg >= 55 ? 'heavy' : 'hit'));
+  // 打击音效分级：轻 / 中 / 重 / 爆；招式自带音效时再垫一层肉感；连击越多越亮；反击加一声重音
+  const tier = dmg >= 90 || (ULT_SRC[p.src] && big) ? 'crush' : dmg >= 55 ? 'heavy' : dmg >= 30 ? 'hitM' : 'hit';
+  sfx(p.sfx || tier); if (p.sfx && p.sfx !== tier) sfx(tier === 'hit' ? 'thump' : tier);
+  if (def.combo >= 3) AU.play('combo', def.combo);
+  if (counter) sfx('counter');
   // 打击感：停顿和震屏按伤害分级（重击停得更久、震得更狠，反击再多停一点）
   const hs0 = p.hitstop !== undefined ? p.hitstop : (dmg >= 55 ? 10 : 6);
   game.hitstop = Math.max(game.hitstop, Math.min(22, Math.round(hs0 * (big ? 1.25 : 1.1)) + (counter ? 4 : 0)));
@@ -1295,7 +1313,8 @@ function applyHit(att, def, p) {
   if (big) { game.zoom = 1; game.zx = hx; game.zy = hy; }
   if (dmg >= 70 || (ULT_SRC[p.src] && big)) impactFrame(hx, hy, { red: '255,120,60', gold: '255,220,120' }[att.id]);
   popText(def.x + rnd(-14, 14), def.y - 250, '-' + dmg, dmg >= 55 ? '#ffd23a' : '#fff', dmg >= 55 ? 30 : 24, 36);
-  if (def.combo >= 2) game.comboPop = { side: att.side, n: def.combo, t: 70 };
+  if (def.combo >= 2) game.comboPop = { side: att.side, n: def.combo, dmg: def.comboDmg, t: 70 };
+  if (att.state === 'action') { att.hitSer = att.actSerial; att.hitAt = att.actF; }   // 记下这一招打中了（技能取消用）
   return 'hit';
 }
 // 完美防御：刚按下防御就挡住 → 不掉血、立刻能动、回气；近身出招的一方露出破绽
@@ -1369,7 +1388,7 @@ ACT.red_s1 = {
   pose(F, f) { return f < 10 ? P({ lean: -0.05, aF: [-1.0, -1.2], aB: [0.9, 1.3], prop: 'egg' }) : f < 18 ? P({ lean: 0.35, aF: [1.65, 0.1], aB: [-0.3, 0.8], lF: [0.7, -0.5], lB: [-0.55, 0] }) : P({}); }
 };
 ACT.red_s2 = {
-  dur: 58, hitF: 10, threat: { range: 430, kind: 'melee' },
+  dur: 58, hitF: 10, cancelF: 46, threat: { range: 430, kind: 'melee' },
   run(F, f) {
     const o = F.opp, rel = (o.x - F.x) * F.face;
     if (f === 0) sfx('fire');
@@ -1740,7 +1759,7 @@ ACT.red_b1 = {   // 刺拳风压
   pose(F, f) { return f < 3 ? P({ lean: 0.15, aF: [0.8, 2.2], aB: [0.6, 2.35] }) : f < 14 ? JAB : P({}); }
 };
 ACT.red_b2 = {   // 疾风连打
-  dur: 58, hitF: 8, threat: { range: 320, kind: 'melee' },
+  dur: 58, hitF: 8, cancelF: 44, threat: { range: 320, kind: 'melee' },
   run(F, f) {
     const o = F.opp, rel = (o.x - F.x) * F.face;
     if (f < 6) F.vx = 0;
@@ -2793,8 +2812,20 @@ function drawManga(ctx) {
   ctx.restore();
 }
 
+// 技能取消：残影 + 一圈光 + 「取消!」字样 + 一声"唰"（纯画面和声音；n：这段连击第几次取消，3 = 接奥义）
+function cancelFx(F, n) {
+  F.addGhost(); F.addGhost();
+  const col = { red: '#ff8a4a', gold: '#ffd46b' }[F.id] || '#fff';
+  part({ x: F.x, y: F.y - 120, type: 'ring', col, life: 14, size: 26, grow: 9, glow: true });
+  part({ x: F.x, y: F.y - 120, type: 'ring', col: '#fff', life: 9, size: 16, grow: 13, glow: true });
+  popText(F.x - F.face * 40, F.y - 300, n >= 3 ? '取消→奥义!' : n === 2 ? '再取消!' : '取消!', '#bff4ff', n >= 2 ? 28 : 24, 36);
+  AU.play('cancel', n);
+}
+
 // ================= 战斗角色 =================
 const NEUTRAL = new Set(['idle', 'walk', 'guard', 'land']);
+// 技能取消：技能打中后最早第几帧能取消、每段连击最多取消几次、对手处在哪些状态才算连上
+const CANCEL_GAP = 3, CANCEL_MAX = 2, COMBO_ST = new Set(['hit', 'launched', 'stun']);
 // 安皇爆衣变身：持续帧数、力量 / 速度倍率、变身期间技能键对应的肌肉招式
 const BULK_DUR = 900, BULK_DMG = 1.2, BULK_SPD = 1.1, BULK_DEF = 0.8;   // BULK_DEF：变身期间受到的伤害倍率（脂包肌抗揍）
 const BULK_SKILL = { s1: 'm1', s2: 'm2', s3: 'm3', d1: 'md1', d2: 'md2', a2: 'ma2' };
@@ -2813,7 +2844,7 @@ class Fighter {
     this.state = 'intro'; this.st = 0; this.act = null; this.actName = null; this.actF = 0; this.actSerial = 0;
     this.hitstun = 0; this.inv = 0; this.blockstun = 0; this.stunT = 0; this.slow = 0; this.downT = 0;
     this.cd = { s1: 0, s2: 0, s3: 0, d1: 0, d2: 0, d3: 0, a2: 0, tf: 0 };   // tf：变身单独冷却，变身期间 O 键的招式不受影响 this.dashCd = 0; this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
-    this.combo = 0; this.juggle = 0; this.pullX = null; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0;
+    this.combo = 0; this.comboDmg = 0; this.cancelN = 0; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0;
     this.ghosts = []; this.hitIds = new Set(); this.hitConfirm = false;
     this.noBelt = false; this.beltLen = 0; this.beltAmp = 0; this.flipT = -1; this.dashBack = false; this.walkDir = 1;
     this.denyT = 0;
@@ -2862,6 +2893,7 @@ class Fighter {
 
   update(inp) {
     this.st++;
+    if (this.opp.combo === 0) this.cancelN = 0;   // 这一段连击结束，技能取消次数清零
     for (const k in this.cd) if (this.cd[k] > 0) this.cd[k]--;
     if (this.dashCd > 0) this.dashCd--; if (this.inv > 0) this.inv--; if (this.slow > 0) this.slow--;
     if (this.flash > 0) this.flash--; if (this.hurtT > 0) this.hurtT--; if (this.squash > 0) this.squash--; if (this.hidden > 0) this.hidden--; if (this.denyT > 0) this.denyT--;
@@ -3016,6 +3048,16 @@ class Fighter {
         }
         if (!A.air && inp.take('ult') && this.en >= ULT_COST) { this.startUlt(); return; }
       }
+      // 技能打中后取消：对手还在硬直 / 被打飞 / 晕眩时，可以马上接另一个技能或奥义（被防住不行）
+      if (!A.normal && !A.ult && A !== ACT.dash && this.hitSer === this.actSerial && f >= Math.max(this.hitAt + CANCEL_GAP, A.cancelF || 0) && COMBO_ST.has(this.opp.state)) {
+        const low = GROUND - this.y < 60;   // 只是小跳一下（连拳上勾）也算在地面，能接地面技能和奥义；跳高了只能接空中技
+        if (this.cancelN < CANCEL_MAX) for (const k of ['s1', 's2', 's3']) {
+          const key = !low ? (k === 's2' ? 'a2' : null) : (inp.down ? 'd' + k[1] : k);
+          if (!key || this.id + '_' + this.skillOf(key)[0] === this.actName) continue;
+          if (inp.take(k) && this.trySkill(key)) { this.cancelN++; cancelFx(this, this.cancelN); this.physics(!low); return; }
+        }
+        if (low && inp.take('ult') && this.en >= ULT_COST) { cancelFx(this, 3); this.startUlt(); return; }
+      }
     }
     this.actF++;
     // 拳王附身：攻速 +20%，每 5 帧出招动作多走 1 帧（奥义和冲刺不加速）
@@ -3064,11 +3106,11 @@ class Fighter {
     const sp = this.vx * side;
     if (sp > 7 && !this.wallUsed && this.hp > 0 && game.phase === 'fight') {
       this.wallUsed = true; this.vx = -side * 3.2; this.vy = Math.min(this.vy, -8.5);
-      const d = Math.min(this.hp - 1, 20); this.hp -= d; this.opp.stats.dmg += d; this.combo++;
-      game.comboPop = { side: this.opp.side, n: this.combo, t: 70 };
+      const d = Math.min(this.hp - 1, 20); this.hp -= d; this.opp.stats.dmg += d; this.comboDmg = (this.combo ? this.comboDmg : 0) + d; this.combo++;
+      game.comboPop = { side: this.opp.side, n: this.combo, dmg: this.comboDmg, t: 70 };
       game.hitstop = Math.max(game.hitstop, 6); game.shake = Math.max(game.shake, 10);
       game.zoom = 0.8; game.zx = this.x; game.zy = this.y - 110;
-      wallFx(this.x + side * 16, this.y - 110, side); sfx('heavy');
+      wallFx(this.x + side * 16, this.y - 110, side); sfx('heavy'); sfx('wall');
       popText(this.x - side * 50, this.y - 250, '撞墙!', '#ffb36b', 30, 46);
     } else if (sp > 5) { this.vx = -side * 2.5; dust(this.x, this.y - 80, 6); }
   }
@@ -3076,7 +3118,7 @@ class Fighter {
     if (this.state === 'air') { this.setState('land'); this.vx *= 0.3; dust(this.x, GROUND, 4); sfx('land'); this.flipT = -1; this.pose.rot = 0; }
     else if (this.state === 'launched') {
       if (this.hp <= 0) this.setState('ko'); else { this.setState('down'); this.downT = 40; }
-      this.vx *= 0.5; dust(this.x, GROUND, 10); sfx('land'); game.shake = Math.max(game.shake, 5);
+      this.vx *= 0.5; dust(this.x, GROUND, 10); sfx('slam'); game.shake = Math.max(game.shake, 5);
     } else if (this.state === 'action' && this.act && this.act.landEnd) { this.endAct(); this.setState('land'); dust(this.x, GROUND, 4); }
     this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
   }
@@ -3220,6 +3262,7 @@ class AI {
     }
     if (NEUTRAL.has(me.state) || me.state === 'air') this.subDone = false;
     const neutral = NEUTRAL.has(me.state);
+    if (this.skillCancel(dist)) return;
     // 对空：对手每跳一次只掷一次骰子
     if (op.grounded) this.aaRoll = null;
     else if (neutral) {
@@ -3253,6 +3296,26 @@ class AI {
     if (this.plan) { this.run(this.plan, dist, toward, away); this.avoidTrap(neutral); return; }
     if (--this.wait > 0) return;
     this.think(dist, toward, away);
+  }
+  // 技能打中后接技能 / 奥义（只按键；每招只掷一次骰子，普通及以上才会）
+  skillCancel(dist) {
+    const me = this.me, A = me.act, inp = this.inp;
+    if (me.state !== 'action' || !A || A.normal || A.ult || me.hitSer !== me.actSerial || !COMBO_ST.has(me.opp.state)) return false;
+    if (this.cxSer !== me.actSerial) {
+      this.cxSer = me.actSerial; this.cx = null;
+      if (Math.random() < this.L.cancel * 0.6) {
+        const low = GROUND - me.y < 60;
+        if (low && me.en >= ULT_COST && dist < 330 && Math.random() < this.L.ult * 0.5) this.cx = 'ult';
+        else {
+          const list = (low ? (me.id === 'red' ? ['s2', 'd2', 's1'] : ['s2', 's1', 'd1']) : ['a2']).filter(k => this.can(k) && me.id + '_' + me.skillOf(k)[0] !== me.actName);
+          if (list.length && me.cancelN < CANCEL_MAX) this.cx = list[(Math.random() * list.length) | 0];
+        }
+      }
+    }
+    if (!this.cx || me.actF < Math.max(me.hitAt + CANCEL_GAP, A.cancelF || 0)) return false;
+    if (this.cx === 'ult') inp.press('ult');
+    else { if (this.cx[0] === 'd') inp.down = true; inp.press(this.cx === 'a2' ? 's2' : 's' + this.cx[1]); }
+    this.cx = null; return true;
   }
   // 隆帝用升龙炎拳、安皇用对空激光打跳过来的人
   antiAir(dist) {
@@ -4011,8 +4074,11 @@ function drawHUD(ctx) {
     ctx.save(); ctx.translate(x, 210); ctx.scale(1.6 - 0.6 * k, 1.6 - 0.6 * k); ctx.rotate(cp.side === 0 ? -0.08 : 0.08);
     ctx.globalAlpha = Math.min(1, cp.t / 15); ctx.textAlign = 'center';
     ctx.font = '900 64px "Arial Black",sans-serif'; ctx.lineWidth = 8; ctx.strokeStyle = '#000'; ctx.strokeText(cp.n, 0, 0);
-    const gr = ctx.createLinearGradient(0, -50, 0, 10); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#ffb02e'); ctx.fillStyle = gr; ctx.fillText(cp.n, 0, 0);
+    // 连得越多颜色越热：橙 → 红 → 粉紫
+    const c2 = cp.n >= 10 ? '#ff4fa0' : cp.n >= 6 ? '#ff5a3a' : '#ffb02e';
+    const gr = ctx.createLinearGradient(0, -50, 0, 10); gr.addColorStop(0, '#fff'); gr.addColorStop(1, c2); ctx.fillStyle = gr; ctx.fillText(cp.n, 0, 0);
     ctx.font = '900 26px sans-serif'; ctx.lineWidth = 6; ctx.strokeText('连击!', 0, 34); ctx.fillStyle = '#fff'; ctx.fillText('连击!', 0, 34);
+    if (cp.dmg) { ctx.font = '800 18px sans-serif'; ctx.lineWidth = 5; const t = `伤害 ${cp.dmg}`; ctx.strokeText(t, 0, 60); ctx.fillStyle = '#ffe9a8'; ctx.fillText(t, 0, 60); }
     ctx.restore();
   }
   if (g.comboRate) {

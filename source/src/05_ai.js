@@ -24,6 +24,7 @@ class AI {
     }
     if (NEUTRAL.has(me.state) || me.state === 'air') this.subDone = false;
     const neutral = NEUTRAL.has(me.state);
+    if (this.skillCancel(dist)) return;
     // 对空：对手每跳一次只掷一次骰子
     if (op.grounded) this.aaRoll = null;
     else if (neutral) {
@@ -57,6 +58,26 @@ class AI {
     if (this.plan) { this.run(this.plan, dist, toward, away); this.avoidTrap(neutral); return; }
     if (--this.wait > 0) return;
     this.think(dist, toward, away);
+  }
+  // 技能打中后接技能 / 奥义（只按键；每招只掷一次骰子，普通及以上才会）
+  skillCancel(dist) {
+    const me = this.me, A = me.act, inp = this.inp;
+    if (me.state !== 'action' || !A || A.normal || A.ult || me.hitSer !== me.actSerial || !COMBO_ST.has(me.opp.state)) return false;
+    if (this.cxSer !== me.actSerial) {
+      this.cxSer = me.actSerial; this.cx = null;
+      if (Math.random() < this.L.cancel * 0.6) {
+        const low = GROUND - me.y < 60;
+        if (low && me.en >= ULT_COST && dist < 330 && Math.random() < this.L.ult * 0.5) this.cx = 'ult';
+        else {
+          const list = (low ? (me.id === 'red' ? ['s2', 'd2', 's1'] : ['s2', 's1', 'd1']) : ['a2']).filter(k => this.can(k) && me.id + '_' + me.skillOf(k)[0] !== me.actName);
+          if (list.length && me.cancelN < CANCEL_MAX) this.cx = list[(Math.random() * list.length) | 0];
+        }
+      }
+    }
+    if (!this.cx || me.actF < Math.max(me.hitAt + CANCEL_GAP, A.cancelF || 0)) return false;
+    if (this.cx === 'ult') inp.press('ult');
+    else { if (this.cx[0] === 'd') inp.down = true; inp.press(this.cx === 'a2' ? 's2' : 's' + this.cx[1]); }
+    this.cx = null; return true;
   }
   // 隆帝用升龙炎拳、安皇用对空激光打跳过来的人
   antiAir(dist) {

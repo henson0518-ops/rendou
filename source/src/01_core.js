@@ -29,7 +29,9 @@ const AU = {
     try { this.ctx = new AC(); } catch (e) { return; }
     const c = this.ctx;
     this.master = c.createGain(); this.master.gain.value = 0.7; this.master.connect(c.destination);
-    this.sfx = c.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.master);
+    // 音效先过一个压缩器再进总音量：打击音效叠了好几层，压一下免得爆音（语音压低音效用的是 this.sfx 的音量，不受影响）
+    this.sfx = c.createGain(); this.sfx.gain.value = 0.9;
+    try { const k = c.createDynamicsCompressor(); k.threshold.value = -14; k.knee.value = 10; k.ratio.value = 5; k.attack.value = 0.002; k.release.value = 0.12; this.sfx.connect(k); k.connect(this.master); } catch (e) { this.sfx.connect(this.master); }
     this.mus = c.createGain(); this.mus.gain.value = 0.2; this.mus.connect(this.master);
     const len = c.sampleRate * 1.5;
     this.nb = c.createBuffer(1, len, c.sampleRate);
@@ -93,10 +95,10 @@ const AU = {
       }
     } catch (e) { /* ignore */ }
   },
-  play(name) {
+  play(name, v) {
     if (!this.ctx || !this.sfxOn || game.demo) return;
     const S = SOUNDS[name];
-    if (S) try { S(this); } catch (e) { /* ignore */ }
+    if (S) try { S(this, v); } catch (e) { /* ignore */ }
   },
   startMusic() {
     if (!this.ctx || this.playing) return;
@@ -129,9 +131,20 @@ const LEAD = [69, 0, 72, 74, 0, 76, 74, 72, 69, 0, 67, 69, 0, 0, 0, 0,
   65, 0, 69, 72, 0, 74, 76, 74, 72, 0, 69, 67, 69, 0, 0, 0];
 const SOUNDS = {
   swing: a => a.n(0.11, 0.22, 'bandpass', 900, 3200, 0, 1.2),
-  hit: a => { a.n(0.09, 0.55, 'lowpass', 2600, 500); a.o('square', 190, 60, 0.09, 0.2); },
-  heavy: a => { a.n(0.25, 0.8, 'lowpass', 1800, 200); a.o('sine', 140, 38, 0.3, 0.6); a.o('square', 90, 40, 0.15, 0.14); },
-  block: a => { a.o('triangle', 1100, 700, 0.08, 0.25); a.n(0.05, 0.3, 'highpass', 3000, 3000); },
+  // 打击音效（每次音高随机偏一点，连着打不会像复读机）：轻击清脆、中击带肉感、重击有低频轰、爆击再加碎裂声
+  hit: a => { const p = rnd(0.88, 1.15); a.n(0.03, 0.5, 'highpass', 2600, 2600, 0, 0.7); a.n(0.09, 0.55, 'lowpass', 2600 * p, 500); a.o('square', 190 * p, 60, 0.09, 0.2); a.o('sine', 120 * p, 50, 0.08, 0.35); },
+  hitM: a => { const p = rnd(0.9, 1.1); a.n(0.03, 0.6, 'highpass', 2200, 2200, 0, 0.7); a.n(0.14, 0.7, 'lowpass', 2200 * p, 300); a.o('sine', 160 * p, 45, 0.16, 0.5); a.o('square', 230 * p, 70, 0.07, 0.16); },
+  heavy: a => { const p = rnd(0.92, 1.08); a.n(0.03, 0.7, 'highpass', 1800, 1800, 0, 0.7); a.n(0.25, 0.8, 'lowpass', 1800 * p, 200); a.o('sine', 140 * p, 38, 0.3, 0.6); a.o('square', 90 * p, 40, 0.15, 0.14); a.o('sine', 60, 32, 0.4, 0.45, 0.01); },
+  crush: a => { SOUNDS.heavy(a); a.n(0.35, 0.55, 'bandpass', 900, 160, 0.02, 1.4); a.o('sawtooth', 70, 28, 0.5, 0.22); a.n(0.12, 0.5, 'highpass', 4200, 1500, 0.04, 0.8); },
+  thump: a => { a.o('sine', 130 * rnd(0.9, 1.1), 50, 0.1, 0.35); a.n(0.07, 0.35, 'lowpass', 1200, 300); },
+  // 连击递进：连得越多这一声越高越亮（3 连起，到 12 连封顶）
+  combo: (a, n) => { const k = Math.min(12, n || 3) - 3, f = 660 * Math.pow(2, k / 12 * 1.5); a.o('triangle', f, f * 1.02, 0.09, 0.07 + k * 0.006); a.o('sine', f * 2, f * 2, 0.06, 0.035, 0.015); },
+  counter: a => { a.o('sawtooth', 220, 110, 0.18, 0.12); a.o('square', 440, 440, 0.07, 0.08); a.n(0.1, 0.45, 'bandpass', 1500, 600, 0, 2); },
+  cancel: (a, n) => { const f = n >= 3 ? 1.5 : n === 2 ? 1.25 : 1; a.n(0.12, 0.45, 'bandpass', 1500 * f, 6000, 0, 1.6); a.o('triangle', 1250 * f, 2400 * f, 0.1, 0.1); a.o('sine', 2500 * f, 2500 * f, 0.18, 0.05, 0.04); },
+  block: a => { const p = rnd(0.92, 1.08); a.o('triangle', 1100 * p, 700, 0.08, 0.25); a.o('sine', 2300 * p, 2100, 0.12, 0.06); a.n(0.05, 0.3, 'highpass', 3000, 3000); a.o('sine', 170, 90, 0.06, 0.2); },
+  blockH: a => { SOUNDS.block(a); a.o('square', 520, 380, 0.14, 0.08); a.n(0.16, 0.5, 'lowpass', 1400, 250); a.o('sine', 110, 50, 0.18, 0.4); },
+  slam: a => { a.n(0.22, 0.7, 'lowpass', 900, 120); a.o('sine', 95, 35, 0.28, 0.6); a.n(0.3, 0.2, 'bandpass', 600, 200, 0.05, 0.8); },
+  wall: a => { a.n(0.2, 0.6, 'bandpass', 500, 180, 0, 1.2); a.o('square', 75, 40, 0.2, 0.15); a.n(0.05, 0.5, 'highpass', 2500, 2500, 0.01); },
   jump: a => a.o('square', 260, 620, 0.1, 0.06),
   dash: a => a.n(0.18, 0.3, 'bandpass', 700, 2600, 0, 1.5),
   land: a => a.n(0.08, 0.22, 'lowpass', 600, 200),

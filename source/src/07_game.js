@@ -209,8 +209,11 @@ function drawHUD(ctx) {
     ctx.save(); ctx.translate(x, 210); ctx.scale(1.6 - 0.6 * k, 1.6 - 0.6 * k); ctx.rotate(cp.side === 0 ? -0.08 : 0.08);
     ctx.globalAlpha = Math.min(1, cp.t / 15); ctx.textAlign = 'center';
     ctx.font = '900 64px "Arial Black",sans-serif'; ctx.lineWidth = 8; ctx.strokeStyle = '#000'; ctx.strokeText(cp.n, 0, 0);
-    const gr = ctx.createLinearGradient(0, -50, 0, 10); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#ffb02e'); ctx.fillStyle = gr; ctx.fillText(cp.n, 0, 0);
+    // 连得越多颜色越热：橙 → 红 → 粉紫
+    const c2 = cp.n >= 10 ? '#ff4fa0' : cp.n >= 6 ? '#ff5a3a' : '#ffb02e';
+    const gr = ctx.createLinearGradient(0, -50, 0, 10); gr.addColorStop(0, '#fff'); gr.addColorStop(1, c2); ctx.fillStyle = gr; ctx.fillText(cp.n, 0, 0);
     ctx.font = '900 26px sans-serif'; ctx.lineWidth = 6; ctx.strokeText('连击!', 0, 34); ctx.fillStyle = '#fff'; ctx.fillText('连击!', 0, 34);
+    if (cp.dmg) { ctx.font = '800 18px sans-serif'; ctx.lineWidth = 5; const t = `伤害 ${cp.dmg}`; ctx.strokeText(t, 0, 60); ctx.fillStyle = '#ffe9a8'; ctx.fillText(t, 0, 60); }
     ctx.restore();
   }
   if (g.comboRate) {

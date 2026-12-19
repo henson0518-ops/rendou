@@ -567,3 +567,13 @@ function drawManga(ctx) {
   }
   ctx.restore();
 }
+
+// 技能取消：残影 + 一圈光 + 「取消!」字样 + 一声"唰"（纯画面和声音；n：这段连击第几次取消，3 = 接奥义）
+function cancelFx(F, n) {
+  F.addGhost(); F.addGhost();
+  const col = { red: '#ff8a4a', gold: '#ffd46b' }[F.id] || '#fff';
+  part({ x: F.x, y: F.y - 120, type: 'ring', col, life: 14, size: 26, grow: 9, glow: true });
+  part({ x: F.x, y: F.y - 120, type: 'ring', col: '#fff', life: 9, size: 16, grow: 13, glow: true });
+  popText(F.x - F.face * 40, F.y - 300, n >= 3 ? '取消→奥义!' : n === 2 ? '再取消!' : '取消!', '#bff4ff', n >= 2 ? 28 : 24, 36);
+  AU.play('cancel', n);
+}
