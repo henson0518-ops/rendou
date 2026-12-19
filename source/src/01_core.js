@@ -35,7 +35,7 @@ const AU = {
     this.nb = c.createBuffer(1, len, c.sampleRate);
     const d = this.nb.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    this.resume();
+    this.resume(); this.loadVoice();
   },
   resume() { try { if (this.ctx && this.ctx.state === 'suspended') { const r = this.ctx.resume(); if (r && r.catch) r.catch(() => {}); } } catch (e) { /* ignore */ } },
   o(type, f0, f1, dur, vol, delay = 0, dest) {
@@ -60,6 +60,28 @@ const AU = {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(f); f.connect(g); g.connect(dest || this.sfx);
     s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.03);
+  },
+  // 角色语音：真人录音（VOICE 里的 mp3），第一次开声音时解码好。只出声，不碰对战状态
+  vbuf: {},
+  loadVoice() {
+    if (this.vLoaded || !this.ctx || typeof VOICE !== 'object' || !VOICE) return; this.vLoaded = true;
+    for (const k in VOICE) {
+      try {
+        const bin = atob(VOICE[k].split(',')[1]), u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        const ok = b => { this.vbuf[k] = b; }, pr = this.ctx.decodeAudioData(u8.buffer, ok, () => {});
+        if (pr && pr.catch) pr.catch(() => {});
+      } catch (e) { /* ignore */ }
+    }
+  },
+  voice(name, vol = 1) {
+    if (!this.ctx || !this.sfxOn || game.demo) return;
+    const b = this.vbuf[name]; if (!b) return;
+    try {
+      if (this.vNow) { try { this.vNow.stop(); } catch (e) { /* ignore */ } }
+      const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; g.gain.value = vol;
+      s.connect(g); g.connect(this.master); s.start(); this.vNow = s;
+    } catch (e) { /* ignore */ }
   },
   play(name) {
     if (!this.ctx || !this.sfxOn || game.demo) return;

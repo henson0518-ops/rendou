@@ -12,7 +12,8 @@ out = os.path.dirname(here)  # 仓库根目录
 tpl = open(os.path.join(here, 'src/template.html'), encoding='utf-8').read()
 code = '\n'.join(open(f, encoding='utf-8').read() for f in sorted(glob.glob(os.path.join(here, 'src/0*.js'))))
 assets = json.load(open(os.path.join(here, 'assets/assets.json')))
-page = tpl.replace('/*__ASSETS__*/null', json.dumps(assets)).replace('/*__CODE__*/', code)
+voice = json.load(open(os.path.join(here, 'assets/voice.json')))   # 角色语音（mp3 的 data URI）
+page = tpl.replace('/*__ASSETS__*/null', json.dumps(assets)).replace('/*__VOICE__*/null', json.dumps(voice)).replace('/*__CODE__*/', code)
 open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(page)
 
 # 浏览器直连用的 PeerJS（MIT 许可），联机时才加载

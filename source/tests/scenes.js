@@ -18,6 +18,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   const step = (n = 1) => p.evaluate(n => { for (let i = 0; i < n; i++) __ND.tick(); __ND.render(); }, n);
   const until = async (fn, max = 2000) => { for (let i = 0; i < max; i++) { if (await p.evaluate(fn)) return i; await step(); } return -1; };
 
+  await p.evaluate(() => { const A = __ND.AU; A.init(); window.__vlog = []; const v = A.voice.bind(A); A.voice = (n, vol) => { window.__vlog.push(n); v(n, vol); }; });
   for (const pc of ['red', 'gold']) {
     await p.evaluate(pc => { __ND.SETTINGS.pc = pc; __ND.SETTINGS.stage = 'roof'; }, pc);
     await p.evaluate(() => __ND.show('scrSelect')); await p.click('#btnGo'); await p.waitForTimeout(200);
@@ -67,6 +68,8 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     await step(80); await shot(pc + '_win3');
     await until(() => __ND.game.fin && __ND.game.fin.part === 1, 300);
     ok(true, pc + ': 胜利画面之后接失败画面');
+    const vl = await p.evaluate(() => { const l = window.__vlog.filter(n => n === 'goldWin').length; window.__vlog = []; return l; });
+    ok(vl === (pc === 'gold' ? 1 : 0), pc + ': 安皇赢才放「哈哈哈哈哈操」 ' + vl);
     await step(20); await shot(pc + '_lose1');
     await step(50); await shot(pc + '_lose2');
     await step(50); await shot(pc + '_lose3');

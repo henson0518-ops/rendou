@@ -189,6 +189,10 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   // ================= 安皇·爆衣变身 =================
   const press = async (k, down) => { await ev(([k, d]) => { __ND.KB.down = d; __ND.P1IN.press(k); }, [k, !!down]); await step(1); await ev(() => { __ND.KB.down = false; }); };
   const refill = () => ev(() => { const a = __ND.game.p1; a.en = 100; for (const k in a.cd) a.cd[k] = 0; });
+  // 记录播了哪些语音（真人录音），并确认 mp3 能解码
+  await ev(() => { const A = __ND.AU; A.init(); window.__vlog = []; const v = A.voice.bind(A); A.voice = (n, vol) => { window.__vlog.push(n); v(n, vol); }; });
+  await p.waitForFunction(() => __ND.AU.vbuf.goldBulk && __ND.AU.vbuf.goldWin, null, { timeout: 5000 }).catch(() => {});
+  ok(await ev(() => !!(__ND.AU.vbuf.goldBulk && __ND.AU.vbuf.goldWin && __ND.AU.vbuf.goldBulk.duration > 0.8 && __ND.AU.vbuf.goldWin.duration > 3)), '安皇语音能解码 ' + JSON.stringify(await ev(() => Object.fromEntries(Object.entries(__ND.AU.vbuf).map(([k, b]) => [k, +b.duration.toFixed(2)])))));
   await place({ ax: 500, bx: 800 });
   await press('s3');
   ok((await st()).a.a === 'gold_s3', '安皇 O 出爆衣变身');
@@ -196,6 +200,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await step(14); s = await st();
   ok(await ev(() => __ND.game.p1.skillOf('s3')[0] === 'm3' && __ND.game.p1.cd.s3 === 0), '变身后 O 的震地踏不吃变身的冷却');
   ok(s.a.bulk > 850 && s.texts.includes('爆衣变身!!'), '衣服炸开，进入变身 ' + s.a.bulk);
+  ok(await ev(() => window.__vlog.join() === 'goldBulk'), '爆衣时喊「妈的你」 ' + await ev(() => window.__vlog.join()));
   await shot('bulk_burst');
   await step(30); await shot('bulk_idle');
   // 速度 +10%
