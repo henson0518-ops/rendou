@@ -59,6 +59,8 @@ class AI {
     const me = this.me, op = me.opp, inp = this.inp, h = GROUND - op.y, front = (op.x - me.x) * me.face > -10;
     if (me.id === 'red') {
       if (this.can('d2') && dist < 150 && h > 40 && op.vy > -7 && front) { inp.down = true; inp.press('s2'); return true; }
+    } else if (me.bulkT > 0) {   // 变身后：擎天上勾
+      if (this.can('d1') && dist < 160 && h > 40 && op.vy > -7 && front) { inp.down = true; inp.press('s1'); return true; }
     } else if (this.can('d1') && dist > 50 && dist < 270 && h > 60 && front) { inp.down = true; inp.press('s1'); return true; }
     return false;
   }
@@ -150,10 +152,14 @@ class AI {
       if (can('s3') && dist < 300 && op.grounded) opts.push('s3');
       if (can('d1') && dist > 200 && dist < 520 && !this.myTrap() && adv()) opts.push('d1');
       if (can('d3') && me.liveT <= 0 && dist > 280 && adv()) opts.push('d3');
+    } else if (me.bulkT > 0) {   // 爆衣变身中：冲撞 / 背摔 / 震地
+      if (can('s1') && dist > 140 && dist < 420) opts.push('s1');
+      if (can('s2') && dist < 150 && op.grounded) opts.push('s2', 's2');
+      if (can('s3') && dist > 200 && op.grounded) opts.push('s3');
     } else {
       if (can('s1') && dist > 180 && op.grounded) opts.push('s1');
       if (can('s2') && dist > 110 && dist < 350 && op.grounded) opts.push('s2');
-      if (can('s3') && dist > 160) opts.push('s3');
+      if (can('s3') && (dist > 220 || me.hp < op.hp)) opts.push('s3', 's3');   // 爆衣变身
       const b = me.bell();
       if (!b && can('d3') && dist > 200 && adv()) opts.push('d3');
       // 对手站在自己和铃铛中间：瞬移回铃铛顺便电他
@@ -176,7 +182,7 @@ class AI {
         inp[toward] = true; if (p.f === 1) inp.press('jump');
         if (p.f >= 8 && !p.att && me.state === 'air') {
           // 空中技：隆帝远一点斜踢下去，安皇在头顶时砸下去
-          const a2 = this.can('a2') && (me.id === 'red' ? dist > 110 && dist < 320 : dist < 90);
+          const a2 = this.can('a2') && (me.id === 'red' ? dist > 110 && dist < 320 : me.bulkT > 0 ? dist > 60 && dist < 240 : dist < 90);
           if (a2 && p.a2 === undefined) p.a2 = Math.random() < this.L.adv;
           if (a2 && p.a2) { inp.press('s2'); p.att = true; }
           else if (dist < 160) { inp.press('atk'); p.att = true; }

@@ -1,5 +1,8 @@
 // ================= 战斗角色 =================
 const NEUTRAL = new Set(['idle', 'walk', 'guard', 'land']);
+// 安皇爆衣变身：持续帧数、力量 / 速度倍率、变身期间技能键对应的肌肉招式
+const BULK_DUR = 900, BULK_DMG = 1.2, BULK_SPD = 1.1;
+const BULK_SKILL = { s1: 'm1', s2: 'm2', s3: 'm3', d1: 'md1', d2: 'md2', a2: 'ma2' };
 class Fighter {
   constructor(id, side, name) {
     this.id = id; this.ch = CHARS[id]; this.side = side; this.name = name;
@@ -19,6 +22,7 @@ class Fighter {
     // 状态：灼烧 / 感电 / 麻痹 / 完美防御窗口 / 撞墙 / 直播
     this.burn = 0; this.burnT = 0; this.shock = 0; this.shockT = 0; this.shockImm = 0; this.paraT = 0;
     this.jgWin = 0; this.jgLock = 0; this.wallUsed = false; this.liveT = 0; this.liveHits = 0; this.landF = -1;
+    this.bulkT = 0;   // 安皇爆衣变身剩余帧数
     this.pose = clonePose(this.introPose()); computeSkel(this);
   }
   get grounded() { return this.y >= GROUND && this.vy >= 0; }
@@ -31,7 +35,7 @@ class Fighter {
     const A = ACT[name];
     if (this.state === 'action' && this.act && this.act.end) this.act.end(this);
     this.state = 'action'; this.st = 0; this.act = A; this.actName = name; this.actF = 0; this.actSerial++;
-    this.hitIds.clear(); this.hitConfirm = false;
+    this.hitIds.clear(); this.hitConfirm = false; this.armorHit = false;
     if (A.start) A.start(this, opts);
   }
   endAct() {
@@ -53,7 +57,7 @@ class Fighter {
   }
   addGhost() {
     const sk = Object.assign({}, this.sk);
-    this.ghosts.push({ x: this.x, y: this.y, face: this.face, pose: clonePose(this.pose), sk, ch: this.ch, id: this.id, noBelt: this.noBelt, squash: 0, life: 14 });
+    this.ghosts.push({ x: this.x, y: this.y, face: this.face, pose: clonePose(this.pose), sk, ch: this.ch, id: this.id, noBelt: this.noBelt, bulkT: this.bulkT, squash: 0, life: 14 });
     if (this.ghosts.length > 8) this.ghosts.shift();
   }
 
@@ -70,6 +74,7 @@ class Fighter {
       boltFx(this.x + Math.cos(a) * r, cy + Math.sin(a) * r * 1.6, this.x + rnd(-20, 20), cy + rnd(-70, 70), pa ? '#cff6ff' : '#fff3a0', pa ? 8 : 6, pa ? 2.6 : 1.5);
     }
     if (this.liveT > 0 && --this.liveT === 0) popText(this.x, this.y - 280, '下播了~', '#d8d8e0', 20, 36);
+    if (this.bulkT > 0) this.bulkTick();
     if (game.phase === 'fight' && this.hp > 0) this.en = Math.min(100, this.en + 0.05);
     if (this.en >= ULT_COST && this.hp > 0 && FRAME % 5 === 0) { if (this.id === 'red') fireAt(this.x + rnd(-35, 35), this.y - rnd(0, 40), 1, 0.8); else sparkAt(this.x + rnd(-40, 40), this.y - rnd(20, 200), 1); }
     if (this.slow > 0 && this.st % 7 === 0) part({ x: this.x + rnd(-20, 20), y: this.y - rnd(60, 200), vy: 1, grav: 0.25, life: 24, size: 4, col: '#ffc21a', type: 'dot' });
@@ -100,6 +105,15 @@ class Fighter {
     this.ghosts = this.ghosts.filter(g => g.life > 0);
     this.updatePose();
   }
+  // 爆衣变身：力量 +20%（在 applyHit 里乘）、速度 +10%（spd）；时间到了穿回衣服
+  get spd() { return this.bulkT > 0 ? BULK_SPD : 1; }
+  bulkTick() {
+    if (this.hp > 0 && FRAME % 9 === 0) part({ x: this.x + rnd(-26, 26), y: this.y - rnd(120, 200), vx: rnd(-0.4, 0.4), vy: rnd(-1.6, -0.8), life: 30, size: rnd(5, 9), type: 'smoke', col: 'rgba(255,245,235,', grow: 0.4, drag: 0.97 });
+    if (--this.bulkT === 0) {
+      poofAt(this.x, this.y - 120, 16); sfx('poof');
+      popText(this.x, this.y - 290, '变身解除', '#e8dcc0', 22, 40);
+    }
+  }
   burnTick() {
     this.burnT--;
     if (this.burnT % 30 === 0 && game.phase === 'fight' && this.hp > 1) { const d = Math.min(this.hp - 1, 3 * this.burn); this.hp -= d; this.opp.stats.dmg += d; }
@@ -120,7 +134,7 @@ class Fighter {
       if (this.state === 'guard' && Math.abs(o.x - this.x) > 4) this.face = sgn(o.x - this.x);
       const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
       if (d) {
-        const back = d !== this.face, sp = (back ? 3.8 : 4.8) * (this.slow > 0 ? 0.55 : 1);
+        const back = d !== this.face, sp = (back ? 3.8 : 4.8) * (this.slow > 0 ? 0.55 : 1) * this.spd;
         this.vx = d * sp; this.walkDir = back ? -1 : 1;
         if (this.state !== 'walk') { this.state = 'walk'; this.st = 0; }
       } else {
@@ -141,6 +155,7 @@ class Fighter {
   // k：s1-s3 普通技能，d1-d3 按住↓的进阶技能，a2 空中技
   skillOf(k) {
     if (k === 'd3' && this.id === 'gold' && this.bell()) return ['d3w', this.ch.skills.d3w];
+    if (this.bulkT > 0 && BULK_SKILL[k]) return [BULK_SKILL[k], this.ch.skills[BULK_SKILL[k]]];
     return [k, this.ch.skills[k]];
   }
   bell() { for (const e of game.ents) if (e instanceof Bell && e.owner === this && !e.dead) return e; return null; }
@@ -158,7 +173,7 @@ class Fighter {
   }
   doJump(inp) {
     const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
-    this.vy = -17; this.vx = d * 5.2 * (this.slow > 0 ? 0.6 : 1); this.y = GROUND - 1;
+    this.vy = -17; this.vx = d * 5.2 * (this.slow > 0 ? 0.6 : 1) * this.spd; this.y = GROUND - 1;
     this.setState('air'); this.airJumps = 1; this.airDash = 1; this.airAtk = 1; this.flipT = -1;
     sfx('jump'); dust(this.x, GROUND, 4);
     this.physics();
@@ -175,7 +190,7 @@ class Fighter {
       if (inp.take('dash') && this.airDash > 0 && this.dashCd <= 0) { this.airDash--; this.beginAct('dash', { back: d === -this.face }); this.physics(true); return; }
       if (inp.take('s2') && this.trySkill('a2')) { this.physics(true); return; }
     }
-    if (d) this.vx = clamp(this.vx + d * 0.45, -5.5, 5.5);
+    if (d) { const m = 5.5 * this.spd; this.vx = clamp(this.vx + d * 0.45, -m, m); }
     if (this.flipT >= 0) this.flipT++;
     if (Math.abs(this.opp.x - this.x) > 20) this.face = sgn(this.opp.x - this.x);
     this.physics();

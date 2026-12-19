@@ -213,7 +213,7 @@ function netFrames(dt, now) {
 function netHash() {
   const g = game; let h = 0;
   const mix = v => { h = (Math.imul(h ^ (v | 0), 0x9E3779B1) + 0x7F4A7C15) | 0; };
-  for (const F of [g.p1, g.p2]) { mix(F.hp * 100); mix(F.x * 100); mix(F.y * 100); mix(F.vx * 100); mix(F.en * 100); mix(F.wins); mix(F.actSerial); mix(F.state.charCodeAt(0) * 31 + F.state.length); mix(F.burn * 7 + F.shock * 3 + F.paraT); mix(F.liveT); }
+  for (const F of [g.p1, g.p2]) { mix(F.hp * 100); mix(F.x * 100); mix(F.y * 100); mix(F.vx * 100); mix(F.en * 100); mix(F.wins); mix(F.actSerial); mix(F.state.charCodeAt(0) * 31 + F.state.length); mix(F.burn * 7 + F.shock * 3 + F.paraT); mix(F.liveT); mix(F.bulkT); }
   mix(g.round); mix(g.timer); mix(g.ents.length); mix(FRAME);
   NET.hashes.set(NET.nf, h); NET.lastHash = [NET.nf, h];
   if (NET.hashes.size > 40) NET.hashes.delete(NET.hashes.keys().next().value);

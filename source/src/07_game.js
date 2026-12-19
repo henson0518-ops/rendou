@@ -226,6 +226,7 @@ function statusChips(F) {
   if (F.paraT > 0) out.push(['麻痹', '#9fe6ff']);
   if (F.liveT > 0) out.push(['直播中 ' + Math.ceil(F.liveT / 60) + 's', '#ff5a8a']);
   if (F.id === 'gold' && F.bell()) out.push(['铃铛', '#e8c25a']);
+  if (F.bulkT > 0) out.push(['爆衣 ' + Math.ceil(F.bulkT / 60) + 's', '#ffb36b']);
   return out;
 }
 function hudSide(ctx, F, right) {

@@ -24,16 +24,25 @@ const CHARS = {
     head: 'headB', cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, headH: 112,
     col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60',
     pal: { skin: '#f2cdb0', skinD: '#d9b093', shirt: '#f4f1e8', shirtD: '#d8d4c9', over: '#efe2c4', overD: '#d3c3a1', spot: '#6b3519', spot2: '#1e1714', pants: '#22325e', pantsD: '#17234a', shoe: '#f1f1f1', sole: '#b9b9b9', belt: '#111', buckle: '#d5d9de', out: '#151318' },
+    // 爆衣后：光膀子 + 深蓝短裤 + 拖鞋
+    bulkPal: { skin: '#f0c7a6', skinD: '#d8a988', shade: 'rgba(150,90,60,0.32)', hl: 'rgba(255,240,225,0.38)', pants: '#1d2436', pantsD: '#141a29', shoe: '#2b2522', sole: '#1a1614', out: '#151318' },
     skills: {
       s1: { name: '眼镜激光', short: '激光', cost: 15, cd: 180, desc: '推眼镜蓄光，射出贯穿全场的激光' },
       s2: { name: '皮带锁链鞭', short: '皮带鞭', cost: 20, cd: 360, desc: '抽皮带远距离鞭打并把对手拽到身前（无法防御）' },
-      s3: { name: '安皇瞬身', short: '瞬身', cost: 25, cd: 360, desc: '化作雷光瞬移到对手身后肘击' },
+      s3: { name: '爆衣变身', short: '变身', cost: 30, cd: 1500, desc: '肌肉充血撑爆衣服，15 秒内力量 +20%、速度 +10%，技能全部换成肌肉招式' },
       ult: { name: '奥义·雷霆奶牛群', short: '奥义', cost: ULT_COST, desc: '召唤带电奶牛群狂奔碾压' },
       d1: { name: '对空激光', short: '对空', cost: 15, cd: 200, desc: '抬头朝斜上方射激光，专打空中的对手，还能烧掉荷包蛋' },
       d2: { name: '皮带看破', short: '看破', cost: 15, cd: 300, desc: '拉紧皮带摆架势，这时被打会化解并自动甩鞭反击；看错了就有破绽' },
       d3: { name: '奶牛铃铛', short: '插铃', cost: 10, cd: 45, desc: '在脚下插一个奶牛铃铛；再按一次瞬移回铃铛，路上留下雷电伤人' },
       d3w: { name: '铃铛瞬雷', short: '瞬雷', cost: 15, cd: 480, desc: '瞬移回铃铛位置，途经的对手被雷击' },
-      a2: { name: '雷霆落', short: '雷落', cost: 15, cd: 220, desc: '空中化作雷霆垂直砸地，落地冲击波把周围的人震上天' }
+      a2: { name: '雷霆落', short: '雷落', cost: 15, cd: 220, desc: '空中化作雷霆垂直砸地，落地冲击波把周围的人震上天' },
+      // 爆衣变身期间，技能键换成下面这些肌肉招式（↓O 的奶牛铃铛不变）
+      m1: { name: '蛮牛冲撞', short: '冲撞', cost: 15, cd: 200, desc: '低头肩膀冲撞，冲刺中硬吃一下攻击不被打断' },
+      m2: { name: '熊抱背摔', short: '背摔', cost: 20, cd: 360, desc: '扑上去抱住对手往身后砸（无法防御）' },
+      m3: { name: '震地踏', short: '震地', cost: 20, cd: 300, desc: '一脚跺地，地裂冲击波沿地面冲出去，把站着的人震上天' },
+      md1: { name: '擎天上勾', short: '上勾', cost: 15, cd: 200, desc: '起手无敌的肌肉上勾拳，专打跳过来的人' },
+      md2: { name: '金刚硬气功', short: '硬气功', cost: 15, cd: 300, desc: '绷紧全身肌肉，这时被打只掉三成血，并立刻回敬一记重拳' },
+      ma2: { name: '泰山压顶', short: '压顶', cost: 15, cd: 220, desc: '空中用整个身体斜着压下去，落地震飞周围的人' }
     },
     trait: { name: '感电', desc: '雷电招式会叠感电（最多3层）；叠满时在地面被打中会「麻痹」站着不能动' }
   }
@@ -114,6 +123,7 @@ const TINT_KEYS = ['skin', 'skinD', 'shirt', 'shirtD', 'pants', 'pantsD', 'shoe'
 function tintPal(col) { const p = {}; for (const k of TINT_KEYS) p[k] = col; return p; }
 
 function drawFighter(ctx, F, tint) {
+  if (F.bulkT > 0 && F.ch.bulkPal) { drawBulkFighter(ctx, F, tint); return; }
   const p = F.pose, s = F.sk, ch = F.ch;
   const pal = tint ? tintPal(tint) : ch.pal;
   const out = tint ? null : pal.out;
@@ -133,6 +143,86 @@ function drawFighter(ctx, F, tint) {
   // 前臂
   drawArm(ctx, F, s.elF, s.hdF, pal, out, false);
   if (!tint) drawProp(ctx, F);
+  ctx.restore();
+}
+// ---------- 安皇·爆衣变身后：光膀子的脂包肌 ----------
+function drawBulkFighter(ctx, F, tint) {
+  const p = F.pose, s = F.sk, ch = F.ch;
+  const pal = tint ? tintPal(tint) : ch.bulkPal;
+  const out = tint ? null : pal.out;
+  ctx.save();
+  ctx.translate(F.x, F.y - s.hipH + p.bob);
+  ctx.scale(F.face, 1); ctx.rotate(p.rot);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  drawBulkArm(ctx, s, s.elB, s.hdB, pal, out, true, tint);
+  drawBulkLeg(ctx, s.knB, s.ftB, s.shinB, pal, out, true);
+  drawBulkLeg(ctx, s.knF, s.ftF, s.shinF, pal, out, false);
+  drawBulkTorso(ctx, F, pal, out, tint);
+  drawHead(ctx, F, tint);
+  drawBulkArm(ctx, s, s.elF, s.hdF, pal, out, false, tint);
+  ctx.restore();
+}
+function drawBulkLeg(ctx, kn, ft, shinA, pal, out, back) {
+  const skin = back ? pal.skinD : pal.skin, pc = back ? pal.pantsD : pal.pants;
+  const mid = [kn[0] * 0.82, 4 + (kn[1] - 4) * 0.82];
+  seg(ctx, [0, 4], kn, 20, skin, out);
+  seg(ctx, kn, ft, 16, skin, out);
+  seg(ctx, [0, 4], mid, 25, pc, out);          // 宽松短裤，盖到膝盖上面
+  ctx.save(); ctx.translate(ft[0], ft[1]); ctx.rotate(-shinA * 0.85);   // 拖鞋
+  if (out) { ctx.fillStyle = out; roundRect(ctx, -11, -2, 32, 11, 5); ctx.fill(); }
+  ctx.fillStyle = pal.shoe; roundRect(ctx, -9, 0, 28, 7, 4); ctx.fill();
+  ctx.fillRect(-2, -6, 14, 6);
+  ctx.fillStyle = pal.sole; ctx.fillRect(-9, 5, 28, 2);
+  ctx.restore();
+}
+function drawBulkArm(ctx, s, el, hd, pal, out, back, tint) {
+  const skin = back ? pal.skinD : pal.skin;
+  seg(ctx, s.sh, el, 21, skin, out);
+  seg(ctx, el, hd, 15, skin, out);
+  // 肱二头肌 + 三角肌鼓包
+  const bi = [lerp(s.sh[0], el[0], 0.5), lerp(s.sh[1], el[1], 0.5)];
+  dot(ctx, bi, 12.5, skin, null);
+  dot(ctx, s.sh, 13, skin, null);
+  if (!tint) {
+    ctx.fillStyle = pal.hl; ctx.beginPath(); ctx.arc(bi[0] + 2, bi[1] - 3, 5, 0, TAU); ctx.fill();
+    ctx.strokeStyle = pal.shade; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(lerp(s.sh[0], el[0], 0.25), lerp(s.sh[1], el[1], 0.25)); ctx.lineTo(lerp(s.sh[0], el[0], 0.8), lerp(s.sh[1], el[1], 0.8)); ctx.stroke();
+  }
+  dot(ctx, hd, 9.5, skin, out);
+}
+function drawBulkTorso(ctx, F, pal, out, tint) {
+  const p = F.pose;
+  ctx.save(); ctx.rotate(p.lean);
+  ctx.fillStyle = tint || pal.skinD; ctx.fillRect(-9, -LIMB.torso - 10, 19, 16);   // 粗脖子
+  const body = () => {
+    ctx.beginPath();
+    ctx.moveTo(-18, 9); ctx.lineTo(18, 9);
+    ctx.bezierCurveTo(26, 0, 27, -18, 22, -28);      // 小肚腩
+    ctx.bezierCurveTo(29, -36, 29, -50, 21, -55);    // 胸
+    ctx.quadraticCurveTo(0, -64, -23, -56);           // 斜方肌
+    ctx.bezierCurveTo(-30, -40, -26, -15, -18, 9);    // 背
+    ctx.closePath();
+  };
+  body();
+  if (out) { ctx.strokeStyle = out; ctx.lineWidth = 4; ctx.stroke(); }
+  ctx.fillStyle = pal.skin; ctx.fill();
+  if (!tint) {
+    ctx.save(); body(); ctx.clip();
+    // 背部阴影、胸肌高光
+    ctx.fillStyle = pal.shade; ctx.fillRect(-32, -64, 12, 76);
+    ctx.fillStyle = pal.hl; ctx.beginPath(); ctx.ellipse(12, -46, 10, 6, -0.2, 0, TAU); ctx.fill();
+    ctx.strokeStyle = pal.shade; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(-4, -40); ctx.quadraticCurveTo(10, -31, 25, -36); ctx.stroke();      // 胸肌下沿
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(12, -30); ctx.quadraticCurveTo(10, -18, 11, -6); ctx.stroke();       // 腹中线
+    ctx.beginPath(); ctx.moveTo(4, -22); ctx.quadraticCurveTo(12, -20, 20, -22); ctx.stroke();       // 腹肌（被肚腩盖住一半）
+    ctx.beginPath(); ctx.moveTo(-10, -48); ctx.quadraticCurveTo(-14, -30, -8, -14); ctx.stroke();    // 背阔肌
+    ctx.fillStyle = pal.skinD; ctx.beginPath(); ctx.arc(17, -39, 2.2, 0, TAU); ctx.fill();
+    ctx.fillStyle = pal.shade; ctx.beginPath(); ctx.ellipse(13, -2, 2, 2.6, 0, 0, TAU); ctx.fill();  // 肚脐
+    ctx.restore();
+  }
+  // 短裤腰
+  ctx.fillStyle = pal.pants; ctx.fillRect(-19, 3, 38, 8);
+  if (!tint) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(-19, 3, 38, 2); }
   ctx.restore();
 }
 function drawLeg(ctx, kn, ft, shinA, pal, out, back) {
