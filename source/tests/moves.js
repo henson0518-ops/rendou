@@ -27,11 +27,11 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   const place = (o) => ev(o => {
     const g = __ND.game, a = g.p1, b = g.p2, K = __ND.KB;
     K.left = K.right = K.down = false; __ND.P1IN.clear(); g.ai2.inp.clear();
-    for (const F of [a, b]) { F.setState('idle'); F.y = 615; F.vx = F.vy = 0; F.hp = 1000; F.en = 100; F.inv = 0; F.combo = 0; F.burn = 0; F.shock = 0; F.shockImm = 0; F.liveT = 0; F.jgWin = 0; F.jgLock = 0; F.blockstun = 0; F.slow = 0; F.hitstun = 0; for (const k in F.cd) F.cd[k] = 0; F.pullX = null; }
+    for (const F of [a, b]) { F.setState('idle'); F.y = 615; F.vx = F.vy = 0; F.hp = 1000; F.en = 100; F.inv = 0; F.combo = 0; F.burn = 0; F.shock = 0; F.shockImm = 0; F.liveT = 0; F.bulkT = 0; F.boxT = 0; F.jgWin = 0; F.jgLock = 0; F.blockstun = 0; F.slow = 0; F.hitstun = 0; for (const k in F.cd) F.cd[k] = 0; F.pullX = null; }
     g.ents = []; g.parts = []; g.hitstop = 0; g.slow = 0; g.cutin = null; g.react = null; g.timer = 99 * 60;
     a.x = o.ax; b.x = o.bx; a.face = Math.sign(b.x - a.x); b.face = -a.face;
   }, o);
-  const st = () => ev(() => { const g = __ND.game, f = F => ({ s: F.state, a: F.actName, hp: F.hp, x: Math.round(F.x), burn: F.burn, shock: F.shock, para: F.paraT, live: F.liveT, combo: F.combo, wall: F.wallUsed, en: Math.round(F.en) }); return { a: f(g.p1), b: f(g.p2), ents: g.ents.map(e => e.constructor.name), texts: g.parts.filter(q => q.type === 'text').map(q => q.text) }; });
+  const st = () => ev(() => { const g = __ND.game, f = F => ({ s: F.state, a: F.actName, hp: F.hp, x: Math.round(F.x), burn: F.burn, shock: F.shock, para: F.paraT, live: F.liveT, bulk: F.bulkT, box: F.boxT, combo: F.combo, wall: F.wallUsed, en: Math.round(F.en) }); return { a: f(g.p1), b: f(g.p2), ents: g.ents.map(e => e.constructor.name), texts: g.parts.filter(q => q.type === 'text').map(q => q.text) }; });
 
   // ================= 通用技巧（隆帝视角） =================
   await setup('red');
@@ -186,6 +186,128 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   // 进阶技状态栏 / 技能条（按住 S 时换成进阶技）
   await ev(() => { __ND.KB.down = true; }); await step(1); await shot('skillbar_down'); await ev(() => { __ND.KB.down = false; });
 
+  // ================= 安皇·爆衣变身 =================
+  const press = async (k, down) => { await ev(([k, d]) => { __ND.KB.down = d; __ND.P1IN.press(k); }, [k, !!down]); await step(1); await ev(() => { __ND.KB.down = false; }); };
+  const refill = () => ev(() => { const a = __ND.game.p1; a.en = 100; for (const k in a.cd) a.cd[k] = 0; });
+  await place({ ax: 500, bx: 800 });
+  await press('s3');
+  ok((await st()).a.a === 'gold_s3', '安皇 O 出爆衣变身');
+  await step(12); await shot('bulk_charge');
+  await step(14); s = await st();
+  ok(await ev(() => __ND.game.p1.skillOf('s3')[0] === 'm3' && __ND.game.p1.cd.s3 === 0), '变身后 O 的震地踏不吃变身的冷却');
+  ok(s.a.bulk > 850 && s.texts.includes('爆衣变身!!'), '衣服炸开，进入变身 ' + s.a.bulk);
+  await shot('bulk_burst');
+  await step(30); await shot('bulk_idle');
+  // 速度 +10%
+  const walk = async () => { await ev(() => { __ND.KB.right = true; }); await step(20); const x = (await st()).a.x; await ev(() => { __ND.KB.right = false; }); return x; };
+  await place({ ax: 300, bx: 1100 }); await ev(() => { __ND.game.p1.bulkT = 0; }); await step(1);
+  const x0 = await walk() - 300;
+  await place({ ax: 300, bx: 1100 }); await ev(() => { __ND.game.p1.bulkT = 600; }); await step(1);
+  const x1 = await walk() - 300;
+  ok(x1 > x0 * 1.07 && x1 < x0 * 1.13, '变身后走路快 10% ' + JSON.stringify([x0, x1]));
+  // 力量 +20%：同一招普攻伤害对比
+  const jab = async (bulk) => { await place({ ax: 500, bx: 590 }); await ev(b => { __ND.game.p1.bulkT = b; }, bulk); await press('atk'); await step(10); return 1000 - (await st()).b.hp; };
+  const d0 = await jab(0), d1 = await jab(600);
+  ok(Math.abs(d1 - d0 * 1.2) <= 1, '变身后伤害 +20% ' + JSON.stringify([d0, d1]));
+  // 技能键换成肌肉招式
+  const bulkMove = async (k, down, name, o) => { await place(o || { ax: 500, bx: 600 }); await ev(() => { __ND.game.p1.bulkT = 600; }); await refill(); await press(k, down); return (await st()).a.a === name; };
+  ok(await bulkMove('s1', false, 'gold_m1'), '变身中 U = 蛮牛冲撞');
+  await step(8); await shot('bulk_rush');
+  for (let i = 0; i < 20; i++) { await step(); if ((await st()).b.hp < 1000) break; }
+  ok((await st()).b.hp < 1000, '蛮牛冲撞撞到人');
+  // 冲撞中硬吃一下
+  await place({ ax: 300, bx: 1000 }); await ev(() => { __ND.game.p1.bulkT = 600; __ND.game.ai2.inp.press('s1'); }); await refill(); await step(14);
+  await press('s1');
+  for (let i = 0; i < 40; i++) { await step(); if ((await st()).texts.includes('硬吃!')) break; }
+  s = await st();
+  ok(s.texts.includes('硬吃!') && s.a.a === 'gold_m1', '冲撞中被打不会被打断 ' + JSON.stringify(s.a));
+  ok(await bulkMove('s2', false, 'gold_m2'), '变身中 I = 熊抱背摔');
+  for (let i = 0; i < 20; i++) { await step(); if ((await st()).b.hp < 1000) break; }
+  await step(3); await shot('bulk_suplex'); await step(40); s = await st();
+  ok(s.b.hp < 1000 && s.b.x < 500, '背摔把对手砸到身后 ' + JSON.stringify(s.b));
+  ok(await bulkMove('s3', false, 'gold_m3', { ax: 300, bx: 700 }), '变身中 O = 震地踏');
+  await step(16); s = await st(); await shot('bulk_quake');
+  ok(s.ents.includes('Quake'), '震地踏放出地裂冲击波');
+  for (let i = 0; i < 50; i++) { await step(); if ((await st()).b.s === 'launched') break; }
+  ok((await st()).b.s === 'launched', '地裂冲击波把对手震上天');
+  ok(await bulkMove('s1', true, 'gold_md1'), '变身中 ↓U = 擎天上勾');
+  ok(await bulkMove('s2', true, 'gold_md2', { ax: 500, bx: 590 }), '变身中 ↓I = 金刚硬气功');
+  await step(3); await shot('bulk_flex');
+  await ev(() => __ND.game.ai2.inp.press('atk')); await step(8);
+  s = await st();
+  ok(s.a.hp < 1000 && s.a.hp > 980 && s.texts.includes('硬气功!'), '硬气功只掉三成血 ' + s.a.hp);
+  for (let i = 0; i < 30; i++) { await step(); if ((await st()).b.hp < 1000) break; }
+  ok((await st()).b.hp < 1000, '硬气功后回敬重拳');
+  await place({ ax: 500, bx: 640 }); await ev(() => { __ND.game.p1.bulkT = 600; }); await refill();
+  await ev(() => __ND.P1IN.press('jump')); await step(14); await press('s2');
+  ok((await st()).a.a === 'gold_ma2', '变身中 空中I = 泰山压顶');
+  await step(12); await shot('bulk_splash');
+  for (let i = 0; i < 40; i++) { await step(); if ((await st()).b.s === 'launched') break; }
+  ok((await st()).b.hp < 1000, '泰山压顶压中 / 震飞对手');
+  // ↓O 仍然是奶牛铃铛
+  ok(await bulkMove('s3', true, 'gold_d3'), '变身中 ↓O 还是奶牛铃铛');
+  // 15 秒后变回原样
+  await place({ ax: 500, bx: 800 }); await ev(() => { __ND.game.p1.bulkT = 3; }); await step(5);
+  s = await st();
+  ok(s.a.bulk === 0 && s.texts.includes('变身解除'), '时间到变回原样');
+  await refill(); await press('s3');
+  ok((await st()).a.a === 'gold_s3', '变回来后 O 又是爆衣变身');
+
+  // ================= 隆帝·拳王附身 =================
+  await setup('red');
+  await place({ ax: 500, bx: 800 });
+  await press('s3');
+  ok((await st()).a.a === 'red_s3', '隆帝 O 出拳王附身');
+  await step(10); await shot('box_charge');
+  await step(14); s = await st();
+  ok(s.a.box > 850 && s.texts.includes('拳王附身!!'), '戴上拳套，进入拳王附身 ' + s.a.box);
+  await shot('box_on');
+  await step(20); await shot('box_idle');
+  // 速度 +10%
+  await place({ ax: 300, bx: 1100 }); await ev(() => { __ND.game.p1.boxT = 0; }); await step(1);
+  const rx0 = await walk() - 300;
+  await place({ ax: 300, bx: 1100 }); await ev(() => { __ND.game.p1.boxT = 600; }); await step(1);
+  const rx1 = await walk() - 300;
+  ok(rx1 > rx0 * 1.07 && rx1 < rx0 * 1.13, '附身后走路快 10% ' + JSON.stringify([rx0, rx1]));
+  // 跳跃 +10%
+  const jumpH = async (box) => { await place({ ax: 300, bx: 1100 }); await ev(b => { __ND.game.p1.boxT = b; }, box); await ev(() => __ND.P1IN.press('jump')); let top = 615; for (let i = 0; i < 40; i++) { await step(); top = Math.min(top, await ev(() => __ND.game.p1.y)); } return 615 - top; };
+  const h0 = await jumpH(0), h1 = await jumpH(600);
+  ok(h1 > h0 * 1.07 && h1 < h0 * 1.14, '附身后跳得高 10% ' + JSON.stringify([Math.round(h0), Math.round(h1)]));
+  // 攻速 +20%：普攻一拳从出手到收招的帧数
+  const atkLen = async (box) => { await place({ ax: 300, bx: 1100 }); await ev(b => { __ND.game.p1.boxT = b; }, box); await press('atk'); let n = 1; while (n < 60 && (await st()).a.a === 'atk1') { await step(); n++; } return n; };
+  const t0 = await atkLen(0), t1 = await atkLen(600);
+  ok(t1 < t0 && Math.abs(t0 / t1 - 1.2) < 0.08, '附身后出拳快 20% ' + JSON.stringify([t0, t1]));
+  const boxMove = async (k, down, name, o) => { await place(o || { ax: 500, bx: 600 }); await ev(() => { __ND.game.p1.boxT = 600; }); await refill(); await press(k, down); return (await st()).a.a === name; };
+  ok(await boxMove('s1', false, 'red_b1', { ax: 400, bx: 700 }), '附身中 U = 刺拳风压');
+  await step(5); s = await st(); await shot('box_jab');
+  ok(s.ents.includes('FistWave'), '刺拳打出火焰拳影');
+  for (let i = 0; i < 20; i++) { await step(); if ((await st()).b.hp < 1000) break; }
+  ok((await st()).b.hp < 1000, '拳影打中远处的对手');
+  ok(await boxMove('s2', false, 'red_b2', { ax: 400, bx: 620 }), '附身中 I = 疾风连打');
+  await step(20); await shot('box_rush');
+  for (let i = 0; i < 40; i++) { await step(); if ((await st()).b.s === 'launched') break; }
+  s = await st(); ok(s.b.hp < 950 && s.b.s === 'launched', '连打最后一拳把人打飞 ' + JSON.stringify(s.b));
+  ok(await boxMove('s3', false, 'red_b3', { ax: 500, bx: 590 }), '附身中 O = 致命勾拳');
+  await ev(() => { __ND.KB.down = false; __ND.game.ai2.inp.down = true; });
+  for (let i = 0; i < 20; i++) { await step(); if ((await st()).b.hp < 1000) break; }
+  s = await st(); await shot('box_hook');
+  ok(s.b.hp <= 930 && s.texts.includes('致命一击!'), '致命勾拳打穿防御 ' + JSON.stringify(s.b));
+  ok(await boxMove('s1', true, 'red_bd1', { ax: 400, bx: 600 }), '附身中 ↓U = 摇闪反击');
+  await step(6); await shot('box_weave');
+  for (let i = 0; i < 25; i++) { await step(); if ((await st()).b.hp < 1000) break; }
+  ok((await st()).b.hp < 1000, '摇闪钻到身前打中腹部');
+  ok(await boxMove('s2', true, 'red_d2'), '附身中 ↓I 还是升龙炎拳');
+  await place({ ax: 400, bx: 600 }); await ev(() => { __ND.game.p1.boxT = 600; }); await refill();
+  await ev(() => __ND.P1IN.press('jump')); await step(12); await press('s2');
+  ok((await st()).a.a === 'red_ba2', '附身中 空中I = 天降重拳');
+  await step(8); await shot('box_dive');
+  for (let i = 0; i < 30; i++) { await step(); if ((await st()).b.hp < 1000) break; }
+  ok((await st()).b.hp < 1000, '天降重拳砸中');
+  await place({ ax: 500, bx: 800 }); await ev(() => { __ND.game.p1.boxT = 3; }); await step(5);
+  s = await st(); ok(s.a.box === 0 && s.texts.includes('拳王离体'), '时间到变回原样');
+  await refill(); await press('s3');
+  ok((await st()).a.a === 'red_s3', '变回来后 O 又是拳王附身');
+
   // ================= 两个极限电脑对打 =================
   const used = {};
   for (const pc of ['red', 'gold']) {
@@ -199,7 +321,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     }
     await ev(() => { const g = __ND.game; g.ai1 = null; g.mode = 'boot'; });
   }
-  const adv = Object.keys(used).filter(k => /_(d1|d2|d3|d3w|a2|d2c)$/.test(k)).sort();
+  const adv = Object.keys(used).filter(k => /_(d1|d2|d3|d3w|a2|d2c|m1|m2|m3|md1|md2|md2c|ma2|b1|b2|b3|bd1|ba2)$/.test(k)).sort();
   console.log('极限电脑用过的进阶技:', adv.join(' '));
   console.log('出现过的提示:', Object.keys(used).filter(k => k.startsWith('txt:') && !/^txt:-\d/.test(k)).map(k => k.slice(4)).join(' '));
   ok(adv.length >= 4, '极限电脑会用进阶技（' + adv.length + ' 种）');

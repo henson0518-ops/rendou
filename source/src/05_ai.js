@@ -11,7 +11,7 @@ class AI {
     this.me = me; this.L = LEVELS[lv] || LEVELS.normal; this.inp = new Input(); this.plan = null; this.wait = 30; this.threat = null; this.subDone = false;
     this.aaRoll = null; this.trapSeen = {}; this.stanceSeen = -1; me.isAI = true;
   }
-  can(k) { const me = this.me; if (me.cd[k] > 0) return false; const [, sk] = me.skillOf(k); return me.en >= sk.cost; }
+  can(k) { const me = this.me, [, sk] = me.skillOf(k); if (me.cd[sk.cdKey || k] > 0) return false; return me.en >= sk.cost; }
   tick() {
     const me = this.me, op = me.opp, L = this.L, inp = this.inp;
     inp.left = inp.right = inp.down = false;
@@ -59,6 +59,8 @@ class AI {
     const me = this.me, op = me.opp, inp = this.inp, h = GROUND - op.y, front = (op.x - me.x) * me.face > -10;
     if (me.id === 'red') {
       if (this.can('d2') && dist < 150 && h > 40 && op.vy > -7 && front) { inp.down = true; inp.press('s2'); return true; }
+    } else if (me.bulkT > 0) {   // 变身后：擎天上勾
+      if (this.can('d1') && dist < 160 && h > 40 && op.vy > -7 && front) { inp.down = true; inp.press('s1'); return true; }
     } else if (this.can('d1') && dist > 50 && dist < 270 && h > 60 && front) { inp.down = true; inp.press('s1'); return true; }
     return false;
   }
@@ -108,7 +110,7 @@ class AI {
     this.wait = rnd(L.think[0], L.think[1]) | 0;
     if (op.state === 'down' || op.state === 'getup' || op.state === 'ko' || op.inv > 8) {
       // 对手倒地：隆帝趁机在他起身的位置放蛋地雷
-      if (me.id === 'red' && op.state === 'down' && dist > 150 && dist < 300 && this.can('d1') && R() < L.adv && !this.myTrap()) { this.plan = { k: 'press', a: 's1', down: true }; return; }
+      if (me.id === 'red' && me.boxT <= 0 && op.state === 'down' && dist > 150 && dist < 300 && this.can('d1') && R() < L.adv && !this.myTrap()) { this.plan = { k: 'press', a: 's1', down: true }; return; }
       if (dist > 300) this.plan = { k: 'walk', dir: toward, t: 20 };
       else if (dist < 120 && R() < 0.5) this.plan = { k: 'walk', dir: away, t: 14 };
       else this.plan = { k: 'idle', t: 12 };
@@ -144,16 +146,26 @@ class AI {
   pickSkill(dist) {
     const me = this.me, op = me.opp, opts = [], L = this.L, adv = () => Math.random() < L.adv;
     const can = k => this.can(k);
-    if (me.id === 'red') {
+    if (me.id === 'red' && me.boxT > 0) {   // 拳王附身中：刺拳 / 连打 / 勾拳 / 摇闪
+      if (can('s1') && dist > 120 && dist < 430) opts.push('s1');
+      if (can('s2') && dist < 320 && dist > 60) opts.push('s2', 's2');
+      if (can('s3') && dist < 150) opts.push('s3');
+      if (can('d1') && dist > 100 && dist < 240 && adv()) opts.push('d1');
+      if (can('d3') && me.liveT <= 0 && dist > 280 && adv()) opts.push('d3');
+    } else if (me.id === 'red') {
       if (can('s1') && dist > 230) opts.push('s1');
       if (can('s2') && dist < 380 && dist > 60) opts.push('s2');
-      if (can('s3') && dist < 300 && op.grounded) opts.push('s3');
+      if (can('s3') && (dist > 220 || me.hp < op.hp)) opts.push('s3', 's3');   // 拳王附身
       if (can('d1') && dist > 200 && dist < 520 && !this.myTrap() && adv()) opts.push('d1');
       if (can('d3') && me.liveT <= 0 && dist > 280 && adv()) opts.push('d3');
+    } else if (me.bulkT > 0) {   // 爆衣变身中：冲撞 / 背摔 / 震地
+      if (can('s1') && dist > 140 && dist < 420) opts.push('s1');
+      if (can('s2') && dist < 150 && op.grounded) opts.push('s2', 's2');
+      if (can('s3') && dist > 200 && op.grounded) opts.push('s3');
     } else {
       if (can('s1') && dist > 180 && op.grounded) opts.push('s1');
       if (can('s2') && dist > 110 && dist < 350 && op.grounded) opts.push('s2');
-      if (can('s3') && dist > 160) opts.push('s3');
+      if (can('s3') && (dist > 220 || me.hp < op.hp)) opts.push('s3', 's3');   // 爆衣变身
       const b = me.bell();
       if (!b && can('d3') && dist > 200 && adv()) opts.push('d3');
       // 对手站在自己和铃铛中间：瞬移回铃铛顺便电他
@@ -176,7 +188,7 @@ class AI {
         inp[toward] = true; if (p.f === 1) inp.press('jump');
         if (p.f >= 8 && !p.att && me.state === 'air') {
           // 空中技：隆帝远一点斜踢下去，安皇在头顶时砸下去
-          const a2 = this.can('a2') && (me.id === 'red' ? dist > 110 && dist < 320 : dist < 90);
+          const a2 = this.can('a2') && (me.id === 'red' ? dist > 110 && dist < 320 : me.bulkT > 0 ? dist > 60 && dist < 240 : dist < 90);
           if (a2 && p.a2 === undefined) p.a2 = Math.random() < this.L.adv;
           if (a2 && p.a2) { inp.press('s2'); p.att = true; }
           else if (dist < 160) { inp.press('atk'); p.att = true; }

@@ -226,6 +226,8 @@ function statusChips(F) {
   if (F.paraT > 0) out.push(['麻痹', '#9fe6ff']);
   if (F.liveT > 0) out.push(['直播中 ' + Math.ceil(F.liveT / 60) + 's', '#ff5a8a']);
   if (F.id === 'gold' && F.bell()) out.push(['铃铛', '#e8c25a']);
+  if (F.boxT > 0) out.push(['拳王 ' + Math.ceil(F.boxT / 60) + 's', '#ff6a4a']);
+  if (F.bulkT > 0) out.push(['爆衣 ' + Math.ceil(F.bulkT / 60) + 's', '#ffb36b']);
   return out;
 }
 function hudSide(ctx, F, right) {
@@ -308,7 +310,7 @@ function drawSkillBar(ctx, F) {
   keys.forEach(([k, key], i) => {
     const x = x0 + i * (bw + gap), sk = slotSkill(F, k);
     if (!sk) { ctx.fillStyle = 'rgba(10,8,20,0.4)'; roundRect(ctx, x, y, bw, 44, 8); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.font = '700 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('空中不可用', x + bw / 2, y + 22); return; }
-    const cd = k === 'ult' ? 0 : F.cd[k] / sk.cd, ok = F.en >= sk.cost && cd <= 0;
+    const cd = k === 'ult' ? 0 : F.cd[sk.cdKey || k] / sk.cd, ok = F.en >= sk.cost && cd <= 0;
     ctx.fillStyle = k[0] === 'd' || k === 'a2' ? 'rgba(40,16,30,0.8)' : 'rgba(10,8,20,0.72)'; roundRect(ctx, x, y, bw, 44, 8); ctx.fill();
     ctx.strokeStyle = ok ? F.ch.col : 'rgba(255,255,255,0.2)'; ctx.lineWidth = 2; ctx.stroke();
     if (cd > 0) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x + 2, y + 2, (bw - 4) * cd, 40); }
@@ -439,7 +441,7 @@ function updateTouchCd() {
   const F = game.me, slots = skillSlots(F, TOUCH.down || KB.down);
   ['s1', 's2', 's3', 'ult'].forEach((b, i) => {
     const k = b === 'ult' ? 'ult' : slots[i], sk = slotSkill(F, k);
-    const cd = !sk || k === 'ult' ? 0 : F.cd[k] / sk.cd, lo = !sk || F.en < sk.cost;
+    const cd = !sk || k === 'ult' ? 0 : F.cd[sk.cdKey || k] / sk.cd, lo = !sk || F.en < sk.cost;
     const key = (sk ? sk.short : '-') + Math.round(cd * 100) + (lo ? 'l' : 'h');
     if (lastCd[b] === key) return; lastCd[b] = key;
     const el = TBEL[b];
