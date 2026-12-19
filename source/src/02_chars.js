@@ -10,8 +10,13 @@ const CHARS = {
       s1: { name: '荷包蛋手里剑', short: '荷包蛋', cost: 15, cd: 150, desc: '甩出旋转荷包蛋，命中后蛋黄黏身减速' },
       s2: { name: '隆帝连拳', short: '连拳', cost: 25, cd: 300, desc: '火焰拳突进连打，最后一记升龙上勾可破防' },
       s3: { name: '自拍闪光', short: '闪光', cost: 20, cd: 480, desc: '举手机开闪光灯，近身致眩晕（无法防御）' },
-      ult: { name: '奥义·隆帝炎舞', short: '奥义', cost: 100, desc: '召唤巨型火龙横扫全场' }
-    }
+      ult: { name: '奥义·隆帝炎舞', short: '奥义', cost: 100, desc: '召唤巨型火龙横扫全场' },
+      d1: { name: '荷包蛋地雷', short: '蛋地雷', cost: 10, cd: 300, desc: '在身前放一个荷包蛋，对手踩到会滑倒浮空（无法防御，可跳过）' },
+      d2: { name: '升龙炎拳', short: '升龙', cost: 20, cd: 300, desc: '起手无敌的火焰上勾拳，专打跳过来的人；打空了落地有破绽' },
+      d3: { name: '直播开麦', short: '开播', cost: 30, cd: 900, desc: '开直播 8 秒：普攻伤害提升并附带灼烧，打中涨粉回气；被重击会断播' },
+      a2: { name: '流星火踵', short: '火踵', cost: 15, cd: 200, desc: '空中斜向俯冲火焰踢，踢中会弹起可以继续追打' }
+    },
+    trait: { name: '灼烧', desc: '火焰招式会叠灼烧（最多3层，持续掉血）；叠满后用重击打中会「爆燃」追加大伤害' }
   },
   gold: {
     id: 'gold', defName: '安皇', tag: '金发眼镜 · 灵活控制型',
@@ -23,8 +28,14 @@ const CHARS = {
       s1: { name: '眼镜激光', short: '激光', cost: 15, cd: 180, desc: '推眼镜蓄光，射出贯穿全场的激光' },
       s2: { name: '皮带锁链鞭', short: '皮带鞭', cost: 20, cd: 360, desc: '抽皮带远距离鞭打并把对手拽到身前（无法防御）' },
       s3: { name: '安皇瞬身', short: '瞬身', cost: 25, cd: 360, desc: '化作雷光瞬移到对手身后肘击' },
-      ult: { name: '奥义·雷霆奶牛群', short: '奥义', cost: 100, desc: '召唤带电奶牛群狂奔碾压' }
-    }
+      ult: { name: '奥义·雷霆奶牛群', short: '奥义', cost: 100, desc: '召唤带电奶牛群狂奔碾压' },
+      d1: { name: '对空激光', short: '对空', cost: 15, cd: 200, desc: '抬头朝斜上方射激光，专打空中的对手，还能烧掉荷包蛋' },
+      d2: { name: '皮带看破', short: '看破', cost: 15, cd: 300, desc: '拉紧皮带摆架势，这时被打会化解并自动甩鞭反击；看错了就有破绽' },
+      d3: { name: '奶牛铃铛', short: '插铃', cost: 10, cd: 45, desc: '在脚下插一个奶牛铃铛；再按一次瞬移回铃铛，路上留下雷电伤人' },
+      d3w: { name: '铃铛瞬雷', short: '瞬雷', cost: 15, cd: 480, desc: '瞬移回铃铛位置，途经的对手被雷击' },
+      a2: { name: '雷霆落', short: '雷落', cost: 15, cd: 220, desc: '空中化作雷霆垂直砸地，落地冲击波把周围的人震上天' }
+    },
+    trait: { name: '感电', desc: '雷电招式会叠感电（最多3层）；叠满时在地面被打中会「麻痹」站着不能动' }
   }
 };
 
@@ -223,6 +234,18 @@ function drawProp(ctx, F) {
     ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.fillStyle = '#c9b58a'; ctx.beginPath(); ctx.arc(0, -4, 5, 0, TAU); ctx.fill();
     ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(0, -4, 2.2, 0, TAU); ctx.fill();
+    ctx.restore();
+  } else if (prop === 'taut') {   // 两手拉紧皮带（看破架势）
+    const a = s.hdB, b = s.hdF, dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+    const p0 = [a[0] - ux * 10, a[1] - uy * 10], p1 = [b[0] + ux * 16, b[1] + uy * 16];
+    ctx.save(); ctx.lineCap = 'round';
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
+    ctx.strokeStyle = '#2a2a2e'; ctx.lineWidth = 5; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = CHARS.gold.pal.buckle; ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5;
+    ctx.save(); ctx.translate(p1[0], p1[1]); ctx.rotate(Math.atan2(uy, ux)); roundRect(ctx, -2, -7, 15, 14, 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#111'; ctx.fillRect(3, -3, 5, 6); ctx.restore();
+    ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(255,225,90,${0.35 + 0.3 * Math.sin(FRAME * 0.5)})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
     ctx.restore();
   } else if (prop === 'belt' || prop === 'coil') {
     const len = F.beltLen || 0;

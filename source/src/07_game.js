@@ -2,7 +2,8 @@
 const game = {
   mode: 'boot', phase: 'none', p1: null, p2: null, ai1: null, ai2: null, ents: [], parts: [],
   hitstop: 0, shake: 0, slow: 0, flash: 0, cutin: null, react: null, reactKey: null, fin: null, vs: null, round: 1, timer: 99 * 60, phaseT: 0,
-  stage: 'roof', paused: false, demo: false, online: false, me: null, comboPop: null, koWinner: null, winSet: false, last: null,
+  stage: 'roof', paused: false, demo: false, online: false, me: null, comboPop: null, comboRate: null, koWinner: null, winSet: false, last: null,
+  zoom: 0, zx: 0, zy: 0,
   onKO(def, att) {
     if (this.phase !== 'fight') return;
     this.phase = 'ko'; this.phaseT = 0; this.koWinner = att.hp > 0 ? att : null; this.winSet = false;
@@ -47,7 +48,7 @@ function startDemo() {
 function startRound() {
   const g = game;
   g.p1.reset(); g.p2.reset(); g.ents = []; g.phase = 'intro'; g.phaseT = 0; g.timer = 99 * 60;
-  g.cutin = null; g.react = null; g.hitstop = 0; g.slow = 0; g.flash = 0; g.koWinner = null; g.winSet = false; g.comboPop = null;
+  g.cutin = null; g.react = null; g.hitstop = 0; g.slow = 0; g.flash = 0; g.koWinner = null; g.winSet = false; g.comboPop = null; g.comboRate = null; g.zoom = 0;
   P1IN.clear(); NIN[0].clear(); NIN[1].clear();
 }
 function endRound() {
@@ -133,6 +134,8 @@ function tick() {
   if (g.flash > 0) g.flash = Math.max(0, g.flash - 0.04);
   if (g.shake > 0) { g.shake *= 0.86; if (g.shake < 0.3) g.shake = 0; }
   if (g.comboPop && --g.comboPop.t <= 0) g.comboPop = null;
+  if (g.comboRate && --g.comboRate.t <= 0) g.comboRate = null;
+  if (g.zoom > 0) { g.zoom *= 0.86; if (g.zoom < 0.02) g.zoom = 0; }
   P1IN.prune(); i1.prune(); i2.prune();
 }
 
@@ -146,13 +149,14 @@ function render() {
   if (!g.p1) { ctx.fillStyle = '#0a0810'; ctx.fillRect(0, 0, W, H); return; }
   const sh = g.shake, ox = sh ? rnd(-sh, sh) : 0, oy = sh ? rnd(-sh, sh) * 0.6 : 0;
   ctx.save(); ctx.translate(ox, oy);
+  if (g.zoom > 0) { const z = 1 + g.zoom * 0.05, cx = clamp(g.zx, W * 0.2, W * 0.8), cy = clamp(g.zy, H * 0.3, H * 0.8); ctx.translate(cx, cy); ctx.scale(z, z); ctx.translate(-cx, -cy); }
   ctx.drawImage(getBg(g.stage, K), -W * 0.015, -H * 0.015, W * 1.03, H * 1.03);
   drawStageAnim(ctx, g.stage);
   drawShadow(ctx, g.p1); drawShadow(ctx, g.p2);
-  for (const e of g.ents) if (e instanceof Log || e instanceof SkyBolt) e.draw(ctx);
+  for (const e of g.ents) if (e.under) e.draw(ctx);
   const order = (g.p2.state === 'action' || g.p1.state === 'hit' || g.p1.state === 'launched') ? [g.p1, g.p2] : [g.p2, g.p1];
   for (const f of order) renderFighter(ctx, f);
-  for (const e of g.ents) if (!(e instanceof Log || e instanceof SkyBolt)) e.draw(ctx);
+  for (const e of g.ents) if (!e.under) e.draw(ctx);
   drawParts(ctx);
   ctx.restore();
   if (g.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${g.flash})`; ctx.fillRect(0, 0, W, H); }
@@ -202,7 +206,27 @@ function drawHUD(ctx) {
     ctx.font = '900 26px sans-serif'; ctx.lineWidth = 6; ctx.strokeText('连击!', 0, 34); ctx.fillStyle = '#fff'; ctx.fillText('连击!', 0, 34);
     ctx.restore();
   }
+  if (g.comboRate) {
+    const cr = g.comboRate, n = cr.n, k = Math.min(1, (90 - cr.t) / 8), x = cr.side === 0 ? 150 : W - 150;
+    const [txt, c1, c2] = n >= 10 ? ['无敌连段!!', '#fff', '#ff3b6b'] : n >= 7 ? ['精彩绝伦!', '#fff6c2', '#ff8a2a'] : ['漂亮!', '#ffffff', '#7fd8ff'];
+    ctx.save(); ctx.translate(x, 284); ctx.scale(0.6 + 0.4 * easeBack(k), 0.6 + 0.4 * easeBack(k)); ctx.rotate(cr.side === 0 ? -0.06 : 0.06);
+    ctx.globalAlpha = Math.min(1, cr.t / 18); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '900 34px sans-serif'; ctx.lineJoin = 'round'; ctx.lineWidth = 7; ctx.strokeStyle = '#120a12'; ctx.strokeText(txt, 0, 0);
+    const gr = ctx.createLinearGradient(0, -18, 0, 18); gr.addColorStop(0, c1); gr.addColorStop(1, c2); ctx.fillStyle = gr; ctx.fillText(txt, 0, 0);
+    ctx.font = '800 15px sans-serif'; ctx.lineWidth = 4; ctx.strokeText(`${n} 连击`, 0, 28); ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillText(`${n} 连击`, 0, 28);
+    ctx.restore();
+  }
   if (!touchOn() && g.mode === 'fight') drawSkillBar(ctx, g.me);
+}
+// 血条下的状态：灼烧 / 感电 / 直播 / 铃铛
+function statusChips(F) {
+  const out = [];
+  if (F.burn > 0) out.push(['灼烧 ×' + F.burn, '#ff7a2a']);
+  if (F.shock > 0) out.push(['感电 ×' + F.shock, '#ffd23a']);
+  if (F.paraT > 0) out.push(['麻痹', '#9fe6ff']);
+  if (F.liveT > 0) out.push(['直播中 ' + Math.ceil(F.liveT / 60) + 's', '#ff5a8a']);
+  if (F.id === 'gold' && F.bell()) out.push(['铃铛', '#e8c25a']);
+  return out;
 }
 function hudSide(ctx, F, right) {
   ctx.save();
@@ -231,7 +255,7 @@ function hudSide(ctx, F, right) {
   ctx.fillStyle = gr; ctx.fillRect(x - sk, y, (w + sk) * fr, h);
   ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x - sk, y + 3, (w + sk) * fr, 4);
   ctx.restore();
-  para(x, w); ctx.strokeStyle = '#f2e6c8'; ctx.lineWidth = 2.5; ctx.stroke();
+  para(x, w); ctx.strokeStyle = fr < 0.25 && F.hp > 0 && FRAME % 40 < 20 ? '#ff5a4a' : '#f2e6c8'; ctx.lineWidth = fr < 0.25 && F.hp > 0 ? 3.5 : 2.5; ctx.stroke();
   // 气条
   const ey = 60, ew = 300, eh = 13;
   ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(x - 6, ey - 2, ew + 4, eh + 4);
@@ -256,25 +280,44 @@ function hudSide(ctx, F, right) {
   ctx.textAlign = right ? 'right' : 'left';
   const etxt = full ? '奥义就绪!' : `气 ${Math.floor(F.en)}`;
   ctx.strokeText(etxt, right ? W - 118 - 310 : 118 + 310, 67); ctx.fillText(etxt, right ? W - 118 - 310 : 118 + 310, 67);
+  // 状态标签
+  let cx = right ? W - 22 : 22;
+  ctx.font = '800 13px sans-serif';
+  for (const [t, c] of statusChips(F)) {
+    const w = ctx.measureText(t).width + 14, x0 = right ? cx - w : cx;
+    ctx.fillStyle = 'rgba(10,8,16,0.78)'; roundRect(ctx, x0, 112, w, 20, 5); ctx.fill();
+    ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = c; ctx.textAlign = 'center'; ctx.fillText(t, x0 + w / 2, 123);
+    cx += right ? -(w + 6) : w + 6;
+  }
   ctx.restore();
 }
+// 现在按技能键会出哪一招：地面 / 按住↓ / 空中
+function skillSlots(F, down) {
+  const air = !F.grounded && (F.state === 'air' || (F.state === 'action' && F.act && F.act.air));
+  if (air) return [null, 'a2', null];
+  return down ? ['d1', 'd2', 'd3'] : ['s1', 's2', 's3'];
+}
+function slotSkill(F, k) { if (!k) return null; const [, sk] = F.skillOf(k); return sk; }
 function drawSkillBar(ctx, F) {
-  const keys = [['s1', 'U'], ['s2', 'I'], ['s3', 'O'], ['ult', '空格']];
+  const down = KB.down || TOUCH.down, slots = skillSlots(F, down), air = slots[0] === null;
+  const keys = [[slots[0], down ? 'S+U' : 'U'], [slots[1], air ? '空中I' : down ? 'S+I' : 'I'], [slots[2], down ? 'S+O' : 'O'], ['ult', '空格']];
   const bw = 132, gap = 10, total = keys.length * bw + (keys.length - 1) * gap, x0 = W / 2 - total / 2, y = H - 66;
   ctx.save(); ctx.textBaseline = 'middle';
   keys.forEach(([k, key], i) => {
-    const x = x0 + i * (bw + gap), sk = F.ch.skills[k];
+    const x = x0 + i * (bw + gap), sk = slotSkill(F, k);
+    if (!sk) { ctx.fillStyle = 'rgba(10,8,20,0.4)'; roundRect(ctx, x, y, bw, 44, 8); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.font = '700 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('空中不可用', x + bw / 2, y + 22); return; }
     const cd = k === 'ult' ? 0 : F.cd[k] / sk.cd, ok = F.en >= sk.cost && cd <= 0;
-    ctx.fillStyle = 'rgba(10,8,20,0.72)'; roundRect(ctx, x, y, bw, 44, 8); ctx.fill();
+    ctx.fillStyle = k[0] === 'd' || k === 'a2' ? 'rgba(40,16,30,0.8)' : 'rgba(10,8,20,0.72)'; roundRect(ctx, x, y, bw, 44, 8); ctx.fill();
     ctx.strokeStyle = ok ? F.ch.col : 'rgba(255,255,255,0.2)'; ctx.lineWidth = 2; ctx.stroke();
     if (cd > 0) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x + 2, y + 2, (bw - 4) * cd, 40); }
     ctx.fillStyle = ok ? '#fff' : 'rgba(255,255,255,0.4)';
-    ctx.font = '900 15px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(key, x + 9, y + 22);
+    ctx.font = key.length > 2 ? '900 12px sans-serif' : '900 15px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(key, x + 9, y + 22);
     ctx.font = '700 15px sans-serif'; ctx.textAlign = 'right'; ctx.fillText(sk.short, x + bw - 9, y + 15);
     ctx.font = '600 11px sans-serif'; ctx.fillStyle = ok ? '#ffd23a' : 'rgba(255,210,60,0.4)'; ctx.fillText(sk.cost + '气', x + bw - 9, y + 32);
   });
   ctx.font = '600 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  ctx.fillText('A/D 移动 · W/K 跳(可二段) · S 防御 · J 普攻(连按三段) · L 冲刺 / 被打时替身术 · P ' + (game.online ? '菜单' : '暂停'), W / 2, H - 12);
+  ctx.fillText('A/D 移动 · W/K 跳 · S 防御(刚好挡住=完美防御) · J 普攻 · L 冲刺/替身术 · 按住S+U/I/O 进阶技 · 空中 I 空中技 · P ' + (game.online ? '菜单' : '暂停'), W / 2, H - 12);
   ctx.restore();
 }
 function bigText(ctx, text, y, size, c1, c2, scale = 1, alpha = 1) {
@@ -383,29 +426,33 @@ function updateTouch() {
   $('btnPause').classList.toggle('show', game.mode === 'fight' && !game.paused && !menu && !game.vs);
   if (!vis) { TOUCH.left = TOUCH.right = TOUCH.down = false; }
   if (game.me && game.mode === 'fight') {
-    const ch = game.me.ch;
-    for (const k of ['s1', 's2', 's3']) { TBEL[k].querySelector('b').textContent = ch.skills[k].short; TBEL[k].querySelector('i').textContent = ch.skills[k].cost; }
     TBEL.ult.querySelector('i').textContent = '100';
-    touchEl.style.setProperty('--c', ch.col);
+    touchEl.style.setProperty('--c', game.me.ch.col);
+    for (const k in lastCd) delete lastCd[k];
   }
 }
 const lastCd = {};
+// 触屏技能键：按住「防」时显示进阶技，空中显示空中技
 function updateTouchCd() {
   if (!touchEl.classList.contains('show') || !game.me) return;
-  const F = game.me;
-  for (const k of ['s1', 's2', 's3', 'ult']) {
-    const sk = F.ch.skills[k], cd = k === 'ult' ? 0 : F.cd[k] / sk.cd, lo = F.en < sk.cost;
-    const key = Math.round(cd * 100) + (lo ? 'l' : 'h');
-    if (lastCd[k] === key) continue; lastCd[k] = key;
-    TBEL[k].style.setProperty('--p', (cd * 100).toFixed(0));
-    TBEL[k].classList.toggle('lo', lo);
-    TBEL[k].classList.toggle('ready', k === 'ult' && !lo);
-  }
+  const F = game.me, slots = skillSlots(F, TOUCH.down || KB.down);
+  ['s1', 's2', 's3', 'ult'].forEach((b, i) => {
+    const k = b === 'ult' ? 'ult' : slots[i], sk = slotSkill(F, k);
+    const cd = !sk || k === 'ult' ? 0 : F.cd[k] / sk.cd, lo = !sk || F.en < sk.cost;
+    const key = (sk ? sk.short : '-') + Math.round(cd * 100) + (lo ? 'l' : 'h');
+    if (lastCd[b] === key) return; lastCd[b] = key;
+    const el = TBEL[b];
+    if (b !== 'ult') { el.querySelector('b').textContent = sk ? sk.short : '—'; el.querySelector('i').textContent = sk ? sk.cost : ''; el.classList.toggle('adv', !!k && k !== b); }
+    el.style.setProperty('--p', (cd * 100).toFixed(0));
+    el.classList.toggle('lo', lo);
+    el.classList.toggle('ready', b === 'ult' && !lo);
+  });
 }
 
 function buildSelect() {
   const wrap = $('cards'); wrap.innerHTML = '';
   const KL = touchOn() ? ['攻', '技1', '技2', '技3', '奥义'] : ['J', 'U', 'I', 'O', '空格'];
+  const KA = touchOn() ? ['防+技1', '防+技2', '防+技3', '空中技2'] : ['S+U', 'S+I', 'S+O', '空中I'];
   for (const id of ['red', 'gold']) {
     const ch = CHARS[id], s = ch.skills;
     const card = document.createElement('div');
@@ -423,6 +470,11 @@ function buildSelect() {
           <li><kbd>${KL[3]}</kbd><b>${s.s3.name}</b><span>${s.s3.desc}</span></li>
           <li class="u"><kbd>${KL[4]}</kbd><b>${s.ult.name}</b><span>${s.ult.desc}</span></li>
         </ul>
+        <div class="adv">
+          <div><kbd>${KA[0]}</kbd>${s.d1.name}</div><div><kbd>${KA[1]}</kbd>${s.d2.name}</div>
+          <div><kbd>${KA[2]}</kbd>${s.d3.name}</div><div><kbd>${KA[3]}</kbd>${s.a2.name}</div>
+        </div>
+        <div class="trait"><b>特性·${ch.trait.name}</b> ${ch.trait.desc}</div>
       </div>`;
     card.addEventListener('click', e => { if (e.target.tagName === 'INPUT') return; SETTINGS.pc = id; saveSettings(); sfx('select'); refreshSelect(); });
     const inp = card.querySelector('input');

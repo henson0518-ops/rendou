@@ -1,11 +1,17 @@
 // ================= 电脑 AI =================
+// anti：对空概率  parry：安皇看破概率  jg：完美防御概率  adv：用进阶技的积极程度
 const LEVELS = {
-  easy: { think: [30, 52], react: 26, block: 0.12, sub: 0.06, skill: 0.22, combo: 0.45, aggr: 0.45, ult: 0.3, dodge: 0.12, cancel: 0 },
-  normal: { think: [16, 30], react: 15, block: 0.36, sub: 0.25, skill: 0.42, combo: 0.8, aggr: 0.62, ult: 0.6, dodge: 0.35, cancel: 0.3 },
-  hard: { think: [7, 15], react: 8, block: 0.64, sub: 0.5, skill: 0.6, combo: 1, aggr: 0.78, ult: 0.9, dodge: 0.6, cancel: 0.75 }
+  easy: { think: [30, 52], react: 26, block: 0.12, sub: 0.06, skill: 0.22, combo: 0.45, aggr: 0.45, ult: 0.3, dodge: 0.12, cancel: 0, anti: 0.06, parry: 0, jg: 0, adv: 0.15 },
+  normal: { think: [16, 30], react: 15, block: 0.36, sub: 0.25, skill: 0.42, combo: 0.8, aggr: 0.62, ult: 0.6, dodge: 0.35, cancel: 0.3, anti: 0.28, parry: 0.1, jg: 0, adv: 0.35 },
+  hard: { think: [7, 15], react: 8, block: 0.64, sub: 0.5, skill: 0.6, combo: 1, aggr: 0.78, ult: 0.9, dodge: 0.6, cancel: 0.75, anti: 0.6, parry: 0.25, jg: 0.15, adv: 0.55 },
+  hell: { think: [4, 9], react: 5, block: 0.78, sub: 0.7, skill: 0.7, combo: 1, aggr: 0.84, ult: 1, dodge: 0.75, cancel: 0.95, anti: 0.85, parry: 0.4, jg: 0.4, adv: 0.7 }
 };
 class AI {
-  constructor(me, lv) { this.me = me; this.L = LEVELS[lv] || LEVELS.normal; this.inp = new Input(); this.plan = null; this.wait = 30; this.threat = null; this.subDone = false; me.isAI = true; }
+  constructor(me, lv) {
+    this.me = me; this.L = LEVELS[lv] || LEVELS.normal; this.inp = new Input(); this.plan = null; this.wait = 30; this.threat = null; this.subDone = false;
+    this.aaRoll = null; this.trapSeen = {}; this.stanceSeen = -1; me.isAI = true;
+  }
+  can(k) { const me = this.me; if (me.cd[k] > 0) return false; const [, sk] = me.skillOf(k); return me.en >= sk.cost; }
   tick() {
     const me = this.me, op = me.opp, L = this.L, inp = this.inp;
     inp.left = inp.right = inp.down = false;
@@ -18,24 +24,67 @@ class AI {
     }
     if (NEUTRAL.has(me.state) || me.state === 'air') this.subDone = false;
     const neutral = NEUTRAL.has(me.state);
+    // 对空：对手每跳一次只掷一次骰子
+    if (op.grounded) this.aaRoll = null;
+    else if (neutral) {
+      if (this.aaRoll === null) this.aaRoll = Math.random() < L.anti;
+      if (this.aaRoll && this.antiAir(dist)) { this.aaRoll = false; this.plan = null; this.wait = 10; return; }
+    }
+    // 对手摆出看破架势：别往上撞，等它收招
+    if (op.state === 'action' && op.act && op.act.parry && op.actF < op.act.parry && this.stanceSeen !== op.actSerial) {
+      this.stanceSeen = op.actSerial;
+      if (Math.random() < L.dodge) { this.plan = { k: 'idle', t: op.act.parry - op.actF + 2 }; this.threat = null; }
+    }
     // 威胁反应
     const th = this.scanThreat(dist);
-    if (th) { if (!this.threat || this.threat.id !== th.id) this.threat = { id: th.id, at: FRAME + L.react + (rnd(0, 6) | 0), resp: this.chooseResp(th) }; }
+    if (th) { if (!this.threat || this.threat.id !== th.id) this.threat = { id: th.id, act: th.act, at: FRAME + L.react + (rnd(0, 6) | 0), resp: this.chooseResp(th, dist) }; }
     else if (this.threat && FRAME > this.threat.at + 8) this.threat = null;
     if (this.threat && FRAME >= this.threat.at && neutral) {
       const r = this.threat.resp;
       if (r === 'guard') { inp.down = true; this.plan = null; return; }
+      if (r === 'jguard') {   // 卡着出手的瞬间才按防御 → 完美防御（AI 只通过按键操作角色，联机测试机器人也用它）
+        const A = op.act;
+        if (op.state === 'action' && A && op.actName === this.threat.act) { if (op.actF >= (A.hitF || 4) - 3) inp.down = true; this.plan = null; return; }
+      }
+      if (r === 'parry') { inp.down = true; inp.press('s2'); this.threat.resp = 'done'; this.plan = null; return; }
       if (r === 'jump') { inp[away] = true; inp.press('jump'); this.threat.resp = 'done'; this.plan = null; return; }
       if (r === 'back') { inp[away] = true; inp.press('dash'); this.threat.resp = 'done'; this.plan = null; return; }
     }
-    if (this.plan) { this.run(this.plan, dist, toward, away); return; }
+    if (this.plan) { this.run(this.plan, dist, toward, away); this.avoidTrap(neutral); return; }
     if (--this.wait > 0) return;
     this.think(dist, toward, away);
   }
-  chooseResp(th) {
-    const L = this.L, r = Math.random();
+  // 隆帝用升龙炎拳、安皇用对空激光打跳过来的人
+  antiAir(dist) {
+    const me = this.me, op = me.opp, inp = this.inp, h = GROUND - op.y, front = (op.x - me.x) * me.face > -10;
+    if (me.id === 'red') {
+      if (this.can('d2') && dist < 150 && h > 40 && op.vy > -7 && front) { inp.down = true; inp.press('s2'); return true; }
+    } else if (this.can('d1') && dist > 50 && dist < 270 && h > 60 && front) { inp.down = true; inp.press('s1'); return true; }
+    return false;
+  }
+  // 走路时前面有荷包蛋地雷：大概率跳过去
+  avoidTrap(neutral) {
+    const me = this.me, inp = this.inp;
+    if (!neutral || !me.grounded || !(inp.left || inp.right)) return;
+    const dir = inp.right ? 1 : -1;
+    for (const e of game.ents) {
+      if (!(e instanceof EggTrap) || e.owner !== me.opp || e.dead || !e.armed) continue;
+      const d = (e.x - me.x) * dir;
+      if (d > 30 && d < 100) {
+        if (this.trapSeen[e.id] === undefined) this.trapSeen[e.id] = Math.random() < this.L.dodge + 0.3;
+        if (this.trapSeen[e.id]) { inp.press('jump'); this.plan = null; }
+        return;
+      }
+    }
+  }
+  chooseResp(th, dist) {
+    const L = this.L, r = Math.random(), me = this.me;
     if (th.kind === 'tele') return 'none';
     if (th.unblock) { if (th.kind === 'grab') return r < L.dodge ? 'jump' : 'none'; return r < L.dodge ? 'back' : 'none'; }
+    if (th.kind === 'melee') {
+      if (me.id === 'gold' && dist < 200 && this.can('d2') && r < L.parry) return 'parry';
+      if (Math.random() < L.jg) return 'jguard';
+    }
     if (th.kind === 'proj') return r < L.block ? 'guard' : (r < L.block + L.dodge * 0.4 ? 'jump' : 'none');
     return r < L.block ? 'guard' : 'none';
   }
@@ -43,11 +92,11 @@ class AI {
     const op = this.me.opp;
     if (op.state === 'action' && op.act && op.act.threat) {
       const t = op.act.threat;
-      if (dist <= t.range && op.actF < op.act.dur - 4) return { id: 'a' + op.actSerial + op.actName, kind: t.kind, unblock: t.unblock };
+      if (dist <= t.range && op.actF < op.act.dur - 4) return { id: 'a' + op.actSerial + op.actName, act: op.actName, kind: t.kind, unblock: t.unblock };
     }
     if (op.state === 'ultwait') return { id: 'u' + op.actSerial, kind: 'proj' };
     for (const e of game.ents) {
-      if (e.owner === op && e.threat && !e.dead) {
+      if (e.owner === op && e.threat && !e.dead && e.threat.range > 0) {
         const ed = (this.me.x - e.x) * sgn(e.vx || 1);
         if (ed > -60 && ed < e.threat.range) return { id: 'e' + e.id, kind: e.threat.kind };
       }
@@ -57,8 +106,9 @@ class AI {
   think(dist, toward, away) {
     const me = this.me, op = me.opp, L = this.L, R = Math.random;
     this.wait = rnd(L.think[0], L.think[1]) | 0;
-    const can = k => me.cd[k] <= 0 && me.en >= me.ch.skills[k].cost;
     if (op.state === 'down' || op.state === 'getup' || op.state === 'ko' || op.inv > 8) {
+      // 对手倒地：隆帝趁机在他起身的位置放蛋地雷
+      if (me.id === 'red' && op.state === 'down' && dist > 150 && dist < 300 && this.can('d1') && R() < L.adv && !this.myTrap()) { this.plan = { k: 'press', a: 's1', down: true }; return; }
       if (dist > 300) this.plan = { k: 'walk', dir: toward, t: 20 };
       else if (dist < 120 && R() < 0.5) this.plan = { k: 'walk', dir: away, t: 14 };
       else this.plan = { k: 'idle', t: 12 };
@@ -70,7 +120,7 @@ class AI {
     }
     if (me.en >= 100 && R() < L.ult * 0.3) { this.plan = { k: 'press', a: 'ult' }; return; }
     const saving = me.en >= 70 && me.en < 100 && R() < 0.7;
-    if (!saving && R() < L.skill) { const s = this.pickSkill(dist, can); if (s) { this.plan = { k: 'press', a: s }; return; } }
+    if (!saving && R() < L.skill) { const s = this.pickSkill(dist); if (s) { this.plan = { k: 'press', a: 's' + s[1], down: s[0] === 'd' }; return; } }
     const r = R();
     if (dist > 260) {
       if (r < L.aggr * 0.6) this.plan = { k: 'walk', dir: toward, t: (rnd(18, 40) | 0) };
@@ -90,16 +140,25 @@ class AI {
       else this.plan = { k: 'backdash' };
     }
   }
-  pickSkill(dist, can) {
-    const me = this.me, opts = [];
+  myTrap() { for (const e of game.ents) if (e instanceof EggTrap && e.owner === this.me && !e.dead) return e; return null; }
+  pickSkill(dist) {
+    const me = this.me, op = me.opp, opts = [], L = this.L, adv = () => Math.random() < L.adv;
+    const can = k => this.can(k);
     if (me.id === 'red') {
       if (can('s1') && dist > 230) opts.push('s1');
       if (can('s2') && dist < 380 && dist > 60) opts.push('s2');
-      if (can('s3') && dist < 300 && me.opp.grounded) opts.push('s3');
+      if (can('s3') && dist < 300 && op.grounded) opts.push('s3');
+      if (can('d1') && dist > 200 && dist < 520 && !this.myTrap() && adv()) opts.push('d1');
+      if (can('d3') && me.liveT <= 0 && dist > 280 && adv()) opts.push('d3');
     } else {
-      if (can('s1') && dist > 180 && me.opp.grounded) opts.push('s1');
-      if (can('s2') && dist > 110 && dist < 350 && me.opp.grounded) opts.push('s2');
+      if (can('s1') && dist > 180 && op.grounded) opts.push('s1');
+      if (can('s2') && dist > 110 && dist < 350 && op.grounded) opts.push('s2');
       if (can('s3') && dist > 160) opts.push('s3');
+      const b = me.bell();
+      if (!b && can('d3') && dist > 200 && adv()) opts.push('d3');
+      // 对手站在自己和铃铛中间：瞬移回铃铛顺便电他
+      if (b && can('d3') && (op.x - me.x) * (b.x - op.x) > 0 && Math.abs(b.x - me.x) > 150) opts.push('d3', 'd3');
+      if (b && can('d3') && dist < 120 && me.hp < op.hp && adv()) opts.push('d3');
     }
     return opts.length ? opts[(Math.random() * opts.length) | 0] : null;
   }
@@ -110,12 +169,18 @@ class AI {
       case 'walk': inp[p.dir] = true; if (p.f >= p.t) this.plan = null; break;
       case 'idle': if (p.f >= p.t) this.plan = null; break;
       case 'guard': inp.down = true; if (p.f >= p.t) this.plan = null; break;
-      case 'press': inp.press(p.a); this.plan = null; this.wait = 8; break;
+      case 'press': if (p.down) inp.down = true; inp.press(p.a); this.plan = null; this.wait = 8; break;
       case 'dashin': inp[toward] = true; if (p.f === 1) inp.press('dash'); if (p.f > 14) this.plan = { k: 'combo', n: Math.random() < this.L.combo ? 3 : 2 }; break;
       case 'backdash': inp[away] = true; if (p.f === 1) inp.press('dash'); if (p.f > 16) this.plan = null; break;
       case 'jumpin':
         inp[toward] = true; if (p.f === 1) inp.press('jump');
-        if (p.f >= 8 && dist < 160 && !p.att) { inp.press('atk'); p.att = true; }
+        if (p.f >= 8 && !p.att && me.state === 'air') {
+          // 空中技：隆帝远一点斜踢下去，安皇在头顶时砸下去
+          const a2 = this.can('a2') && (me.id === 'red' ? dist > 110 && dist < 320 : dist < 90);
+          if (a2 && p.a2 === undefined) p.a2 = Math.random() < this.L.adv;
+          if (a2 && p.a2) { inp.press('s2'); p.att = true; }
+          else if (dist < 160) { inp.press('atk'); p.att = true; }
+        }
         if (p.f > 45 || (p.f > 6 && me.grounded)) this.plan = dist < 120 ? { k: 'combo', n: 2 } : null;
         break;
       case 'jumpback': inp[away] = true; if (p.f === 1) inp.press('jump'); if (p.f > 30) this.plan = null; break;
@@ -128,9 +193,14 @@ class AI {
         if (p.i < p.n && el >= times[p.i]) { inp.press('atk'); p.i++; }
         if (p.i >= p.n && !p.fin) {
           p.fin = true;
-          if (Math.random() < this.L.cancel && (me.en < 70 || me.en >= 100)) { const s = me.id === 'red' ? 's2' : (Math.random() < 0.5 ? 's2' : 's1'); if (me.cd[s] <= 0 && me.en >= me.ch.skills[s].cost) p.ender = s; }
+          if (Math.random() < this.L.cancel && (me.en < 70 || me.en >= 100)) {
+            // 连段收尾：隆帝连拳 / 升龙炎拳，安皇激光 / 皮带鞭
+            const list = me.id === 'red' ? ['s2', 'd2'] : ['s2', 's1'];
+            const s = list[(Math.random() * list.length) | 0];
+            if (this.can(s)) p.ender = s;
+          }
         }
-        if (p.fin && p.ender && el >= times[p.n - 1] + 8) { inp.press(p.ender); p.ender = null; }
+        if (p.fin && p.ender && el >= times[p.n - 1] + 8) { if (p.ender[0] === 'd') inp.down = true; inp.press('s' + p.ender[1]); p.ender = null; }
         if (el > 46) this.plan = null;
         break;
       }

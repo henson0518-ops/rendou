@@ -58,7 +58,7 @@ const MOCK = ME => `(() => {
   }
   const A = pages.A, B = pages.B;
   await A.waitForTimeout(2000);
-  for (const p of [A, B]) await p.evaluate(() => { __ND.NET.botLv = 'hard'; });
+  for (const p of [A, B]) await p.evaluate(() => { __ND.NET.botLv = 'hell'; });
   await B.evaluate(() => { document.querySelector('#onPick button[data-v=red]').click(); });
   await A.click('#btnOnline'); await B.click('#btnOnline');
   await A.waitForTimeout(300);
@@ -73,8 +73,8 @@ const MOCK = ME => `(() => {
   console.log('match start', JSON.stringify(info));
   // 记录两边各在第几帧开始播奥义画面 / 受击画面（演出期间帧号停住，所以两边看到的帧号应该完全一样）
   for (const p of [A, B]) await p.evaluate(() => {
-    const L = window.__scn = { vs: 0, cut: [], react: [], fin: false }; let pc = null, pr = null;
-    const w = () => { const g = __ND.game, c = g.cutin, r = g.react && g.react.t >= 0 ? g.react : null; if (c && c !== pc) L.cut.push(__ND.FRAME); if (r && r !== pr) L.react.push(__ND.FRAME); if (g.vs) L.vs = Math.max(L.vs, g.vs.t); if (g.mode === 'finale') L.fin = true; pc = c; pr = r; requestAnimationFrame(w); };
+    const L = window.__scn = { vs: 0, cut: [], react: [], fin: false, acts: {} }; let pc = null, pr = null;
+    const w = () => { const g = __ND.game, c = g.cutin, r = g.react && g.react.t >= 0 ? g.react : null; if (c && c !== pc) L.cut.push(__ND.FRAME); if (r && r !== pr) L.react.push(__ND.FRAME); if (g.vs) L.vs = Math.max(L.vs, g.vs.t); if (g.mode === 'finale') L.fin = true; for (const F of [g.p1, g.p2]) if (F && F.actName) L.acts[F.actName] = 1; pc = c; pr = r; requestAnimationFrame(w); };
     w();
   });
   const H = { A: new Map(), B: new Map() };
@@ -98,6 +98,7 @@ const MOCK = ME => `(() => {
   console.log('stall samples', JSON.stringify(stalls), 'max stall ms', JSON.stringify(maxStall), 'max presence bytes', JSON.stringify(maxSize));
   console.log('final', JSON.stringify(A.__last.w), JSON.stringify(B.__last.w), A.__last.mode, B.__last.mode);
   const scA = await A.evaluate(() => window.__scn), scB = await B.evaluate(() => window.__scn);
+  console.log('advanced moves seen online:', Object.keys(scA.acts).filter(k => /_(d1|d2|d3|d3w|a2|d2c)$/.test(k)).sort().join(' '));
   console.log('ult cut-ins at frame A', JSON.stringify(scA.cut), 'B', JSON.stringify(scB.cut), '| hit pictures A', JSON.stringify(scA.react), 'B', JSON.stringify(scB.react), '| win/lose screens', scA.fin, scB.fin, '| VS screen seen up to frame', scA.vs, scB.vs);
   if (JSON.stringify(scA.cut) !== JSON.stringify(scB.cut) || JSON.stringify(scA.react) !== JSON.stringify(scB.react)) console.log('SCENE MISMATCH');
   if (A.__last.mode === 'result') {

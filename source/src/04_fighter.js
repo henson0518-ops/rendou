@@ -11,11 +11,14 @@ class Fighter {
     this.hp = this.maxHp = 1000; this.hpGhost = 1000; this.en = 20;
     this.state = 'intro'; this.st = 0; this.act = null; this.actName = null; this.actF = 0; this.actSerial = 0;
     this.hitstun = 0; this.inv = 0; this.blockstun = 0; this.stunT = 0; this.slow = 0; this.downT = 0;
-    this.cd = { s1: 0, s2: 0, s3: 0 }; this.dashCd = 0; this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
+    this.cd = { s1: 0, s2: 0, s3: 0, d1: 0, d2: 0, d3: 0, a2: 0 }; this.dashCd = 0; this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
     this.combo = 0; this.juggle = 0; this.pullX = null; this.flash = 0; this.squash = 0; this.hidden = 0;
     this.ghosts = []; this.hitIds = new Set(); this.hitConfirm = false;
     this.noBelt = false; this.beltLen = 0; this.beltAmp = 0; this.flipT = -1; this.dashBack = false; this.walkDir = 1;
     this.denyT = 0;
+    // 状态：灼烧 / 感电 / 麻痹 / 完美防御窗口 / 撞墙 / 直播
+    this.burn = 0; this.burnT = 0; this.shock = 0; this.shockT = 0; this.shockImm = 0; this.paraT = 0;
+    this.jgWin = 0; this.jgLock = 0; this.wallUsed = false; this.liveT = 0; this.liveHits = 0; this.landF = -1;
     this.pose = clonePose(this.introPose()); computeSkel(this);
   }
   get grounded() { return this.y >= GROUND && this.vy >= 0; }
@@ -45,7 +48,7 @@ class Fighter {
     if (!overlap(this.boxW(box), this.opp.hurt())) return false;
     this.hitIds.add(id);
     const r = applyHit(this, this.opp, p);
-    if (r) this.hitConfirm = true;
+    if (r && r !== 'parry') this.hitConfirm = true;
     return r;
   }
   addGhost() {
@@ -59,6 +62,14 @@ class Fighter {
     for (const k in this.cd) if (this.cd[k] > 0) this.cd[k]--;
     if (this.dashCd > 0) this.dashCd--; if (this.inv > 0) this.inv--; if (this.slow > 0) this.slow--;
     if (this.flash > 0) this.flash--; if (this.squash > 0) this.squash--; if (this.hidden > 0) this.hidden--; if (this.denyT > 0) this.denyT--;
+    if (this.jgWin > 0) this.jgWin--; if (this.jgLock > 0) this.jgLock--; if (this.paraT > 0) this.paraT--; if (this.shockImm > 0) this.shockImm--;
+    if (this.shock > 0 && --this.shockT <= 0) this.shock = 0;
+    if (this.burn > 0) this.burnTick();
+    if ((this.shock > 0 || this.paraT > 0) && this.hp > 0 && FRAME % (this.paraT > 0 ? 3 : 10 - this.shock * 2) === 0) {
+      const a = rnd(TAU), r = rnd(28, 58), cy = this.y - 120, pa = this.paraT > 0;
+      boltFx(this.x + Math.cos(a) * r, cy + Math.sin(a) * r * 1.6, this.x + rnd(-20, 20), cy + rnd(-70, 70), pa ? '#cff6ff' : '#fff3a0', pa ? 8 : 6, pa ? 2.6 : 1.5);
+    }
+    if (this.liveT > 0 && --this.liveT === 0) popText(this.x, this.y - 280, '下播了~', '#d8d8e0', 20, 36);
     if (game.phase === 'fight' && this.hp > 0) this.en = Math.min(100, this.en + 0.05);
     if (this.en >= 100 && this.hp > 0 && FRAME % 5 === 0) { if (this.id === 'red') fireAt(this.x + rnd(-35, 35), this.y - rnd(0, 40), 1, 0.8); else sparkAt(this.x + rnd(-40, 40), this.y - rnd(20, 200), 1); }
     if (this.slow > 0 && this.st % 7 === 0) part({ x: this.x + rnd(-20, 20), y: this.y - rnd(60, 200), vy: 1, grav: 0.25, life: 24, size: 4, col: '#ffc21a', type: 'dot' });
@@ -71,18 +82,29 @@ class Fighter {
       case 'down': this.downT--; this.vx *= 0.85; this.physics(); if (this.downT <= 0) { if (this.hp <= 0) this.setState('ko'); else this.setState('getup'); } break;
       case 'getup': this.vx = 0; this.physics(); if (this.st >= 16) { this.setState('idle'); this.inv = Math.max(this.inv, 12); this.combo = 0; } break;
       case 'stun':
-        this.stunT--; this.vx *= 0.8; this.physics();
-        if (this.st % 6 === 0) { const h = headWorld(this); part({ x: h[0] + rnd(-30, 30), y: h[1] - 60, vy: -0.4, type: 'star', col: '#ffe14d', size: 8, life: 22, vr: 0.2 }); }
+        this.stunT--;
+        if (this.pullX !== null) { this.x += (this.pullX - this.x) * 0.25; this.vx = 0; if (Math.abs(this.pullX - this.x) < 3) this.pullX = null; } else this.vx *= 0.8;
+        this.physics();
+        if (this.st % 6 === 0 && this.paraT <= 0) { const h = headWorld(this); part({ x: h[0] + rnd(-30, 30), y: h[1] - 60, vy: -0.4, type: 'star', col: '#ffe14d', size: 8, life: 22, vr: 0.2 }); }
         if (this.stunT <= 0) this.setState('idle');
         break;
       default: this.vx *= 0.85; this.physics(); break;
     }
-    if (NEUTRAL.has(this.state) || this.state === 'air' || this.state === 'action') { this.combo = 0; this.juggle = 0; }
+    if (NEUTRAL.has(this.state) || this.state === 'air' || this.state === 'action') {
+      if (this.combo >= 4 && game.mode !== 'demo') game.comboRate = { side: this.opp.side, n: this.combo, t: 90 };
+      this.combo = 0; this.juggle = 0; this.wallUsed = false;
+    }
     if (this.hpGhost > this.hp && this.combo === 0) this.hpGhost = Math.max(this.hp, this.hpGhost - Math.max(2, (this.hpGhost - this.hp) * 0.05));
     if (this.hpGhost < this.hp) this.hpGhost = this.hp;
     for (const g of this.ghosts) g.life--;
     this.ghosts = this.ghosts.filter(g => g.life > 0);
     this.updatePose();
+  }
+  burnTick() {
+    this.burnT--;
+    if (this.burnT % 30 === 0 && game.phase === 'fight' && this.hp > 1) { const d = Math.min(this.hp - 1, 3 * this.burn); this.hp -= d; this.opp.stats.dmg += d; }
+    if (this.burnT <= 0) this.burn = 0;
+    if (this.hp > 0 && FRAME % (5 - this.burn) === 0) fireAt(this.x + rnd(-26, 26), this.y - rnd(20, 190), 1, 0.5 + this.burn * 0.15);
   }
   sNeutral(inp) {
     const o = this.opp;
@@ -91,7 +113,8 @@ class Fighter {
     if (this.state === 'land' && this.st < 4) { this.vx *= 0.6; this.physics(); return; }
     if (game.phase === 'fight' && this.tryActs(inp)) return;
     if (inp.down) {
-      if (this.state !== 'guard') { this.state = 'guard'; this.st = 0; }
+      // 刚按下防御的几帧内挡住攻击 = 完美防御；连续乱按防御不算
+      if (this.state !== 'guard') { this.state = 'guard'; this.st = 0; if (this.jgLock <= 0) this.jgWin = 7; this.jgLock = 24; }
       this.vx *= 0.7;
     } else {
       if (this.state === 'guard' && Math.abs(o.x - this.x) > 4) this.face = sgn(o.x - this.x);
@@ -109,17 +132,23 @@ class Fighter {
   }
   tryActs(inp) {
     if (inp.take('ult')) { if (this.en >= 100) { this.startUlt(); return true; } this.deny('奥义需满气'); }
-    for (const k of ['s1', 's2', 's3']) if (inp.take(k) && this.trySkill(k)) return true;
+    for (const k of ['s1', 's2', 's3']) if (inp.take(k) && this.trySkill(inp.down ? 'd' + k[1] : k)) return true;
     if (inp.take('atk')) { this.beginAct('atk1'); this.physics(); return true; }
     if (inp.take('dash') && this.dashCd <= 0) { const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); this.beginAct('dash', { back: d === -this.face }); this.physics(true); return true; }
     if (inp.take('jump')) { this.doJump(inp); return true; }
     return false;
   }
+  // k：s1-s3 普通技能，d1-d3 按住↓的进阶技能，a2 空中技
+  skillOf(k) {
+    if (k === 'd3' && this.id === 'gold' && this.bell()) return ['d3w', this.ch.skills.d3w];
+    return [k, this.ch.skills[k]];
+  }
+  bell() { for (const e of game.ents) if (e instanceof Bell && e.owner === this && !e.dead) return e; return null; }
   trySkill(k) {
-    const sk = this.ch.skills[k];
+    const [an, sk] = this.skillOf(k);
     if (this.cd[k] > 0) { this.deny('冷却中'); return false; }
     if (this.en < sk.cost) { this.deny('气不足'); return false; }
-    this.en -= sk.cost; this.cd[k] = sk.cd; this.beginAct(this.id + '_' + k);
+    this.en -= sk.cost; this.cd[k] = sk.cd; this.beginAct(this.id + '_' + an);
     popText(this.x, this.y - 262, sk.name, this.ch.col, 22, 40);
     return true;
   }
@@ -144,6 +173,7 @@ class Fighter {
       if (inp.take('atk') && this.airAtk > 0) { this.airAtk--; this.beginAct('airk'); this.physics(); return; }
       if (inp.take('jump') && this.airJumps > 0) { this.airJumps--; this.vy = -14; this.flipT = 0; if (d) this.vx = d * 5.2; sfx('jump'); poofAt(this.x, this.y, 5); }
       if (inp.take('dash') && this.airDash > 0 && this.dashCd <= 0) { this.airDash--; this.beginAct('dash', { back: d === -this.face }); this.physics(true); return; }
+      if (inp.take('s2') && this.trySkill('a2')) { this.physics(true); return; }
     }
     if (d) this.vx = clamp(this.vx + d * 0.45, -5.5, 5.5);
     if (this.flipT >= 0) this.flipT++;
@@ -157,8 +187,12 @@ class Fighter {
     if (game.phase === 'fight') {
       if (A.next && f >= A.chain && inp.take('atk')) { this.beginAct(A.next); this.physics(); return; }
       if (A.normal && this.hitConfirm && f >= (A.chain || 10)) {
-        for (const k of ['s1', 's2', 's3']) if (inp.take(k) && this.trySkill(k)) { this.physics(); return; }
-        if (inp.take('ult') && this.en >= 100) { this.startUlt(); return; }
+        // 普攻打中后取消：地面按↓出进阶技，空中踢只能接空中技
+        for (const k of ['s1', 's2', 's3']) {
+          const key = A.air ? (k === 's2' && !this.grounded ? 'a2' : null) : (inp.down ? 'd' + k[1] : k);
+          if (key && inp.take(k) && this.trySkill(key)) { this.physics(A.air); return; }
+        }
+        if (!A.air && inp.take('ult') && this.en >= 100) { this.startUlt(); return; }
       }
     }
     this.actF++;
@@ -194,8 +228,22 @@ class Fighter {
     if (!noGrav && (this.y < GROUND || this.vy < 0)) this.vy += GRAV;
     this.x += this.vx; this.y += this.vy;
     if (this.y >= GROUND) { this.y = GROUND; if (this.vy > 0) { this.vy = 0; this.onLand(); } }
-    if (this.x < ARENA_L) { this.x = ARENA_L; if (this.state === 'launched' && this.vx < -5) { this.vx = 2.5; dust(this.x, this.y - 80, 6); } }
-    else if (this.x > ARENA_R) { this.x = ARENA_R; if (this.state === 'launched' && this.vx > 5) { this.vx = -2.5; dust(this.x, this.y - 80, 6); } }
+    if (this.x < ARENA_L) { this.x = ARENA_L; this.wallHit(-1); }
+    else if (this.x > ARENA_R) { this.x = ARENA_R; this.wallHit(1); }
+  }
+  // 被重击打飞撞到场地边缘：每段连击弹一次墙，可以继续追打
+  wallHit(side) {
+    if (this.state !== 'launched') return;
+    const sp = this.vx * side;
+    if (sp > 7 && !this.wallUsed && this.hp > 0 && game.phase === 'fight') {
+      this.wallUsed = true; this.vx = -side * 3.2; this.vy = Math.min(this.vy, -8.5);
+      const d = Math.min(this.hp - 1, 20); this.hp -= d; this.opp.stats.dmg += d; this.combo++;
+      game.comboPop = { side: this.opp.side, n: this.combo, t: 70 };
+      game.hitstop = Math.max(game.hitstop, 6); game.shake = Math.max(game.shake, 10);
+      game.zoom = 0.8; game.zx = this.x; game.zy = this.y - 110;
+      wallFx(this.x + side * 16, this.y - 110, side); sfx('heavy');
+      popText(this.x - side * 50, this.y - 250, '撞墙!', '#ffb36b', 30, 46);
+    } else if (sp > 5) { this.vx = -side * 2.5; dust(this.x, this.y - 80, 6); }
   }
   onLand() {
     if (this.state === 'air') { this.setState('land'); this.vx *= 0.3; dust(this.x, GROUND, 4); sfx('land'); this.flipT = -1; this.pose.rot = 0; }
@@ -267,13 +315,36 @@ function renderFighter(ctx, F) {
   ctx.globalAlpha = blink ? 0.55 : 1;
   drawFighter(ctx, F, null);
   if (F.slow > 0) { ctx.globalAlpha = 0.18; drawFighter(ctx, F, '#ffc21a'); }
+  if (F.burn > 0) { ctx.globalAlpha = 0.07 * F.burn + 0.05 * Math.sin(FRAME * 0.4); drawFighter(ctx, F, '#ff5a1f'); }
+  if (F.paraT > 0) { ctx.globalAlpha = 0.3 + 0.2 * Math.sin(FRAME * 1.3); drawFighter(ctx, F, '#bfefff'); }
+  if (F.state === 'action' && F.act && F.act.parry && F.actF <= F.act.parry) { ctx.globalAlpha = 0.16 + 0.1 * Math.sin(FRAME * 0.6); drawFighter(ctx, F, '#ffe680'); }
   if (F.flash > 0) { ctx.globalAlpha = F.flash / 7 * 0.45; drawFighter(ctx, F, '#ffffff'); }
   ctx.globalAlpha = 1;
-  if (F.state === 'stun') {
+  if (F.liveT > 0 && F.hp > 0) drawLiveBadge(ctx, F);
+  if (F.state === 'stun' && F.paraT <= 0) {
     const h = headWorld(F);
     ctx.fillStyle = '#ffe14d';
     for (let i = 0; i < 3; i++) { const a = FRAME * 0.15 + i * TAU / 3; star(ctx, h[0] + Math.cos(a) * 44, h[1] - 62 + Math.sin(a) * 12, 9, a); }
   }
+}
+// 隆帝直播中：头顶的 LIVE 牌子 + 观看人数
+function drawLiveBadge(ctx, F) {
+  const h = headWorld(F), x = h[0], y = h[1] - 92 + Math.sin(FRAME * 0.12) * 3;
+  const fans = 66 + F.liveHits * 233 + Math.floor((480 - F.liveT) / 12) * 7;
+  const txt = fans >= 10000 ? (fans / 10000).toFixed(1) + '万' : String(fans);
+  ctx.save(); ctx.textBaseline = 'middle'; ctx.font = '900 14px sans-serif';
+  const w1 = 50, w2 = ctx.measureText(txt).width + 30, w = w1 + w2, x0 = x - w / 2;
+  ctx.fillStyle = 'rgba(10,8,14,0.78)'; roundRect(ctx, x0, y - 12, w, 24, 6); ctx.fill();
+  ctx.fillStyle = '#ff2d55'; roundRect(ctx, x0, y - 12, w1, 24, 6); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+  if (FRAME % 40 < 28) { ctx.beginPath(); ctx.arc(x0 + 11, y, 4, 0, TAU); ctx.fill(); }
+  ctx.fillText('LIVE', x0 + 31, y + 1);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#ffd6e0';
+  ctx.beginPath(); ctx.ellipse(x0 + w1 + 11, y, 6, 4, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(x0 + w1 + 11, y, 2, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillText(txt, x0 + w1 + 21, y + 1);
+  ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(x0 + 4, y + 15, w - 8, 3);
+  ctx.fillStyle = '#ff5a8a'; ctx.fillRect(x0 + 4, y + 15, (w - 8) * F.liveT / 480, 3);
+  ctx.restore();
 }
 function drawShadow(ctx, F) {
   const hgt = GROUND - F.y, k = clamp(1 - hgt / 400, 0.3, 1);
