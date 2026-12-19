@@ -10,7 +10,7 @@ const game = {
     this.slow = 60; this.hitstop = 18; this.flash = 0.7; sfx('ko');
   }
 };
-const SETTINGS = { pc: 'red', diff: 'normal', stage: 'roof', names: { red: CHARS.red.defName, gold: CHARS.gold.defName }, touch: null };
+const SETTINGS = { pc: 'red', diff: 'normal', stage: 'roof', names: { red: CHARS.red.defName, gold: CHARS.gold.defName }, touch: null, res: 'high' };
 try { const s = JSON.parse(localStorage.getItem('ninja_duel') || '{}'); Object.assign(SETTINGS, s, { names: Object.assign(SETTINGS.names, s.names || {}) }); } catch (e) { /* ignore */ }
 // 旧版默认名（赤龙 / 金雷）存在本地设置里的，换成现在的默认名；玩家自己改过的名字不动
 { const OLD = { red: '赤龙', gold: '金雷' }; for (const id in OLD) if (SETTINGS.names[id] === OLD[id]) SETTINGS.names[id] = CHARS[id].defName; }
@@ -561,6 +561,7 @@ function syncToggles() {
   $('tgSfx').textContent = '音效：' + (AU.sfxOn ? '开' : '关');
   $('tgTouch').textContent = '触屏按键：' + (touchOn() ? '开' : '关');
   $('tgFx').textContent = '特效：' + (SETTINGS.fx === 'low' ? '流畅' : '华丽');
+  $('tgRes').textContent = '画质：' + RES_NAME[resMode()];
 }
 function showResult() {
   const g = game, p = g.me, q = p.opp, win = p.wins > q.wins, draw = p.wins === q.wins;
@@ -643,7 +644,12 @@ function bindUI() {
   $('btnTHelp').onclick = () => { sfx('select'); $('help2').innerHTML = $('help').innerHTML; $('titleHelp').classList.add('show'); };
   $('btnTHelpOk').onclick = () => { sfx('select'); $('titleHelp').classList.remove('show'); };
   $('tgSfx').onclick = () => { AU.sfxOn = !AU.sfxOn; syncToggles(); };
-  $('tgFx').onclick = () => { SETTINGS.fx = SETTINGS.fx === 'low' ? 'high' : 'low'; VFX2.autoLite = false; VFX2.slowN = 0; if (SETTINGS.fx === 'high' && RES.lv) { RES.lv = 0; RES.pending = true; saveRes(); } saveSettings(); syncToggles(); };
+  $('tgRes').onclick = () => {   // 高清 → 均衡 → 省电 → 自动 → 高清
+    const order = ['high', 'mid', 'low', 'auto'];
+    SETTINGS.res = order[(order.indexOf(resMode()) + 1) % order.length];
+    RES.lv = 0; RES.pending = true; VFX2.autoLite = false; VFX2.slowN = 0; saveSettings(); syncToggles();
+  };
+  $('tgFx').onclick = () => { SETTINGS.fx = SETTINGS.fx === 'low' ? 'high' : 'low'; VFX2.autoLite = false; VFX2.slowN = 0; saveSettings(); syncToggles(); };
   $('tgTouch').onclick = () => { SETTINGS.touch = !touchOn(); saveSettings(); syncToggles(); buildSelect(); };
   $('btnAgain').onclick = () => { if (game.online) { sfx('select'); netAgain(); return; } hideAll(); startMatch(game.last); };
   $('btnBack').onclick = () => {
@@ -681,5 +687,5 @@ loadImages(ASSETS).then(() => {
   show('scrTitle');
   requestAnimationFrame(loop);
   netInit();
-  window.__ND = { game, tick, render, startMatch, startDemo, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, RES, get FRAME() { return FRAME; }, get ROT() { return ROT; } };
+  window.__ND = { game, tick, render, startMatch, startDemo, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, get ROT() { return ROT; } };
 });

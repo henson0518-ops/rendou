@@ -1,6 +1,6 @@
 // ================= 场景背景 =================
-// 背景分三层，各画一次缓存起来：远景（天空）、中景（山 / 楼阁 / 店面）、近景（地面）。
-// 远景和中景随两人中点轻微平移（视差），动的东西（灯笼摇、云飘、霓虹闪、蒸汽、人影、光束）每帧在 drawStageAnim 里画。
+// 背景分三层画：远景（天空）、中景（山 / 楼阁 / 店面）、近景（地面）。远景、中景连同定格的灯笼、云、霓虹、人影、光束合成一张缓存图，
+// 随两人中点轻微平移（视差）；手机流畅优先，背景不再每帧动（只剩屋顶飘落的花瓣和商场地砖倒影）。
 // 这里只读 FRAME 和两个人的位置，不改任何对战状态；随机数用固定种子，联机两边画得一样也无所谓。
 const STAGES = { roof: '黄昏屋顶', mall: '美食广场' };
 const BG_PAD = 40;   // 远景 / 中景四周多画一圈，平移时不露边
@@ -12,24 +12,27 @@ function layerCanvas(k, y0, y1, pad) {
   const x = c.getContext('2d'); x.setTransform(k, 0, 0, k, pad * k, (pad - y0) * k);
   return { c, x, y0, y1, pad };
 }
+const BG_FRAME = 120;   // 背景里会动的东西（灯笼、云、飞鸟、霓虹、人影、光束、热气）定格在这一帧，画进缓存，不再每帧画
 function getBg(id, k) {
   if (bgCache.id === id && bgCache.k === k && bgCache.L) return bgCache.L;
   const far = layerCanvas(k * 0.6, 0, H, BG_PAD);          // 天空糊一点没关系，省内存
   const mid = layerCanvas(k, id === 'mall' ? 0 : 140, GROUND, BG_PAD);
   const near = layerCanvas(k, GROUND - 40, H + 30, 0);
   if (id === 'mall') paintMall(far.x, mid.x, near.x); else paintRoof(far.x, mid.x, near.x);
-  bgCache = { id, k, L: { far, mid, near } };
+  // 远景 + 定格的天空动画 + 中景 + 定格的中景动画 → 合成一层，每帧只贴一次（手机上少画一整屏）
+  const bg = layerCanvas(k, 0, GROUND, BG_PAD), P = BG_PAD;
+  bg.x.drawImage(far.c, -P, -P, W + P * 2, H + P * 2);
+  drawStageSky(bg.x, id, 0, BG_FRAME);
+  bg.x.drawImage(mid.c, -P, mid.y0 - P, W + P * 2, mid.y1 - mid.y0 + P * 2);
+  drawStageMid(bg.x, id, 0, BG_FRAME);
+  bgCache = { id, k, L: { bg, near } };
   return bgCache.L;
 }
-// 视差：两人中点偏左，远处的东西就往右挪一点
+// 视差：两人中点偏左，背景就往右挪一点
 function drawStageBg(ctx, id, k) {
-  const L = getBg(id, k), g = game;
-  const mid = g.p1 && g.p2 ? (g.p1.x + g.p2.x) / 2 - W / 2 : 0;
-  const lay = (Ly, f) => { const dx = -mid * f; ctx.drawImage(Ly.c, -Ly.pad + dx, Ly.y0 - Ly.pad, W + Ly.pad * 2, Ly.y1 - Ly.y0 + Ly.pad * 2); };
-  lay(L.far, 0.025);
-  drawStageSky(ctx, id, -mid * 0.025);
-  lay(L.mid, 0.05);
-  drawStageMid(ctx, id, -mid * 0.05);
+  const L = getBg(id, k), g = game, Ly = L.bg;
+  const dx = g.p1 && g.p2 ? -((g.p1.x + g.p2.x) / 2 - W / 2) * 0.035 : 0;
+  ctx.drawImage(Ly.c, -Ly.pad + dx, Ly.y0 - Ly.pad, W + Ly.pad * 2, Ly.y1 - Ly.y0 + Ly.pad * 2);
   ctx.drawImage(L.near.c, -24, L.near.y0, W + 48, L.near.y1 - L.near.y0);   // 近景左右多拉一点，震屏时不露边
 }
 
@@ -152,8 +155,7 @@ function paintRoof(fx, mx, nx) {
 const ROOF_LANTERNS = Array.from({ length: 11 }, (_, i) => { const t = (i + 1) / 12; return [t * W, 250 + 80 * 4 * t * (1 - t) * 0.95, i * 1.7]; });
 // 远处飞鸟 / 飞舞的萤火（位置由 FRAME 和固定种子算出来）
 const ROOF_MOTES = (() => { const R = seeded(99); return Array.from({ length: 26 }, () => [R() * W, 300 + R() * 300, R() * TAU, 0.3 + R() * 0.7]); })();
-function drawRoofSky(ctx, dx) {
-  const f = FRAME;
+function drawRoofSky(ctx, dx, f) {
   // 太阳呼吸光晕
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.18 + 0.06 * Math.sin(f * 0.02);
   drawGlow(ctx, flashSprite('255,200,130'), ROOF_SUN[0] + dx, ROOF_SUN[1], 260);
@@ -174,8 +176,7 @@ function drawRoofSky(ctx, dx) {
   }
   ctx.restore();
 }
-function drawRoofMid(ctx, dx) {
-  const f = FRAME;
+function drawRoofMid(ctx, dx, f) {
   // 灯笼线 + 灯笼
   ctx.save();
   ctx.strokeStyle = 'rgba(30,12,24,0.9)'; ctx.lineWidth = 2;
@@ -287,9 +288,8 @@ function paintMall(fx, mx, nx) {
 }
 // 远处走动的人影（只是剪影，往返走）
 const MALL_PEOPLE = (() => { const R = seeded(5); return Array.from({ length: 7 }, (_, i) => [R() * W, 0.25 + R() * 0.5, R() < 0.5 ? 1 : -1, ['#3b3346', '#2e3a44', '#4a3a3a', '#34303e'][i % 4], 0.85 + R() * 0.3]); })();
-function drawMallSky(ctx, dx) {
+function drawMallSky(ctx, dx, f) {
   // 天窗月光的光束，缓慢摆动
-  const f = FRAME;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 4; i++) {
     const x = 180 + i * 300 + dx * 2 + Math.sin(f * 0.004 + i) * 30, a = 0.07 + 0.03 * Math.sin(f * 0.01 + i * 2);
@@ -310,8 +310,7 @@ function neonSprite(text, size, col, glow) {
   x.lineWidth = 5; x.strokeStyle = `rgba(${glow},0.9)`; x.strokeText(text, w / 2, h / 2); x.fillStyle = col; x.fillText(text, w / 2, h / 2);
   return (NEON[key] = c);
 }
-function drawMallMid(ctx, dx) {
-  const f = FRAME;
+function drawMallMid(ctx, dx, f) {
   // 霓虹招牌：偶尔闪一下
   const neon = (text, x, y, size, col, glow, ph) => {
     const flick = (Math.floor(f / 7 + ph) * 7919 % 97) < 3 ? 0.25 : 1;
@@ -356,8 +355,8 @@ function drawMallMid(ctx, dx) {
   }
   ctx.restore();
 }
-function drawStageSky(ctx, id, dx) { if (id === 'mall') drawMallSky(ctx, dx); else drawRoofSky(ctx, dx); }
-function drawStageMid(ctx, id, dx) { if (id === 'mall') drawMallMid(ctx, dx); else drawRoofMid(ctx, dx); }
+function drawStageSky(ctx, id, dx, f) { if (id === 'mall') drawMallSky(ctx, dx, f); else drawRoofSky(ctx, dx, f); }
+function drawStageMid(ctx, id, dx, f) { if (id === 'mall') drawMallMid(ctx, dx, f); else drawRoofMid(ctx, dx, f); }
 // 画在地面之上、人物之下：商场地砖上的人物倒影
 function drawStageAnim(ctx, id) {
   if (id !== 'mall') return;

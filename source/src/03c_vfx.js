@@ -202,21 +202,20 @@ function moveStyle(F) {
   return { kind: 'volt', rgb: '255,222,70', edge: '130,220,255', w: 15, ono: ['啪!', '滋啦!', '砰!'] };
 }
 
-// ---------- 画质档位：手机上帧率掉了先降清晰度，特效照常；降到底还卡才关全屏后期 ----------
+// ---------- 画质：默认满清晰度；设置里可选 高清 / 均衡 / 省电 / 自动（自动 = 卡了先降清晰度，特效照常） ----------
 const VFX2 = { lite: false, autoLite: false, lastT: 0, slowN: 0, waves: [], ca: 0, caX: 0, rb: 0, rx: 0, ry: 0, cam: 0, cx: 0, cy: 0, tilt: 0, manga: null };
-// 画布清晰度档位（只是本机画面的像素多少，不影响对战）：1 = 满清晰度，往下每档少画三成多像素
+// 画布清晰度（只是本机画面的像素多少，不影响对战）。pending：下一帧开头再改画布大小（画到一半改会清空画面）
 const RES = { lv: 0, steps: [1, 0.82, 0.68, 0.56], pending: false };
-// 记住这台设备上次降到哪一档，下次打开直接用，不用再卡一下才降
-try { RES.lv = Math.min(RES.steps.length - 1, Math.max(0, parseInt(localStorage.getItem('rendou_res') || '0', 10) || 0)); } catch (e) { /* 无痕模式等读不到就算了 */ }
-function saveRes() { try { localStorage.setItem('rendou_res', String(RES.lv)); } catch (e) { /* ignore */ } }   // pending：下一帧开头再改画布大小（画到一半改会清空画面）
-function resScale() { return RES.steps[RES.lv]; }
+const RES_FIXED = { high: 1, mid: 0.82, low: 0.68 };
+const RES_NAME = { high: '高清', mid: '均衡', low: '省电', auto: '自动' };
+try { localStorage.removeItem('rendou_res'); } catch (e) { /* 上一版会记住降过的档位，现在不用了，清掉免得一直糊 */ }
+function resMode() { return RES_NAME[SETTINGS.res] ? SETTINGS.res : 'high'; }
+function resScale() { const m = resMode(); return m === 'auto' ? RES.steps[RES.lv] : RES_FIXED[m]; }
 function vfxPerf() {
   const now = performance.now(), dt = now - VFX2.lastT; VFX2.lastT = now;
   if (dt > 0 && dt < 200) { if (dt > 26) VFX2.slowN = Math.min(120, VFX2.slowN + 1); else VFX2.slowN = Math.max(0, VFX2.slowN - 0.5); }
-  if (VFX2.slowN > 40 && !VFX2.autoLite) {   // 持续卡顿大半秒
-    if (RES.lv < RES.steps.length - 1) { RES.lv++; VFX2.slowN = 0; RES.pending = true; saveRes(); }   // 先降一档清晰度，特效不动
-    else if (VFX2.slowN > 60) VFX2.autoLite = true;   // 已经最低档还卡 → 才关掉全屏后期
-  }
+  if (resMode() === 'auto' && RES.lv < RES.steps.length - 1 && VFX2.slowN > 40 && !VFX2.autoLite) { RES.lv++; VFX2.slowN = 0; RES.pending = true; }   // 自动：持续卡顿大半秒先降一档清晰度
+  else if (!VFX2.autoLite && VFX2.slowN > 60) VFX2.autoLite = true;   // 还卡（或者选了固定画质）→ 关掉全屏后期
   VFX2.lite = VFX2.autoLite || SETTINGS.fx === 'low';   // 设置里也能手动选“流畅”
   PERF.push(dt);
 }
