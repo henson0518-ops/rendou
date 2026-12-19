@@ -1,0 +1,166 @@
+'use strict';
+// ================= 基础常量与工具 =================
+const W = 1280, H = 720, GROUND = 615, ARENA_L = 48, ARENA_R = 1232, GRAV = 0.85;
+const TAU = Math.PI * 2;
+const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const sgn = v => (v < 0 ? -1 : 1);
+const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+const midi = n => 440 * Math.pow(2, (n - 69) / 12);
+let FRAME = 0;
+let UID = 1;
+// 影响胜负的随机数用可设种子的版本，联机时双方结果完全一致；纯视觉效果仍用 rnd
+const SRND = {
+  s: 1,
+  seed(n) { this.s = (n >>> 0) || 1; },
+  next() { let t = (this.s = (this.s + 0x6D2B79F5) >>> 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; },
+  range(a, b) { return a + this.next() * (b - a); }
+};
+
+// ================= 音效（WebAudio 合成，无需外部文件） =================
+const AU = {
+  ctx: null, master: null, sfx: null, mus: null, nb: null,
+  sfxOn: true, musOn: true, playing: false, timer: null, step: 0, nextT: 0,
+  init() {
+    if (this.ctx) { this.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try { this.ctx = new AC(); } catch (e) { return; }
+    const c = this.ctx;
+    this.master = c.createGain(); this.master.gain.value = 0.7; this.master.connect(c.destination);
+    this.sfx = c.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.master);
+    this.mus = c.createGain(); this.mus.gain.value = 0.2; this.mus.connect(this.master);
+    const len = c.sampleRate * 1.5;
+    this.nb = c.createBuffer(1, len, c.sampleRate);
+    const d = this.nb.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.resume();
+  },
+  resume() { try { if (this.ctx && this.ctx.state === 'suspended') { const r = this.ctx.resume(); if (r && r.catch) r.catch(() => {}); } } catch (e) { /* ignore */ } },
+  o(type, f0, f1, dur, vol, delay = 0, dest) {
+    const c = this.ctx, t = c.currentTime + Math.max(0, delay);
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t);
+    if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(dest || this.sfx); o.start(t); o.stop(t + dur + 0.03);
+  },
+  n(dur, vol, ft, f0, f1, delay = 0, q = 0.8, dest) {
+    const c = this.ctx, t = c.currentTime + Math.max(0, delay);
+    const s = c.createBufferSource(); s.buffer = this.nb;
+    const f = c.createBiquadFilter(); f.type = ft; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t);
+    if (f1 && f1 !== f0) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(dest || this.sfx);
+    s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.03);
+  },
+  play(name) {
+    if (!this.ctx || !this.sfxOn || game.demo) return;
+    const S = SOUNDS[name];
+    if (S) try { S(this); } catch (e) { /* ignore */ }
+  },
+  startMusic() {
+    if (!this.ctx || this.playing) return;
+    this.playing = true; this.step = 0; this.nextT = this.ctx.currentTime + 0.1;
+    this.timer = setInterval(() => this.sched(), 25);
+  },
+  stopMusic() { this.playing = false; clearInterval(this.timer); },
+  sched() {
+    const c = this.ctx, spb = 60 / 150 / 4;
+    while (this.nextT < c.currentTime + 0.12) {
+      if (this.musOn && !game.paused) this.musStep(this.step, this.nextT);
+      this.nextT += spb; this.step = (this.step + 1) % 64;
+    }
+  },
+  musStep(s, t) {
+    const d = t - this.ctx.currentTime, M = this.mus, k = s % 16;
+    if (k === 0 || k === 6 || k === 10) this.o('sine', 150, 40, 0.18, 0.7, d, M);
+    if (k === 4 || k === 12) this.n(0.12, 0.3, 'bandpass', 1800, 1200, d, 0.7, M);
+    if (k % 2 === 1) this.n(0.03, 0.1, 'highpass', 7000, 7000, d, 0.5, M);
+    if (s % 32 === 30) this.o('sine', 110, 60, 0.25, 0.5, d, M);
+    const shift = [0, 0, -2, -4][Math.floor(s / 16)];
+    const bn = BASS[k]; if (bn) this.o('square', midi(bn + shift), 0, 0.11, 0.11, d, M);
+    const ln = LEAD[s]; if (ln) this.o('triangle', midi(ln), 0, 0.2, 0.08, d, M);
+  }
+};
+const BASS = [45, 0, 45, 0, 48, 0, 45, 0, 43, 0, 43, 0, 40, 0, 43, 0];
+const LEAD = [69, 0, 72, 74, 0, 76, 74, 72, 69, 0, 67, 69, 0, 0, 0, 0,
+  69, 0, 72, 74, 0, 76, 79, 76, 74, 0, 72, 74, 0, 0, 0, 0,
+  67, 0, 69, 72, 0, 74, 72, 69, 67, 0, 64, 67, 0, 0, 0, 0,
+  65, 0, 69, 72, 0, 74, 76, 74, 72, 0, 69, 67, 69, 0, 0, 0];
+const SOUNDS = {
+  swing: a => a.n(0.11, 0.22, 'bandpass', 900, 3200, 0, 1.2),
+  hit: a => { a.n(0.09, 0.55, 'lowpass', 2600, 500); a.o('square', 190, 60, 0.09, 0.2); },
+  heavy: a => { a.n(0.25, 0.8, 'lowpass', 1800, 200); a.o('sine', 140, 38, 0.3, 0.6); a.o('square', 90, 40, 0.15, 0.14); },
+  block: a => { a.o('triangle', 1100, 700, 0.08, 0.25); a.n(0.05, 0.3, 'highpass', 3000, 3000); },
+  jump: a => a.o('square', 260, 620, 0.1, 0.06),
+  dash: a => a.n(0.18, 0.3, 'bandpass', 700, 2600, 0, 1.5),
+  land: a => a.n(0.08, 0.22, 'lowpass', 600, 200),
+  fire: a => { a.n(0.5, 0.45, 'lowpass', 700, 2600, 0, 0.7); a.o('sawtooth', 90, 45, 0.45, 0.12); },
+  throw: a => { a.n(0.12, 0.25, 'bandpass', 1200, 3000, 0, 1); a.o('sine', 500, 900, 0.1, 0.08); },
+  splat: a => { a.n(0.22, 0.6, 'lowpass', 900, 250); a.o('sine', 300, 80, 0.15, 0.25); },
+  ting: a => { a.o('sine', 2600, 2600, 0.35, 0.16); a.o('sine', 3900, 3900, 0.25, 0.08, 0.03); },
+  laser: a => { a.o('sawtooth', 1600, 260, 0.5, 0.13); a.o('square', 820, 180, 0.5, 0.06); a.n(0.5, 0.15, 'bandpass', 3000, 800, 0, 2); },
+  shutter: a => { a.n(0.035, 0.6, 'highpass', 3500, 3500); a.n(0.05, 0.45, 'highpass', 2500, 2500, 0.07); a.o('sine', 1760, 1760, 0.12, 0.07, 0.12); },
+  beep: a => { a.o('square', 1320, 1320, 0.06, 0.06); a.o('square', 1320, 1320, 0.06, 0.06, 0.1); },
+  thunder: a => { a.n(0.9, 0.85, 'lowpass', 3500, 180); a.o('sawtooth', 70, 30, 0.7, 0.25); a.n(0.15, 0.5, 'highpass', 2000, 2000); },
+  zap: a => { for (let i = 0; i < 4; i++) a.o('square', rnd(400, 1400), rnd(200, 900), 0.04, 0.07, i * 0.035); },
+  whip: a => { a.n(0.13, 0.45, 'bandpass', 1800, 6500, 0, 2); a.o('sawtooth', 300, 2200, 0.08, 0.07); },
+  crack: a => { a.n(0.06, 0.7, 'highpass', 2500, 2500); a.o('square', 1600, 300, 0.05, 0.15); },
+  moo: a => {
+    const c = a.ctx, t = c.currentTime;
+    const o = c.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(170, t); o.frequency.linearRampToValueAtTime(205, t + 0.25); o.frequency.linearRampToValueAtTime(128, t + 0.95);
+    const lfo = c.createOscillator(); lfo.frequency.value = 6; const lg = c.createGain(); lg.gain.value = 6; lfo.connect(lg); lg.connect(o.frequency);
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; f.Q.value = 3;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.08);
+    g.gain.setValueAtTime(0.35, t + 0.75); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.05);
+    o.connect(f); f.connect(g); g.connect(a.sfx); o.start(t); lfo.start(t); o.stop(t + 1.1); lfo.stop(t + 1.1);
+  },
+  poof: a => { a.n(0.3, 0.45, 'lowpass', 1600, 250); a.o('sine', 600, 200, 0.15, 0.1); },
+  teleport: a => { a.o('sine', 300, 2600, 0.14, 0.14); SOUNDS.zap(a); },
+  cutin: a => { a.n(0.6, 0.35, 'bandpass', 300, 4200, 0, 1.2); a.o('sawtooth', 110, 110, 0.7, 0.12); a.o('sawtooth', 165, 165, 0.7, 0.09); a.o('sine', 55, 55, 0.8, 0.4); },
+  ko: a => { SOUNDS.heavy(a); a.o('sawtooth', 500, 50, 1.1, 0.25); a.n(1.0, 0.4, 'lowpass', 2000, 100, 0.05); },
+  select: a => { a.o('square', 660, 660, 0.06, 0.08); a.o('square', 990, 990, 0.09, 0.08, 0.06); },
+  deny: a => { a.o('square', 220, 220, 0.07, 0.08); a.o('square', 160, 160, 0.09, 0.08, 0.08); },
+  round: a => { a.o('sawtooth', 220, 220, 0.35, 0.12); a.o('sawtooth', 330, 330, 0.35, 0.1); a.o('sine', 110, 110, 0.5, 0.3); },
+  fight: a => { a.n(0.4, 0.5, 'bandpass', 500, 3000, 0, 1); a.o('sawtooth', 440, 440, 0.5, 0.12); a.o('sawtooth', 660, 660, 0.5, 0.1); a.o('sine', 110, 55, 0.6, 0.4); },
+  charge: a => { a.o('sawtooth', 120, 600, 0.5, 0.08); a.n(0.5, 0.2, 'bandpass', 400, 3000, 0, 3); },
+  dragon: a => { a.n(1.2, 0.6, 'lowpass', 400, 1800, 0, 0.8); a.o('sawtooth', 80, 40, 1.2, 0.25); a.o('sawtooth', 120, 60, 1.0, 0.15, 0.1); },
+  win: a => { [523, 659, 784, 1046].forEach((f, i) => a.o('square', f, f, 0.16, 0.08, i * 0.12)); },
+  lose: a => { [392, 330, 262, 196].forEach((f, i) => a.o('triangle', f, f, 0.25, 0.1, i * 0.18)); }
+};
+const sfx = n => AU.play(n);
+
+// ================= 输入 =================
+class Input {
+  constructor() { this.left = false; this.right = false; this.down = false; this.buf = []; }
+  press(a) { this.buf.push({ a, t: FRAME }); if (this.buf.length > 12) this.buf.shift(); }
+  take(a) { const i = this.buf.findIndex(b => b.a === a); if (i < 0) return false; this.buf.splice(i, 1); return true; }
+  prune() { if (this.buf.length) this.buf = this.buf.filter(b => FRAME - b.t <= 8); }
+  clear() { this.left = this.right = this.down = false; this.buf.length = 0; }
+}
+const KB = { left: false, right: false, down: false };
+const TOUCH = { left: false, right: false, down: false };
+const P1IN = new Input();
+const NOIN = new Input();
+// 联机：每帧输入压成一个数字（按住的方向 + 这一帧新按下的键）
+const NIN = [new Input(), new Input()];
+const IBITS = { left: 1, right: 2, down: 4, jump: 8, atk: 16, dash: 32, s1: 64, s2: 128, s3: 256, ult: 512 };
+const PRESS_KEYS = ['jump', 'atk', 'dash', 's1', 's2', 's3', 'ult'];
+function applyCode(inp, c) {
+  inp.left = !!(c & 1); inp.right = !!(c & 2); inp.down = !!(c & 4);
+  for (const k of PRESS_KEYS) if (c & IBITS[k]) inp.press(k);
+}
+const KEYMAP = {
+  KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyS: 'down', ArrowDown: 'down',
+  KeyW: 'jump', ArrowUp: 'jump', KeyK: 'jump', KeyJ: 'atk', KeyL: 'dash', KeyU: 's1', KeyI: 's2', KeyO: 's3',
+  Space: 'ult', KeyP: 'pause', Escape: 'pause'
+};

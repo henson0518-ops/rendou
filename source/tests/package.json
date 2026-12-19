@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "测试依赖：peer 是本机用的 PeerJS 配对服务器；另外需要能 require('playwright')",
+  "devDependencies": { "peer": "1.0.2" }
+}

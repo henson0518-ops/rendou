@@ -1,0 +1,117 @@
+// 用法：node source/tests/net_room.js   （可选环境变量 LAT/JIT 毫秒延迟，DUR 秒）
+const path = require('path'), os = require('os'), fsx = require('fs');
+const ROOT = path.resolve(__dirname, '../..');            // 仓库根目录（打包好的 index.html 在这里）
+const S = path.join(os.tmpdir(), 'rendou-shots') + '/'; fsx.mkdirSync(S, { recursive: true });
+// 两个页面 + 模拟 room（presence 约 30 次/秒合并发送、带延迟抖动），AI 双方对打，检查帧同步
+const { chromium } = require('playwright');
+
+const BASE = +(process.env.LAT || 60), JIT = +(process.env.JIT || 80), DUR = +(process.env.DUR || 150);
+const MOCK = ME => `(() => {
+  const ME = ${JSON.stringify(ME)};
+  const peers = new Map(); let myPres = {}; const hs = [];
+  const mk = (peer, pres, me) => Object.freeze({ peer, by: null, isMe: me, sameTab: me, kind: 'viewer', guest: false, presence: Object.freeze(pres), updatedAt: Date.now() });
+  peers.set(ME, mk(ME, {}, true));
+  const snap = () => Object.freeze(Array.from(peers.values()));
+  const deliver = (j, l, u) => { const ps = snap(); for (const h of hs) h({ peers: ps, joined: j, left: l, updated: u }); };
+  window.__mockRoomUpdate = (peer, pres) => {
+    if (pres === null) { const p = peers.get(peer); if (p) { peers.delete(peer); deliver([], [p], []); } return; }
+    const isNew = !peers.has(peer), p = mk(peer, pres, false); peers.set(peer, p);
+    deliver(isNew ? [p] : [], [], isNew ? [] : [p]);
+  };
+  const room = {
+    presence(patch) {
+      for (const k in patch) { if (patch[k] === null) delete myPres[k]; else myPres[k] = JSON.parse(JSON.stringify(patch[k])); }
+      const s = JSON.stringify(myPres); if (s.length > 4096) return Promise.reject({ code: 'invalid_argument', message: 'too big ' + s.length });
+      peers.set(ME, mk(ME, JSON.parse(s), true)); window.__relayPresence(s); return Promise.resolve();
+    },
+    peers: snap,
+    onPeers(fn) { hs.push(fn); setTimeout(() => fn({ peers: snap(), joined: snap(), left: [], updated: [] }), 0); return () => {}; },
+    connected: () => true, onConnection(fn) { setTimeout(() => fn(true), 0); return () => {}; },
+    emit: () => Promise.resolve(), on: () => () => {}, join: () => Promise.reject({ code: 'not_permitted' })
+  };
+  window.claude = { use: async n => (n === 'room' ? room : null) };
+})();`;
+
+(async () => {
+  const b = await chromium.launch();
+  const pages = {}, latest = {}, timers = {}, lastAt = {}, maxSize = { A: 0, B: 0 };
+  const errs = [];
+  for (const id of ['A', 'B']) {
+    const c = await b.newContext({ viewport: { width: 1280, height: 720 } });
+    const p = await c.newPage(); pages[id] = p;
+    p.on('pageerror', e => errs.push(id + ' PAGEERR ' + e.message + '\n' + e.stack));
+    p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(id + ' ' + m.type() + ' ' + m.text()); });
+    await p.exposeBinding('__relayPresence', (src, s) => {
+      latest[id] = s; maxSize[id] = Math.max(maxSize[id], s.length);
+      if (timers[id]) return;
+      timers[id] = setTimeout(() => {
+        timers[id] = null; const snap = latest[id];
+        for (const o of ['A', 'B']) if (o !== id) {
+          const key = id + o; let at = Date.now() + BASE + Math.random() * JIT;
+          if (at < (lastAt[key] || 0)) at = lastAt[key]; lastAt[key] = at;
+          setTimeout(() => { if (pages[o] && !pages[o].isClosed()) pages[o].evaluate(([peer, s]) => window.__mockRoomUpdate(peer, s === null ? null : JSON.parse(s)), ['peer' + id, snap]).catch(() => {}); }, at - Date.now());
+        }
+      }, 33);
+    });
+    await p.addInitScript(MOCK('peer' + id));
+    await p.goto('file://' + path.join(ROOT, 'index.html'));
+  }
+  const A = pages.A, B = pages.B;
+  await A.waitForTimeout(2000);
+  for (const p of [A, B]) await p.evaluate(() => { __ND.NET.botLv = 'hard'; });
+  await B.evaluate(() => { document.querySelector('#onPick button[data-v=red]').click(); });
+  await A.click('#btnOnline'); await B.click('#btnOnline');
+  await A.waitForTimeout(300);
+  await A.evaluate(() => { document.querySelector('#onPick button[data-v=gold]').click(); document.querySelector('#onStage button[data-v=mall]').click(); });
+  await A.click('#btnHost');
+  await B.waitForSelector('#onList .room button', { timeout: 5000 });
+  await B.screenshot({ path: S + 'n1_lobby.png' });
+  await B.click('#onList .room button');
+  await A.waitForFunction(() => __ND.game.online && __ND.game.mode === 'fight', null, { timeout: 8000 });
+  await B.waitForFunction(() => __ND.game.online && __ND.game.mode === 'fight', null, { timeout: 8000 });
+  const info = await A.evaluate(() => ({ D: __ND.NET.D, rtt: __ND.NET.rtt, st: __ND.game.stage, p1: __ND.game.p1.id, p2: __ND.game.p2.id, n1: __ND.game.p1.name, n2: __ND.game.p2.name }));
+  console.log('match start', JSON.stringify(info));
+  const H = { A: new Map(), B: new Map() };
+  let shot = 0, t0 = Date.now(), stalls = { A: 0, B: 0 }, maxStall = { A: 0, B: 0 };
+  while (Date.now() - t0 < DUR * 1000) {
+    await A.waitForTimeout(1000);
+    for (const id of ['A', 'B']) {
+      const r = await pages[id].evaluate(() => ({ h: Array.from(__ND.NET.hashes), mode: __ND.game.mode, nf: __ND.NET.nf, stall: __ND.NET.stall, round: __ND.game.round, w: [__ND.game.p1.wins, __ND.game.p2.wins], hp: [__ND.game.p1.hp, __ND.game.p2.hp], ds: __ND.NET.desync }));
+      for (const [f, h] of r.h) H[id].set(f, h);
+      if (r.stall > 400) stalls[id]++;
+      maxStall[id] = Math.max(maxStall[id], r.stall);
+      if (id === 'A' && (Date.now() - t0) % 15000 < 1000) console.log(`t=${((Date.now() - t0) / 1000) | 0}s A nf=${r.nf} round=${r.round} wins=${r.w} hp=${r.hp} mode=${r.mode}`);
+      pages[id].__last = r;
+    }
+    if (shot < 2 && Date.now() - t0 > 6000 + shot * 9000) { await A.screenshot({ path: S + `n2_A${shot}.png` }); await B.screenshot({ path: S + `n2_B${shot}.png` }); shot++; }
+    if (A.__last.mode === 'result' && B.__last.mode === 'result') break;
+  }
+  let same = 0, diff = 0;
+  for (const [f, h] of H.A) if (H.B.has(f)) { if (H.B.get(f) === h) same++; else { diff++; if (diff < 4) console.log('DIFF at frame', f); } }
+  console.log(`hash checkpoints compared: ${same + diff}, mismatches: ${diff}`);
+  console.log('stall samples', JSON.stringify(stalls), 'max stall ms', JSON.stringify(maxStall), 'max presence bytes', JSON.stringify(maxSize));
+  console.log('final', JSON.stringify(A.__last.w), JSON.stringify(B.__last.w), A.__last.mode, B.__last.mode);
+  if (A.__last.mode === 'result') {
+    await A.screenshot({ path: S + 'n3_resultA.png' }); await B.screenshot({ path: S + 'n3_resultB.png' });
+    // 再来一局
+    await A.click('#btnAgain'); await A.waitForTimeout(600);
+    const note = await B.evaluate(() => document.getElementById('resNote').textContent);
+    console.log('B sees note:', note);
+    await B.click('#btnAgain');
+    await A.waitForFunction(() => __ND.game.mode === 'fight' && __ND.NET.nf > 30, null, { timeout: 8000 });
+    await B.waitForFunction(() => __ND.game.mode === 'fight' && __ND.NET.nf > 30, null, { timeout: 8000 });
+    console.log('rematch started', await A.evaluate(() => __ND.NET.mid), await B.evaluate(() => __ND.NET.mid));
+    await A.waitForTimeout(4000);
+    const ha = await A.evaluate(() => Array.from(__ND.NET.hashes)), hb = new Map(await B.evaluate(() => Array.from(__ND.NET.hashes)));
+    let d2 = 0, s2 = 0; for (const [f, h] of ha) if (hb.has(f)) { if (hb.get(f) === h) s2++; else d2++; }
+    console.log(`rematch checkpoints ${s2 + d2}, mismatches ${d2}`);
+  }
+  // 一方退出
+  await A.evaluate(() => { __ND.netLeave(); });
+  await B.waitForTimeout(1500);
+  const bs = await B.evaluate(() => ({ online: __ND.game.online, scr: document.querySelector('.scr.show') && document.querySelector('.scr.show').id, note: document.getElementById('onNote').textContent, mode: __ND.game.mode }));
+  console.log('after A leaves, B:', JSON.stringify(bs));
+  await B.screenshot({ path: S + 'n4_left.png' });
+  console.log(errs.join('\n') || 'no errors');
+  await b.close();
+})();

@@ -1,0 +1,585 @@
+// ================= 游戏主体 =================
+const game = {
+  mode: 'boot', phase: 'none', p1: null, p2: null, ai1: null, ai2: null, ents: [], parts: [],
+  hitstop: 0, shake: 0, slow: 0, flash: 0, cutin: null, round: 1, timer: 99 * 60, phaseT: 0,
+  stage: 'roof', paused: false, demo: false, online: false, me: null, comboPop: null, koWinner: null, winSet: false, last: null,
+  onKO(def, att) {
+    if (this.phase !== 'fight') return;
+    this.phase = 'ko'; this.phaseT = 0; this.koWinner = att.hp > 0 ? att : null; this.winSet = false;
+    this.slow = 60; this.hitstop = 18; this.flash = 0.7; sfx('ko');
+  }
+};
+const SETTINGS = { pc: 'red', diff: 'normal', stage: 'roof', names: { red: CHARS.red.defName, gold: CHARS.gold.defName }, touch: null };
+try { const s = JSON.parse(localStorage.getItem('ninja_duel') || '{}'); Object.assign(SETTINGS, s, { names: Object.assign(SETTINGS.names, s.names || {}) }); } catch (e) { /* ignore */ }
+const saveSettings = () => { try { localStorage.setItem('ninja_duel', JSON.stringify(SETTINGS)); } catch (e) { /* ignore */ } };
+const IS_TOUCH = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || ('ontouchstart' in window);
+const touchOn = () => (SETTINGS.touch === null ? IS_TOUCH : SETTINGS.touch);
+
+function startMatch(o) {
+  const g = game;
+  g.demo = !!o.demo; g.online = !!o.online;
+  if (o.online) {
+    // 联机：房主固定在左边（1P），加入者在右边（2P）；双方用同样的种子和帧号开局
+    const mt = o.mt;
+    g.stage = mt.st;
+    g.p1 = new Fighter(mt.hc, 0, mt.hn); g.p2 = new Fighter(mt.gc, 1, mt.gn);
+    g.ai1 = g.ai2 = null; g.me = NET.side === 0 ? g.p1 : g.p2;
+    FRAME = 0; UID = 1; SRND.seed(mt.seed);
+  } else {
+    g.stage = o.stage === 'random' ? (Math.random() < 0.5 ? 'roof' : 'mall') : o.stage;
+    const other = o.pc === 'red' ? 'gold' : 'red';
+    g.p1 = new Fighter(o.pc, 0, SETTINGS.names[o.pc] || CHARS[o.pc].defName);
+    g.p2 = new Fighter(other, 1, SETTINGS.names[other] || CHARS[other].defName);
+    g.ai2 = new AI(g.p2, o.diff); g.ai1 = o.demo ? new AI(g.p1, 'normal') : null;
+    g.me = g.p1; SRND.seed((Math.random() * 2147483647) | 0);
+  }
+  g.p1.opp = g.p2; g.p2.opp = g.p1;
+  g.round = 1; g.parts = []; g.mode = o.demo ? 'demo' : 'fight'; g.paused = false; g.last = o;
+  startRound(); updateTouch();
+}
+function startDemo() {
+  startMatch({ demo: true, pc: Math.random() < 0.5 ? 'red' : 'gold', diff: 'normal', stage: 'random' });
+}
+function startRound() {
+  const g = game;
+  g.p1.reset(); g.p2.reset(); g.ents = []; g.phase = 'intro'; g.phaseT = 0; g.timer = 99 * 60;
+  g.cutin = null; g.hitstop = 0; g.slow = 0; g.flash = 0; g.koWinner = null; g.winSet = false; g.comboPop = null;
+  P1IN.clear(); NIN[0].clear(); NIN[1].clear();
+}
+function endRound() {
+  const w = game.koWinner; if (w) w.wins++;
+  if (game.p1.wins >= 2 || game.p2.wins >= 2 || game.round >= 5) return endMatch();
+  game.round++; startRound();
+}
+function endMatch() {
+  if (game.demo) { startDemo(); return; }
+  if (game.online) NET.phase = 'result';
+  game.mode = 'result'; showResult(); updateTouch();
+}
+function separate() {
+  const a = game.p1, b = game.p2;
+  if (a.state === 'down' || a.state === 'ko' || b.state === 'down' || b.state === 'ko') return;
+  if (Math.abs(a.y - b.y) > 150) return;
+  const minD = 64, d = b.x - a.x;
+  if (Math.abs(d) < minD) {
+    const s = d === 0 ? a.face : sgn(d), push = (minD - Math.abs(d)) / 2;
+    a.x -= s * push; b.x += s * push;
+    if (a.x < ARENA_L) { b.x += ARENA_L - a.x; a.x = ARENA_L; }
+    if (a.x > ARENA_R) { b.x -= a.x - ARENA_R; a.x = ARENA_R; }
+    if (b.x < ARENA_L) { a.x += ARENA_L - b.x; b.x = ARENA_L; }
+    if (b.x > ARENA_R) { a.x -= b.x - ARENA_R; b.x = ARENA_R; }
+  }
+}
+function phaseLogic() {
+  const g = game;
+  g.phaseT++;
+  if (g.phase === 'intro') {
+    if (g.phaseT === 2) sfx('round');
+    if (g.phaseT === 60) sfx('fight');
+    if (g.phaseT >= 78) { g.phase = 'fight'; g.phaseT = 0; for (const f of [g.p1, g.p2]) if (f.state === 'intro') f.setState('idle'); }
+  } else if (g.phase === 'fight') {
+    if (g.timer > 0) g.timer--;
+    if (g.timer <= 0) { g.phase = 'timeup'; g.phaseT = 0; sfx('round'); g.koWinner = g.p1.hp === g.p2.hp ? null : (g.p1.hp > g.p2.hp ? g.p1 : g.p2); g.winSet = false; }
+  } else if (g.phase === 'ko' || g.phase === 'timeup') {
+    if (g.phaseT >= 100 && !g.winSet) {
+      const w = g.koWinner;
+      if (!w || g.phaseT > 200) g.winSet = true;
+      else if (NEUTRAL.has(w.state)) { w.setState('win'); g.winSet = true; if (!g.demo) sfx(w === g.me ? 'win' : 'lose'); }
+    }
+    if (g.phaseT === 230) endRound();
+  }
+}
+function tick() {
+  const g = game;
+  if (!g.p1 || g.paused || g.mode === 'result') { if (g.mode === 'result') { FRAME++; for (const f of [g.p1, g.p2]) f.update(NOIN); updateParts(); } return; }
+  if (g.cutin) {
+    g.cutin.t++;
+    if (g.cutin.t >= g.cutin.dur) { const f = g.cutin.f; g.cutin = null; if (f.state === 'ultwait') f.beginAct(f.id + '_ult'); }
+    return;
+  }
+  if (g.hitstop > 0) { g.hitstop--; return; }
+  if (g.slow > 0) { g.slow--; if (g.slow % 3 !== 0) return; }
+  FRAME++;
+  phaseLogic();
+  if (g.mode !== 'fight' && g.mode !== 'demo') return;
+  let i1, i2;
+  if (g.online) { i1 = NIN[0]; i2 = NIN[1]; }
+  else {
+    P1IN.left = KB.left || TOUCH.left; P1IN.right = KB.right || TOUCH.right; P1IN.down = KB.down || TOUCH.down;
+    if (g.ai1) g.ai1.tick();
+    g.ai2.tick();
+    i1 = g.ai1 ? g.ai1.inp : P1IN; i2 = g.ai2.inp;
+  }
+  const live = g.phase === 'fight';
+  g.p1.update(live ? i1 : NOIN);
+  g.p2.update(live ? i2 : NOIN);
+  separate();
+  for (const e of g.ents) e.update();
+  g.ents = g.ents.filter(e => !e.dead);
+  stageTick(g.stage);
+  updateParts();
+  if (g.flash > 0) g.flash = Math.max(0, g.flash - 0.04);
+  if (g.shake > 0) { g.shake *= 0.86; if (g.shake < 0.3) g.shake = 0; }
+  if (g.comboPop && --g.comboPop.t <= 0) g.comboPop = null;
+  P1IN.prune(); i1.prune(); i2.prune();
+}
+
+// ================= 渲染 =================
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let K = 1;
+function render() {
+  ctx.setTransform(K, 0, 0, K, 0, 0);
+  const g = game;
+  if (!g.p1) { ctx.fillStyle = '#0a0810'; ctx.fillRect(0, 0, W, H); return; }
+  const sh = g.shake, ox = sh ? rnd(-sh, sh) : 0, oy = sh ? rnd(-sh, sh) * 0.6 : 0;
+  ctx.save(); ctx.translate(ox, oy);
+  ctx.drawImage(getBg(g.stage, K), -W * 0.015, -H * 0.015, W * 1.03, H * 1.03);
+  drawStageAnim(ctx, g.stage);
+  drawShadow(ctx, g.p1); drawShadow(ctx, g.p2);
+  for (const e of g.ents) if (e instanceof Log || e instanceof SkyBolt) e.draw(ctx);
+  const order = (g.p2.state === 'action' || g.p1.state === 'hit' || g.p1.state === 'launched') ? [g.p1, g.p2] : [g.p2, g.p1];
+  for (const f of order) renderFighter(ctx, f);
+  for (const e of g.ents) if (!(e instanceof Log || e instanceof SkyBolt)) e.draw(ctx);
+  drawParts(ctx);
+  ctx.restore();
+  if (g.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${g.flash})`; ctx.fillRect(0, 0, W, H); }
+  if (g.mode !== 'demo') drawHUD(ctx);
+  if (g.cutin) drawCutin(ctx);
+  if (g.mode === 'fight') drawMessages(ctx);
+  if (g.online && g.mode === 'fight' && NET.stall > 400) {
+    ctx.save(); ctx.fillStyle = 'rgba(6,4,12,0.55)'; ctx.fillRect(0, H / 2 - 60, W, 120);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.font = '800 40px sans-serif';
+    ctx.fillText('等待对手…', W / 2, H / 2 - 12);
+    ctx.font = '600 18px sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.fillText(NET.stall > 3000 ? '对方网络较慢，或者切到了后台' : '网络有点卡', W / 2, H / 2 + 30);
+    ctx.restore();
+  }
+}
+function hpColor(fr) { return fr > 0.5 ? ['#f9f871', '#7be05a'] : fr > 0.25 ? ['#ffd34d', '#ff9a2e'] : ['#ff7b6b', '#e0242a']; }
+function drawHUD(ctx) {
+  const g = game;
+  for (const F of [g.p1, g.p2]) hudSide(ctx, F, F.side === 1);
+  // 计时器
+  const sec = Math.ceil(g.timer / 60);
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,8,20,0.85)'; ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(W / 2, 50, 38, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = sec <= 10 && g.phase === 'fight' && FRAME % 30 < 15 ? '#ff5a4a' : '#fff';
+  ctx.font = '900 38px "Arial Black",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(sec), W / 2, 52);
+  ctx.font = '700 15px sans-serif'; ctx.fillStyle = '#f2c14e'; ctx.fillText(`第${g.round}回合`, W / 2, 104);
+  if (g.online) { ctx.font = '600 12px sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillText(`联机 · 延迟 ${Math.round(NET.rtt)}ms`, W / 2, 172); }
+  // 回合胜点
+  for (const F of [g.p1, g.p2]) for (let i = 0; i < 2; i++) {
+    const x = W / 2 + (F.side ? 1 : -1) * (52 + i * 18), y = 52;
+    ctx.beginPath(); ctx.arc(x, y, 7, 0, TAU); ctx.fillStyle = i < F.wins ? '#ffd23a' : 'rgba(255,255,255,0.15)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 2; ctx.stroke();
+  }
+  ctx.restore();
+  // 连击
+  if (g.comboPop && g.comboPop.n >= 2) {
+    const cp = g.comboPop, k = Math.min(1, (70 - cp.t) / 6), x = cp.side === 0 ? 150 : W - 150;
+    ctx.save(); ctx.translate(x, 210); ctx.scale(1.6 - 0.6 * k, 1.6 - 0.6 * k); ctx.rotate(cp.side === 0 ? -0.08 : 0.08);
+    ctx.globalAlpha = Math.min(1, cp.t / 15); ctx.textAlign = 'center';
+    ctx.font = '900 64px "Arial Black",sans-serif'; ctx.lineWidth = 8; ctx.strokeStyle = '#000'; ctx.strokeText(cp.n, 0, 0);
+    const gr = ctx.createLinearGradient(0, -50, 0, 10); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#ffb02e'); ctx.fillStyle = gr; ctx.fillText(cp.n, 0, 0);
+    ctx.font = '900 26px sans-serif'; ctx.lineWidth = 6; ctx.strokeText('连击!', 0, 34); ctx.fillStyle = '#fff'; ctx.fillText('连击!', 0, 34);
+    ctx.restore();
+  }
+  if (!touchOn() && g.mode === 'fight') drawSkillBar(ctx, g.me);
+}
+function hudSide(ctx, F, right) {
+  ctx.save();
+  if (right) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+  const ch = F.ch;
+  // 头像
+  ctx.save(); ctx.translate(62, 58);
+  ctx.fillStyle = ch.col; ctx.beginPath(); ctx.arc(0, 0, 46, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#16121f'; ctx.beginPath(); ctx.arc(0, 0, 41, 0, TAU); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(0, 0, 41, 0, TAU); ctx.clip();
+  const im = IMG[ch.head];
+  if (im) { const h = 92, w = im.width / im.height * h; if (right) ctx.scale(-1, 1); ctx.drawImage(im, -w / 2, -h / 2 + 6, w, h); }
+  ctx.restore();
+  if (F.hp <= 0) { ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.arc(0, 0, 41, 0, TAU); ctx.fill(); }
+  ctx.restore();
+  // 血条
+  const x = 118, y = 24, w = 440, h = 28, sk = 12;
+  const para = (x0, ww) => { ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + ww, y); ctx.lineTo(x0 + ww - sk, y + h); ctx.lineTo(x0 - sk, y + h); ctx.closePath(); };
+  para(x - 4, w + 8); ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fill();
+  const fr = F.hp / F.maxHp, gf = F.hpGhost / F.maxHp;
+  // 从靠近中间的一侧开始减少
+  ctx.save(); para(x, w); ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(x - sk, y, w + sk, h);
+  ctx.fillStyle = '#c4203a'; ctx.fillRect(x - sk, y, (w + sk) * gf, h);
+  const [c1, c2] = hpColor(fr); const gr = ctx.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+  ctx.fillStyle = gr; ctx.fillRect(x - sk, y, (w + sk) * fr, h);
+  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x - sk, y + 3, (w + sk) * fr, 4);
+  ctx.restore();
+  para(x, w); ctx.strokeStyle = '#f2e6c8'; ctx.lineWidth = 2.5; ctx.stroke();
+  // 气条
+  const ey = 60, ew = 300, eh = 13;
+  ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(x - 6, ey - 2, ew + 4, eh + 4);
+  const full = F.en >= 100;
+  ctx.fillStyle = full ? `rgba(${ch.rgb},${0.75 + 0.25 * Math.sin(FRAME * 0.2)})` : ch.col;
+  ctx.fillRect(x - 4, ey, ew * F.en / 100, eh);
+  if (full) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(x - 4 + ((FRAME * 6) % ew), ey, 30, eh); ctx.restore(); }
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; for (let i = 1; i < 4; i++) ctx.fillRect(x - 4 + ew * i / 4 - 1, ey, 2, eh);
+  ctx.restore();
+  // 文字（不镜像）
+  ctx.save(); ctx.textBaseline = 'middle';
+  const tx = right ? W - 118 : 118;
+  ctx.textAlign = right ? 'right' : 'left';
+  ctx.font = '800 20px sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+  const tag = game.online ? (F === game.me ? '你' : '对手') : (F.isAI ? '电脑' : '玩家');
+  const nm = `${F.name}`;
+  ctx.strokeText(nm, tx + (right ? 0 : 0), 95); ctx.fillStyle = '#fff'; ctx.fillText(nm, tx, 95);
+  const nw = ctx.measureText(nm).width;
+  ctx.font = '700 13px sans-serif'; ctx.fillStyle = (game.online ? F !== game.me : F.isAI) ? '#9ab' : '#ffd23a';
+  ctx.fillText(tag, right ? tx - nw - 10 : tx + nw + 10, 96);
+  ctx.font = '800 13px sans-serif'; ctx.fillStyle = full ? '#fff' : 'rgba(255,255,255,0.75)';
+  ctx.textAlign = right ? 'right' : 'left';
+  const etxt = full ? '奥义就绪!' : `气 ${Math.floor(F.en)}`;
+  ctx.strokeText(etxt, right ? W - 118 - 310 : 118 + 310, 67); ctx.fillText(etxt, right ? W - 118 - 310 : 118 + 310, 67);
+  ctx.restore();
+}
+function drawSkillBar(ctx, F) {
+  const keys = [['s1', 'U'], ['s2', 'I'], ['s3', 'O'], ['ult', '空格']];
+  const bw = 132, gap = 10, total = keys.length * bw + (keys.length - 1) * gap, x0 = W / 2 - total / 2, y = H - 66;
+  ctx.save(); ctx.textBaseline = 'middle';
+  keys.forEach(([k, key], i) => {
+    const x = x0 + i * (bw + gap), sk = F.ch.skills[k];
+    const cd = k === 'ult' ? 0 : F.cd[k] / sk.cd, ok = F.en >= sk.cost && cd <= 0;
+    ctx.fillStyle = 'rgba(10,8,20,0.72)'; roundRect(ctx, x, y, bw, 44, 8); ctx.fill();
+    ctx.strokeStyle = ok ? F.ch.col : 'rgba(255,255,255,0.2)'; ctx.lineWidth = 2; ctx.stroke();
+    if (cd > 0) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x + 2, y + 2, (bw - 4) * cd, 40); }
+    ctx.fillStyle = ok ? '#fff' : 'rgba(255,255,255,0.4)';
+    ctx.font = '900 15px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(key, x + 9, y + 22);
+    ctx.font = '700 15px sans-serif'; ctx.textAlign = 'right'; ctx.fillText(sk.short, x + bw - 9, y + 15);
+    ctx.font = '600 11px sans-serif'; ctx.fillStyle = ok ? '#ffd23a' : 'rgba(255,210,60,0.4)'; ctx.fillText(sk.cost + '气', x + bw - 9, y + 32);
+  });
+  ctx.font = '600 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.fillText('A/D 移动 · W/K 跳(可二段) · S 防御 · J 普攻(连按三段) · L 冲刺 / 被打时替身术 · P ' + (game.online ? '菜单' : '暂停'), W / 2, H - 12);
+  ctx.restore();
+}
+function bigText(ctx, text, y, size, c1, c2, scale = 1, alpha = 1) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(W / 2, y); ctx.scale(scale, scale);
+  ctx.font = `900 ${size}px "Arial Black","PingFang SC","Microsoft YaHei",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.16; ctx.strokeStyle = '#120a12'; ctx.strokeText(text, 0, 0);
+  const g = ctx.createLinearGradient(0, -size / 2, 0, size / 2); g.addColorStop(0, c1); g.addColorStop(1, c2);
+  ctx.fillStyle = g; ctx.fillText(text, 0, 0);
+  ctx.restore();
+}
+function drawMessages(ctx) {
+  const g = game, t = g.phaseT;
+  if (g.phase === 'intro') {
+    if (t < 58) {
+      const last = g.p1.wins === 1 && g.p2.wins === 1;
+      bigText(ctx, last ? '决 胜 局' : `第 ${g.round} 回合`, H / 2 - 40, 84, '#ffffff', '#ffc65a', Math.max(1, 1.8 - t * 0.08), Math.min(1, (58 - t) / 8));
+    } else bigText(ctx, '开 战 !', H / 2 - 40, 120, '#fff6c2', '#ff5a2a', Math.max(1, 2 - (t - 58) * 0.15));
+  } else if (g.phase === 'ko' || g.phase === 'timeup') {
+    if (t < 120) bigText(ctx, g.phase === 'ko' ? 'K.O.' : '时间到!', H / 2 - 50, 140, '#ffffff', '#ff3b30', Math.max(1, 2.2 - t * 0.12));
+    else {
+      const w = g.koWinner;
+      bigText(ctx, w ? `${w.name} 胜!` : '平 局', H / 2 - 50, 96, '#ffffff', w ? w.ch.col : '#aaa', Math.max(1, 1.6 - (t - 120) * 0.08));
+    }
+  }
+}
+function drawCutin(ctx) {
+  const c = game.cutin, t = c.t, F = c.f, ch = F.ch;
+  const inK = Math.min(1, t / 8), outK = t > c.dur - 10 ? (c.dur - t) / 10 : 1;
+  const dir = F.side === 0 ? 1 : -1;
+  ctx.save();
+  ctx.fillStyle = `rgba(0,0,0,${0.62 * outK})`; ctx.fillRect(0, 0, W, H);
+  // 速度线
+  ctx.globalAlpha = 0.5 * outK; ctx.strokeStyle = ch.col; ctx.lineWidth = 2;
+  for (let i = 0; i < 26; i++) { const y = (i * 53 + t * 37) % H; ctx.beginPath(); ctx.moveTo(dir > 0 ? (t * 60 + i * 97) % W : W - (t * 60 + i * 97) % W, y); ctx.lineTo(dir > 0 ? (t * 60 + i * 97) % W - 300 : W - (t * 60 + i * 97) % W + 300, y); ctx.stroke(); }
+  ctx.globalAlpha = outK;
+  const off = (1 - inK) * W * -dir;
+  ctx.translate(off, 0);
+  const band = () => { ctx.beginPath(); ctx.moveTo(0, 215); ctx.lineTo(W, 175); ctx.lineTo(W, 455); ctx.lineTo(0, 495); ctx.closePath(); };
+  ctx.save(); band(); ctx.clip();
+  ctx.fillStyle = ch.col; ctx.fillRect(0, 150, W, 380);
+  const im = IMG[ch.cut];
+  if (im) {
+    const z = 1 + t * 0.0025, hh = 330 * z, ww = im.width / im.height * hh, ix = W / 2 - ww / 2;
+    ctx.drawImage(im, ix, 335 - hh / 2, ww, hh);
+    let gg = ctx.createLinearGradient(ix, 0, ix + 200, 0); gg.addColorStop(0, `rgba(${ch.rgb},1)`); gg.addColorStop(1, `rgba(${ch.rgb},0)`);
+    ctx.fillStyle = gg; ctx.fillRect(ix - 1, 150, 201, 380);
+    gg = ctx.createLinearGradient(ix + ww, 0, ix + ww - 200, 0); gg.addColorStop(0, `rgba(${ch.rgb},1)`); gg.addColorStop(1, `rgba(${ch.rgb},0)`);
+    ctx.fillStyle = gg; ctx.fillRect(ix + ww - 200, 150, 201, 380);
+  }
+  const vg = ctx.createLinearGradient(0, 165, 0, 505); vg.addColorStop(0, 'rgba(0,0,0,0.55)'); vg.addColorStop(0.22, 'rgba(0,0,0,0)'); vg.addColorStop(0.78, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 150, W, 380);
+  ctx.restore();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, 215); ctx.lineTo(W, 175); ctx.moveTo(0, 495); ctx.lineTo(W, 455); ctx.stroke();
+  ctx.strokeStyle = ch.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 205); ctx.lineTo(W, 165); ctx.moveTo(0, 505); ctx.lineTo(W, 465); ctx.stroke();
+  ctx.restore();
+  // 技能名
+  const nk = Math.min(1, Math.max(0, (t - 10) / 8));
+  if (nk > 0) {
+    ctx.save(); ctx.globalAlpha = nk * outK; ctx.translate(dir > 0 ? W - 60 : 60, 560); ctx.rotate(-0.04);
+    ctx.textAlign = dir > 0 ? 'right' : 'left'; ctx.textBaseline = 'middle';
+    ctx.font = '900 64px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.lineWidth = 10; ctx.strokeStyle = '#000'; ctx.lineJoin = 'round';
+    const nm = ch.skills.ult.name; ctx.strokeText(nm, 0, 0);
+    const gg = ctx.createLinearGradient(0, -30, 0, 30); gg.addColorStop(0, '#fff'); gg.addColorStop(1, ch.col); ctx.fillStyle = gg; ctx.fillText(nm, 0, 0);
+    ctx.font = '800 26px sans-serif'; ctx.lineWidth = 6; ctx.strokeText(F.name, 0, -60); ctx.fillStyle = '#fff'; ctx.fillText(F.name, 0, -60);
+    ctx.restore();
+  }
+}
+
+// ================= 主循环 =================
+let lastT = performance.now(), acc = 0;
+const STEP = 1000 / 60;
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (game.manual) { lastT = now; render(); return; }
+  let dt = now - lastT; lastT = now;
+  if (game.online && game.mode === 'fight') netFrames(dt, now);
+  else {
+    if (dt > 250) dt = 250;
+    acc += dt; let n = 0;
+    while (acc >= STEP && n < 5) { tick(); acc -= STEP; n++; }
+    if (n >= 5) acc = 0;
+  }
+  netPump(now);
+  updateTouchCd();
+  render();
+}
+
+// ================= 界面（菜单 / 触屏） =================
+const $ = id => document.getElementById(id);
+const stage = $('stage'), touchEl = $('touch'), rootEl = $('root');
+let ROT = false;
+function fit() {
+  const iw = window.innerWidth, ih = window.innerHeight;
+  // 手机竖着拿时把整个游戏转 90° 铺满屏幕（直接横屏玩）；正在输入名字时不切换，避免键盘弹出时画面乱转
+  const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
+  if (!typing) ROT = IS_TOUCH && ih > iw;
+  const vw = ROT ? ih : iw, vh = ROT ? iw : ih;
+  rootEl.style.width = vw + 'px'; rootEl.style.height = vh + 'px';
+  rootEl.style.transform = ROT ? `translate(${iw}px,0) rotate(90deg)` : 'none';
+  const s = Math.min(vw / W, vh / H);
+  const cw = W * s, chh = H * s, u = cw / 100;
+  stage.style.width = cw + 'px'; stage.style.height = chh + 'px';
+  document.documentElement.style.setProperty('--u', u + 'px');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  K = Math.min(cw * dpr, 2560) / W;
+  cv.width = Math.round(W * K); cv.height = Math.round(H * K);
+}
+function show(id) { for (const s of document.querySelectorAll('.scr')) s.classList.toggle('show', s.id === id); updateTouch(); }
+function hideAll() { for (const s of document.querySelectorAll('.scr')) s.classList.remove('show'); updateTouch(); }
+
+const TB = [
+  { id: 'left', lab: '◀', held: 'left', side: 'L', x: 7, y: 9, d: 11 },
+  { id: 'right', lab: '▶', held: 'right', side: 'L', x: 20.5, y: 9, d: 11 },
+  { id: 'down', lab: '防', held: 'down', side: 'L', x: 13.75, y: 20.5, d: 9 },
+  { id: 'atk', lab: '攻', act: 'atk', side: 'R', x: 9, y: 9, d: 11.5 },
+  { id: 'jump', lab: '跳', act: 'jump', side: 'R', x: 22.5, y: 5.8, d: 8.5 },
+  { id: 'dash', lab: '冲', act: 'dash', side: 'R', x: 5.8, y: 22.5, d: 8.5 },
+  { id: 's1', lab: '', act: 's1', side: 'R', x: 21, y: 16.8, d: 8 },
+  { id: 's2', lab: '', act: 's2', side: 'R', x: 15.8, y: 25.5, d: 8 },
+  { id: 's3', lab: '', act: 's3', side: 'R', x: 31, y: 12, d: 8 },
+  { id: 'ult', lab: '奥义', act: 'ult', side: 'R', x: 27, y: 25, d: 9 }
+];
+const TBEL = {};
+function buildTouch() {
+  for (const b of TB) {
+    const el = document.createElement('div');
+    el.className = 'tb tb-' + b.id; el.style.setProperty('--d', b.d);
+    el.style[b.side === 'L' ? 'left' : 'right'] = `calc(var(--u) * ${b.x - b.d / 2})`;
+    el.style.bottom = `calc(var(--u) * ${b.y - b.d / 2})`;
+    el.innerHTML = `<span class="cdv"></span><b>${b.lab}</b><i></i>`;
+    const down = e => {
+      e.preventDefault(); AU.init();
+      try { el.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
+      el.classList.add('on');
+      if (b.held) TOUCH[b.held] = true;
+      if (b.act) pressLocal(b.act);
+    };
+    const up = () => { el.classList.remove('on'); if (b.held) TOUCH[b.held] = false; };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+    touchEl.appendChild(el); TBEL[b.id] = el;
+  }
+}
+function pressLocal(a) { if (game.online) netPress(a); else P1IN.press(a); }
+function updateTouch() {
+  const menu = $('scrPause').classList.contains('show');
+  const vis = touchOn() && game.mode === 'fight' && !game.paused && !menu;
+  touchEl.classList.toggle('show', vis);
+  $('btnPause').classList.toggle('show', game.mode === 'fight' && !game.paused && !menu);
+  if (!vis) { TOUCH.left = TOUCH.right = TOUCH.down = false; }
+  if (game.me && game.mode === 'fight') {
+    const ch = game.me.ch;
+    for (const k of ['s1', 's2', 's3']) { TBEL[k].querySelector('b').textContent = ch.skills[k].short; TBEL[k].querySelector('i').textContent = ch.skills[k].cost; }
+    TBEL.ult.querySelector('i').textContent = '100';
+    touchEl.style.setProperty('--c', ch.col);
+  }
+}
+const lastCd = {};
+function updateTouchCd() {
+  if (!touchEl.classList.contains('show') || !game.me) return;
+  const F = game.me;
+  for (const k of ['s1', 's2', 's3', 'ult']) {
+    const sk = F.ch.skills[k], cd = k === 'ult' ? 0 : F.cd[k] / sk.cd, lo = F.en < sk.cost;
+    const key = Math.round(cd * 100) + (lo ? 'l' : 'h');
+    if (lastCd[k] === key) continue; lastCd[k] = key;
+    TBEL[k].style.setProperty('--p', (cd * 100).toFixed(0));
+    TBEL[k].classList.toggle('lo', lo);
+    TBEL[k].classList.toggle('ready', k === 'ult' && !lo);
+  }
+}
+
+function buildSelect() {
+  const wrap = $('cards'); wrap.innerHTML = '';
+  const KL = touchOn() ? ['攻', '技1', '技2', '技3', '奥义'] : ['J', 'U', 'I', 'O', '空格'];
+  for (const id of ['red', 'gold']) {
+    const ch = CHARS[id], s = ch.skills;
+    const card = document.createElement('div');
+    card.className = 'card'; card.dataset.id = id; card.style.setProperty('--c', ch.col);
+    card.innerHTML = `
+      <div class="pic"><img src="${IMG[ch.head] ? IMG[ch.head].src : ''}" alt=""><span class="badge">已选择</span></div>
+      <div class="info">
+        <input class="nm" maxlength="6" value="${SETTINGS.names[id]}" aria-label="角色名">
+        <div class="tag">${ch.tag}</div>
+        <div class="desc">${ch.desc}</div>
+        <ul class="sk">
+          <li><kbd>${KL[0]}</kbd><b>普攻三连</b><span>${id === 'red' ? '拳·拳·火焰回旋踢' : '拳·拳·雷鸣飞膝'}</span></li>
+          <li><kbd>${KL[1]}</kbd><b>${s.s1.name}</b><span>${s.s1.desc}</span></li>
+          <li><kbd>${KL[2]}</kbd><b>${s.s2.name}</b><span>${s.s2.desc}</span></li>
+          <li><kbd>${KL[3]}</kbd><b>${s.s3.name}</b><span>${s.s3.desc}</span></li>
+          <li class="u"><kbd>${KL[4]}</kbd><b>${s.ult.name}</b><span>${s.ult.desc}</span></li>
+        </ul>
+      </div>`;
+    card.addEventListener('click', e => { if (e.target.tagName === 'INPUT') return; SETTINGS.pc = id; saveSettings(); sfx('select'); refreshSelect(); });
+    const inp = card.querySelector('input');
+    inp.addEventListener('input', () => { SETTINGS.names[id] = inp.value.trim() || ch.defName; saveSettings(); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); e.stopPropagation(); });
+    wrap.appendChild(card);
+  }
+  refreshSelect();
+}
+function refreshSelect() {
+  for (const c of document.querySelectorAll('.card')) c.classList.toggle('on', c.dataset.id === SETTINGS.pc);
+  for (const b of document.querySelectorAll('#segDiff button')) b.classList.toggle('on', b.dataset.v === SETTINGS.diff);
+  for (const b of document.querySelectorAll('#segStage button, #onStage button')) b.classList.toggle('on', b.dataset.v === SETTINGS.stage);
+}
+function go() {
+  AU.init(); AU.startMusic(); sfx('select');
+  hideAll();
+  startMatch({ pc: SETTINGS.pc, diff: SETTINGS.diff, stage: SETTINGS.stage });
+  updateTouch();
+}
+function togglePause(force) {
+  if (game.mode !== 'fight') return;
+  $('scrPause').classList.toggle('online', game.online);
+  $('btnQuit').textContent = game.online ? '退出联机' : '返回选人';
+  if (game.online) {
+    // 联机时不能真的暂停（对手那边还在打），只弹出菜单
+    const open = force !== undefined ? force : !$('scrPause').classList.contains('show');
+    if (open) show('scrPause'); else hideAll();
+    syncToggles(); return;
+  }
+  game.paused = force !== undefined ? force : !game.paused;
+  if (game.paused) show('scrPause'); else hideAll();
+  syncToggles();
+}
+function syncToggles() {
+  $('tgMusic').textContent = '音乐：' + (AU.musOn ? '开' : '关');
+  $('tgSfx').textContent = '音效：' + (AU.sfxOn ? '开' : '关');
+  $('tgTouch').textContent = '触屏按键：' + (touchOn() ? '开' : '关');
+}
+function showResult() {
+  const g = game, p = g.me, q = p.opp, win = p.wins > q.wins, draw = p.wins === q.wins;
+  const w = win ? p : q;
+  $('resTitle').textContent = draw ? '平 局' : win ? '胜 利 !' : '败 北 …';
+  $('resTitle').className = 'res-title ' + (draw ? '' : win ? 'win' : 'lose');
+  $('resHead').src = IMG[w.ch.head].src;
+  $('resName').textContent = draw ? '不分胜负' : `${w.name} 获得最终胜利`;
+  $('resStats').innerHTML = `<div><b>${p.wins} : ${q.wins}</b><span>回合比分</span></div><div><b>${p.stats.maxCombo}</b><span>最高连击</span></div><div><b>${p.stats.dmg}</b><span>总伤害</span></div>`;
+  $('resNote').textContent = ''; $('btnAgain').disabled = false;
+  $('btnBack').textContent = g.online ? '离开房间' : '重新选人';
+  show('scrResult'); netUI();
+}
+function fullscreen() {
+  const d = document.documentElement;
+  try {
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      const r = (d.requestFullscreen || d.webkitRequestFullscreen); if (r) { const pr = r.call(d); if (pr && pr.catch) pr.catch(() => {}); }
+      if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+    } else { (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+  } catch (e) { /* ignore */ }
+}
+
+// 安卓浏览器：第一次点按钮时试着全屏并锁定横屏（不支持就算了，竖屏时上面的旋转方案照样能玩）
+let triedLand = false;
+function tryLandscape() {
+  if (triedLand || !IS_TOUCH || !ROT) return; triedLand = true;
+  try {
+    const d = document.documentElement, r = d.requestFullscreen || d.webkitRequestFullscreen;
+    if (!r || !(screen.orientation && screen.orientation.lock)) return;
+    const pr = r.call(d);
+    if (pr && pr.then) pr.then(() => screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
+  } catch (e) { /* ignore */ }
+}
+
+function bindUI() {
+  $('btnStart').onclick = () => { AU.init(); AU.startMusic(); sfx('select'); tryLandscape(); show('scrSelect'); };
+  $('btnOnline').onclick = () => { AU.init(); AU.startMusic(); sfx('select'); tryLandscape(); NET.note = ''; showOnline(); };
+  $('btnOnBack').onclick = () => { sfx('select'); netLeave(); show('scrTitle'); };
+  $('btnHost').onclick = () => { AU.init(); sfx('select'); NET.note = ''; netHost(); };
+  $('btnCancel').onclick = () => { sfx('select'); netLeave(); netUI(); };
+  $('btnCopy').onclick = () => { sfx('select'); copyInvite(); };
+  $('btnJoinCode').onclick = () => { AU.init(); sfx('select'); $('onCode').blur(); p2pJoin($('onCode').value); };
+  $('onCode').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('btnJoinCode').click(); });
+  for (const b of document.querySelectorAll('#onPick button')) b.onclick = () => { if (NET.role) return; SETTINGS.pc = b.dataset.v; saveSettings(); sfx('select'); refreshSelect(); netUI(); };
+  $('btnFull').onclick = fullscreen; $('btnFull2').onclick = fullscreen;
+  $('btnGo').onclick = go;
+  $('btnHelp').onclick = () => $('help').classList.toggle('show');
+  for (const b of document.querySelectorAll('#segDiff button')) b.onclick = () => { SETTINGS.diff = b.dataset.v; saveSettings(); sfx('select'); refreshSelect(); };
+  for (const b of document.querySelectorAll('#segStage button, #onStage button')) b.onclick = () => { if (NET.role) return; SETTINGS.stage = b.dataset.v; saveSettings(); sfx('select'); refreshSelect(); };
+  $('btnPause').onclick = () => togglePause(true);
+  $('btnResume').onclick = () => togglePause(false);
+  $('btnRestart').onclick = () => { game.paused = false; hideAll(); startMatch(game.last); };
+  $('btnQuit').onclick = () => {
+    if (game.online) { netLeave(); game.online = false; startDemo(); showOnline(); return; }
+    game.paused = false; startDemo(); show('scrSelect');
+  };
+  $('tgMusic').onclick = () => { AU.musOn = !AU.musOn; syncToggles(); };
+  $('tgSfx').onclick = () => { AU.sfxOn = !AU.sfxOn; syncToggles(); };
+  $('tgTouch').onclick = () => { SETTINGS.touch = !touchOn(); saveSettings(); syncToggles(); buildSelect(); };
+  $('btnAgain').onclick = () => { if (game.online) { sfx('select'); netAgain(); return; } hideAll(); startMatch(game.last); };
+  $('btnBack').onclick = () => {
+    if (game.online) { netLeave(); game.online = false; startDemo(); showOnline(); return; }
+    startDemo(); show('scrSelect');
+  };
+  window.addEventListener('keydown', e => {
+    if (e.target && e.target.tagName === 'INPUT') return;
+    const a = KEYMAP[e.code];
+    if (game.mode === 'fight' && a) e.preventDefault();
+    if (!a) { if (e.code === 'Enter') { if ($('scrTitle').classList.contains('show')) $('btnStart').click(); else if ($('scrSelect').classList.contains('show')) go(); } return; }
+    AU.init();
+    if (a === 'pause') { togglePause(); return; }
+    if (a in KB) KB[a] = true; else if (!e.repeat && game.mode === 'fight' && !game.paused) pressLocal(a);
+  });
+  window.addEventListener('keyup', e => { const a = KEYMAP[e.code]; if (a in KB) KB[a] = false; });
+  window.addEventListener('blur', () => { KB.left = KB.right = KB.down = false; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && game.mode === 'fight' && !game.paused && !game.online) togglePause(true); });
+  window.addEventListener('resize', fit); window.addEventListener('orientationchange', () => setTimeout(fit, 200));
+  document.addEventListener('focusout', () => setTimeout(fit, 300));
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('gesturestart', e => e.preventDefault());
+}
+
+loadImages(ASSETS).then(() => {
+  const ld = $('loading'); if (ld) ld.remove();
+  $('tHeadA').src = IMG.headA.src; $('tHeadB').src = IMG.headB.src;
+  buildTouch(); buildSelect(); bindUI(); fit(); syncToggles(); refreshSelect();
+  for (const b of document.querySelectorAll('#onPick button')) { const im = b.querySelector('img'); if (im) im.src = IMG[CHARS[b.dataset.v].head].src; }
+  startDemo();
+  show('scrTitle');
+  requestAnimationFrame(loop);
+  netInit();
+  window.__ND = { game, tick, render, startMatch, startDemo, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, get FRAME() { return FRAME; }, get ROT() { return ROT; } };
+});

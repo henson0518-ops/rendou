@@ -23,5 +23,5 @@
 
 ## 文件
 
-- `index.html`：整个游戏（单个文件）。
+- `index.html`：整个游戏（单个文件，由 `source/` 里的源文件打包生成，改游戏请看 [source/README.md](source/README.md)）。
 - `peerjs.min.js`：联机时让两台设备直接相连用的 [PeerJS](https://peerjs.com)（MIT 许可，见 `peerjs.LICENSE.txt`）。联机配对用的是 PeerJS 的免费公共服务器。

@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""把 src/ 下的代码和 assets/ 素材打包成单文件 index.html，输出到仓库根目录（GitHub Pages 直接用这个文件）。
+
+同一个 index.html 也能直接放到 claude.ai 上当页面用：在那里联机走 claude.ai 自带的实时房间，
+在普通网站上联机走浏览器直连（PeerJS），游戏会自己判断。
+用法：python3 source/build.py
+"""
+import json, glob, os
+here = os.path.dirname(os.path.abspath(__file__))
+out = os.path.dirname(here)  # 仓库根目录
+
+tpl = open(os.path.join(here, 'src/template.html'), encoding='utf-8').read()
+code = '\n'.join(open(f, encoding='utf-8').read() for f in sorted(glob.glob(os.path.join(here, 'src/0*.js'))))
+assets = json.load(open(os.path.join(here, 'assets/assets.json')))
+page = tpl.replace('/*__ASSETS__*/null', json.dumps(assets)).replace('/*__CODE__*/', code)
+open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(page)
+
+# 浏览器直连用的 PeerJS（MIT 许可），联机时才加载
+js = open(os.path.join(here, 'vendor/peerjs.min.js'), encoding='utf-8').read().replace('//# sourceMappingURL=peerjs.min.js.map', '')
+open(os.path.join(out, 'peerjs.min.js'), 'w', encoding='utf-8').write(js)
+open(os.path.join(out, 'peerjs.LICENSE.txt'), 'w', encoding='utf-8').write(open(os.path.join(here, 'vendor/peerjs.LICENSE'), encoding='utf-8').read())
+print('index.html', len(page) // 1024, 'KB  ->', out)
