@@ -25,3 +25,7 @@
 
 - `index.html`：整个游戏（单个文件，由 `source/` 里的源文件打包生成，改游戏请看 [source/README.md](source/README.md)）。
 - `peerjs.min.js`：联机时让两台设备直接相连用的 [PeerJS](https://peerjs.com)（MIT 许可，见 `peerjs.LICENSE.txt`）。联机配对用的是 PeerJS 的免费公共服务器。
+
+## 另外：手势圣诞树（`xmas/`）
+
+`xmas/index.html` 是一个独立的小网页，和格斗游戏无关，打包脚本不会动它。打开后用前置摄像头比手势控制一棵 3D 粒子圣诞树：张开手掌长彩球、捏一下亮彩灯、挥手转树、双手比心炸开成照片和祝福、握拳合拢。没有摄像头时可以用手指点、滑、双击，也能放自己的照片进去。用到 [Three.js](https://threejs.org)（MIT）和 Google 的 [MediaPipe 手势识别](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker)（Apache-2.0），都从网上加载，识别在手机本地完成。
