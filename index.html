@@ -3450,6 +3450,18 @@ function drawReact(ctx) {
   ctx.fillStyle = `rgba(10,4,8,${0.3 * inA})`; ctx.fillRect(0, 0, W, H);
   if (t < 14) { ctx.fillStyle = `rgba(255,40,25,${(14 - t) / 14 * 0.35})`; ctx.fillRect(0, 0, W, H); }
   focusLines(ctx, cx, cy, Math.floor(t / 3), 230, '#fff', 0.22 * inA);
+  // 冲击力：四周红色暗角一闪、两圈冲击波往外扩（都在照片外面，不挡脸）
+  const vk = t < 30 ? 1 - t / 30 : 0.25;
+  const vgn = ctx.createRadialGradient(cx, cy, 260, cx, cy, 760);
+  vgn.addColorStop(0, 'rgba(200,0,10,0)'); vgn.addColorStop(1, `rgba(200,0,10,${0.55 * vk * inA})`);
+  ctx.fillStyle = vgn; ctx.fillRect(0, 0, W, H);
+  for (const [d, col] of [[0, '#fff'], [6, A.ch.col]]) {
+    const wk = (t - d) / 22;
+    if (wk > 0 && wk < 1) {
+      ctx.save(); ctx.globalAlpha *= 1 - wk; ctx.strokeStyle = col; ctx.lineWidth = 26 * (1 - wk) + 3;
+      ctx.beginPath(); ctx.ellipse(cx, cy, 170 + easeOut(wk) * 480, (170 + easeOut(wk) * 480) * 0.8, 0, 0, TAU); ctx.stroke(); ctx.restore();
+    }
+  }
   // 爆炸框里的照片
   const k = t < 14 ? easeBack(t / 14) : 1;
   const shake = t < 36 ? (1 - t / 36) * 20 : 0;
@@ -3468,11 +3480,23 @@ function drawReact(ctx) {
   // 照片整张放进框里（不裁、不加裂纹），整张脸都露出来
   if (im) {
     const [pw, ph] = picFit(im, 420, 470, 0.5, 2);
-    picFrame(ctx, pw, ph, 10, '#fff', '#000');
+    picFrame(ctx, pw, ph, 10, t < 16 && t % 4 < 2 ? A.ch.col : '#fff', '#000');
     picDraw(ctx, key, im, -pw / 2, -ph / 2, pw, ph);
     if (t < 9) { ctx.fillStyle = `rgba(255,255,255,${(9 - t) / 9})`; ctx.fillRect(-pw / 2, -ph / 2, pw, ph); }
   }
   ctx.restore();
+  // 碎片和火花从相框边上往外飞（起点在照片外面）
+  if (t < 34) {
+    ctx.save(); ctx.globalAlpha *= 1 - t / 34;
+    for (let i = 0; i < 26; i++) {
+      const a = hash01(i + 300) * TAU, sp = 9 + hash01(i + 330) * 13, r = 175 + t * sp, sz = 6 + hash01(i + 360) * 12;
+      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.8 + t * t * 0.08;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a + t * 0.3 * (i % 2 ? 1 : -1));
+      ctx.fillStyle = i % 3 ? '#fff' : A.ch.col; ctx.beginPath(); ctx.moveTo(-sz, -sz * 0.35); ctx.lineTo(sz, 0); ctx.lineTo(-sz, sz * 0.35); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   // 拟声字
   const ok = (t - 8) / 8;
   if (ok > 0) {
