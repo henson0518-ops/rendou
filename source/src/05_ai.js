@@ -46,7 +46,11 @@ class AI {
         const A = op.act;
         if (op.state === 'action' && A && op.actName === this.threat.act) { if (op.actF >= (A.hitF || 4) - 3) inp.down = true; this.plan = null; return; }
       }
-      if (r === 'parry') { inp.down = true; inp.press('s2'); this.threat.resp = 'done'; this.plan = null; return; }
+      if (r === 'parry') {
+        // 来不及摆出看破架势（对手这一下马上就打到了）：改成普通防御，别白白露破绽
+        const A = op.act;
+        if (op.state === 'action' && A && op.actName === this.threat.act && op.actF > (A.hitF || 4) - 3) { this.threat.resp = 'guard'; inp.down = true; this.plan = null; return; }
+        inp.down = true; inp.press('s2'); this.threat.resp = 'done'; this.plan = null; return; }
       if (r === 'jump') { inp[away] = true; inp.press('jump'); this.threat.resp = 'done'; this.plan = null; return; }
       if (r === 'back') { inp[away] = true; inp.press('dash'); this.threat.resp = 'done'; this.plan = null; return; }
     }
