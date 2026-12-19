@@ -316,15 +316,22 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     let seen = {}; for (let i = 0; i < 160; i++) { await step(); const r = await ev(() => { const g = __ND.game; return { box: g.p1.boxT, bulk: g.p1.bulkT, giant: g.ents.some(e => e.constructor.name === 'GiantSlam'), hp: g.p2.hp }; }); Object.assign(seen, { box: seen.box || r.box > 0, bulk: seen.bulk || r.bulk > 0, giant: seen.giant || r.giant, hp: r.hp }); }
     return seen;
   };
+  const mg0 = await ev(() => __ND.VFX2.mangaN || 0);
   let u = await ultRun('red');
+  ok((await ev(() => __ND.VFX2.mangaN || 0)) === mg0 + 1, '隆帝奥义最后一击放出漫画分镜');
   ok(u.box && u.hp < 800, '隆帝奥义：戴上拳套百裂拳 ' + JSON.stringify(u));
   u = await ultRun('gold');
+  ok((await ev(() => __ND.VFX2.mangaN || 0)) === mg0 + 2, '安皇奥义最后一压放出漫画分镜');
   ok(u.bulk && u.giant && u.hp < 800, '安皇奥义：爆衣 + 巨型分身连压 ' + JSON.stringify(u));
   // 奥义门槛 50 气、伤害八折、血量 1500
   await setup('red'); await place({ ax: 350, bx: 750 });
   let q = await ev(() => { const g = __ND.game; g.p1.en = 50; __ND.P1IN.press('ult'); return { cost: __ND.ULT_COST, dmg: __ND.ULT_DMG, max: g.p1.maxHp }; });
   await step(3);
   ok(q.cost === 50 && q.dmg === 0.8 && q.max === 1500 && (await ev(() => __ND.game.p1.en)) < 1, '奥义只要 50 气、伤害 ×0.8、满血 1500 ' + JSON.stringify(q));
+  // 被奥义打中涨的气减半
+  await setup('red'); await place({ ax: 500, bx: 600 });
+  q = await ev(() => { const g = __ND.game, A = g.p1, B = g.p2; B.en = 0; __ND.applyHit(A, B, { src: 'fist', dmg: 100, type: 'stun', stunT: 10, unblock: true, noScale: true }); const u = B.en; B.en = 0; B.setState('idle'); B.inv = 0; __ND.applyHit(A, B, { dmg: 100, type: 'stun', stunT: 10, unblock: true, noScale: true }); return { u: +u.toFixed(2), n: +B.en.toFixed(2), k: __ND.ULT_EN_DEF }; });
+  ok(q.k === 0.5 && Math.abs(q.u - q.n * 0.5) < 0.01, '被奥义打中涨的气只有普通的一半 ' + JSON.stringify(q));
   // 受击脸：挨打就换脸，过一会儿恢复
   await setup('red'); await place({ ax: 500, bx: 590 });
   q = await ev(() => ({ a: !!__ND.IMG.hitHeadA, b: !!__ND.IMG.hitHeadB }));

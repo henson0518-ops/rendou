@@ -150,18 +150,22 @@ function render() {
   const sh = g.shake, ox = sh ? rnd(-sh, sh) : 0, oy = sh ? rnd(-sh, sh) * 0.6 : 0;
   ctx.save(); ctx.translate(ox, oy);
   if (g.zoom > 0) { const z = 1 + g.zoom * 0.05, cx = clamp(g.zx, W * 0.2, W * 0.8), cy = clamp(g.zy, H * 0.3, H * 0.8); ctx.translate(cx, cy); ctx.scale(z, z); ctx.translate(-cx, -cy); }
-  ctx.drawImage(getBg(g.stage, K), -W * 0.015, -H * 0.015, W * 1.03, H * 1.03);
+  vfxCamera(ctx);
+  drawStageBg(ctx, g.stage, K);
   drawStageAnim(ctx, g.stage);
   drawStageDim(ctx);
   drawShadow(ctx, g.p1); drawShadow(ctx, g.p2);
   for (const e of g.ents) if (e.under) e.draw(ctx);
   const order = (g.p2.state === 'action' || g.p1.state === 'hit' || g.p1.state === 'launched') ? [g.p1, g.p2] : [g.p2, g.p1];
   for (const f of order) renderFighter(ctx, f);
+  for (const f of order) drawTrails(ctx, f);
   for (const e of g.ents) if (!e.under) e.draw(ctx);
   drawParts(ctx);
   ctx.restore();
+  vfxPerf(); postFx(ctx, cv);
   drawImpact(ctx);
   if (g.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${g.flash})`; ctx.fillRect(0, 0, W, H); }
+  drawManga(ctx);
   if (g.mode !== 'demo') drawHUD(ctx);
   if (g.cutin) drawCutin(ctx);
   if (g.react && g.react.t >= 0) drawReact(ctx);
@@ -518,6 +522,7 @@ function syncToggles() {
   $('tgMusic').textContent = '音乐：' + (AU.musOn ? '开' : '关');
   $('tgSfx').textContent = '音效：' + (AU.sfxOn ? '开' : '关');
   $('tgTouch').textContent = '触屏按键：' + (touchOn() ? '开' : '关');
+  $('tgFx').textContent = '特效：' + (SETTINGS.fx === 'low' ? '流畅' : '华丽');
 }
 function showResult() {
   const g = game, p = g.me, q = p.opp, win = p.wins > q.wins, draw = p.wins === q.wins;
@@ -580,6 +585,7 @@ function bindUI() {
   };
   $('tgMusic').onclick = () => { AU.musOn = !AU.musOn; syncToggles(); };
   $('tgSfx').onclick = () => { AU.sfxOn = !AU.sfxOn; syncToggles(); };
+  $('tgFx').onclick = () => { SETTINGS.fx = SETTINGS.fx === 'low' ? 'high' : 'low'; VFX2.autoLite = false; VFX2.slowN = 0; saveSettings(); syncToggles(); };
   $('tgTouch').onclick = () => { SETTINGS.touch = !touchOn(); saveSettings(); syncToggles(); buildSelect(); };
   $('btnAgain').onclick = () => { if (game.online) { sfx('select'); netAgain(); return; } hideAll(); startMatch(game.last); };
   $('btnBack').onclick = () => {
@@ -616,5 +622,5 @@ loadImages(ASSETS).then(() => {
   show('scrTitle');
   requestAnimationFrame(loop);
   netInit();
-  window.__ND = { game, tick, render, startMatch, startDemo, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, get FRAME() { return FRAME; }, get ROT() { return ROT; } };
+  window.__ND = { game, tick, render, startMatch, startDemo, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, get FRAME() { return FRAME; }, get ROT() { return ROT; } };
 });

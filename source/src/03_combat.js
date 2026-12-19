@@ -35,7 +35,7 @@ function hitFx(x, y, kind, heavy) {
   if (kind === 'flash') { part({ x, y, type: 'flash', col: '255,255,255', life: 18, size: 220, glow: true }); }
   // 漫画式打击火花 + 重击集中线
   const bc = { red: '#ff7a3a', gold: '#ffd84a', bulk: '#ffc070', egg: '#ffd23a', flash: '#ffffff', block: '#7fd0ff' }[kind] || '#ffffff';
-  hitBurst(x, y, bc, heavy ? 62 : 34, heavy ? 11 : 7);
+  hitBurst(x, y, bc, heavy ? 84 : 40, heavy ? 12 : 7);
   if (heavy && kind !== 'block') { focusFx(x, y, '#ffffff', 9, 30); embers(x, y, 6, kind === 'gold' ? '#fff3a0' : '#ffb347', 30); }
   if (heavy && kind !== 'block') { for (let i = 0; i < 9; i++) part({ x, y, type: 'streak', rot: rnd(TAU), size: rnd(60, 130), life: rnd(8, 13) | 0, col: kind === 'gold' ? '#fff3a0' : kind === 'red' ? '#ffd2a0' : '#ffffff', glow: true, drag: 1 }); }
 }
@@ -105,7 +105,7 @@ function drawParts(ctx) {
         ctx.fillStyle = '#f2f2f2'; ctx.fillRect(-p.size * 1.15, -p.size * 0.55, p.size * 0.4, p.size * 1.1);
         ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(p.size * 0.3, -p.size * 0.35, p.size * 0.4, p.size * 0.2, 0, 0, TAU); ctx.fill();
         ctx.restore(); break; }
-      default: drawPartX(ctx, p, k); break;
+      default: if (!drawPartV2(ctx, p, k)) drawPartX(ctx, p, k); break;
       case 'text': ctx.globalAlpha = Math.min(1, k * 2.5); ctx.font = `900 ${p.size}px sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.strokeText(p.text, p.x, p.y); ctx.fillStyle = p.col; ctx.fillText(p.text, p.x, p.y); break;
     }
   }
@@ -172,7 +172,7 @@ function applyHit(att, def, p) {
   if (game.dmgLog) { const kk = att.id + ':' + (p.src || att.actName || '?'); game.dmgLog[kk] = (game.dmgLog[kk] || 0) + dmg; }
   att.stats.dmg += dmg; att.stats.maxCombo = Math.max(att.stats.maxCombo, def.combo);
   att.en = Math.min(100, att.en + p.dmg * 0.1 + (live ? 3 : 0));
-  def.en = Math.min(100, def.en + p.dmg * 0.06);
+  def.en = Math.min(100, def.en + p.dmg * 0.06 * (ULT_SRC[p.src] ? ULT_EN_DEF : 1));   // 被奥义打中涨的气减半，防止对面接着放奥义
   def.flash = 5; def.squash = 8; def.paraT = 0;
   if (def.act && def.act.end) def.act.end(def);
   def.act = null; def.actName = null; def.noBelt = false; def.beltLen = 0;
@@ -212,9 +212,13 @@ function applyHit(att, def, p) {
   if (live) { att.liveHits++; heartAt(att.x, att.y - 270, 3); }
   const big = p.heavy || dmg >= 55;
   hitFx(hx, hy, p.fx || att.id, big);
+  vfxHit(att, def, hx, hy, dmg, big, !!ULT_SRC[p.src], dirX);   // 特效 2.0（纯画面）
+  if (ULT_SRC[p.src] && p.type === 'launch') vfxUltFinish(att, hx, hy);
   sfx(p.sfx || (dmg >= 55 ? 'heavy' : 'hit'));
-  game.hitstop = Math.max(game.hitstop, (p.hitstop !== undefined ? p.hitstop : (dmg >= 55 ? 8 : 5)) + (counter ? 3 : 0));
-  game.shake = Math.max(game.shake, dmg >= 55 ? 10 : 4);
+  // 打击感：停顿和震屏按伤害分级（重击停得更久、震得更狠，反击再多停一点）
+  const hs0 = p.hitstop !== undefined ? p.hitstop : (dmg >= 55 ? 10 : 6);
+  game.hitstop = Math.max(game.hitstop, Math.min(22, Math.round(hs0 * (big ? 1.25 : 1.1)) + (counter ? 4 : 0)));
+  game.shake = Math.max(game.shake, ULT_SRC[p.src] && big ? 22 : dmg >= 90 ? 18 : dmg >= 55 ? 13 : dmg >= 30 ? 7 : 4);
   if (big) { game.zoom = 1; game.zx = hx; game.zy = hy; }
   if (dmg >= 70 || (ULT_SRC[p.src] && big)) impactFrame(hx, hy, { red: '255,120,60', gold: '255,220,120' }[att.id]);
   popText(def.x + rnd(-14, 14), def.y - 250, '-' + dmg, dmg >= 55 ? '#ffd23a' : '#fff', dmg >= 55 ? 30 : 24, 36);
