@@ -1,6 +1,7 @@
 // 平衡性统计：两个电脑对打 N 局，统计回合胜率、每秒伤害（普通 / 变身）、每招伤害和使用次数。
 // 用法：node source/tests/balance.js [index.html] [hell|hard|normal|easy] [局数]
-const path0 = require('path'); const [file, diff, N] = [process.argv[2] || path0.resolve(__dirname, '../../index.html'), process.argv[3] || 'hell', +(process.argv[4] || 20)];
+const path = require('path'); const { chromium } = require('playwright');
+const [file, diff, N] = [process.argv[2] || path.resolve(__dirname, '../../index.html'), process.argv[3] || 'hell', +(process.argv[4] || 20)];
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
