@@ -138,7 +138,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.9, 0.5, 0.22);
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.3, 0.55);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -149,7 +149,7 @@ const _p1 = new THREE.Vector3(), _p2 = new THREE.Vector3(), _p3 = new THREE.Vect
 
 /* ================= 粒子：树、光环、星空 ================= */
 // 种类 0 树  1 螺旋亮带  2 底部光环  3 远处星空
-const NT = coarse ? 20000 : 30000, NS = coarse ? 2200 : 3500, NRING = coarse ? 2400 : 3600, NSKY = coarse ? 1500 : 2400;
+const NT = coarse ? 9000 : 14000, NS = coarse ? 1100 : 1700, NRING = coarse ? 1500 : 2200, NSKY = coarse ? 1200 : 2000;
 const N = NT + NS + NRING + NSKY;
 const pos = new Float32Array(N * 3), scat = new Float32Array(N * 3), col = new Float32Array(N * 3);
 const size = new Float32Array(N), kind = new Float32Array(N), rnd = new Float32Array(N);
@@ -158,7 +158,7 @@ function treeColor(h) {
   const k = Math.pow(h, 0.85);
   if (k < 0.5) tmp.copy(deep).lerp(mid, k * 2); else tmp.copy(mid).lerp(white, (k - 0.5) * 2);
   if (Math.random() < 0.05) tmp.lerp(new THREE.Color(1, 0.75, 0.9), 0.6);
-  return tmp.multiplyScalar(rand(0.45, 1.05));
+  return tmp.multiplyScalar(rand(0.18, 0.55));
 }
 let i = 0;
 function put(x, y, z, c, s, k) {
@@ -169,23 +169,23 @@ function put(x, y, z, c, s, k) {
 }
 for (let n = 0; n < NT; n++) {
   const h = 1 - Math.sqrt(Math.random()) * 0.995, a = Math.random() * 6.283;
-  const rr = treeR(h) * (0.62 + 0.38 * Math.pow(Math.random(), 0.45));
-  put(Math.cos(a) * rr, Y0 + h * H, Math.sin(a) * rr, treeColor(h), rand(0.016, 0.034), 0);
+  const rr = treeR(h) * (Math.random() < 0.8 ? rand(0.9, 1.0) : rand(0.5, 0.9));
+  put(Math.cos(a) * rr, Y0 + h * H, Math.sin(a) * rr, treeColor(h), rand(0.012, 0.024), 0);
 }
 for (let n = 0; n < NS; n++) {
   const h = Math.random(), arm = n % 2 ? Math.PI : 0, a = h * 6.283 * 5 + arm + rand(-0.05, 0.05), rr = treeR(h) * 1.02 + rand(-0.03, 0.03);
-  put(Math.cos(a) * rr, Y0 + h * H + rand(-0.03, 0.03), Math.sin(a) * rr, treeColor(Math.min(1, h + 0.3)), rand(0.022, 0.04), 1);
+  put(Math.cos(a) * rr, Y0 + h * H + rand(-0.03, 0.03), Math.sin(a) * rr, treeColor(Math.min(1, h + 0.3)).multiplyScalar(1.3), rand(0.016, 0.026), 1);
 }
 const ringR = [2.5, 3.0, 3.6];
 for (let n = 0; n < NRING; n++) {
   const ri = n % 3, a = Math.random() * 6.283, rr = ringR[ri] + rand(-0.06, 0.06) * (1 + ri * 0.5);
-  tmp.copy(deep).lerp(white, rand(0.2, 0.8)).multiplyScalar(rand(0.4, 0.9));
-  put(Math.cos(a) * rr, Y0 - 0.05 - ri * 0.04 + rand(-0.02, 0.02), Math.sin(a) * rr, tmp, rand(0.018, 0.032), 2);
+  tmp.copy(deep).lerp(white, rand(0.2, 0.7)).multiplyScalar(rand(0.15, 0.4));
+  put(Math.cos(a) * rr, Y0 - 0.05 - ri * 0.04 + rand(-0.02, 0.02), Math.sin(a) * rr, tmp, rand(0.012, 0.022), 2);
   rnd[i - 1] = ri + Math.random() * 0.5; // 用整数部分记圈号
 }
 for (let n = 0; n < NSKY; n++) {
   const u = Math.random() * 2 - 1, t = Math.random() * 6.283, d = rand(40, 70), q = Math.sqrt(1 - u * u);
-  tmp.setRGB(0.75, 0.82, 1).multiplyScalar(rand(0.3, 1));
+  tmp.setRGB(0.75, 0.82, 1).multiplyScalar(rand(0.15, 0.6));
   put(q * Math.cos(t) * d, u * d, q * Math.sin(t) * d, tmp, rand(1.0, 2.4), 3);
 }
 const geo = new THREE.BufferGeometry();
@@ -218,18 +218,18 @@ const pts = new THREE.Points(geo, new THREE.ShaderMaterial({
       p.xz=rot(ep*uTime*(0.05+0.08*r))*p.xz;
       p+=vec3(sin(uTime*1.1+r*40.0),cos(uTime*0.9+r*30.0),sin(uTime*0.7+r*20.0))*(0.006+ep*0.12);
       float tw=pow(0.5+0.5*sin(uTime*(1.0+r*4.0)+r*120.0),14.0);
-      vec3 c=aColor*(0.75+0.25*sin(uTime*2.0+r*50.0))*(1.0+uGlow)+vec3(0.9,0.95,1.0)*tw*1.4;
-      float sz=aSize*(1.0+tw*1.2)*(1.0+ep*0.4);
+      vec3 c=aColor*(0.8+0.2*sin(uTime*2.0+r*50.0))*(1.0+uGlow)+vec3(0.8,0.88,1.0)*tw*0.7;
+      float sz=aSize*(1.0+tw*0.8)*(1.0+ep*0.3);
       vec3 wp=(modelMatrix*vec4(p,1.0)).xyz;
       float d=distance(wp,uTouch); float g=uTouchAmt*exp(-d*d*1.5);
-      c+=vec3(0.7,0.85,1.0)*g; sz*=1.0+g;
+      c+=vec3(0.5,0.6,0.8)*g; sz*=1.0+g*0.6;
       vC=c; vA=1.0;
       vec4 mv=modelViewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*mv;
-      gl_PointSize=clamp(sz*uScale/-mv.z,1.0,40.0);
+      gl_PointSize=clamp(sz*uScale/-mv.z,1.0,24.0);
     }`,
   fragmentShader: `
     varying vec3 vC; varying float vA;
-    void main(){ float d=length(gl_PointCoord-0.5); if(d>0.5) discard; float k=smoothstep(0.5,0.05,d); gl_FragColor=vec4(vC*pow(k,1.6),1.0); }`
+    void main(){ float d=length(gl_PointCoord-0.5); if(d>0.5) discard; float k=smoothstep(0.5,0.0,d); gl_FragColor=vec4(vC*pow(k,2.4),1.0); }`
 }));
 pts.frustumCulled = false; tree.add(pts);
 
@@ -251,7 +251,7 @@ function sparkTex() {
   return new THREE.CanvasTexture(c);
 }
 const halo = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex([[0, 'rgba(255,230,245,1)'], [0.2, 'rgba(255,190,225,.45)'], [1, 'rgba(255,170,215,0)']]), color: 0xffffff, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending}));
-halo.position.set(0, TOP + 0.15, 0); halo.scale.setScalar(1.6); scene.add(halo);
+halo.position.set(0, TOP + 0.15, 0); halo.scale.setScalar(0.9); halo.material.opacity = 0.55; scene.add(halo);
 const spark = new THREE.Sprite(new THREE.SpriteMaterial({map: sparkTex(), transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending}));
 spark.position.copy(halo.position); spark.scale.setScalar(0.9); scene.add(spark);
 
@@ -321,7 +321,7 @@ spGeo.setAttribute('color', new THREE.BufferAttribute(spCol, 3));
 const spPts = new THREE.Points(spGeo, new THREE.PointsMaterial({size: 0.06, map: glowTex([[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,.4)'], [1, 'rgba(255,255,255,0)']]), vertexColors: true, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending}));
 spPts.frustumCulled = false; scene.add(spPts);
 let spNext = 0;
-const spColors = [[1.4, 1.6, 2.2], [2, 2, 2], [1.8, 1.3, 1.8]];
+const spColors = [[0.7, 0.8, 1.1], [0.9, 0.9, 0.9], [0.9, 0.65, 0.9]];
 function sparks(p, n, speed = 2.2) {
   for (let j = 0; j < n; j++) {
     const k = spNext; spNext = (spNext + 1) % SP;
@@ -611,10 +611,10 @@ renderer.setAnimationLoop(() => {
   if (!drag && st.sel < 0) st.rot += st.omega * dt;
   st.touch *= Math.exp(-dt * 1.8); st.glow *= Math.exp(-dt * 0.8);
   tree.rotation.y = -st.rot;
-  U.uTime.value = t; U.uExplode.value = st.fly; U.uTouchAmt.value = st.touch; U.uGlow.value = st.glow * 0.6;
+  U.uTime.value = t; U.uExplode.value = st.fly; U.uTouchAmt.value = st.touch; U.uGlow.value = st.glow * 0.4;
   const f = ease(clamp01(st.fly));
-  halo.scale.setScalar((1.5 + Math.sin(t * 2.2) * 0.12) * (1 + st.glow * 0.5) * (1 - f * 0.4));
-  spark.material.rotation = t * 0.3; spark.scale.setScalar((0.85 + Math.sin(t * 3.1) * 0.1) * (1 - f * 0.5));
+  halo.scale.setScalar((0.85 + Math.sin(t * 2.2) * 0.06) * (1 + st.glow * 0.4) * (1 - f * 0.4));
+  spark.material.rotation = t * 0.3; spark.scale.setScalar((0.6 + Math.sin(t * 3.1) * 0.06) * (1 - f * 0.5));
   updatePhotos(t, dt, st.fly, st.rot, st.sel);
   updateSparks(dt);
   tickChip(now);
