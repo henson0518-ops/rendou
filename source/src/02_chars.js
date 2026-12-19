@@ -1,20 +1,20 @@
 // ================= 角色数据 =================
 const CHARS = {
   red: {
-    id: 'red', defName: '赤龙', tag: '红衣 · 近身爆发型',
+    id: 'red', defName: '隆帝', tag: '红衣 · 近身爆发型',
     desc: '红衣少年，荷包蛋饭爱好者，手机从不离手。拳脚带火，贴身连段凶猛。',
     head: 'headA', cut: 'cutA', chinX: 0.445, eyeY: 0.5, headH: 118,
     col: '#ff4b3e', col2: '#ffb03a', rgb: '255,80,50', dmgMul: 1.0,
     pal: { skin: '#efc19f', skinD: '#d6a383', shirt: '#7d1c2b', shirtD: '#5c1220', pants: '#26262e', pantsD: '#18181e', shoe: '#151515', sole: '#e9e9e9', strap: '#0c0c0e', out: '#1b1013' },
     skills: {
       s1: { name: '荷包蛋手里剑', short: '荷包蛋', cost: 15, cd: 150, desc: '甩出旋转荷包蛋，命中后蛋黄黏身减速' },
-      s2: { name: '赤龙连拳', short: '连拳', cost: 25, cd: 300, desc: '火焰拳突进连打，最后一记升龙上勾可破防' },
+      s2: { name: '隆帝连拳', short: '连拳', cost: 25, cd: 300, desc: '火焰拳突进连打，最后一记升龙上勾可破防' },
       s3: { name: '自拍闪光', short: '闪光', cost: 20, cd: 480, desc: '举手机开闪光灯，近身致眩晕（无法防御）' },
-      ult: { name: '奥义·赤龙炎舞', short: '奥义', cost: 100, desc: '召唤巨型火龙横扫全场' }
+      ult: { name: '奥义·隆帝炎舞', short: '奥义', cost: 100, desc: '召唤巨型火龙横扫全场' }
     }
   },
   gold: {
-    id: 'gold', defName: '金雷', tag: '金发眼镜 · 灵活控制型',
+    id: 'gold', defName: '安皇', tag: '金发眼镜 · 灵活控制型',
     desc: '金发眼镜青年，眼镜会发激光，皮带能当鞭子，奶牛纹衬衫暗藏玄机。',
     head: 'headB', cut: 'cutB', chinX: 0.509, eyeY: 0.56, headH: 112,
     col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60',
@@ -22,7 +22,7 @@ const CHARS = {
     skills: {
       s1: { name: '眼镜激光', short: '激光', cost: 15, cd: 180, desc: '推眼镜蓄光，射出贯穿全场的激光' },
       s2: { name: '皮带锁链鞭', short: '皮带鞭', cost: 20, cd: 360, desc: '抽皮带远距离鞭打并把对手拽到身前（无法防御）' },
-      s3: { name: '金雷瞬身', short: '瞬身', cost: 25, cd: 360, desc: '化作雷光瞬移到对手身后肘击' },
+      s3: { name: '安皇瞬身', short: '瞬身', cost: 25, cd: 360, desc: '化作雷光瞬移到对手身后肘击' },
       ult: { name: '奥义·雷霆奶牛群', short: '奥义', cost: 100, desc: '召唤带电奶牛群狂奔碾压' }
     }
   }
