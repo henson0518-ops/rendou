@@ -642,7 +642,8 @@ function drawLoseCard(ctx, l, t) {
     else { ctx.fillStyle = `rgba(40,50,70,${gk * 0.6})`; ctx.fillRect(-cw / 2, -chh / 2, cw, chh); }
     const vg = ctx.createRadialGradient(0, 0, Math.min(cw, chh) * 0.3, 0, 0, Math.max(cw, chh) * 0.75);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(0,0,10,${0.55 * gk})`); ctx.fillStyle = vg; ctx.fillRect(-cw / 2, -chh / 2, cw, chh);
-    cracks(ctx, cw * 0.22, -chh * 0.18, 23, (t - 52) / 10, Math.max(cw, chh) * 0.75);
+    // 裂纹放在照片右下角、只裂一小片，不挡脸
+    cracks(ctx, cw * 0.36, chh * 0.34, 23, (t - 52) / 10, Math.max(cw, chh) * 0.3);
     ctx.restore();
     ctx.restore();
     // 钉子

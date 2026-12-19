@@ -259,11 +259,12 @@ function hudSide(ctx, F, right) {
   // 气条
   const ey = 60, ew = 300, eh = 13;
   ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(x - 6, ey - 2, ew + 4, eh + 4);
-  const full = F.en >= 100;
+  const full = F.en >= ULT_COST;
   ctx.fillStyle = full ? `rgba(${ch.rgb},${0.75 + 0.25 * Math.sin(FRAME * 0.2)})` : ch.col;
   ctx.fillRect(x - 4, ey, ew * F.en / 100, eh);
   if (full) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(x - 4 + ((FRAME * 6) % ew), ey, 30, eh); ctx.restore(); }
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; for (let i = 1; i < 4; i++) ctx.fillRect(x - 4 + ew * i / 4 - 1, ey, 2, eh);
+  ctx.fillStyle = full ? '#fff' : '#ffe27a'; ctx.fillRect(x - 4 + ew * ULT_COST / 100 - 1.5, ey - 3, 3, eh + 6);   // 奥义线
   ctx.restore();
   // 文字（不镜像）
   ctx.save(); ctx.textBaseline = 'middle';
@@ -426,7 +427,7 @@ function updateTouch() {
   $('btnPause').classList.toggle('show', game.mode === 'fight' && !game.paused && !menu && !game.vs);
   if (!vis) { TOUCH.left = TOUCH.right = TOUCH.down = false; }
   if (game.me && game.mode === 'fight') {
-    TBEL.ult.querySelector('i').textContent = '100';
+    TBEL.ult.querySelector('i').textContent = String(ULT_COST);
     touchEl.style.setProperty('--c', game.me.ch.col);
     for (const k in lastCd) delete lastCd[k];
   }

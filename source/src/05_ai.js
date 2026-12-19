@@ -115,11 +115,11 @@ class AI {
       return;
     }
     if (op.state === 'stun' || (op.state === 'hit' && op.hitstun > 14)) {
-      if (me.en >= 100 && R() < L.ult) { this.plan = { k: 'press', a: 'ult' }; return; }
+      if (me.en >= ULT_COST && R() < L.ult) { this.plan = { k: 'press', a: 'ult' }; return; }
       this.plan = { k: 'combo', n: R() < L.combo ? 3 : 2 }; return;
     }
-    if (me.en >= 100 && R() < L.ult * 0.3) { this.plan = { k: 'press', a: 'ult' }; return; }
-    const saving = me.en >= 70 && me.en < 100 && R() < 0.7;
+    if (me.en >= ULT_COST && R() < L.ult * 0.3) { this.plan = { k: 'press', a: 'ult' }; return; }
+    const saving = me.en >= ULT_COST - 30 && me.en < ULT_COST && R() < 0.7;
     if (!saving && R() < L.skill) { const s = this.pickSkill(dist); if (s) { this.plan = { k: 'press', a: 's' + s[1], down: s[0] === 'd' }; return; } }
     const r = R();
     if (dist > 260) {
@@ -193,7 +193,7 @@ class AI {
         if (p.i < p.n && el >= times[p.i]) { inp.press('atk'); p.i++; }
         if (p.i >= p.n && !p.fin) {
           p.fin = true;
-          if (Math.random() < this.L.cancel && (me.en < 70 || me.en >= 100)) {
+          if (Math.random() < this.L.cancel && (me.en < ULT_COST - 30 || me.en >= ULT_COST)) {
             // 连段收尾：隆帝连拳 / 升龙炎拳，安皇激光 / 皮带鞭
             const list = me.id === 'red' ? ['s2', 'd2'] : ['s2', 's1'];
             const s = list[(Math.random() * list.length) | 0];
