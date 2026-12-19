@@ -50,7 +50,7 @@ h1{margin:0 0 6px;font:46px/1.1 "Ma Shan Zheng",serif;color:var(--gold);letter-s
 .note{margin:8px 0 0;color:rgba(246,241,231,.5);font-size:13px}
 @media (prefers-reduced-motion:reduce){#chip{transition:none}}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 <canvas id="gl" aria-label="3D 粒子圣诞树"></canvas>
@@ -85,6 +85,10 @@ h1{margin:0 0 6px;font:46px/1.1 "Ma Shan Zheng",serif;color:var(--gold);letter-s
 
 <script type="module">
 import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 {
 const $ = id => document.getElementById(id);
 const coarse = matchMedia('(pointer:coarse)').matches;
@@ -93,51 +97,65 @@ const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
 /* ---------- 场景 ---------- */
-const renderer = new THREE.WebGLRenderer({canvas: $('gl'), antialias: false, alpha: true, powerPreference: 'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+const renderer = new THREE.WebGLRenderer({canvas: $('gl'), antialias: false, alpha: false, powerPreference: 'high-performance'});
+const PR = Math.min(devicePixelRatio || 1, coarse ? 1.5 : 2);
+renderer.setPixelRatio(PR);
 const scene = new THREE.Scene();
+{
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#01020a'); gr.addColorStop(0.55, '#06112a'); gr.addColorStop(1, '#0b1838');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  const bg = new THREE.CanvasTexture(c); bg.colorSpace = THREE.SRGBColorSpace; scene.background = bg;
+}
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
 const tree = new THREE.Group();
 scene.add(tree);
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 1.1, 0.55, 0.3);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
 const H = 6.2, Y0 = -3.1, R = 2.5;
-let cardRadius = 3.6;
+let cardRadius = 3.6, cardSize = 1.5;
 
 /* ---------- 树的粒子 ---------- */
-const N = coarse ? 6000 : 9000;
+// 种类：0 树叶闪光  1 彩球  2 彩灯  3 流光彩带  4 底部光环
+const N = coarse ? 13000 : 20000;
 const pos = new Float32Array(N * 3), scat = new Float32Array(N * 3), col = new Float32Array(N * 3);
-const size = new Float32Array(N), kind = new Float32Array(N), rnd = new Float32Array(N);
-const greens = [[0.07, 0.42, 0.2], [0.12, 0.6, 0.28], [0.05, 0.32, 0.18], [0.3, 0.75, 0.38]];
-const ornCols = [[1, 0.2, 0.24], [1, 0.75, 0.28], [0.92, 0.92, 1], [0.3, 0.55, 1], [1, 0.4, 0.72]];
-const lightCols = [[1, 0.85, 0.5], [1, 0.95, 0.8], [0.6, 0.9, 1], [1, 0.5, 0.4], [0.7, 1, 0.6]];
+const size = new Float32Array(N), kind = new Float32Array(N), rnd = new Float32Array(N), hgt = new Float32Array(N);
+const leafCols = [[0.1, 0.9, 0.45], [0.2, 1, 0.6], [0.05, 0.7, 0.4], [0.6, 1, 0.75], [1, 0.85, 0.45], [1, 1, 0.9]];
+const ornCols = [[1, 0.18, 0.3], [1, 0.72, 0.22], [1, 0.95, 0.95], [0.35, 0.6, 1], [1, 0.38, 0.75]];
+const lightCols = [[1, 0.85, 0.5], [1, 0.95, 0.8], [0.6, 0.9, 1], [1, 0.5, 0.4], [0.75, 1, 0.6]];
 const pick = a => a[(Math.random() * a.length) | 0];
 for (let i = 0; i < N; i++) {
   const r = Math.random();
-  const k = r < 0.03 ? 4 : r < 0.74 ? 0 : r < 0.82 ? 1 : r < 0.93 ? 2 : 3;
-  let x, y, z, c, s;
-  if (k === 4) { // 树干
-    const a = Math.random() * 6.283, rr = Math.random() * 0.28;
-    x = Math.cos(a) * rr; z = Math.sin(a) * rr; y = Y0 - Math.random() * 0.7;
-    c = [0.35, 0.2, 0.1]; s = 0.07;
-  } else if (k === 3) { // 金色彩带，螺旋绕树
-    const h = Math.random(), a = h * 6.283 * 6.5, rr = (1 - h) * R * 1.03 + 0.06;
-    x = Math.cos(a) * rr; z = Math.sin(a) * rr; y = Y0 + h * H + (Math.random() - 0.5) * 0.06;
-    c = [1, 0.78, 0.35]; s = 0.07;
+  const k = r < 0.62 ? 0 : r < 0.69 ? 1 : r < 0.79 ? 2 : r < 0.94 ? 3 : 4;
+  let x, y, z, c, s, h;
+  if (k === 4) { // 树底下一圈慢慢转的光环
+    const a = Math.random() * 6.283, rr = 2.6 + Math.pow(Math.random(), 2) * 1.4;
+    x = Math.cos(a) * rr; z = Math.sin(a) * rr; y = Y0 - 0.55 + (Math.random() - 0.5) * 0.05; h = 0;
+    c = Math.random() < 0.7 ? [1, 0.8, 0.4] : [1, 1, 0.9]; s = 0.035 + Math.random() * 0.03;
+  } else if (k === 3) { // 两条金白色螺旋彩带
+    h = Math.random();
+    const arm = Math.random() < 0.5 ? 0 : Math.PI, a = h * 6.283 * 4.5 + arm + (Math.random() - 0.5) * 0.08;
+    const rr = (1 - h) * R * 1.06 + 0.08 + (Math.random() - 0.5) * 0.06;
+    x = Math.cos(a) * rr; z = Math.sin(a) * rr; y = Y0 + h * H + (Math.random() - 0.5) * 0.05;
+    c = Math.random() < 0.6 ? [1, 0.82, 0.42] : [1, 0.97, 0.88]; s = 0.04 + Math.random() * 0.025;
   } else {
-    const h = 1 - Math.sqrt(Math.random());
-    const tier = (h * 7) % 1;
-    const a = Math.random() * 6.283;
-    let rr = (1 - h) * R * (0.78 + 0.22 * tier);
-    if (k === 0) rr *= 0.5 + 0.5 * Math.sqrt(Math.random());
-    else rr *= 0.95 + Math.random() * 0.08;
-    x = Math.cos(a) * rr; z = Math.sin(a) * rr; y = Y0 + h * H - 0.22 * tier * (rr / R);
-    if (k === 0) { c = pick(greens); s = 0.045 + Math.random() * 0.035; }
-    else if (k === 1) { c = pick(ornCols); s = 0.2 + Math.random() * 0.12; }
-    else { c = pick(lightCols); s = 0.12; }
+    h = 1 - Math.sqrt(Math.random());
+    const tier = (h * 7) % 1, a = Math.random() * 6.283;
+    let rr = (1 - h) * R * (0.8 + 0.2 * tier);
+    if (k === 0) rr *= 0.7 + 0.3 * Math.sqrt(Math.random()); else rr *= 0.97 + Math.random() * 0.06;
+    x = Math.cos(a) * rr; z = Math.sin(a) * rr; y = Y0 + h * H - 0.2 * tier * (rr / R);
+    if (k === 0) { c = pick(leafCols); s = 0.025 + Math.random() * 0.03; }
+    else if (k === 1) { c = pick(ornCols); s = 0.16 + Math.random() * 0.1; }
+    else { c = pick(lightCols); s = 0.09; }
   }
   pos.set([x, y, z], i * 3);
-  const u = Math.random() * 2 - 1, t = Math.random() * 6.283, d = 4 + Math.random() * 6, q = Math.sqrt(1 - u * u);
-  scat.set([q * Math.cos(t) * d, u * d * 0.7, q * Math.sin(t) * d * 0.8], i * 3);
-  col.set(c, i * 3); size[i] = s; kind[i] = k; rnd[i] = Math.random();
+  const u = Math.random() * 2 - 1, t = Math.random() * 6.283, d = 3.5 + Math.pow(Math.random(), 0.6) * 7, q = Math.sqrt(1 - u * u);
+  scat.set([q * Math.cos(t) * d, u * d * 0.65, q * Math.sin(t) * d * 0.8], i * 3);
+  col.set(c, i * 3); size[i] = s; kind[i] = k; rnd[i] = Math.random(); hgt[i] = h;
 }
 const geo = new THREE.BufferGeometry();
 geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -146,45 +164,62 @@ geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
 geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
 geo.setAttribute('aKind', new THREE.BufferAttribute(kind, 1));
 geo.setAttribute('aRnd', new THREE.BufferAttribute(rnd, 1));
+geo.setAttribute('aH', new THREE.BufferAttribute(hgt, 1));
 const U = {uTime: {value: 0}, uExplode: {value: 0}, uOrn: {value: 0}, uLights: {value: 0}, uScale: {value: 800},
   uTouch: {value: new THREE.Vector3(0, 99, 0)}, uTouchAmt: {value: 0}};
 const treeMat = new THREE.ShaderMaterial({
   uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: `
     uniform float uTime,uExplode,uOrn,uLights,uScale,uTouchAmt; uniform vec3 uTouch;
-    attribute vec3 aScatter,aColor; attribute float aSize,aKind,aRnd;
+    attribute vec3 aScatter,aColor; attribute float aSize,aKind,aRnd,aH;
     varying vec3 vCol; varying float vA;
     void main(){
       float ep=clamp(uExplode*1.6-aRnd*0.6,0.0,1.0); ep=ep*ep*(3.0-2.0*ep);
-      vec3 p=mix(position,aScatter,ep);
-      float ang=ep*uTime*(0.08+0.12*aRnd); float cs=cos(ang),sn=sin(ang);
+      vec3 p=position;
+      if(aKind>3.5){float ra=uTime*0.25; float c0=cos(ra),s0=sin(ra); p.xz=mat2(c0,-s0,s0,c0)*p.xz;}
+      p=mix(p,aScatter,ep);
+      float ang=ep*uTime*(0.06+0.1*aRnd); float cs=cos(ang),sn=sin(ang);
       p.xz=mat2(cs,-sn,sn,cs)*p.xz;
-      p+=vec3(sin(uTime*1.3+aRnd*40.0),cos(uTime*1.1+aRnd*30.0),sin(uTime*0.9+aRnd*20.0))*0.022*(1.0+ep*7.0);
+      p+=vec3(sin(uTime*1.3+aRnd*40.0),cos(uTime*1.1+aRnd*30.0),sin(uTime*0.9+aRnd*20.0))*0.018*(1.0+ep*8.0);
       float sz=aSize; vec3 c=aColor; float a=1.0;
-      if(aKind<0.5){a=0.8;}
-      else if(aKind<1.5){float o=clamp(uOrn*1.4-aRnd*0.4,0.0,1.0); sz*=o; c*=1.0+0.25*sin(uTime*2.0+aRnd*10.0);}
+      float tw=0.5+0.5*sin(uTime*(1.5+aRnd*4.0)+aRnd*60.0);
+      if(aKind<0.5){ a=0.55+0.45*tw; c*=0.6+0.9*pow(tw,6.0); }
+      else if(aKind<1.5){float o=clamp(uOrn*1.4-aRnd*0.4,0.0,1.0); sz*=o; c*=1.1+0.3*tw;}
       else if(aKind<2.5){
-        float tw=0.55+0.45*sin(uTime*(2.0+aRnd*3.0)+aRnd*50.0);
         float on=clamp(uLights*1.5-aRnd*0.5,0.0,1.0);
-        a=mix(0.15,1.0,on*tw); sz*=mix(0.5,1.5,on*tw); c=mix(vec3(0.4),c*1.7,on);
+        a=mix(0.2,1.0,on*tw); sz*=mix(0.6,1.7,on*tw); c=mix(c*0.35,c*2.2,on);
       }
+      else if(aKind<3.5){ float f=pow(0.5+0.5*sin(aH*40.0-uTime*3.0),8.0); c*=0.9+1.6*f; sz*=1.0+f; }
+      else { c*=0.7+0.5*tw; }
       vec3 wp=(modelMatrix*vec4(p,1.0)).xyz;
       float d=distance(wp,uTouch); float g=uTouchAmt*exp(-d*d*1.2);
-      c+=vec3(1.0,0.85,0.5)*g; sz*=1.0+g*0.8;
+      c+=vec3(1.0,0.85,0.5)*g*1.5; sz*=1.0+g;
       vCol=c; vA=a;
       vec4 mv=modelViewMatrix*vec4(p,1.0);
       gl_Position=projectionMatrix*mv;
-      gl_PointSize=min(sz*uScale/-mv.z,90.0);
+      gl_PointSize=max(min(sz*uScale/-mv.z,80.0),1.5);
     }`,
   fragmentShader: `
     varying vec3 vCol; varying float vA;
     void main(){
       float d=length(gl_PointCoord-0.5); if(d>0.5) discard;
       float k=smoothstep(0.5,0.0,d);
-      gl_FragColor=vec4(vCol*(0.55+k),k*k*vA);
+      gl_FragColor=vec4(vCol*(0.4+k*1.2),pow(k,1.6)*vA);
     }`
 });
 const treePts = new THREE.Points(geo, treeMat); treePts.frustumCulled = false; tree.add(treePts);
+
+/* ---------- 远处的星空 ---------- */
+{
+  const M = 500, sp = new Float32Array(M * 3);
+  for (let i = 0; i < M; i++) {
+    const t = Math.random() * 6.283, u = Math.random() * 1.6 - 0.6, d = 30 + Math.random() * 20;
+    sp.set([Math.cos(t) * d, u * d, -Math.abs(Math.sin(t) * d) - 8], i * 3);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  const m = new THREE.PointsMaterial({size: 1.6, sizeAttenuation: false, color: 0xbfd4ff, transparent: true, opacity: 0.55, depthWrite: false});
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; scene.add(pts);
+}
 
 /* ---------- 树顶星星 ---------- */
 function starTexture() {
@@ -274,7 +309,8 @@ function rrect(g, x, y, w, h, r) {
 function makeCard(paint, caption) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 320;
   const g = c.getContext('2d');
-  rrect(g, 0, 0, 256, 320, 16); g.fillStyle = '#fbf7ee'; g.fill();
+  rrect(g, 0, 0, 256, 320, 16); g.fillStyle = '#e8e0cc'; g.fill();
+  g.lineWidth = 4; g.strokeStyle = '#ffcf6b'; g.stroke();
   g.save(); rrect(g, 16, 16, 224, 224, 8); g.clip(); paint(g); g.restore();
   g.fillStyle = '#9a2a2f'; g.font = '30px "Ma Shan Zheng", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(caption, 128, 282);
@@ -318,7 +354,7 @@ function layoutCards(t, e) {
   cards.forEach((it, i) => {
     const a = i / n * 6.283 + t * 0.12, y = ((i % 3) - 1) * 1.7 + Math.sin(t * 0.8 + it.seed) * 0.18;
     it.sp.position.set(Math.cos(a) * cardRadius, y, Math.sin(a) * cardRadius * 0.8);
-    const s = 1.15 * ease; it.sp.scale.set(s, s * 1.25, 1);
+    const s = cardSize * ease; it.sp.scale.set(s, s * 1.25, 1);
     it.sp.material.opacity = ease; it.sp.visible = ease > 0.01;
   });
 }
@@ -362,6 +398,8 @@ function tickChip(now) {
 function resize() {
   const w = innerWidth, h = innerHeight, asp = w / h;
   renderer.setSize(w, h, false);
+  composer.setPixelRatio(PR);
+  composer.setSize(w, h);
   camera.aspect = asp;
   const half = Math.tan(THREE.MathUtils.degToRad(25));
   camera.position.set(0, 0.3, Math.max(10.5, 6.2 / (2 * half * asp)));
@@ -369,7 +407,8 @@ function resize() {
   camera.updateProjectionMatrix();
   const vis = new THREE.Vector2(); renderer.getDrawingBufferSize(vis);
   U.uScale.value = vis.y / (2 * half);
-  cardRadius = Math.min(3.6, camera.position.z * half * asp * 0.95);
+  cardRadius = Math.min(3.8, camera.position.z * half * asp * 0.9);
+  cardSize = asp < 0.8 ? 1.7 : 1.6;
 }
 addEventListener('resize', resize); resize();
 
@@ -606,7 +645,7 @@ renderer.setAnimationLoop(() => {
   updateSparks(dt);
   layoutCards(t, st.explode);
   tickChip(now);
-  renderer.render(scene, camera);
+  composer.render();
 });
 }
 </script>
