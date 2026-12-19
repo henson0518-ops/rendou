@@ -3,7 +3,7 @@ const CHARS = {
   red: {
     id: 'red', defName: '隆帝', tag: '红衣 · 近身爆发型',
     desc: '红衣少年，荷包蛋饭爱好者，手机从不离手。拳脚带火，贴身连段凶猛。',
-    head: 'headA', cut: 'cutA', pics: { vs: 'vsA', ult: 'ultA', hit: 'hitA', win: 'winA', lose: 'loseA' }, chinX: 0.445, eyeY: 0.5, headH: 118,
+    head: 'headA', hitHead: 'hitHeadA', hitChinX: 0.445, cut: 'cutA', pics: { vs: 'vsA', ult: 'ultA', hit: 'hitA', win: 'winA', lose: 'loseA' }, chinX: 0.445, eyeY: 0.5, headH: 118,
     col: '#ff4b3e', col2: '#ffb03a', rgb: '255,80,50', dmgMul: 1.0,
     pal: { skin: '#efc19f', skinD: '#d6a383', shirt: '#7d1c2b', shirtD: '#5c1220', pants: '#26262e', pantsD: '#18181e', shoe: '#151515', sole: '#e9e9e9', strap: '#0c0c0e', out: '#1b1013' },
     skills: {
@@ -27,7 +27,7 @@ const CHARS = {
   gold: {
     id: 'gold', defName: '安皇', tag: '金发眼镜 · 灵活控制型',
     desc: '金发眼镜青年，眼镜会发激光，皮带能当鞭子，奶牛纹衬衫暗藏玄机。',
-    head: 'headB', cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, eyesX: [0.31, 0.7], headH: 112,
+    head: 'headB', hitHead: 'hitHeadB', hitChinX: 0.4, cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, eyesX: [0.31, 0.7], headH: 112,
     col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 1.18,
     pal: { skin: '#f2cdb0', skinD: '#d9b093', shirt: '#f4f1e8', shirtD: '#d8d4c9', over: '#efe2c4', overD: '#d3c3a1', spot: '#6b3519', spot2: '#1e1714', pants: '#22325e', pantsD: '#17234a', shoe: '#f1f1f1', sole: '#b9b9b9', belt: '#111', buckle: '#d5d9de', out: '#151318' },
     // 爆衣后：光膀子 + 深蓝短裤 + 拖鞋
@@ -353,16 +353,20 @@ function drawTorso(ctx, F, pal, out, tint) {
 }
 function drawHead(ctx, F, tint) {
   const ch = F.ch, p = F.pose, s = F.sk;
-  const im = tint ? tinted(ch.head, tint) : IMG[ch.head];
+  // 挨打时（硬直、被打飞、倒地、晕眩、刚被打中）换成受击脸
+  const hurt = ch.hitHead && IMG[ch.hitHead] && (F.hurtT > 0 || HURT_STATES[F.state]);
+  const key = hurt ? ch.hitHead : ch.head, cx = hurt ? ch.hitChinX : ch.chinX;
+  const im = tint ? tinted(key, tint) : IMG[key];
   if (!im) return;
   const dh = ch.headH, dw = im.width / im.height * dh;
   ctx.save();
   ctx.translate(s.neck[0], s.neck[1]);
   ctx.rotate(p.lean * 0.4 + p.hd);
   if (F.squash > 0) ctx.scale(1 + F.squash * 0.02, 1 - F.squash * 0.02);
-  ctx.drawImage(im, -ch.chinX * dw, -dh + 8, dw, dh);
+  ctx.drawImage(im, -cx * dw, -dh + 8, dw, dh);
   ctx.restore();
 }
+const HURT_STATES = { hit: 1, launched: 1, down: 1, stun: 1, ko: 1 };
 function drawProp(ctx, F) {
   const s = F.sk, prop = F.pose.prop;
   if (!prop) return;

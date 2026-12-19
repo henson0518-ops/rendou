@@ -142,7 +142,7 @@ function applyHit(att, def, p) {
   // 安皇·蛮牛冲撞：冲刺中硬吃一下攻击，只掉一半血、不被打断（奥义除外）
   if (def.state === 'action' && def.act && def.act.armor && def.actF <= def.act.armor && !def.armorHit && !ULT_SRC[p.src]) {
     const d = Math.max(1, Math.round(p.dmg * 0.5));
-    def.hp = Math.max(1, def.hp - d); att.stats.dmg += d; def.armorHit = true; def.flash = 5;
+    def.hp = Math.max(1, def.hp - d); att.stats.dmg += d; def.armorHit = true; def.flash = 5; def.hurtT = 30;
     hitFx(hx, hy, 'bulk', false); sfx('block'); popText(def.x, def.y - 280, '硬吃!', '#ffb36b', 26, 40);
     game.hitstop = Math.max(game.hitstop, 6);
     return 'block';
@@ -164,11 +164,11 @@ function applyHit(att, def, p) {
   // 隆帝直播中：普攻加伤并附带灼烧
   const live = att.liveT > 0 && !p.src && att.act && att.act.normal;
   const scale = p.noScale ? 1 : Math.max(0.4, 1 - def.combo * 0.075);
-  let dmg = Math.max(1, Math.round(p.dmg * scale * (att.ch.dmgMul || 1) * (counter ? 1.2 : 1) * (live ? 1.2 : 1) * (att.bulkT > 0 ? BULK_DMG : 1) * (def.bulkT > 0 ? BULK_DEF : 1)));
+  let dmg = Math.max(1, Math.round(p.dmg * scale * (att.ch.dmgMul || 1) * (counter ? 1.2 : 1) * (live ? 1.2 : 1) * (att.bulkT > 0 ? BULK_DMG : 1) * (def.bulkT > 0 ? BULK_DEF : 1) * (ULT_SRC[p.src] ? ULT_DMG : 1)));
   const burn = p.burn || (live ? 1 : 0);
   const boom = burn > 0 && def.burn >= 3 && (p.heavy || dmg >= 55);
   if (boom) dmg += 60;
-  def.hp -= dmg; def.combo++;
+  def.hp -= dmg; def.combo++; def.hurtT = 45;   // 换成受击脸（纯画面用）
   if (game.dmgLog) { const kk = att.id + ':' + (p.src || att.actName || '?'); game.dmgLog[kk] = (game.dmgLog[kk] || 0) + dmg; }
   att.stats.dmg += dmg; att.stats.maxCombo = Math.max(att.stats.maxCombo, def.combo);
   att.en = Math.min(100, att.en + p.dmg * 0.1 + (live ? 3 : 0));
@@ -965,7 +965,7 @@ class GiantSlam extends Ent {
     shards(this.x, GROUND, last ? 24 : 12); hitBurst(this.x, GROUND - 60, '#ffd27a', last ? 110 : 70, last ? 14 : 9);
     if (last) { lightPillar(this.x, '255,215,130', 34, 130); lightRays(this.x, GROUND - 120, '255,220,150', 36, 460); embers(this.x, GROUND - 80, 24, '#fff0c0', 90); impactFrame(this.x, GROUND - 100, '255,220,140'); }
     if (Math.abs(o.x - this.x) < (last ? 190 : 150)) {
-      applyHit(this.owner, o, { src: 'giant', dmg: GIANT_DMG[i], type: last ? 'launch' : 'stun', stunT: 30, kb: last ? 9 : 0, kbY: last ? -16 : 0, otg: true, noScale: true, fx: 'bulk', heavy: true, dirX: sgn(o.x - this.owner.x) || this.face, hitstop: last ? 16 : 6, sfx: 'heavy', hy: o.y - 90 });
+      applyHit(this.owner, o, { src: 'giant', dmg: GIANT_DMG[i], type: last ? 'launch' : 'stun', stunT: 30, kb: last ? 9 : 0, kbY: last ? -16 : 0, otg: true, noScale: true, unblock: true, fx: 'bulk', heavy: true, dirX: sgn(o.x - this.owner.x) || this.face, hitstop: last ? 16 : 6, sfx: 'heavy', hy: o.y - 90 });
       if (last) popText(o.x, o.y - 320, '肉山崩!!', '#ffb36b', 40, 60);
     }
   }

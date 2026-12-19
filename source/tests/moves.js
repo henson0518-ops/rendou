@@ -317,9 +317,23 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     return seen;
   };
   let u = await ultRun('red');
-  ok(u.box && u.hp < 750, '隆帝奥义：戴上拳套百裂拳 ' + JSON.stringify(u));
+  ok(u.box && u.hp < 800, '隆帝奥义：戴上拳套百裂拳 ' + JSON.stringify(u));
   u = await ultRun('gold');
-  ok(u.bulk && u.giant && u.hp < 750, '安皇奥义：爆衣 + 巨型分身连压 ' + JSON.stringify(u));
+  ok(u.bulk && u.giant && u.hp < 800, '安皇奥义：爆衣 + 巨型分身连压 ' + JSON.stringify(u));
+  // 奥义门槛 50 气、伤害八折、血量 1500
+  await setup('red'); await place({ ax: 350, bx: 750 });
+  let q = await ev(() => { const g = __ND.game; g.p1.en = 50; __ND.P1IN.press('ult'); return { cost: __ND.ULT_COST, dmg: __ND.ULT_DMG, max: g.p1.maxHp }; });
+  await step(3);
+  ok(q.cost === 50 && q.dmg === 0.8 && q.max === 1500 && (await ev(() => __ND.game.p1.en)) < 1, '奥义只要 50 气、伤害 ×0.8、满血 1500 ' + JSON.stringify(q));
+  // 受击脸：挨打就换脸，过一会儿恢复
+  await setup('red'); await place({ ax: 500, bx: 590 });
+  q = await ev(() => ({ a: !!__ND.IMG.hitHeadA, b: !!__ND.IMG.hitHeadB }));
+  ok(q.a && q.b, '两张受击脸图片已载入 ' + JSON.stringify(q));
+  await press('atk'); await step(6);
+  ok((await ev(() => __ND.game.p2.hurtT)) > 0, '被打中后切换受击脸');
+  await shot('hurt_face');
+  await step(90);
+  ok((await ev(() => __ND.game.p2.hurtT)) === 0 && (await st()).b.s === 'idle', '一会儿后换回普通脸');
 
   // ================= 两个极限电脑对打 =================
   const used = {};
