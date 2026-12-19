@@ -1,7 +1,7 @@
 // ================= 游戏主体 =================
 const game = {
   mode: 'boot', phase: 'none', p1: null, p2: null, ai1: null, ai2: null, ents: [], parts: [],
-  hitstop: 0, shake: 0, slow: 0, flash: 0, cutin: null, react: null, reactKey: null, fin: null, round: 1, timer: 99 * 60, phaseT: 0,
+  hitstop: 0, shake: 0, slow: 0, flash: 0, cutin: null, react: null, reactKey: null, fin: null, vs: null, round: 1, timer: 99 * 60, phaseT: 0,
   stage: 'roof', paused: false, demo: false, online: false, me: null, comboPop: null, koWinner: null, winSet: false, last: null,
   onKO(def, att) {
     if (this.phase !== 'fight') return;
@@ -36,7 +36,9 @@ function startMatch(o) {
     g.me = g.p1; SRND.seed((Math.random() * 2147483647) | 0);
   }
   g.p1.opp = g.p2; g.p2.opp = g.p1;
-  g.round = 1; g.parts = []; g.fin = null; g.reactKey = null; g.mode = o.demo ? 'demo' : 'fight'; g.paused = false; g.last = o;
+  g.round = 1; g.parts = []; g.fin = null; g.reactKey = null; g.mode = o.demo ? 'demo' : 'fight';
+  g.paused = false; g.last = o;
+  g.vs = o.demo ? null : { t: 0 };   // 开场 VS 画面
   startRound(); updateTouch();
 }
 function startDemo() {
@@ -98,6 +100,7 @@ function tick() {
   const g = game;
   const after = g.mode === 'result' || g.mode === 'finale';
   if (!g.p1 || g.paused || after) { if (after) { FRAME++; for (const f of [g.p1, g.p2]) f.update(NOIN); updateParts(); if (g.mode === 'finale') finaleTick(); } return; }
+  if (vsTick()) return;
   if (g.cutin) {
     g.cutin.t++;
     if (g.cutin.t === CUT_PHOTO) sfx('dash');
@@ -165,6 +168,7 @@ function render() {
     ctx.fillText(NET.stall > 3000 ? '对方网络较慢，或者切到了后台' : '网络有点卡', W / 2, H / 2 + 30);
     ctx.restore();
   }
+  if (g.vs && g.mode === 'fight') drawVs(ctx);
   if (g.mode === 'finale') drawFinale(ctx);
 }
 function hpColor(fr) { return fr > 0.5 ? ['#f9f871', '#7be05a'] : fr > 0.25 ? ['#ffd34d', '#ff9a2e'] : ['#ff7b6b', '#e0242a']; }
@@ -374,9 +378,9 @@ function buildTouch() {
 function pressLocal(a) { if (game.online) netPress(a); else P1IN.press(a); }
 function updateTouch() {
   const menu = $('scrPause').classList.contains('show');
-  const vis = touchOn() && game.mode === 'fight' && !game.paused && !menu;
+  const vis = touchOn() && game.mode === 'fight' && !game.paused && !menu && !game.vs;
   touchEl.classList.toggle('show', vis);
-  $('btnPause').classList.toggle('show', game.mode === 'fight' && !game.paused && !menu);
+  $('btnPause').classList.toggle('show', game.mode === 'fight' && !game.paused && !menu && !game.vs);
   if (!vis) { TOUCH.left = TOUCH.right = TOUCH.down = false; }
   if (game.me && game.mode === 'fight') {
     const ch = game.me.ch;
@@ -525,6 +529,7 @@ function bindUI() {
   window.addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
     if (game.mode === 'finale') { if (!e.repeat) skipFinale(); return; }
+    if (game.vs && !e.repeat) skipVs();
     const a = KEYMAP[e.code];
     if (game.mode === 'fight' && a) e.preventDefault();
     if (!a) { if (e.code === 'Enter') { if ($('scrTitle').classList.contains('show')) $('btnStart').click(); else if ($('scrSelect').classList.contains('show')) go(); } return; }
@@ -537,7 +542,7 @@ function bindUI() {
   document.addEventListener('visibilitychange', () => { if (document.hidden && game.mode === 'fight' && !game.paused && !game.online) togglePause(true); });
   window.addEventListener('resize', fit); window.addEventListener('orientationchange', () => setTimeout(fit, 200));
   document.addEventListener('focusout', () => setTimeout(fit, 300));
-  stage.addEventListener('pointerdown', () => { if (game.mode === 'finale') skipFinale(); });
+  stage.addEventListener('pointerdown', () => { if (game.mode === 'finale') skipFinale(); else if (game.vs) skipVs(); });
   document.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('gesturestart', e => e.preventDefault());
 }

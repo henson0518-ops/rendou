@@ -15,7 +15,9 @@ const { chromium } = require('playwright');
   await p.screenshot({ path: S + '01_title.png' });
   await p.click('#btnStart'); await p.waitForTimeout(400);
   await p.screenshot({ path: S + '02_select.png' });
-  await p.click('#btnGo'); await p.waitForTimeout(1600);
+  await p.click('#btnGo'); await p.waitForTimeout(900);
+  await p.screenshot({ path: S + '02b_vs.png' });
+  await p.mouse.click(640, 360); await p.waitForTimeout(1900);   // 跳过开场 VS 画面，等“开战”
   await p.screenshot({ path: S + '03_fight_start.png' });
   // walk toward and attack
   await p.keyboard.down('KeyD'); await p.waitForTimeout(900); await p.keyboard.up('KeyD');

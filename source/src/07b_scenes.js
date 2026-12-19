@@ -1,11 +1,12 @@
-// ================= 照片演出：奥义画面 / 受击画面 / 胜利画面 / 失败画面 =================
+// ================= 照片演出：开场 VS 画面 / 奥义画面 / 受击画面 / 胜利画面 / 失败画面 =================
 // 帧数都在 tick 里推进（联机时双方同一帧开始、同一帧结束），这里的函数只负责画，不改对战状态。
+const VS_DUR = 170, VS_OUT = 18, VS_SKIP = 30;    // 开场 VS 画面总长 / 最后多少帧是两半分开的退场 / 多少帧后可以点击跳过（只限人机）
 const CUT_DUR = 108, CUT_PHOTO = 40;        // 奥义演出总长；前 40 帧是原来的眼部特写，之后换成照片
 const REACT_DUR = 110;                      // 被奥义打中后的受击画面
 const FIN_WIN = 210, FIN_LOSE = 200, FIN_SKIP = 40;   // 胜利画面 / 失败画面 / 播放多少帧后可以点击跳过
 const ULT_SRC = { dragon: 1, cow: 1, bolt: 1 };       // 这些伤害来源算“被奥义打中”（普攻和小技能不算）
 // 照片裁切时对准的位置（0~1，相对整张图）
-const PIC_FOCUS = { ultA: [0.5, 0.45], ultB: [0.5, 0.5], hitA: [0.5, 0.5], hitB: [0.45, 0.55], winA: [0.5, 0.42], winB: [0.5, 0.3], loseA: [0.5, 0.4], loseB: [0.5, 0.32] };
+const PIC_FOCUS = { vsA: [0.48, 0.38], vsB: [0.45, 0.45], ultA: [0.5, 0.45], ultB: [0.5, 0.5], hitA: [0.5, 0.5], hitB: [0.45, 0.55], winA: [0.5, 0.42], winB: [0.5, 0.3], loseA: [0.5, 0.4], loseB: [0.5, 0.32] };
 
 const easeOut = k => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
 const easeBack = k => { k = clamp(k, 0, 1); const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
@@ -20,6 +21,20 @@ const hash01 = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return
 const CJK = '"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 
 // ---------- 对战逻辑里的钩子 ----------
+// 开场 VS 画面：每场比赛第一回合之前播一次；播放期间对战停住（联机双方都从第 0 帧开始，所以同步）
+function vsTick() {
+  const v = game.vs; if (!v) return false;
+  v.t++;
+  if (v.t === 3) sfx('dash');
+  if (v.t === 24) { sfx('heavy'); sfx('thunder'); }
+  if (v.t === VS_DUR - VS_OUT) sfx('swing');
+  if (v.t >= VS_DUR) { game.vs = null; updateTouch(); }
+  return true;
+}
+function skipVs() {
+  const v = game.vs; if (!v || game.online || v.t < VS_SKIP) return;   // 联机不能跳（两边要同一帧开打）
+  if (v.t < VS_DUR - VS_OUT) v.t = VS_DUR - VS_OUT;
+}
 function noteUltHit(att, def) {
   if (game.demo) return;
   const key = att.side + ':' + (att.ultN || 0);          // 每次奥义只播一次受击画面
@@ -208,6 +223,131 @@ function sparkle(ctx, x, y, r, col) {
   ctx.save(); ctx.translate(x, y); ctx.fillStyle = col; ctx.beginPath();
   ctx.moveTo(0, -r); ctx.quadraticCurveTo(0, 0, r, 0); ctx.quadraticCurveTo(0, 0, 0, r); ctx.quadraticCurveTo(0, 0, -r, 0); ctx.quadraticCurveTo(0, 0, 0, -r);
   ctx.fill(); ctx.restore();
+}
+
+// ---------- 开场 VS 画面 ----------
+function drawVs(ctx) {
+  const g = game, t = g.vs.t, ex = t - (VS_DUR - VS_OUT), exK = ex > 0 ? ex / VS_OUT : 0;
+  const seamT = W / 2 + 70, seamB = W / 2 - 70;
+  const slam = t >= 24 ? Math.max(0, 1 - (t - 24) / 16) : 0;
+  ctx.save();
+  ctx.translate((hash01(t * 2.7) - 0.5) * 24 * slam, (hash01(t * 4.3) - 0.5) * 16 * slam);
+  const label = F => g.online ? (F === g.me ? '你' : '对手') : (F === g.p1 ? '玩家' : '电脑');
+  // 左右两半：照片 + 角色色 + 速度线，开场从两边冲进来，结束时往两边分开
+  for (const side of [0, 1]) {
+    const F = side ? g.p2 : g.p1, ch = F.ch, key = ch.pics.vs, im = IMG[key], s = side ? 1 : -1;
+    const off = s * ((1 - easeOut(t / 16)) * W * 0.8 + easeOut(exK) * exK * W * 0.75);
+    ctx.save(); ctx.translate(off, 0);
+    ctx.beginPath();
+    if (side) { ctx.moveTo(seamT, 0); ctx.lineTo(W + 40, 0); ctx.lineTo(W + 40, H); ctx.lineTo(seamB, H); }
+    else { ctx.moveTo(-40, 0); ctx.lineTo(seamT, 0); ctx.lineTo(seamB, H); ctx.lineTo(-40, H); }
+    ctx.closePath(); ctx.save(); ctx.clip();
+    const bg = ctx.createLinearGradient(side ? W : 0, 0, W / 2, 0); bg.addColorStop(0, '#0b0710'); bg.addColorStop(1, ch.col);
+    ctx.fillStyle = bg; ctx.fillRect(-40, 0, W + 80, H);
+    const rx = side ? W / 2 - 90 : -20, rw = 750;
+    if (im) {
+      ctx.save(); ctx.translate(-s * t * 0.18, 0);
+      picDraw(ctx, key, im, rx, 0, rw, H, 1.06 + t * 0.0007);
+      ctx.restore();
+    }
+    // 外侧压暗、底部压暗（让名字看得清）、靠中缝一侧泛角色色
+    let gg = ctx.createLinearGradient(side ? W : 0, 0, side ? W - 260 : 260, 0); gg.addColorStop(0, 'rgba(8,5,14,0.65)'); gg.addColorStop(1, 'rgba(8,5,14,0)');
+    ctx.fillStyle = gg; ctx.fillRect(-40, 0, W + 80, H);
+    gg = ctx.createLinearGradient(0, H * 0.55, 0, H); gg.addColorStop(0, 'rgba(0,0,0,0)'); gg.addColorStop(1, 'rgba(0,0,0,0.8)');
+    ctx.fillStyle = gg; ctx.fillRect(-40, 0, W + 80, H);
+    gg = ctx.createLinearGradient(W / 2 + s * 300, 0, W / 2, 0); gg.addColorStop(0, `rgba(${ch.rgb},0)`); gg.addColorStop(1, `rgba(${ch.rgb},0.55)`);
+    ctx.fillStyle = gg; ctx.fillRect(-40, 0, W + 80, H);
+    // 速度线（往中缝冲）
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const y = hash01(i + side * 50) * H, sp = 18 + hash01(i + 7 + side * 50) * 22, x = (t * sp + hash01(i + 3 + side * 50) * 900) % 900;
+      const xx = side ? W - x + 60 : x - 60; ctx.moveTo(xx, y); ctx.lineTo(xx + s * 180, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+    // 名字、类型、1P/2P 标签
+    const nx = side ? W - 56 : 56, al = side ? 'right' : 'left';
+    const lk = easeOut((t - 10) / 10);
+    if (lk > 0) {
+      ctx.save(); ctx.globalAlpha *= lk; ctx.translate(nx + s * (1 - lk) * 160, 58);
+      const tag = `${side ? '2P' : '1P'} · ${label(F)}`;
+      ctx.font = `900 26px ${CJK}`; const tw = ctx.measureText(tag).width + 40;
+      ctx.fillStyle = ch.col; ctx.beginPath();
+      if (side) { ctx.moveTo(-tw, -22); ctx.lineTo(12, -22); ctx.lineTo(0, 22); ctx.lineTo(-tw - 12, 22); }
+      else { ctx.moveTo(-12, -22); ctx.lineTo(tw + 12, -22); ctx.lineTo(tw, 22); ctx.lineTo(0, 22); }
+      ctx.closePath(); ctx.fill();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      outlined(ctx, tag, -s * tw / 2, 1, 26, '#fff', 'rgba(0,0,0,0.55)', 5, 900);
+      ctx.restore();
+    }
+    const nk = easeBack((t - 16) / 14);
+    if (nk > 0) {
+      ctx.save(); ctx.textAlign = al; ctx.textBaseline = 'alphabetic'; ctx.globalAlpha *= clamp((t - 16) / 6, 0, 1);
+      ctx.translate(nx, 618 + (1 - nk) * 90);
+      outlined(ctx, F.name, 0, 0, 96, '#fff', '#000', 18, 900);
+      outlined(ctx, F.name, 0, 0, 96, '#fff', ch.col, 7, 900);
+      ctx.globalAlpha *= clamp((t - 26) / 10, 0, 1);
+      outlined(ctx, ch.tag, 0, 52, 28, 'rgba(255,255,255,0.92)', 'rgba(0,0,0,0.75)', 6, 800);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  // 中缝闪电
+  if (t >= 14 && exK < 0.6) {
+    ctx.save(); ctx.globalAlpha *= 1 - exK / 0.6; ctx.lineJoin = 'round';
+    const seg = 14, pts = [];
+    for (let i = 0; i <= seg; i++) { const k = i / seg; pts.push([lerp(seamT, seamB, k) + (i && i < seg ? rnd(-14, 14) : 0), lerp(-10, H + 10, k)]); }
+    for (const [lw, col] of [[16, 'rgba(255,240,170,0.35)'], [7, '#fff6c8'], [2.5, '#ffffff']]) {
+      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // 中间的 VS
+  const vk = (t - 22) / 8;
+  if (vk > 0 && exK < 1) {
+    const cx = W / 2, cy = 330;
+    ctx.save(); ctx.globalAlpha *= 1 - exK;
+    if (t >= 24 && t < 42) {           // 冲击波
+      const k = (t - 24) / 18; ctx.save(); ctx.globalAlpha *= 1 - k; ctx.strokeStyle = '#fff'; ctx.lineWidth = 16 * (1 - k) + 2;
+      ctx.beginPath(); ctx.ellipse(cx, cy, 80 + k * 640, (80 + k * 640) * 0.75, 0, 0, TAU); ctx.stroke(); ctx.restore();
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(255,236,150,0.9)'; ctx.lineWidth = 3;
+    for (let i = 0; i < (t >= 24 ? 6 : 0); i++) {     // 电弧
+      const a = rnd(TAU); let x = cx + Math.cos(a) * 120, y = cy + Math.sin(a) * 85; ctx.beginPath(); ctx.moveTo(x, y);
+      for (let s2 = 0; s2 < 5; s2++) { x += Math.cos(a) * 24 + rnd(-16, 16); y += Math.sin(a) * 20 + rnd(-16, 16); ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    const sc = vk < 1 ? 4 - 3 * easeOut(vk) : 1 + Math.sin(t * 0.25) * 0.03;
+    ctx.translate(cx, cy); ctx.rotate(-0.08); ctx.scale(sc, sc); ctx.globalAlpha *= clamp(vk * 2, 0, 1);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.font = 'italic 900 190px "Arial Black","Impact",sans-serif';
+    ctx.shadowColor = 'rgba(255,230,120,0.9)'; ctx.shadowBlur = 40;
+    ctx.lineWidth = 22; ctx.strokeStyle = '#000'; ctx.strokeText('VS', 0, 0);
+    ctx.shadowBlur = 0;
+    const vg = ctx.createLinearGradient(0, -80, 0, 80); vg.addColorStop(0, '#ffffff'); vg.addColorStop(0.45, '#ffe14a'); vg.addColorStop(1, '#ff6a12');
+    ctx.fillStyle = vg; ctx.fillText('VS', 0, 0);
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.strokeText('VS', 0, 0);
+    ctx.restore();
+  }
+  // 顶部：场地 + 赛制
+  const sk = clamp((t - 30) / 10, 0, 1) * (1 - exK);
+  if (sk > 0) {
+    ctx.save(); ctx.globalAlpha *= sk; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.moveTo(W / 2 - 170, 14); ctx.lineTo(W / 2 + 180, 14); ctx.lineTo(W / 2 + 170, 52); ctx.lineTo(W / 2 - 180, 52); ctx.closePath(); ctx.fill();
+    outlined(ctx, `${STAGES[g.stage] || ''} · 三局两胜`, W / 2, 34, 24, '#fff', 'rgba(0,0,0,0.6)', 4, 800);
+    ctx.restore();
+  }
+  ctx.restore();
+  // 砸下 VS 的白闪 / 退场时中缝的白闪
+  const fl = t >= 24 && t < 32 ? (32 - t) / 8 * 0.7 : 0, fe = ex > 0 && ex < 6 ? (6 - ex) / 6 * 0.5 : 0;
+  if (fl + fe > 0) { ctx.fillStyle = `rgba(255,255,255,${fl + fe})`; ctx.fillRect(0, 0, W, H); }
+  if (!g.online && t > VS_SKIP && exK === 0) {
+    ctx.save(); ctx.globalAlpha = 0.45 + Math.sin(t * 0.12) * 0.25; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    outlined(ctx, '点击跳过 ›', W / 2, H - 26, 20, '#fff', 'rgba(0,0,0,0.6)', 4, 700);
+    ctx.restore();
+  }
 }
 
 // ---------- 奥义画面 ----------

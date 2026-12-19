@@ -1,4 +1,4 @@
-// 照片演出测试：奥义画面 → 受击画面（等奥义放完才出）→ 最后一回合 KO → 胜利画面 → 失败画面 → 结算界面。
+// 照片演出测试：开场 VS 画面 → 奥义画面 → 受击画面（等奥义放完才出）→ 最后一回合 KO → 胜利画面 → 失败画面 → 结算界面。
 // 两边各放一次奥义，检查没有报错、顺序和时机对。用法：node source/tests/scenes.js
 const path = require('path'), os = require('os'), fsx = require('fs');
 const ROOT = path.resolve(__dirname, '../..');
@@ -22,6 +22,16 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     await p.evaluate(pc => { __ND.SETTINGS.pc = pc; __ND.SETTINGS.stage = 'roof'; }, pc);
     await p.evaluate(() => __ND.show('scrSelect')); await p.click('#btnGo'); await p.waitForTimeout(200);
     await p.evaluate(() => { __ND.game.manual = true; });
+    // 开场 VS 画面：对战停住，暂停键隐藏，播完才开始“第 1 回合”
+    ok(await p.evaluate(() => !!__ND.game.vs && __ND.game.phase === 'intro'), pc + ': 开场先播 VS 画面');
+    await step(12); await shot(pc + '_vs1');
+    await step(28); await shot(pc + '_vs2');
+    const vf = await p.evaluate(() => [__ND.FRAME, __ND.game.phaseT]); await step(60); await shot(pc + '_vs3');
+    ok(await p.evaluate(vf => __ND.FRAME === vf[0] && __ND.game.phaseT === vf[1], vf), pc + ': VS 画面期间对战不动');
+    ok(await p.evaluate(() => !document.getElementById('btnPause').classList.contains('show')), pc + ': VS 画面时不显示暂停键');
+    await step(68); await shot(pc + '_vs4_exit');
+    ok(await until(() => !__ND.game.vs, 40) >= 0, pc + ': VS 画面播完');
+    ok(await p.evaluate(() => document.getElementById('btnPause').classList.contains('show')), pc + ': 开打后暂停键回来');
     await until(() => __ND.game.phase === 'fight');
     // 对手站在面前、不动；我方满气放奥义
     await p.evaluate(() => { const g = __ND.game; g.ai2.tick = () => {}; g.ai2.inp.clear(); g.p2.x = g.p1.x + 260; g.p1.face = 1; g.p1.en = 100; __ND.P1IN.press('ult'); });
@@ -66,6 +76,10 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     await p.evaluate(() => { __ND.game.manual = false; });
     await p.click('#btnAgain'); await p.waitForTimeout(300);
     await p.evaluate(() => { __ND.game.manual = true; });
+    const vt = await p.evaluate(() => __ND.game.vs && __ND.game.vs.t);
+    if (vt < 25) { await p.mouse.click(640, 360); await step(1); ok(await p.evaluate(vt => __ND.game.vs && __ND.game.vs.t === vt + 1, vt), pc + `: VS 画面刚开始（第 ${vt} 帧）点不会跳过`); }
+    await step(Math.max(0, 32 - vt)); await p.mouse.click(640, 360);
+    ok(await until(() => !__ND.game.vs, 22) >= 0, pc + ': 点击跳过 VS 画面');
     await until(() => __ND.game.phase === 'fight');
     await p.evaluate(() => { const g = __ND.game; g.ai2.tick = () => {}; g.p1.wins = 1; g.p2.hp = 1; __ND.applyHit(g.p1, g.p2, { dmg: 30 }); });
     await until(() => __ND.game.mode === 'finale', 600);
