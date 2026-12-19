@@ -135,8 +135,8 @@ class Fighter {
     this.physics();
   }
   startUlt() {
-    this.en -= 100; this.vx = 0; this.setState('ultwait');
-    game.cutin = { f: this, t: 0, dur: 72 }; sfx('cutin');
+    this.en -= 100; this.vx = 0; this.setState('ultwait'); this.ultN = (this.ultN || 0) + 1;
+    game.cutin = { f: this, t: 0, dur: CUT_DUR }; sfx('cutin');
   }
   sAir(inp) {
     const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);

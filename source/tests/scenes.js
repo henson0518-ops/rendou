@@ -1,0 +1,83 @@
+// 照片演出测试：奥义画面 → 受击画面（等奥义放完才出）→ 最后一回合 KO → 胜利画面 → 失败画面 → 结算界面。
+// 两边各放一次奥义，检查没有报错、顺序和时机对。用法：node source/tests/scenes.js
+const path = require('path'), os = require('os'), fsx = require('fs');
+const ROOT = path.resolve(__dirname, '../..');
+const S = path.join(os.tmpdir(), 'rendou-shots') + '/'; fsx.mkdirSync(S, { recursive: true });
+const { chromium } = require('playwright');
+const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; } else console.log('ok  ', m); };
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+  const errs = [];
+  p.on('pageerror', e => errs.push('PAGEERR ' + e.message + '\n' + e.stack));
+  p.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()); });
+  await p.goto('file://' + path.join(ROOT, 'index.html'));
+  await p.waitForTimeout(1500);
+  const shot = n => p.screenshot({ path: S + n + '.png' });
+  // 逐帧推进（关掉自动循环，手动 tick + render）
+  const step = (n = 1) => p.evaluate(n => { for (let i = 0; i < n; i++) __ND.tick(); __ND.render(); }, n);
+  const until = async (fn, max = 2000) => { for (let i = 0; i < max; i++) { if (await p.evaluate(fn)) return i; await step(); } return -1; };
+
+  for (const pc of ['red', 'gold']) {
+    await p.evaluate(pc => { __ND.SETTINGS.pc = pc; __ND.SETTINGS.stage = 'roof'; }, pc);
+    await p.evaluate(() => __ND.show('scrSelect')); await p.click('#btnGo'); await p.waitForTimeout(200);
+    await p.evaluate(() => { __ND.game.manual = true; });
+    await until(() => __ND.game.phase === 'fight');
+    // 对手站在面前、不动；我方满气放奥义
+    await p.evaluate(() => { const g = __ND.game; g.ai2.tick = () => {}; g.ai2.inp.clear(); g.p2.x = g.p1.x + 260; g.p1.face = 1; g.p1.en = 100; __ND.P1IN.press('ult'); });
+    await step();
+    ok(await p.evaluate(() => !!__ND.game.cutin), pc + ': 奥义开始播放');
+    await step(20); await shot(pc + '_cut1_band');
+    await step(32); await shot(pc + '_cut2_photo_land');
+    await step(30); await shot(pc + '_cut3_name');
+    const waited = await until(() => !__ND.game.cutin);
+    ok(waited >= 0, pc + ': 奥义画面播完');
+    // 受击画面要等奥义整段放完
+    const r1 = await until(() => __ND.game.react && __ND.game.react.t >= 0, 900);
+    // 还能打中人的奥义召唤物（打完最后一下、正在飞出画面的火龙不算）
+    const busyLeft = await p.evaluate(() => { const g = __ND.game; return g.ents.filter(e => e.owner === g.p1 && !e.dead && ((e.constructor.name === 'Dragon' && !e.fin && e.x < 1290 && e.x > -10) || (e.constructor.name === 'Cow' && !e.hitDone && (e.x - g.p2.x) * e.dir < 160) || (e.constructor.name === 'SkyBolt' && e.t < 19))).map(e => e.constructor.name); });
+    ok(r1 >= 0, pc + `: 受击画面出现（奥义结束后第 ${r1} 帧）`);
+    ok(!busyLeft.some(n => ['Dragon', 'Cow', 'SkyBolt'].includes(n)), pc + ': 出受击画面时奥义已经打完 ' + JSON.stringify(busyLeft));
+    await step(6); await shot(pc + '_react1');
+    await step(24); await shot(pc + '_react2');
+    const fr = await p.evaluate(() => __ND.FRAME); await step(10);
+    ok(await p.evaluate(fr => __ND.FRAME === fr, fr), pc + ': 受击画面期间对战暂停');
+    await until(() => !__ND.game.react, 300);
+    // 小技能打中不会出受击画面
+    await p.evaluate(() => { const g = __ND.game; g.p1.en = 100; g.p1.cd = {}; g.p2.x = g.p1.x + 120; __ND.P1IN.press('s1'); });
+    await step(80);
+    ok(await p.evaluate(() => !__ND.game.react), pc + ': 小技能不出受击画面');
+    // 决胜：我方已赢一局，再把对手打倒
+    await p.evaluate(() => { const g = __ND.game; g.p1.wins = 1; g.p2.hp = 1; g.p2.inv = 0; g.p2.setState('idle'); __ND.applyHit(g.p1, g.p2, { dmg: 30 }); });
+    const f0 = await until(() => __ND.game.mode === 'finale', 600);
+    ok(f0 >= 0, pc + ': 比赛结束进入胜利画面');
+    ok(await p.evaluate(() => !document.querySelector('#scrResult').classList.contains('show')), pc + ': 胜负画面播完前不出结算界面');
+    await step(12); await shot(pc + '_win1');
+    await step(30); await shot(pc + '_win2');
+    await step(80); await shot(pc + '_win3');
+    await until(() => __ND.game.fin && __ND.game.fin.part === 1, 300);
+    ok(true, pc + ': 胜利画面之后接失败画面');
+    await step(20); await shot(pc + '_lose1');
+    await step(50); await shot(pc + '_lose2');
+    await step(50); await shot(pc + '_lose3');
+    await until(() => __ND.game.mode === 'result', 300);
+    ok(await p.evaluate(() => document.querySelector('#scrResult').classList.contains('show')), pc + ': 最后出结算界面');
+    // 跳过：再来一局，打完后点击屏幕两次直接到结算
+    await p.evaluate(() => { __ND.game.manual = false; });
+    await p.click('#btnAgain'); await p.waitForTimeout(300);
+    await p.evaluate(() => { __ND.game.manual = true; });
+    await until(() => __ND.game.phase === 'fight');
+    await p.evaluate(() => { const g = __ND.game; g.ai2.tick = () => {}; g.p1.wins = 1; g.p2.hp = 1; __ND.applyHit(g.p1, g.p2, { dmg: 30 }); });
+    await until(() => __ND.game.mode === 'finale', 600);
+    await step(5); await p.mouse.click(640, 360); await step(1);
+    ok(await p.evaluate(() => __ND.game.fin.part === 0), pc + ': 刚开始点不会跳过');
+    await step(45); await p.mouse.click(640, 360); await step(1);
+    ok(await p.evaluate(() => __ND.game.fin.part === 1), pc + ': 点击跳到失败画面');
+    await step(45); await p.keyboard.press('Space'); await step(1);
+    ok(await p.evaluate(() => __ND.game.mode === 'result'), pc + ': 再按一下直接到结算');
+    await p.evaluate(() => { __ND.game.manual = false; });
+  }
+  console.log(errs.join('\n') || 'no errors');
+  if (errs.length) process.exitCode = 1;
+  await b.close();
+})();

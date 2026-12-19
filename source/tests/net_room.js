@@ -71,6 +71,12 @@ const MOCK = ME => `(() => {
   await B.waitForFunction(() => __ND.game.online && __ND.game.mode === 'fight', null, { timeout: 8000 });
   const info = await A.evaluate(() => ({ D: __ND.NET.D, rtt: __ND.NET.rtt, st: __ND.game.stage, p1: __ND.game.p1.id, p2: __ND.game.p2.id, n1: __ND.game.p1.name, n2: __ND.game.p2.name }));
   console.log('match start', JSON.stringify(info));
+  // 记录两边各在第几帧开始播奥义画面 / 受击画面（演出期间帧号停住，所以两边看到的帧号应该完全一样）
+  for (const p of [A, B]) await p.evaluate(() => {
+    const L = window.__scn = { cut: [], react: [], fin: false }; let pc = null, pr = null;
+    const w = () => { const g = __ND.game, c = g.cutin, r = g.react && g.react.t >= 0 ? g.react : null; if (c && c !== pc) L.cut.push(__ND.FRAME); if (r && r !== pr) L.react.push(__ND.FRAME); if (g.mode === 'finale') L.fin = true; pc = c; pr = r; requestAnimationFrame(w); };
+    w();
+  });
   const H = { A: new Map(), B: new Map() };
   let shot = 0, t0 = Date.now(), stalls = { A: 0, B: 0 }, maxStall = { A: 0, B: 0 };
   while (Date.now() - t0 < DUR * 1000) {
@@ -91,6 +97,9 @@ const MOCK = ME => `(() => {
   console.log(`hash checkpoints compared: ${same + diff}, mismatches: ${diff}`);
   console.log('stall samples', JSON.stringify(stalls), 'max stall ms', JSON.stringify(maxStall), 'max presence bytes', JSON.stringify(maxSize));
   console.log('final', JSON.stringify(A.__last.w), JSON.stringify(B.__last.w), A.__last.mode, B.__last.mode);
+  const scA = await A.evaluate(() => window.__scn), scB = await B.evaluate(() => window.__scn);
+  console.log('ult cut-ins at frame A', JSON.stringify(scA.cut), 'B', JSON.stringify(scB.cut), '| hit pictures A', JSON.stringify(scA.react), 'B', JSON.stringify(scB.react), '| win/lose screens', scA.fin, scB.fin);
+  if (JSON.stringify(scA.cut) !== JSON.stringify(scB.cut) || JSON.stringify(scA.react) !== JSON.stringify(scB.react)) console.log('SCENE MISMATCH');
   if (A.__last.mode === 'result') {
     await A.screenshot({ path: S + 'n3_resultA.png' }); await B.screenshot({ path: S + 'n3_resultB.png' });
     // 再来一局

@@ -125,6 +125,7 @@ function applyHit(att, def, p) {
   } else {
     def.setState('hit'); def.hitstun = p.stun || 18; def.vx = dirX * Math.abs(p.kb || 3);
   }
+  if (ULT_SRC[p.src]) noteUltHit(att, def);   // 被奥义打中：奥义放完后播受击画面
   hitFx(hx, hy, p.fx || att.id, p.heavy || dmg >= 55);
   sfx(p.sfx || (dmg >= 55 ? 'heavy' : 'hit'));
   game.hitstop = Math.max(game.hitstop, p.hitstop !== undefined ? p.hitstop : (dmg >= 55 ? 8 : 5));
@@ -227,7 +228,7 @@ ACT.red_s3 = {
   pose(F, f) { return f < 28 ? P({ lean: 0.05, aF: [1.25, 0.75], aB: [0.5, 1.6], prop: 'phone', hd: -0.05 }) : P({}); }
 };
 ACT.red_ult = {
-  dur: 90, ult: true,
+  dur: 90, ult: true, lastSpawn: 14,
   start(F) { F.inv = Math.max(F.inv, 40); },
   run(F, f) {
     if (f < 14) { const a = f * 0.7; fireAt(F.x + Math.cos(a) * 60, F.y - 110 + Math.sin(a) * 60, 3, 1.2); }
@@ -283,7 +284,7 @@ ACT.gold_s3 = {
   pose(F, f) { return f < 8 ? P({ lean: 0.35, bob: 14, aF: [0.3, 1.9], aB: [-0.4, 1.2], lF: [0.9, -1.4], lB: [-0.6, -0.9] }) : f < 22 ? P({ lean: 0.5, aF: [1.75, -1.9], aB: [-0.5, 0.6], lF: [0.75, -0.4], lB: [-0.7, 0] }) : P({}); }
 };
 ACT.gold_ult = {
-  dur: 112, ult: true,
+  dur: 112, ult: true, lastSpawn: 92,
   start(F) { F.inv = Math.max(F.inv, 40); },
   run(F, f) {
     if (f < 22 && f % 3 === 0) { const h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); boltFx(h[0] + rnd(-40, 40), 0, h[0], h[1], '#fff3a0', 8, 4); }

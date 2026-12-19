@@ -1,7 +1,7 @@
 // ================= 游戏主体 =================
 const game = {
   mode: 'boot', phase: 'none', p1: null, p2: null, ai1: null, ai2: null, ents: [], parts: [],
-  hitstop: 0, shake: 0, slow: 0, flash: 0, cutin: null, round: 1, timer: 99 * 60, phaseT: 0,
+  hitstop: 0, shake: 0, slow: 0, flash: 0, cutin: null, react: null, reactKey: null, fin: null, round: 1, timer: 99 * 60, phaseT: 0,
   stage: 'roof', paused: false, demo: false, online: false, me: null, comboPop: null, koWinner: null, winSet: false, last: null,
   onKO(def, att) {
     if (this.phase !== 'fight') return;
@@ -36,7 +36,7 @@ function startMatch(o) {
     g.me = g.p1; SRND.seed((Math.random() * 2147483647) | 0);
   }
   g.p1.opp = g.p2; g.p2.opp = g.p1;
-  g.round = 1; g.parts = []; g.mode = o.demo ? 'demo' : 'fight'; g.paused = false; g.last = o;
+  g.round = 1; g.parts = []; g.fin = null; g.reactKey = null; g.mode = o.demo ? 'demo' : 'fight'; g.paused = false; g.last = o;
   startRound(); updateTouch();
 }
 function startDemo() {
@@ -45,7 +45,7 @@ function startDemo() {
 function startRound() {
   const g = game;
   g.p1.reset(); g.p2.reset(); g.ents = []; g.phase = 'intro'; g.phaseT = 0; g.timer = 99 * 60;
-  g.cutin = null; g.hitstop = 0; g.slow = 0; g.flash = 0; g.koWinner = null; g.winSet = false; g.comboPop = null;
+  g.cutin = null; g.react = null; g.hitstop = 0; g.slow = 0; g.flash = 0; g.koWinner = null; g.winSet = false; g.comboPop = null;
   P1IN.clear(); NIN[0].clear(); NIN[1].clear();
 }
 function endRound() {
@@ -56,6 +56,9 @@ function endRound() {
 function endMatch() {
   if (game.demo) { startDemo(); return; }
   if (game.online) NET.phase = 'result';
+  // 有胜负：先播胜利画面、再播失败画面，然后才出结算界面
+  const a = game.p1, b = game.p2;
+  if (a.wins !== b.wins && startFinale(a.wins > b.wins ? a : b)) { updateTouch(); return; }
   game.mode = 'result'; showResult(); updateTouch();
 }
 function separate() {
@@ -88,17 +91,21 @@ function phaseLogic() {
       if (!w || g.phaseT > 200) g.winSet = true;
       else if (NEUTRAL.has(w.state)) { w.setState('win'); g.winSet = true; if (!g.demo) sfx(w === g.me ? 'win' : 'lose'); }
     }
-    if (g.phaseT === 230) endRound();
+    if (g.phaseT >= 230 && !g.react) endRound();
   }
 }
 function tick() {
   const g = game;
-  if (!g.p1 || g.paused || g.mode === 'result') { if (g.mode === 'result') { FRAME++; for (const f of [g.p1, g.p2]) f.update(NOIN); updateParts(); } return; }
+  const after = g.mode === 'result' || g.mode === 'finale';
+  if (!g.p1 || g.paused || after) { if (after) { FRAME++; for (const f of [g.p1, g.p2]) f.update(NOIN); updateParts(); if (g.mode === 'finale') finaleTick(); } return; }
   if (g.cutin) {
     g.cutin.t++;
+    if (g.cutin.t === CUT_PHOTO) sfx('dash');
+    if (g.cutin.t === CUT_PHOTO + 12) sfx('heavy');
     if (g.cutin.t >= g.cutin.dur) { const f = g.cutin.f; g.cutin = null; if (f.state === 'ultwait') f.beginAct(f.id + '_ult'); }
     return;
   }
+  if (reactTick()) return;
   if (g.hitstop > 0) { g.hitstop--; return; }
   if (g.slow > 0) { g.slow--; if (g.slow % 3 !== 0) return; }
   FRAME++;
@@ -148,6 +155,7 @@ function render() {
   if (g.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${g.flash})`; ctx.fillRect(0, 0, W, H); }
   if (g.mode !== 'demo') drawHUD(ctx);
   if (g.cutin) drawCutin(ctx);
+  if (g.react && g.react.t >= 0) drawReact(ctx);
   if (g.mode === 'fight') drawMessages(ctx);
   if (g.online && g.mode === 'fight' && NET.stall > 400) {
     ctx.save(); ctx.fillStyle = 'rgba(6,4,12,0.55)'; ctx.fillRect(0, H / 2 - 60, W, 120);
@@ -157,6 +165,7 @@ function render() {
     ctx.fillText(NET.stall > 3000 ? '对方网络较慢，或者切到了后台' : '网络有点卡', W / 2, H / 2 + 30);
     ctx.restore();
   }
+  if (g.mode === 'finale') drawFinale(ctx);
 }
 function hpColor(fr) { return fr > 0.5 ? ['#f9f871', '#7be05a'] : fr > 0.25 ? ['#ffd34d', '#ff9a2e'] : ['#ff7b6b', '#e0242a']; }
 function drawHUD(ctx) {
@@ -287,49 +296,6 @@ function drawMessages(ctx) {
     }
   }
 }
-function drawCutin(ctx) {
-  const c = game.cutin, t = c.t, F = c.f, ch = F.ch;
-  const inK = Math.min(1, t / 8), outK = t > c.dur - 10 ? (c.dur - t) / 10 : 1;
-  const dir = F.side === 0 ? 1 : -1;
-  ctx.save();
-  ctx.fillStyle = `rgba(0,0,0,${0.62 * outK})`; ctx.fillRect(0, 0, W, H);
-  // 速度线
-  ctx.globalAlpha = 0.5 * outK; ctx.strokeStyle = ch.col; ctx.lineWidth = 2;
-  for (let i = 0; i < 26; i++) { const y = (i * 53 + t * 37) % H; ctx.beginPath(); ctx.moveTo(dir > 0 ? (t * 60 + i * 97) % W : W - (t * 60 + i * 97) % W, y); ctx.lineTo(dir > 0 ? (t * 60 + i * 97) % W - 300 : W - (t * 60 + i * 97) % W + 300, y); ctx.stroke(); }
-  ctx.globalAlpha = outK;
-  const off = (1 - inK) * W * -dir;
-  ctx.translate(off, 0);
-  const band = () => { ctx.beginPath(); ctx.moveTo(0, 215); ctx.lineTo(W, 175); ctx.lineTo(W, 455); ctx.lineTo(0, 495); ctx.closePath(); };
-  ctx.save(); band(); ctx.clip();
-  ctx.fillStyle = ch.col; ctx.fillRect(0, 150, W, 380);
-  const im = IMG[ch.cut];
-  if (im) {
-    const z = 1 + t * 0.0025, hh = 330 * z, ww = im.width / im.height * hh, ix = W / 2 - ww / 2;
-    ctx.drawImage(im, ix, 335 - hh / 2, ww, hh);
-    let gg = ctx.createLinearGradient(ix, 0, ix + 200, 0); gg.addColorStop(0, `rgba(${ch.rgb},1)`); gg.addColorStop(1, `rgba(${ch.rgb},0)`);
-    ctx.fillStyle = gg; ctx.fillRect(ix - 1, 150, 201, 380);
-    gg = ctx.createLinearGradient(ix + ww, 0, ix + ww - 200, 0); gg.addColorStop(0, `rgba(${ch.rgb},1)`); gg.addColorStop(1, `rgba(${ch.rgb},0)`);
-    ctx.fillStyle = gg; ctx.fillRect(ix + ww - 200, 150, 201, 380);
-  }
-  const vg = ctx.createLinearGradient(0, 165, 0, 505); vg.addColorStop(0, 'rgba(0,0,0,0.55)'); vg.addColorStop(0.22, 'rgba(0,0,0,0)'); vg.addColorStop(0.78, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
-  ctx.fillStyle = vg; ctx.fillRect(0, 150, W, 380);
-  ctx.restore();
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, 215); ctx.lineTo(W, 175); ctx.moveTo(0, 495); ctx.lineTo(W, 455); ctx.stroke();
-  ctx.strokeStyle = ch.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 205); ctx.lineTo(W, 165); ctx.moveTo(0, 505); ctx.lineTo(W, 465); ctx.stroke();
-  ctx.restore();
-  // 技能名
-  const nk = Math.min(1, Math.max(0, (t - 10) / 8));
-  if (nk > 0) {
-    ctx.save(); ctx.globalAlpha = nk * outK; ctx.translate(dir > 0 ? W - 60 : 60, 560); ctx.rotate(-0.04);
-    ctx.textAlign = dir > 0 ? 'right' : 'left'; ctx.textBaseline = 'middle';
-    ctx.font = '900 64px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.lineWidth = 10; ctx.strokeStyle = '#000'; ctx.lineJoin = 'round';
-    const nm = ch.skills.ult.name; ctx.strokeText(nm, 0, 0);
-    const gg = ctx.createLinearGradient(0, -30, 0, 30); gg.addColorStop(0, '#fff'); gg.addColorStop(1, ch.col); ctx.fillStyle = gg; ctx.fillText(nm, 0, 0);
-    ctx.font = '800 26px sans-serif'; ctx.lineWidth = 6; ctx.strokeText(F.name, 0, -60); ctx.fillStyle = '#fff'; ctx.fillText(F.name, 0, -60);
-    ctx.restore();
-  }
-}
-
 // ================= 主循环 =================
 let lastT = performance.now(), acc = 0;
 const STEP = 1000 / 60;
@@ -558,6 +524,7 @@ function bindUI() {
   };
   window.addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
+    if (game.mode === 'finale') { if (!e.repeat) skipFinale(); return; }
     const a = KEYMAP[e.code];
     if (game.mode === 'fight' && a) e.preventDefault();
     if (!a) { if (e.code === 'Enter') { if ($('scrTitle').classList.contains('show')) $('btnStart').click(); else if ($('scrSelect').classList.contains('show')) go(); } return; }
@@ -570,6 +537,7 @@ function bindUI() {
   document.addEventListener('visibilitychange', () => { if (document.hidden && game.mode === 'fight' && !game.paused && !game.online) togglePause(true); });
   window.addEventListener('resize', fit); window.addEventListener('orientationchange', () => setTimeout(fit, 200));
   document.addEventListener('focusout', () => setTimeout(fit, 300));
+  stage.addEventListener('pointerdown', () => { if (game.mode === 'finale') skipFinale(); });
   document.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('gesturestart', e => e.preventDefault());
 }
