@@ -67,6 +67,16 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   for (let i = 0; i < 40; i++) { await step(); if ((await st()).b.wall) break; }
   s = await st();
   ok(s.b.wall && s.texts.includes('撞墙!'), '撞墙：重击打到场边会弹回 ' + JSON.stringify(s.b));
+  // 喷血：打中会喷血珠（落地变血迹）并有肉响和喷血声；被防住不出血
+  await place({ ax: 500, bx: 600 });
+  let bl = await ev(() => { const g = __ND.game; __ND.FXQ.sig = []; __ND.applyHit(g.p1, g.p2, { dmg: 70, kb: 9, kbY: -8, type: 'knock', fx: 'red', heavy: true });
+    const r = { snd: __ND.FXQ.sig.slice(), drops: g.parts.filter(q => q.type === 'blood').length }; __ND.FXQ.sig = null;
+    for (let i = 0; i < 70; i++) __ND.tick(); r.splat = g.parts.filter(q => q.type === 'bsplat').length; return r; });
+  ok(bl.drops >= 15 && bl.splat > 0 && bl.snd.includes('flesh') && bl.snd.includes('bloodL'), '喷血：重击喷血、落地成血迹、有肉响和喷血声 ' + JSON.stringify(bl));
+  await place({ ax: 500, bx: 600 });
+  bl = await ev(() => { const g = __ND.game; g.p2.setState('guard'); __ND.FXQ.sig = []; __ND.applyHit(g.p1, g.p2, { dmg: 40, type: 'hit', fx: 'red' });
+    const r = { snd: __ND.FXQ.sig.slice(), drops: g.parts.filter(q => q.type === 'blood').length }; __ND.FXQ.sig = null; return r; });
+  ok(bl.drops === 0 && !bl.snd.includes('blood'), '喷血：被防住不出血 ' + JSON.stringify(bl));
   await step(2); await shot('wall');
 
   // 技能取消：技能打中后马上接另一个技能 / 奥义；被防住、打空、多段招还没打完都不能取消

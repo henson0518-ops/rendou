@@ -27,7 +27,7 @@ const CHARS = {
   gold: {
     id: 'gold', defName: '安皇', tag: '金发眼镜 · 灵活控制型',
     desc: '金发眼镜青年，眼镜会发激光，皮带能当鞭子，奶牛纹衬衫暗藏玄机。',
-    head: 'headB', hitHead: 'hitHeadB', hitChinX: 0.4, cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, eyesX: [0.31, 0.7], headH: 112,
+    head: 'headB', hitHead: 'hitHeadB', hitChinX: 0.4, hitSide: true, cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, eyesX: [0.31, 0.7], headH: 112,
     col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 1.18,
     pal: { skin: '#f2cdb0', skinD: '#d9b093', shirt: '#f4f1e8', shirtD: '#d8d4c9', over: '#efe2c4', overD: '#d3c3a1', spot: '#6b3519', spot2: '#1e1714', pants: '#22325e', pantsD: '#17234a', shoe: '#f1f1f1', sole: '#b9b9b9', belt: '#111', buckle: '#d5d9de', out: '#151318' },
     // 爆衣后：光膀子 + 深蓝短裤 + 拖鞋
@@ -361,9 +361,33 @@ function drawHead(ctx, F, tint) {
   const dh = ch.headH, dw = im.width / im.height * dh;
   ctx.save();
   ctx.translate(s.neck[0], s.neck[1]);
-  ctx.rotate(p.lean * 0.4 + p.hd);
+  // 挨打的一瞬间头往后一甩，再慢慢回来（只是画法，读 hurtT）
+  const snap = F.hurtT > 33 ? Math.min(1, (F.hurtT - 33) / 6) : 0;
+  ctx.rotate(p.lean * 0.4 + p.hd - snap * 0.32);
   if (F.squash > 0) ctx.scale(1 + F.squash * 0.02, 1 - F.squash * 0.02);
   ctx.drawImage(im, -cx * dw, -dh + 8, dw, dh);
+  if (!tint && !(hurt && ch.hitSide)) drawWounds(ctx, F, dw, dh);   // 侧脸受击图位置对不上，不画
+  ctx.restore();
+}
+// 挂彩：血掉得越多，脸上的血越多（鼻血 → 嘴角 → 额头破口）。只读 hp，纯画面
+function drawWounds(ctx, F, dw, dh) {
+  const w = 1 - F.hp / F.maxHp; if (w < 0.25) return;
+  // 位置都相对下巴锚点（头像宽高的比例）：鼻下、嘴角、额头
+  const X = f => f * dw, Y = f => -dh + 8 + f * dh;
+  ctx.save(); ctx.lineCap = 'round'; ctx.fillStyle = '#a0000e';
+  const trickle = (x, y, len, lw) => {   // 上粗下细的一道血（一个填充形状，半透明也不会有接缝），末端一颗血珠
+    ctx.beginPath(); ctx.moveTo(x - lw * 0.6, y); ctx.quadraticCurveTo(x - lw * 0.2, y + len * 0.5, x - lw * 0.32, y + len);
+    ctx.arc(x, y + len, lw * 0.34, Math.PI, 0, true); ctx.quadraticCurveTo(x + lw * 0.5, y + len * 0.5, x + lw * 0.6, y); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x, y + len + lw * 0.1, lw * 0.45, lw * 0.55, 0, 0, TAU); ctx.fill();
+  };
+  ctx.globalAlpha = Math.min(0.85, (w - 0.25) * 4);
+  trickle(X(0.035), Y(0.66), dh * (0.06 + w * 0.09), 4.5);   // 鼻血
+  if (w >= 0.5) { ctx.globalAlpha = Math.min(0.85, (w - 0.5) * 4); trickle(X(0.11), Y(0.8), dh * (0.06 + w * 0.08), 3.6); }   // 嘴角
+  if (w >= 0.7) {   // 额头破口：一道暗红的口子，血往下流
+    ctx.globalAlpha = Math.min(0.8, (w - 0.7) * 4); const fx = X(-0.07), fy = Y(0.24);
+    ctx.fillStyle = '#6e000a'; ctx.beginPath(); ctx.ellipse(fx, fy, 7, 2.2, -0.35, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#a0000e'; trickle(fx + 3, fy + 1, dh * 0.16, 3.4);
+  }
   ctx.restore();
 }
 const HURT_STATES = { hit: 1, launched: 1, down: 1, stun: 1, ko: 1 };

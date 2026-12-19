@@ -233,8 +233,8 @@ const PERF = {
 };
 
 // ---------- 命中时触发（applyHit 里调用；只改画面层的状态和粒子） ----------
-function vfxHit(att, def, x, y, dmg, big, ult, dirX) {
-  if (FXQ.on) { FXQ.fx.push(() => vfxHit(att, def, x, y, dmg, big, ult, dirX)); return; }
+function vfxHit(att, def, x, y, dmg, big, ult, dirX, blood) {
+  if (FXQ.on) { FXQ.fx.push(() => vfxHit(att, def, x, y, dmg, big, ult, dirX, blood)); return; }
   const S = moveStyle(att);
   // 镜头：往打击点推一下，重击带一点倾斜
   const z = ult && big ? 0.13 : big ? 0.075 : 0.025;
@@ -267,6 +267,8 @@ function vfxHit(att, def, x, y, dmg, big, ult, dirX) {
   }
   // 通用：沿速度方向拉长的高速火星（多层粒子的最外层）
   for (let i = 0; i < (big ? 14 : 6); i++) { const a = rnd(TAU), sp = rnd(8, 18); part({ x, y, vx: Math.cos(a) * sp + (dirX || 0) * 4, vy: Math.sin(a) * sp, grav: 0.3, type: 'spk', col: `rgb(${S.edge})`, size: rnd(1.5, 3), life: rnd(10, 20) | 0, drag: 0.9, glow: true }); }
+  // 喷血最后发，画在火光上面，不会被爆炸的亮光盖掉
+  if (blood !== undefined) bloodFx(x, y, dirX, blood);
 }
 // 爆炸：白热核心 → 彩色火球 → 外圈火团 → 往上翻的烟 → 飞溅碎片 → 地面冲击波
 const BOOM_COL = { fire: ['255,170,60', '#ff7a1a', '#ffd25a'], box: ['255,60,70', '#ff2a3a', '#ffb0a0'], volt: ['150,220,255', '#8fdcff', '#fff6a0'], bulk: ['255,190,90', '#ffb347', '#fff0c0'] };
@@ -277,6 +279,74 @@ function explodeFx(x, y, S, sc, dir) {
   for (let i = 0; i < 6 * sc; i++) { const a = rnd(TAU); part({ x: x + Math.cos(a) * 20 * sc, y: y + Math.sin(a) * 14 * sc, vx: Math.cos(a) * rnd(0.5, 2) + dir * 0.6, vy: rnd(-2.2, -0.8), type: 'smk', col: S.kind === 'volt' ? '70,80,110' : '60,40,45', size: rnd(22, 36) * sc, grow: rnd(1.2, 2), life: rnd(36, 56) | 0, drag: 0.97 }); }
   shards(x, y, Math.round(8 * sc), S.kind === 'bulk' ? '#c9a06a' : '#6a5050');
   if (y > GROUND - 260) { part({ x, y: GROUND, type: 'gring', col: C[2], size: 40, grow: 16 * sc, life: 20, drag: 1 }); dust(x - 60, GROUND, Math.round(6 * sc), -1); dust(x + 60, GROUND, Math.round(6 * sc), 1); }
+}
+// ---------- 喷血（纯画面）：顺着挨打方向喷出血珠和血雾，落地变成血迹，重击还会溅到屏幕上 ----------
+// lv：0 轻击 / 1 中击 / 2 重击 / 3 奥义、KO、超重击
+const BLOOD_COL = ['#d0101e', '#a8000f', '#e8243a', '#7c0010'];
+function bloodFx(x, y, dirX, lv) {
+  const d = dirX || 1, m = VFX2.lite ? 0.6 : 1;
+  // 血珠：主要往被打飞的方向喷，偏上，少量往回溅
+  const n = Math.round([6, 11, 20, 32][lv] * m);
+  for (let i = 0; i < n; i++) {
+    const back = i % 7 === 6, sp = rnd(3, 8 + lv * 3);
+    part({ x: x + rnd(-6, 6), y: y + rnd(-6, 6), vx: (back ? -0.5 : 1) * d * sp, vy: rnd(-5 - lv * 2.2, 1.5), grav: 0.42, drag: 0.985,
+      type: 'blood', col: BLOOD_COL[(Math.random() * 4) | 0], size: rnd(2.2, 4) + lv * 0.7, life: 80 });
+  }
+  // 中击以上：一股连成线的血柱（同一个角度、速度不同，看起来像一道弧）
+  if (lv >= 1) {
+    const a = -rnd(0.25, 0.7), k = 6 + lv * 3;
+    for (let i = 0; i < k; i++) { const sp = 5 + i * (0.9 + lv * 0.35); part({ x, y, vx: Math.cos(a) * sp * d, vy: Math.sin(a) * sp, grav: 0.42, drag: 0.985, type: 'blood', col: i % 2 ? '#b8000f' : '#d81a2a', size: 2.5 + lv * 0.9 - i * 0.12, life: 80 }); }
+  }
+  // 血雾：打中的一瞬间喷出的一团暗红
+  if (lv >= 1) for (let i = 0; i < 1 + lv * 2; i++) part({ x: x + d * rnd(14, 40), y: y + rnd(-14, 8), vx: d * rnd(1.5, 4), vy: rnd(-1.8, 0.4), type: 'bmist', size: rnd(7, 13) * (1 + lv * 0.25), grow: rnd(0.8, 1.6), life: rnd(16, 26) | 0, drag: 0.92 });
+  // 打击点的血花（一圈短刺）
+  if (lv >= 2) part({ x, y, type: 'bcrown', rot: d > 0 ? 0 : Math.PI, size: 26 + lv * 10, life: 10, drag: 1 });
+  if (lv >= 3) screenBlood(d);
+}
+// 溅到屏幕上的血（屏幕坐标，慢慢往下流、淡掉）
+function screenBlood(d) {
+  if (VFX2.lite) return;
+  const L = VFX2.sb || (VFX2.sb = []);
+  for (let i = 0; i < 2; i++) {
+    const side = i === 0 ? d : (Math.random() < 0.5 ? d : -d), x = side > 0 ? rnd(W * 0.66, W - 60) : rnd(60, W * 0.34), y = rnd(H * 0.18, H * 0.62), r = rnd(16, 30);
+    const ang = Math.atan2(rnd(-0.4, 0.6), side) , drops = [];
+    // 溅射：沿一个方向甩出去的大小血点（越远越小、越拉长），再加几颗散点
+    for (let j = 0; j < 22; j++) { const t = Math.pow(Math.random(), 0.7), a = ang + rnd(-0.55, 0.55) * (1 - t * 0.4), q = r * (0.5 + t * 4.2);
+      drops.push([Math.cos(a) * q, Math.sin(a) * q, r * rnd(0.08, 0.32) * (1.1 - t * 0.7), a, 1 + t * 1.8]); }
+    for (let j = 0; j < 8; j++) { const a = rnd(TAU), q = r * rnd(0.9, 2.2); drops.push([Math.cos(a) * q, Math.sin(a) * q, r * rnd(0.06, 0.16), a, 1]); }
+    const drips = []; for (let j = 0; j < 2; j++) drips.push([rnd(-0.5, 0.5) * r, rnd(0.14, 0.24) * r, rnd(0.7, 1.4)]);
+    L.push({ x, y, r, t: 0, life: 120, drops, drips });
+  }
+  while (L.length > 6) L.shift();
+}
+function drawScreenBlood(ctx) {
+  const L = VFX2.sb; if (!L || !L.length) return;
+  ctx.save();
+  for (let i = L.length - 1; i >= 0; i--) {
+    const b = L[i]; b.t++; if (b.t > b.life) { L.splice(i, 1); continue; }
+    const a = Math.min(1, (b.life - b.t) / 45) * 0.78, flow = Math.min(1, b.t / 100), pop = Math.min(1, 0.6 + b.t / 8);
+    ctx.globalAlpha = a; ctx.fillStyle = '#76000a';
+    ctx.beginPath(); ctx.ellipse(b.x, b.y, b.r * pop, b.r * 0.85 * pop, 0, 0, TAU); ctx.fill();
+    for (const q of b.drops) { ctx.beginPath(); ctx.ellipse(b.x + q[0] * pop, b.y + q[1] * pop, q[2] * q[4], q[2], q[3], 0, TAU); ctx.fill(); }
+    ctx.strokeStyle = '#76000a'; ctx.lineCap = 'round';
+    for (const q of b.drips) { const len = flow * b.r * 3 * q[2], y0 = b.y + b.r * 0.6; ctx.lineWidth = q[1]; ctx.beginPath(); ctx.moveTo(b.x + q[0], y0 - b.r * 0.3); ctx.lineTo(b.x + q[0], y0 + len); ctx.stroke(); ctx.beginPath(); ctx.arc(b.x + q[0], y0 + len, q[1] * 0.75, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = '#a8000f'; ctx.beginPath(); ctx.ellipse(b.x - b.r * 0.1, b.y - b.r * 0.1, b.r * 0.62 * pop, b.r * 0.5 * pop, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,150,150,0.4)'; ctx.beginPath(); ctx.ellipse(b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.18, b.r * 0.1, -0.6, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+// 地上的血迹：画在人物脚下（比人物先画）
+function drawBloodFloor(ctx) {
+  let any = false;
+  for (const p of game.parts) {
+    if (p.type !== 'bsplat') continue;
+    if (!any) { any = true; ctx.save(); }
+    const age = p.max - p.life, sc = Math.min(1, 0.35 + age / 6), a = Math.min(1, p.life / 60) * 0.9;
+    ctx.globalAlpha = a; ctx.fillStyle = p.col;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, p.size * sc, p.size * 0.26 * sc, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(p.x + p.rot * p.size * 1.3 * sc, p.y + 1, p.size * 0.32 * sc, p.size * 0.1 * sc, 0, 0, TAU); ctx.fill();
+  }
+  if (any) ctx.restore();
 }
 let VIB_T = 0;
 function vibrateHit(ms) {
@@ -299,6 +369,26 @@ function onoText(x, y, text, S, sc = 1) {
 // ---------- 新粒子的画法 ----------
 function drawPartV2(ctx, p, k) {
   switch (p.type) {
+    case 'blood': {   // 血珠：飞得越快拉得越长
+      const sp = Math.hypot(p.vx, p.vy), L = p.size * (1 + Math.min(2.2, sp * 0.16));
+      ctx.save(); ctx.globalAlpha = Math.min(1, k * 4); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.vy, p.vx));
+      ctx.fillStyle = p.col; ctx.beginPath(); ctx.ellipse(-L * 0.35, 0, L, p.size * 0.8, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,170,170,0.55)'; ctx.beginPath(); ctx.arc(L * 0.2, -p.size * 0.25, p.size * 0.28, 0, TAU); ctx.fill();
+      ctx.restore(); return true;
+    }
+    case 'bmist': {
+      const r = p.size + (p.max - p.life) * p.grow;
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.3 * k; ctx.fillStyle = '#9c0414';
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill(); return true;
+    }
+    case 'bcrown': {   // 打击点的血花：一圈往外刺的尖
+      const t = 1 - k, R = p.size * (0.5 + t * 1.1);
+      ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, k * 2); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = '#c20a1c';
+      for (let i = 0; i < 9; i++) { const a = -1.3 + i * 0.32, w = 0.09; ctx.beginPath(); ctx.moveTo(Math.cos(a - w) * R * 0.3, Math.sin(a - w) * R * 0.3); ctx.lineTo(Math.cos(a) * R * (i % 2 ? 0.8 : 1.15), Math.sin(a) * R * (i % 2 ? 0.8 : 1.15)); ctx.lineTo(Math.cos(a + w) * R * 0.3, Math.sin(a + w) * R * 0.3); ctx.fill(); }
+      ctx.beginPath(); ctx.arc(0, 0, R * 0.32, 0, TAU); ctx.fill();
+      ctx.restore(); return true;
+    }
+    case 'bsplat': return true;   // 地上血迹在 drawBloodFloor 里画
     case 'petal': {   // 火焰花瓣：沿运动方向的尖水滴
       const a = Math.atan2(p.vy, p.vx), L = p.size * (0.6 + k * 0.6);
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, k * 1.6);
