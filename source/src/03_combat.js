@@ -153,7 +153,7 @@ function applyHit(att, def, p) {
   // 隆帝直播中：普攻加伤并附带灼烧
   const live = att.liveT > 0 && !p.src && att.act && att.act.normal;
   const scale = p.noScale ? 1 : Math.max(0.4, 1 - def.combo * 0.075);
-  let dmg = Math.max(1, Math.round(p.dmg * scale * (att.ch.dmgMul || 1) * (counter ? 1.2 : 1) * (live ? 1.2 : 1) * (att.bulkT > 0 ? BULK_DMG : 1)));
+  let dmg = Math.max(1, Math.round(p.dmg * scale * (att.ch.dmgMul || 1) * (counter ? 1.2 : 1) * (live ? 1.2 : 1) * (att.bulkT > 0 ? BULK_DMG : 1) * (def.bulkT > 0 ? BULK_DEF : 1)));
   const burn = p.burn || (live ? 1 : 0);
   const boom = burn > 0 && def.burn >= 3 && (p.heavy || dmg >= 55);
   if (boom) dmg += 60;
@@ -341,7 +341,8 @@ ACT.red_ult = {
 ACT.gold_s1 = {
   dur: 44, threat: { range: 1400, kind: 'beam' },
   run(F, f) {
-    if (f === 6) { sfx('ting'); const e = eyeWorld(F); part({ x: e[0] + F.face * 10, y: e[1], type: 'star', col: '#fff', size: 16, life: 14, vr: 0.2, glow: true }); }
+    if (f === 6) sfx('ting');
+    if (f >= 6 && f < 15) eyeGlow(F, (f - 6) / 9);
     if (f === 15) { sfx('laser'); game.ents.push(new Beam(F)); }
     if (f >= 15 && f < 32) F.vx = -F.face * 0.6;
   },
@@ -491,7 +492,8 @@ ACT.red_a2 = {   // 流星火踵：空中斜向俯冲，踢中弹起
 ACT.gold_d1 = {   // 对空激光
   dur: 42, threat: { range: 520, kind: 'beam' },
   run(F, f) {
-    if (f === 5) { sfx('ting'); const e = eyeWorld(F); part({ x: e[0] + F.face * 10, y: e[1] - 6, type: 'star', col: '#fff', size: 16, life: 14, vr: 0.2, glow: true }); }
+    if (f === 5) sfx('ting');
+    if (f >= 5 && f < 13) eyeGlow(F, (f - 5) / 8);
     if (f === 13) { sfx('laser'); game.ents.push(new BeamUp(F)); }
     if (f >= 13 && f < 30) F.vx = -F.face * 0.4;
   },
@@ -603,12 +605,12 @@ ACT.red_b2 = {   // 疾风连打
     else if (f < 38) {
       F.vx = (rel > 74 || rel < 0) ? F.face * 8 : F.face * 0.4;
       if (f >= 8 && (f - 8) % 4 === 0) { sfx('swing'); const h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); fireAt(h[0], h[1], 1, 0.7); }
-      if (f >= 8 && (f - 8) % 4 < 2) F.strike('p' + Math.floor((f - 8) / 4), { x0: 15, x1: 104, y0: -190, y1: -95 }, { dmg: 15, stun: 16, kb: 1.2, fx: 'red', hitstop: 2 });
+      if (f >= 8 && (f - 8) % 4 < 2) F.strike('p' + Math.floor((f - 8) / 4), { x0: 15, x1: 104, y0: -190, y1: -95 }, { dmg: 13, stun: 16, kb: 1.2, fx: 'red', hitstop: 2 });
       if (f % 3 === 0) F.addGhost();
     } else {
       F.vx *= 0.7;
       if (f === 39) sfx('heavy');
-      if (f >= 39 && f <= 43) F.strike('fin', { x0: 15, x1: 112, y0: -195, y1: -95 }, { dmg: 55, kb: 10, kbY: -7, type: 'knock', fx: 'red', heavy: true, burn: 1, hitstop: 9 });
+      if (f >= 39 && f <= 43) F.strike('fin', { x0: 15, x1: 112, y0: -195, y1: -95 }, { dmg: 50, kb: 10, kbY: -7, type: 'knock', fx: 'red', heavy: true, burn: 1, hitstop: 9 });
     }
   },
   pose(F, f) {
@@ -624,7 +626,7 @@ ACT.red_b3 = {   // 致命勾拳：起手慢，无法防御
     if (f < 13) { const h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); fireAt(h[0], h[1], 2, 1.1); }
     if (f === 13) { F.vx = F.face * 7; sfx('swing'); sfx('fire'); }
     if (f >= 13 && f <= 17) {
-      const r = F.strike('hook', { x0: 10, x1: 115, y0: -205, y1: -90 }, { dmg: 85, kb: 13, kbY: -9, type: 'knock', unblock: true, fx: 'red', heavy: true, burn: 1, hitstop: 13, sfx: 'heavy' });
+      const r = F.strike('hook', { x0: 10, x1: 115, y0: -205, y1: -90 }, { dmg: 78, kb: 13, kbY: -9, type: 'knock', unblock: true, fx: 'red', heavy: true, burn: 1, hitstop: 13, sfx: 'heavy' });
       if (r === 'hit') popText(F.opp.x, F.opp.y - 320, '致命一击!', '#ff6a4a', 30, 48);
     }
     if (f > 17) F.vx *= 0.75;
@@ -677,7 +679,7 @@ ACT.gold_m1 = {   // 蛮牛冲撞：冲刺中能硬吃一下攻击
     if (f >= 6 && f < 26 && !F.rushHit) {
       F.vx = F.face * 13;
       if (f % 2 === 0) F.addGhost(); if (f % 3 === 0) dust(F.x, GROUND, 2, -F.face);
-      const r = F.strike('rush', { x0: 0, x1: 82, y0: -205, y1: -40 }, { dmg: 62, kb: 11, kbY: -7, type: 'knock', fx: 'bulk', heavy: true, sfx: 'heavy', hitstop: 9 });
+      const r = F.strike('rush', { x0: 0, x1: 82, y0: -205, y1: -40 }, { dmg: 72, kb: 11, kbY: -7, type: 'knock', fx: 'bulk', heavy: true, sfx: 'heavy', hitstop: 9 });
       if (r === 'hit' || r === 'block') F.rushHit = true;
     } else F.vx *= 0.72;
   },
@@ -815,27 +817,41 @@ class Egg extends Ent {
     ctx.globalAlpha = 1; ctx.translate(this.x, this.y); drawEggShape(ctx, 1, this.rot); ctx.restore();
   }
 }
+// 安皇蓄力时双眼发红光
+function eyeGlow(F, k) {
+  for (const e of eyesWorld(F)) part({ x: e[0], y: e[1], type: 'flash', col: '255,40,30', life: 3, size: 14 + 22 * k, glow: true });
+}
+// 双眼红色热视线：画两条从眼睛出发的光束
+function drawHeatBeams(ctx, eyes, dx, dy, len, k, t) {
+  const wob = 1 + Math.sin(t * 1.7) * 0.15;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (const [w, c] of [[30, 'rgba(255,20,10,0.22)'], [16, 'rgba(255,40,30,0.7)'], [7, 'rgba(255,150,130,0.95)'], [2.5, '#fff']]) {
+    ctx.strokeStyle = c; ctx.lineWidth = w * k * wob;
+    for (const e of eyes) { ctx.beginPath(); ctx.moveTo(e[0], e[1]); ctx.lineTo(e[0] + dx * len, e[1] + dy * len); ctx.stroke(); }
+  }
+  for (const e of eyes) {
+    const g = ctx.createRadialGradient(e[0], e[1], 0, e[0], e[1], 34 * k); g.addColorStop(0, 'rgba(255,255,240,1)'); g.addColorStop(0.35, 'rgba(255,60,40,0.85)'); g.addColorStop(1, 'rgba(255,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(e[0], e[1], 34 * k, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
 class Beam extends Ent {
-  constructor(F) { super(F); this.life = 18; this.x = F.x; this.y = F.y - 180; this.x2 = this.x; this.dir = F.face; }
+  constructor(F) { super(F); this.life = 18; this.dir = F.face; this.calc(); }
+  calc() { const F = this.owner; this.dir = F.face; this.eyes = eyesWorld(F); this.x = (this.eyes[0][0] + this.eyes[1][0]) / 2; this.y = (this.eyes[0][1] + this.eyes[1][1]) / 2; this.x2 = this.dir > 0 ? W + 30 : -30; }
   update() {
     const F = this.owner; this.t++;
     if (F.state !== 'action' || F.actName !== 'gold_s1' || this.t > this.life) { this.dead = true; return; }
-    const e = eyeWorld(F); this.dir = F.face; this.x = e[0] + F.face * 16; this.y = e[1]; this.x2 = this.dir > 0 ? W + 30 : -30;
-    const box = { x: Math.min(this.x, this.x2), y: this.y - 22, w: Math.abs(this.x2 - this.x), h: 44 };
+    this.calc();
+    const box = { x: Math.min(this.x, this.x2), y: this.y - 24, w: Math.abs(this.x2 - this.x), h: 48 };
     for (const en of game.ents) if (en instanceof Egg && en.owner !== F && !en.dead && overlap(box, { x: en.x - 20, y: en.y - 15, w: 40, h: 30 })) { en.dead = true; hitFx(en.x, en.y, 'egg', false); }
-    if (this.t === 1 || this.t === 7 || this.t === 13) { const o = F.opp; if (overlap(box, o.hurt()) && applyHit(F, o, { dmg: 24, stun: 18, kb: 2.8, fx: 'gold', dirX: this.dir, hy: this.y, shock: this.shocked ? 0 : 1 }) === 'hit') this.shocked = true; }
-    if (this.t % 2 === 0) sparkAt(this.x + this.dir * rnd(40, 900), this.y + rnd(-10, 10), 1, '#fff3a0');
+    if (this.t === 1 || this.t === 7 || this.t === 13) { const o = F.opp; if (overlap(box, o.hurt()) && applyHit(F, o, { dmg: 28, stun: 18, kb: 2.8, fx: 'red', dirX: this.dir, hy: this.y, shock: this.shocked ? 0 : 1 }) === 'hit') this.shocked = true; }
+    if (this.t % 2 === 0) sparkAt(this.x + this.dir * rnd(40, 900), this.y + rnd(-10, 10), 1, '#ff6a5a');
   }
   draw(ctx) {
     const k = this.t < 3 ? this.t / 3 : this.t > this.life - 3 ? Math.max(0, (this.life - this.t) / 3) : 1;
-    const wob = 1 + Math.sin(this.t * 1.7) * 0.15;
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-    for (const [w, c] of [[44, 'rgba(255,170,40,0.25)'], [26, 'rgba(255,215,90,0.65)'], [12, 'rgba(255,250,220,0.95)'], [5, '#fff']]) {
-      ctx.strokeStyle = c; ctx.lineWidth = w * k * wob; ctx.beginPath(); ctx.moveTo(this.x, this.y); ctx.lineTo(this.x2, this.y); ctx.stroke();
-    }
-    const g = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, 60 * k); g.addColorStop(0, 'rgba(255,255,240,1)'); g.addColorStop(1, 'rgba(255,200,60,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(this.x, this.y, 60 * k, 0, TAU); ctx.fill();
-    ctx.restore();
+    // 侧面看两只眼睛几乎重合，上下错开一点，看得出是两道
+    const [e0, e1] = this.eyes, eyes = [[e0[0], e0[1] - 5], [e1[0], e1[1] + 5]];
+    drawHeatBeams(ctx, eyes, this.dir, 0, Math.abs(this.x2 - this.x) + 20, k, this.t);
   }
 }
 class Dragon extends Ent {
@@ -1048,7 +1064,7 @@ class EggTrap extends Ent {
 // 斜向上的激光
 class BeamUp extends Ent {
   constructor(F) { super(F); this.life = 18; this.ang = 0.66; this.calc(); }
-  calc() { const F = this.owner, e = eyeWorld(F); this.x = e[0] + F.face * 12; this.y = e[1] - 6; this.dx = F.face * Math.cos(this.ang); this.dy = -Math.sin(this.ang); this.len = 1100; }
+  calc() { const F = this.owner; this.eyes = eyesWorld(F); this.x = (this.eyes[0][0] + this.eyes[1][0]) / 2; this.y = (this.eyes[0][1] + this.eyes[1][1]) / 2; this.dx = F.face * Math.cos(this.ang); this.dy = -Math.sin(this.ang); this.len = 1100; }
   hitPt(b, r) { for (let s = 0; s < this.len; s += 22) { const px = this.x + this.dx * s, py = this.y + this.dy * s; if (px + r > b.x && px - r < b.x + b.w && py + r > b.y && py - r < b.y + b.h) return [px, py]; } return null; }
   update() {
     const F = this.owner; this.t++;
@@ -1057,20 +1073,13 @@ class BeamUp extends Ent {
     for (const en of game.ents) if (en instanceof Egg && en.owner !== F && !en.dead && this.hitPt({ x: en.x - 20, y: en.y - 15, w: 40, h: 30 }, 20)) { en.dead = true; hitFx(en.x, en.y, 'egg', false); }
     if (this.t === 1 || this.t === 7 || this.t === 13) {
       const o = F.opp, q = this.hitPt(o.hurt(), 26);
-      if (q && applyHit(F, o, { dmg: 24, stun: 18, kb: 2.2, kbY: -9, fx: 'gold', dirX: F.face, hy: q[1], shock: this.shocked ? 0 : 1 }) === 'hit') this.shocked = true;
+      if (q && applyHit(F, o, { dmg: 24, stun: 18, kb: 2.2, kbY: -9, fx: 'red', dirX: F.face, hy: q[1], shock: this.shocked ? 0 : 1 }) === 'hit') this.shocked = true;
     }
-    if (this.t % 2 === 0) { const s = rnd(40, 700); sparkAt(this.x + this.dx * s, this.y + this.dy * s, 1, '#fff3a0'); }
+    if (this.t % 2 === 0) { const s = rnd(40, 700); sparkAt(this.x + this.dx * s, this.y + this.dy * s, 1, '#ff6a5a'); }
   }
   draw(ctx) {
     const k = this.t < 3 ? this.t / 3 : this.t > this.life - 3 ? Math.max(0, (this.life - this.t) / 3) : 1;
-    const wob = 1 + Math.sin(this.t * 1.7) * 0.15, x2 = this.x + this.dx * this.len, y2 = this.y + this.dy * this.len;
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-    for (const [w, c] of [[40, 'rgba(255,170,40,0.25)'], [24, 'rgba(255,215,90,0.65)'], [11, 'rgba(255,250,220,0.95)'], [4, '#fff']]) {
-      ctx.strokeStyle = c; ctx.lineWidth = w * k * wob; ctx.beginPath(); ctx.moveTo(this.x, this.y); ctx.lineTo(x2, y2); ctx.stroke();
-    }
-    const g = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, 55 * k); g.addColorStop(0, 'rgba(255,255,240,1)'); g.addColorStop(1, 'rgba(255,200,60,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(this.x, this.y, 55 * k, 0, TAU); ctx.fill();
-    ctx.restore();
+    drawHeatBeams(ctx, this.eyes, this.dx, this.dy, this.len, k, this.t);
   }
 }
 // 奶牛铃铛：安皇的瞬移标记
@@ -1105,7 +1114,7 @@ class Quake extends Ent {
     if (this.t % 4 === 0) dust(this.x, GROUND, 2, this.dir);
     const o = this.owner.opp;
     if (o.grounded && overlap({ x: this.x - 40, y: GROUND - 70, w: 80, h: 70 }, o.hurt())) {
-      const r = applyHit(this.owner, o, { src: 'quake', dmg: 60, kb: 3, kbY: -14, type: 'launch', fx: 'bulk', heavy: true, dirX: this.dir, hitstop: 8, sfx: 'heavy', hy: GROUND - 60 });
+      const r = applyHit(this.owner, o, { src: 'quake', dmg: 75, kb: 3, kbY: -14, type: 'launch', fx: 'bulk', heavy: true, dirX: this.dir, hitstop: 8, sfx: 'heavy', hy: GROUND - 60 });
       if (r) { this.dead = true; return; }
     }
     if (this.x < ARENA_L - 40 || this.x > ARENA_R + 40 || this.t > 120) this.dead = true;

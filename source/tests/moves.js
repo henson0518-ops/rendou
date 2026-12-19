@@ -208,7 +208,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   // 力量 +20%：同一招普攻伤害对比
   const jab = async (bulk) => { await place({ ax: 500, bx: 590 }); await ev(b => { __ND.game.p1.bulkT = b; }, bulk); await press('atk'); await step(10); return 1000 - (await st()).b.hp; };
   const d0 = await jab(0), d1 = await jab(600);
-  ok(d1 === Math.round(d0 * 1.2), '变身后伤害 +20% ' + JSON.stringify([d0, d1]));
+  ok(Math.abs(d1 - d0 * 1.2) <= 1, '变身后伤害 +20% ' + JSON.stringify([d0, d1]));
   // 技能键换成肌肉招式
   const bulkMove = async (k, down, name, o) => { await place(o || { ax: 500, bx: 600 }); await ev(() => { __ND.game.p1.bulkT = 600; }); await refill(); await press(k, down); return (await st()).a.a === name; };
   ok(await bulkMove('s1', false, 'gold_m1'), '变身中 U = 蛮牛冲撞');
@@ -291,7 +291,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => { __ND.KB.down = false; __ND.game.ai2.inp.down = true; });
   for (let i = 0; i < 20; i++) { await step(); if ((await st()).b.hp < 1000) break; }
   s = await st(); await shot('box_hook');
-  ok(s.b.hp <= 920 && s.texts.includes('致命一击!'), '致命勾拳打穿防御 ' + JSON.stringify(s.b));
+  ok(s.b.hp <= 930 && s.texts.includes('致命一击!'), '致命勾拳打穿防御 ' + JSON.stringify(s.b));
   ok(await boxMove('s1', true, 'red_bd1', { ax: 400, bx: 600 }), '附身中 ↓U = 摇闪反击');
   await step(6); await shot('box_weave');
   for (let i = 0; i < 25; i++) { await step(); if ((await st()).b.hp < 1000) break; }

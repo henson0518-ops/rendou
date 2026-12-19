@@ -1,7 +1,7 @@
 // ================= 战斗角色 =================
 const NEUTRAL = new Set(['idle', 'walk', 'guard', 'land']);
 // 安皇爆衣变身：持续帧数、力量 / 速度倍率、变身期间技能键对应的肌肉招式
-const BULK_DUR = 900, BULK_DMG = 1.2, BULK_SPD = 1.1;
+const BULK_DUR = 900, BULK_DMG = 1.2, BULK_SPD = 1.1, BULK_DEF = 0.8;   // BULK_DEF：变身期间受到的伤害倍率（脂包肌抗揍）
 const BULK_SKILL = { s1: 'm1', s2: 'm2', s3: 'm3', d1: 'md1', d2: 'md2', a2: 'ma2' };
 // 隆帝拳王附身：持续帧数、攻速（出招动作每帧多走 0.2 帧）、速度、跳跃高度倍率、拳击招式
 const BOX_DUR = 900, BOX_ATK = 0.2, BOX_SPD = 1.1, BOX_JUMP = Math.sqrt(1.1);
