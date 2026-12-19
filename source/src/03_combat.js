@@ -106,7 +106,8 @@ function drawParts(ctx) {
         ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(p.size * 0.3, -p.size * 0.35, p.size * 0.4, p.size * 0.2, 0, 0, TAU); ctx.fill();
         ctx.restore(); break; }
       default: if (!drawPartV2(ctx, p, k)) drawPartX(ctx, p, k); break;
-      case 'text': ctx.globalAlpha = Math.min(1, k * 2.5); ctx.font = `900 ${p.size}px sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.strokeText(p.text, p.x, p.y); ctx.fillStyle = p.col; ctx.fillText(p.text, p.x, p.y); break;
+      case 'text': if (game.mode === 'demo') break;   // 主页背景里电脑对打的飘字不画，免得盖住标题
+        ctx.globalAlpha = Math.min(1, k * 2.5); ctx.font = `900 ${p.size}px sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.strokeText(p.text, p.x, p.y); ctx.fillStyle = p.col; ctx.fillText(p.text, p.x, p.y); break;
     }
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';

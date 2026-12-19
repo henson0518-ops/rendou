@@ -391,7 +391,11 @@ function fit() {
   K = Math.min(cw * dpr, 2560) / W;
   cv.width = Math.round(W * K); cv.height = Math.round(H * K);
 }
-function show(id) { for (const s of document.querySelectorAll('.scr')) s.classList.toggle('show', s.id === id); updateTouch(); }
+function show(id) {
+  for (const s of document.querySelectorAll('.scr')) s.classList.toggle('show', s.id === id);
+  if (id === 'scrTitle') { $('tNameA').textContent = SETTINGS.names.red; $('tNameB').textContent = SETTINGS.names.gold; }
+  updateTouch();
+}
 function hideAll() { for (const s of document.querySelectorAll('.scr')) s.classList.remove('show'); updateTouch(); }
 
 const TB = [
@@ -407,13 +411,22 @@ const TB = [
   { id: 'ult', lab: '奥义', act: 'ult', side: 'R', x: 27, y: 25, d: 9 }
 ];
 const TBEL = {};
+const TB_ICON = {
+  left: '<svg viewBox="0 0 24 24"><path fill="#fff" d="M15.5 4.5 7 12l8.5 7.5z"/></svg>',
+  right: '<svg viewBox="0 0 24 24"><path fill="#fff" d="M8.5 4.5 17 12l-8.5 7.5z"/></svg>'
+};
 function buildTouch() {
+  // 左手 ◀ ▶ 下面垫一条胶囊底座，像手柄的方向键
+  const pad = document.createElement('div'); pad.className = 'tpad';
+  pad.style.left = 'calc(var(--u) * .6)'; pad.style.bottom = 'calc(var(--u) * 2.6)';
+  pad.style.width = 'calc(var(--u) * 26.5)'; pad.style.height = 'calc(var(--u) * 12.8)';
+  touchEl.appendChild(pad);
   for (const b of TB) {
     const el = document.createElement('div');
     el.className = 'tb tb-' + b.id; el.style.setProperty('--d', b.d);
     el.style[b.side === 'L' ? 'left' : 'right'] = `calc(var(--u) * ${b.x - b.d / 2})`;
     el.style.bottom = `calc(var(--u) * ${b.y - b.d / 2})`;
-    el.innerHTML = `<span class="cdv"></span><b>${b.lab}</b><i></i>`;
+    el.innerHTML = `<span class="cdv"></span>${b.id === 'ult' ? '<span class="ring"></span>' : ''}${TB_ICON[b.id] || `<b>${b.lab}</b>`}<i></i>`;
     const down = e => {
       e.preventDefault(); AU.init();
       try { el.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
@@ -518,8 +531,15 @@ function togglePause(force) {
   if (game.paused) show('scrPause'); else hideAll();
   syncToggles();
 }
+// 返回主页：单机直接回标题；联机先离开房间（对手那边会看到「对手已离开」，回到联机大厅）
+function goHome() {
+  sfx('select');
+  if (game.online || NET.role) { netLeave(); game.online = false; }
+  game.paused = false; startDemo(); show('scrTitle'); syncToggles();
+}
 function syncToggles() {
   $('tgMusic').textContent = '音乐：' + (AU.musOn ? '开' : '关');
+  $('tgMusic2').textContent = '音乐：' + (AU.musOn ? '开' : '关');
   $('tgSfx').textContent = '音效：' + (AU.sfxOn ? '开' : '关');
   $('tgTouch').textContent = '触屏按键：' + (touchOn() ? '开' : '关');
   $('tgFx').textContent = '特效：' + (SETTINGS.fx === 'low' ? '流畅' : '华丽');
@@ -584,6 +604,10 @@ function bindUI() {
     game.paused = false; startDemo(); show('scrSelect');
   };
   $('tgMusic').onclick = () => { AU.musOn = !AU.musOn; syncToggles(); };
+  $('tgMusic2').onclick = () => { AU.init(); AU.musOn = !AU.musOn; if (AU.musOn) AU.startMusic(); syncToggles(); };
+  $('btnHome').onclick = goHome; $('btnHome2').onclick = goHome;
+  $('btnTHelp').onclick = () => { sfx('select'); $('help2').innerHTML = $('help').innerHTML; $('titleHelp').classList.add('show'); };
+  $('btnTHelpOk').onclick = () => { sfx('select'); $('titleHelp').classList.remove('show'); };
   $('tgSfx').onclick = () => { AU.sfxOn = !AU.sfxOn; syncToggles(); };
   $('tgFx').onclick = () => { SETTINGS.fx = SETTINGS.fx === 'low' ? 'high' : 'low'; VFX2.autoLite = false; VFX2.slowN = 0; saveSettings(); syncToggles(); };
   $('tgTouch').onclick = () => { SETTINGS.touch = !touchOn(); saveSettings(); syncToggles(); buildSelect(); };
@@ -598,7 +622,7 @@ function bindUI() {
     if (game.vs && !e.repeat) skipVs();
     const a = KEYMAP[e.code];
     if (game.mode === 'fight' && a) e.preventDefault();
-    if (!a) { if (e.code === 'Enter') { if ($('scrTitle').classList.contains('show')) $('btnStart').click(); else if ($('scrSelect').classList.contains('show')) go(); } return; }
+    if (!a) { if (e.code === 'Enter') { if ($('scrTitle').classList.contains('show')) { if ($('titleHelp').classList.contains('show')) $('btnTHelpOk').click(); else $('btnStart').click(); } else if ($('scrSelect').classList.contains('show')) go(); } return; }
     AU.init();
     if (a === 'pause') { togglePause(); return; }
     if (a in KB) KB[a] = true; else if (!e.repeat && game.mode === 'fight' && !game.paused) pressLocal(a);
@@ -616,6 +640,7 @@ function bindUI() {
 loadImages(ASSETS).then(() => {
   const ld = $('loading'); if (ld) ld.remove();
   $('tHeadA').src = IMG.headA.src; $('tHeadB').src = IMG.headB.src;
+  $('tNameA').textContent = SETTINGS.names.red; $('tNameB').textContent = SETTINGS.names.gold;
   buildTouch(); buildSelect(); bindUI(); fit(); syncToggles(); refreshSelect();
   for (const b of document.querySelectorAll('#onPick button')) { const im = b.querySelector('img'); if (im) im.src = IMG[CHARS[b.dataset.v].head].src; }
   startDemo();
