@@ -116,11 +116,18 @@ const MOCK = ME => `(() => {
     let d2 = 0, s2 = 0; for (const [f, h] of ha) if (hb.has(f)) { if (hb.get(f) === h) s2++; else d2++; }
     console.log(`rematch checkpoints ${s2 + d2}, mismatches ${d2}`);
   }
-  // 一方退出
-  await A.evaluate(() => { __ND.netLeave(); });
+  // 一方在对战中按暂停 →「返回主页」：A 回到主页，B 收到「对手已离开」回到联机大厅
+  const aHome = await A.evaluate(() => {
+    const wasFight = __ND.game.mode === 'fight';
+    document.getElementById('btnPause').click(); document.getElementById('btnHome').click();
+    return { wasFight, scr: document.querySelector('.scr.show') && document.querySelector('.scr.show').id, online: __ND.game.online, role: __ND.NET.role, mode: __ND.game.mode };
+  });
+  console.log('A presses 返回主页:', JSON.stringify(aHome));
+  if (aHome.scr !== 'scrTitle' || aHome.online || aHome.role) console.log('FAIL 返回主页后 A 不在主页或还在房间');
   await B.waitForTimeout(1500);
   const bs = await B.evaluate(() => ({ online: __ND.game.online, scr: document.querySelector('.scr.show') && document.querySelector('.scr.show').id, note: document.getElementById('onNote').textContent, mode: __ND.game.mode }));
   console.log('after A leaves, B:', JSON.stringify(bs));
+  if (bs.online || bs.scr !== 'scrOnline') console.log('FAIL A 返回主页后 B 没有回到联机大厅');
   await B.screenshot({ path: S + 'n4_left.png' });
   console.log(errs.join('\n') || 'no errors');
   await b.close();
