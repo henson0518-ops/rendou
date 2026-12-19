@@ -20,7 +20,7 @@ const MOVES = [
   { name: 'a2', key: 's2', air: true }, { name: 'ult', key: 'ult' },
 ];
 const SPECIAL = {
-  red: { d1: { place: true }, d3: { noHit: true }, d2: {} },
+  red: { d1: { place: true }, d3: { noHit: true }, s3: { noHit: true } },   // s3 拳王附身是变身，不直接打人
   gold: { d1: { opp: { jump: 0 } }, d2: { opp: { atk: 4 } }, d3: { place: true } },
 };
 
