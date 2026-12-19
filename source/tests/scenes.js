@@ -94,6 +94,13 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     ok(await p.evaluate(() => __ND.game.mode === 'result'), pc + ': 再按一下直接到结算');
     await p.evaluate(() => { __ND.game.manual = false; });
   }
+  // 玩家用隆帝、被电脑的安皇打赢：结算前也要放安皇的笑声
+  await p.evaluate(() => { __ND.SETTINGS.pc = 'red'; __ND.show('scrSelect'); }); await p.click('#btnGo'); await p.waitForTimeout(200);
+  await p.evaluate(() => { const g = __ND.game; g.manual = true; g.vs = null; g.ai2.tick = () => {}; });
+  await until(() => __ND.game.phase === 'fight');
+  await p.evaluate(() => { window.__vlog = []; const g = __ND.game; g.p2.wins = 1; g.p1.hp = 1; g.p1.inv = 0; g.p1.setState('idle'); __ND.applyHit(g.p2, g.p1, { dmg: 30 }); });
+  await until(() => __ND.game.fin && __ND.game.fin.part === 1, 900);
+  ok(await p.evaluate(() => window.__vlog.includes('goldWin')), '玩家用隆帝输给安皇时也放笑声 ' + await p.evaluate(() => window.__vlog.join()));
   console.log(errs.join('\n') || 'no errors');
   if (errs.length) process.exitCode = 1;
   await b.close();

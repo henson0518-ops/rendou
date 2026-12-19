@@ -313,6 +313,11 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await refill(); await press('s3');
   ok((await st()).a.a === 'red_s3', '变回来后 O 又是拳王附身');
 
+  // 玩家用隆帝、电脑的安皇爆衣：一样要喊
+  await setup('red'); await place({ ax: 400, bx: 800 });
+  await ev(() => { window.__vlog = []; const g = __ND.game; g.p2.en = 100; g.p2.cd = {}; g.ai2.tick = () => {}; g.ai2.inp.clear(); g.ai2.inp.press('s3'); });
+  await step(40);
+  ok(await ev(() => __ND.game.p2.bulkT > 0 && window.__vlog.join() === 'goldBulk'), '对手（电脑）的安皇爆衣也喊 ' + await ev(() => window.__vlog.join()));
   // ================= 新奥义 =================
   const ultRun = async (pc) => {
     await setup(pc); await place({ ax: 350, bx: 750 });
@@ -325,7 +330,9 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   let u = await ultRun('red');
   ok((await ev(() => __ND.VFX2.mangaN || 0)) === mg0 + 1, '隆帝奥义最后一击放出漫画分镜');
   ok(u.box && u.hp < 800, '隆帝奥义：戴上拳套百裂拳 ' + JSON.stringify(u));
+  await ev(() => { window.__vlog = []; });
   u = await ultRun('gold');
+  ok(await ev(() => window.__vlog.includes('goldBulk')), '安皇奥义里爆衣也喊「妈的你」 ' + await ev(() => window.__vlog.join()));
   ok((await ev(() => __ND.VFX2.mangaN || 0)) === mg0 + 2, '安皇奥义最后一压放出漫画分镜');
   ok(u.bulk && u.giant && u.hp < 800, '安皇奥义：爆衣 + 巨型分身连压 ' + JSON.stringify(u));
   // 奥义门槛 60 气、伤害八折、血量 1500
