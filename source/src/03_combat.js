@@ -33,6 +33,10 @@ function hitFx(x, y, kind, heavy) {
   if (kind === 'egg') { burst(x, y, 16, { type: 'dot', col: '#ffc21a', grav: 0.4, smin: 2, smax: 8, lmin: 20, lmax: 36, zmin: 3, zmax: 7 }); burst(x, y, 10, { type: 'dot', col: '#fffdf0', grav: 0.4, smin: 2, smax: 7, lmin: 18, lmax: 30, zmin: 4, zmax: 8 }); }
   if (kind === 'bulk') { burst(x, y, heavy ? 14 : 8, { type: 'dot', col: '#cfeaff', grav: 0.35, smin: 3, smax: 9, lmin: 14, lmax: 26, zmin: 2, zmax: 4 }); part({ x, y, type: 'ring', col: '#ffcf8a', life: 12, size: 16, grow: 7, glow: true }); }
   if (kind === 'flash') { part({ x, y, type: 'flash', col: '255,255,255', life: 18, size: 220, glow: true }); }
+  // 漫画式打击火花 + 重击集中线
+  const bc = { red: '#ff7a3a', gold: '#ffd84a', bulk: '#ffc070', egg: '#ffd23a', flash: '#ffffff', block: '#7fd0ff' }[kind] || '#ffffff';
+  hitBurst(x, y, bc, heavy ? 62 : 34, heavy ? 11 : 7);
+  if (heavy && kind !== 'block') { focusFx(x, y, '#ffffff', 9, 30); embers(x, y, 6, kind === 'gold' ? '#fff3a0' : '#ffb347', 30); }
   if (heavy && kind !== 'block') { for (let i = 0; i < 9; i++) part({ x, y, type: 'streak', rot: rnd(TAU), size: rnd(60, 130), life: rnd(8, 13) | 0, col: kind === 'gold' ? '#fff3a0' : kind === 'red' ? '#ffd2a0' : '#ffffff', glow: true, drag: 1 }); }
 }
 // 完美防御的护盾光
@@ -73,8 +77,8 @@ function drawParts(ctx) {
       case 'dot': ctx.globalAlpha = Math.min(1, k * 1.5); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.4 + 0.6 * k), 0, TAU); ctx.fill(); break;
       case 'spark': ctx.globalAlpha = k; ctx.strokeStyle = p.col; ctx.lineWidth = p.size; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 2.2, p.y - p.vy * 2.2); ctx.stroke(); break;
       case 'ring': ctx.globalAlpha = k; ctx.strokeStyle = p.col; ctx.lineWidth = 4 * k + 1; ctx.beginPath(); ctx.arc(p.x, p.y, p.size + (p.max - p.life) * p.grow, 0, TAU); ctx.stroke(); break;
-      case 'flash': { ctx.globalAlpha = k; const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size); g.addColorStop(0, `rgba(${p.col},0.9)`); g.addColorStop(1, `rgba(${p.col},0)`); ctx.fillStyle = g; ctx.fillRect(p.x - p.size, p.y - p.size, p.size * 2, p.size * 2); break; }
-      case 'fire': { ctx.globalAlpha = k; const r = p.size * (0.5 + 0.5 * k); const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r); g.addColorStop(0, k > 0.6 ? 'rgba(255,250,200,1)' : 'rgba(255,200,80,1)'); g.addColorStop(0.45, 'rgba(255,110,30,0.8)'); g.addColorStop(1, 'rgba(200,20,10,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill(); break; }
+      case 'flash': ctx.globalAlpha = k; drawGlow(ctx, flashSprite(p.col), p.x, p.y, p.size); break;   // 光晕用缓存贴图，手机上省很多
+      case 'fire': ctx.globalAlpha = k; drawGlow(ctx, k > 0.6 ? FIRE_HOT() : FIRE_WARM(), p.x, p.y, p.size * (0.5 + 0.5 * k)); break;
       case 'smoke': ctx.globalAlpha = 1; ctx.fillStyle = p.col + (0.5 * k).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(p.x, p.y, p.size + (p.max - p.life) * p.grow, 0, TAU); ctx.fill(); break;
       case 'bolt': ctx.globalAlpha = k; drawBolt(ctx, p.x, p.y, p.x2, p.y2, p.col, p.size, 8); break;
       case 'star': ctx.globalAlpha = k; ctx.fillStyle = p.col; star(ctx, p.x, p.y, p.size, p.rot); break;
@@ -101,6 +105,7 @@ function drawParts(ctx) {
         ctx.fillStyle = '#f2f2f2'; ctx.fillRect(-p.size * 1.15, -p.size * 0.55, p.size * 0.4, p.size * 1.1);
         ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(p.size * 0.3, -p.size * 0.35, p.size * 0.4, p.size * 0.2, 0, 0, TAU); ctx.fill();
         ctx.restore(); break; }
+      default: drawPartX(ctx, p, k); break;
       case 'text': ctx.globalAlpha = Math.min(1, k * 2.5); ctx.font = `900 ${p.size}px sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.strokeText(p.text, p.x, p.y); ctx.fillStyle = p.col; ctx.fillText(p.text, p.x, p.y); break;
     }
   }
@@ -211,6 +216,7 @@ function applyHit(att, def, p) {
   game.hitstop = Math.max(game.hitstop, (p.hitstop !== undefined ? p.hitstop : (dmg >= 55 ? 8 : 5)) + (counter ? 3 : 0));
   game.shake = Math.max(game.shake, dmg >= 55 ? 10 : 4);
   if (big) { game.zoom = 1; game.zx = hx; game.zy = hy; }
+  if (dmg >= 70 || (ULT_SRC[p.src] && big)) impactFrame(hx, hy, { red: '255,120,60', gold: '255,220,120' }[att.id]);
   popText(def.x + rnd(-14, 14), def.y - 250, '-' + dmg, dmg >= 55 ? '#ffd23a' : '#fff', dmg >= 55 ? 30 : 24, 36);
   if (def.combo >= 2) game.comboPop = { side: att.side, n: def.combo, t: 70 };
   return 'hit';
@@ -326,6 +332,8 @@ ACT.red_s3 = {   // 拳王附身：拳王上身，戴上红拳套
       game.shake = Math.max(game.shake, 10); game.flash = Math.max(game.flash, 0.2);
       sfx('fire'); sfx('heavy'); sfx('ting');
       popText(F.x, F.y - 300, '拳王附身!!', '#ff6a4a', 36, 60);
+      lightRays(F.x, F.y - 130, '255,110,60', 34, 360); lightPillar(F.x, '255,90,40', 24, 60);
+      embers(F.x, F.y - 120, 20, '#ffb347', 60); impactFrame(F.x, F.y - 130, '255,120,60');
     }
   },
   pose(F, f) {
@@ -351,7 +359,7 @@ ACT.red_ult = {   // 奥义·炎拳王百裂拳：冲到面前百裂拳，最后
       if (f % 2 === 0) F.addGhost();
       fireAt(F.x - F.face * 20, F.y - 60, 2, 1.2);
       const r = F.strike('urush', { x0: 0, x1: 110, y0: -210, y1: -30 }, { src: 'fist', dmg: 30, type: 'stun', stunT: 80, noScale: true, otg: true, fx: 'red', hitstop: 6, sfx: 'heavy' });
-      if (r === 'hit') { F.ultLock = true; F.vx = 0; popText(o.x, o.y - 300, '百裂拳!!', '#ff6a4a', 34, 50); }
+      if (r === 'hit') { F.ultLock = true; F.vx = 0; popText(o.x, o.y - 300, '百裂拳!!', '#ff6a4a', 34, 50); impactFrame(o.x, o.y - 140, '255,120,60'); }
       else if (r) F.ultMiss = true;   // 被挡住
     }
     if (f === 34 && !F.ultLock) { F.ultMiss = true; F.vx *= 0.3; }
@@ -366,11 +374,12 @@ ACT.red_ult = {   // 奥义·炎拳王百裂拳：冲到面前百裂拳，最后
         for (let i = 0; i < 2; i++) part({ x: F.x + F.face * rnd(50, 110), y: F.y - rnd(100, 200), vx: F.face * rnd(3, 7), type: 'fist', col: '#d8202a', size: rnd(14, 20), life: 8, rot: F.face, drag: 0.9 });
       }
       if (f % 2 === 0) fireAt(F.x + F.face * 70, F.y - rnd(100, 190), 1, 1);
+      if ((f - 34) % 9 === 0) { focusFx(o.x, o.y - 140, '#ffe0c0', 8, 28); hitBurst(o.x - F.face * 10, o.y - rnd(110, 180), '#ff7a3a', 48, 6); }
     }
     if (f === 88) { F.vy = -9; F.y = Math.min(F.y, GROUND - 1); sfx('fire'); }
     if (f >= 90 && f <= 96) {
       const r = F.strike('uup', { x0: -10, x1: 110, y0: -280, y1: -20 }, { src: 'fist', dmg: 120, kb: 3, kbY: -20, type: 'launch', unblock: true, noScale: true, otg: true, fx: 'red', heavy: true, burn: 1, hitstop: 16, sfx: 'heavy' });
-      if (r === 'hit') { popText(o.x, o.y - 340, '冠军上勾!!', '#ffd23a', 38, 60); game.shake = 20; game.flash = Math.max(game.flash, 0.4); for (let i = 0; i < 18; i++) fireAt(F.x + F.face * 60, F.y - i * 18, 1, 1.6); }
+      if (r === 'hit') { popText(o.x, o.y - 340, '冠军上勾!!', '#ffd23a', 38, 60); game.shake = 20; lightPillar(o.x, '255,100,40', 30, 110); lightRays(o.x, o.y - 160, '255,140,70', 30, 420); embers(o.x, o.y - 160, 26, '#ffb347', 70); game.flash = Math.max(game.flash, 0.4); for (let i = 0; i < 18; i++) fireAt(F.x + F.face * 60, F.y - i * 18, 1, 1.6); }
     }
     if (f > 90 && f < 104) { const h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); fireAt(h[0], h[1], 3, 1.4); }
   },
@@ -428,6 +437,8 @@ ACT.gold_s3 = {   // 爆衣变身：蓄力 → 衣服炸开，进入 15 秒肌�
       game.shake = Math.max(game.shake, 14); game.flash = Math.max(game.flash, 0.25);
       sfx('crack'); sfx('heavy');
       popText(F.x, F.y - 300, '爆衣变身!!', '#ffb36b', 36, 60);
+      lightRays(F.x, F.y - 130, '255,210,140', 36, 380); lightPillar(F.x, '255,205,130', 26, 60);
+      embers(F.x, F.y - 130, 16, '#ffe6a8', 60); impactFrame(F.x, F.y - 130, '255,215,150');
       // 衣服炸开的冲击把贴身的对手震开
       F.strike('burst', { x0: -110, x1: 130, y0: -230, y1: 0 }, { dmg: 30, kb: 9, kbY: -7, type: 'knock', fx: 'bulk', hitstop: 6, dirX: sgn(F.opp.x - F.x) || F.face });
     }
@@ -628,7 +639,7 @@ ACT.gold_a2 = {   // 雷霆落：垂直砸地 + 冲击波
       part({ x: F.x, y: GROUND, type: 'wave', col: '#fff3a0', life: 20, size: 20, grow: 9, glow: true, drag: 1 });
       part({ x: F.x, y: GROUND, type: 'wave', col: '#9fe6ff', life: 16, size: 10, grow: 7, glow: true, drag: 1 });
       for (let i = 0; i < 4; i++) boltFx(F.x + rnd(-170, 170), GROUND - rnd(90, 200), F.x + rnd(-40, 40), GROUND, '#fff6b0', 14, 4);
-      dust(F.x - 60, GROUND, 8, -1); dust(F.x + 60, GROUND, 8, 1);
+      dust(F.x - 60, GROUND, 8, -1); dust(F.x + 60, GROUND, 8, 1); shards(F.x, GROUND, 10, '#6b6070');
     }
     if (F.landF >= 0 && f >= F.landF + 16) F.endAct();
   },
@@ -750,7 +761,7 @@ ACT.gold_m2 = {   // 熊抱背摔：扑上去抱住往身后砸，无法防御
     if (f === 7) { F.vx = F.face * 9; sfx('swing'); }
     if (f >= 7 && f <= 14 && F.hugF < 0) {
       const r = F.strike('hug', { x0: 0, x1: 96, y0: -205, y1: -30 }, { dmg: 95, kb: 7, kbY: -15, type: 'knock', unblock: true, fx: 'bulk', heavy: true, sfx: 'heavy', hitstop: 14, dirX: -F.face, hy: F.y - 150 });
-      if (r === 'hit') { F.hugF = f; F.vx = 0; game.shake = Math.max(game.shake, 16); popText(F.x, F.y - 300, '背摔!', '#ffb36b', 32, 48); dust(F.x - F.face * 60, GROUND, 12); }
+      if (r === 'hit') { F.hugF = f; F.vx = 0; game.shake = Math.max(game.shake, 16); shards(F.x - F.face * 60, GROUND, 12); focusFx(F.x, F.y - 120, '#fff', 10, 34); popText(F.x, F.y - 300, '背摔!', '#ffb36b', 32, 48); dust(F.x - F.face * 60, GROUND, 12); }
     }
     if (f > 14 || F.hugF >= 0) F.vx *= 0.7;
   },
@@ -771,7 +782,7 @@ ACT.gold_m3 = {   // 震地踏：跺地放出沿地面冲出去的地裂冲击�
       part({ x: fx, y: GROUND, type: 'wave', col: '#ffd9a0', life: 20, size: 20, grow: 8, glow: true, drag: 1 });
       part({ x: fx, y: GROUND, type: 'crack', rot: 1, size: 60, life: 60, col: '#2a2230', drag: 1 });
       dust(fx - 30, GROUND, 8, -1); dust(fx + 30, GROUND, 8, 1);
-      game.ents.push(new Quake(F));
+      game.ents.push(new Quake(F)); shards(fx, GROUND, 10); focusFx(fx, GROUND - 60, '#fff', 8, 26);
       F.strike('stomp', { x0: -50, x1: 100, y0: -70, y1: 10 }, { dmg: 35, kb: 4, kbY: -10, type: 'launch', fx: 'bulk', hitstop: 6, hy: GROUND - 40 });
     }
   },
@@ -839,7 +850,7 @@ ACT.gold_ma2 = {  // 泰山压顶：空中斜着用身体压下去，落地震�
       F.landF = f; F.vx = 0; sfx('heavy'); sfx('land'); game.shake = Math.max(game.shake, 15);
       F.strike('quake', { x0: -180, x1: 200, y0: -90, y1: 10 }, { dmg: 52, kb: 5, kbY: -12, type: 'launch', fx: 'bulk', heavy: true, hitstop: 9, sfx: 'heavy', hy: GROUND - 50 });
       for (const e of game.ents) if (e instanceof EggTrap && !e.dead && Math.abs(e.x - F.x) < 200) { e.dead = true; hitFx(e.x, GROUND - 10, 'egg', false); }
-      part({ x: F.x + F.face * 20, y: GROUND, type: 'wave', col: '#ffd9a0', life: 22, size: 24, grow: 9, glow: true, drag: 1 });
+      part({ x: F.x + F.face * 20, y: GROUND, type: 'wave', col: '#ffd9a0', life: 22, size: 24, grow: 9, glow: true, drag: 1 }); shards(F.x, GROUND, 14);
       part({ x: F.x + F.face * 20, y: GROUND, type: 'crack', rot: 1, size: 70, life: 60, col: '#2a2230', drag: 1 });
       dust(F.x - 70, GROUND, 10, -1); dust(F.x + 70, GROUND, 10, 1);
     }
@@ -882,6 +893,19 @@ function drawHeatBeams(ctx, eyes, dx, dy, len, k, t) {
   for (const [w, c] of [[30, 'rgba(255,20,10,0.22)'], [16, 'rgba(255,40,30,0.7)'], [7, 'rgba(255,150,130,0.95)'], [2.5, '#fff']]) {
     ctx.strokeStyle = c; ctx.lineWidth = w * k * wob;
     for (const e of eyes) { ctx.beginPath(); ctx.moveTo(e[0], e[1]); ctx.lineTo(e[0] + dx * len, e[1] + dy * len); ctx.stroke(); }
+  }
+  // 热浪：沿光束抖动的细线
+  ctx.strokeStyle = 'rgba(255,120,90,0.35)'; ctx.lineWidth = 2 * k;
+  for (const e of eyes) {
+    const nx = -dy, ny = dx; ctx.beginPath();
+    for (let s = 0; s <= len; s += 40) { const w = Math.sin(s * 0.05 + t * 1.3) * 9; const px = e[0] + dx * s + nx * w, py = e[1] + dy * s + ny * w; s ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+    ctx.stroke();
+  }
+  // 眼部镜头光晕：横向一道亮光
+  for (const e of eyes) {
+    const fl = (0.75 + 0.25 * Math.sin(t * 2.1)) * k;
+    ctx.fillStyle = `rgba(255,90,70,${(0.55 * fl).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(e[0], e[1], 90 * fl, 4 * fl, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = `rgba(255,255,255,${(0.8 * fl).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(e[0], e[1], 40 * fl, 1.8 * fl, 0, 0, TAU); ctx.fill();
   }
   for (const e of eyes) {
     const g = ctx.createRadialGradient(e[0], e[1], 0, e[0], e[1], 34 * k); g.addColorStop(0, 'rgba(255,255,240,1)'); g.addColorStop(0.35, 'rgba(255,60,40,0.85)'); g.addColorStop(1, 'rgba(255,0,0,0)');
@@ -938,6 +962,8 @@ class GiantSlam extends Ent {
     part({ x: this.x, y: GROUND, type: 'crack', rot: 1, size: last ? 110 : 70, life: 70, col: '#2a2230', drag: 1 });
     burst(this.x, GROUND - 40, last ? 30 : 16, { type: 'dot', col: '#ffe9a8', grav: 0.45, ang: -Math.PI / 2, spread: 1.3, smin: 4, smax: 12, lmin: 20, lmax: 36, zmin: 3, zmax: 6 });   // 油花四溅
     dust(this.x - 80, GROUND, 10, -1); dust(this.x + 80, GROUND, 10, 1);
+    shards(this.x, GROUND, last ? 24 : 12); hitBurst(this.x, GROUND - 60, '#ffd27a', last ? 110 : 70, last ? 14 : 9);
+    if (last) { lightPillar(this.x, '255,215,130', 34, 130); lightRays(this.x, GROUND - 120, '255,220,150', 36, 460); embers(this.x, GROUND - 80, 24, '#fff0c0', 90); impactFrame(this.x, GROUND - 100, '255,220,140'); }
     if (Math.abs(o.x - this.x) < (last ? 190 : 150)) {
       applyHit(this.owner, o, { src: 'giant', dmg: GIANT_DMG[i], type: last ? 'launch' : 'stun', stunT: 30, kb: last ? 9 : 0, kbY: last ? -16 : 0, otg: true, noScale: true, fx: 'bulk', heavy: true, dirX: sgn(o.x - this.owner.x) || this.face, hitstop: last ? 16 : 6, sfx: 'heavy', hy: o.y - 90 });
       if (last) popText(o.x, o.y - 320, '肉山崩!!', '#ffb36b', 40, 60);
@@ -955,6 +981,9 @@ class GiantSlam extends Ent {
       : P({ lean: 0.35, bob: 18, aF: [1.4, 0.6], aB: [1.2, 0.7], lF: [1.2, -1.6], lB: [-0.6, -0.9], hd: 0.2 });
     computeSkel(F);
     const sq = this.squashT > 0 ? this.squashT / 10 : 0;
+    // 背后的金光
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (0.5 + 0.15 * Math.sin(t * 0.4)) * fade;
+    drawGlow(ctx, flashSprite('255,205,120'), this.x, this.y - 230, 340); ctx.restore();
     ctx.save(); ctx.globalAlpha = 0.92 * fade;
     ctx.translate(this.x, this.y); ctx.scale(sc * (1 + sq * 0.25), sc * (1 - sq * 0.22)); ctx.translate(-this.x, -this.y);
     drawFighter(ctx, F, null);
@@ -1048,7 +1077,7 @@ class Quake extends Ent {
   update() {
     this.t++; this.x += this.vx;
     if (this.t % 2 === 0) burst(this.x, GROUND - 4, 2, { type: 'dot', col: '#a8988a', grav: 0.6, ang: -Math.PI / 2, spread: 0.7, smin: 4, smax: 9, lmin: 16, lmax: 26, zmin: 3, zmax: 6 });
-    if (this.t % 4 === 0) dust(this.x, GROUND, 2, this.dir);
+    if (this.t % 4 === 0) { dust(this.x, GROUND, 2, this.dir); shards(this.x, GROUND, 1); }
     const o = this.owner.opp;
     if (o.grounded && overlap({ x: this.x - 40, y: GROUND - 70, w: 80, h: 70 }, o.hurt())) {
       const r = applyHit(this.owner, o, { src: 'quake', dmg: 75, kb: 3, kbY: -14, type: 'launch', fx: 'bulk', heavy: true, dirX: this.dir, hitstop: 8, sfx: 'heavy', hy: GROUND - 60 });
