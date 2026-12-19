@@ -379,6 +379,7 @@ function drawCutBand(ctx, c, t) {
   }
   const vg = ctx.createLinearGradient(0, 165, 0, 505); vg.addColorStop(0, 'rgba(0,0,0,0.55)'); vg.addColorStop(0.22, 'rgba(0,0,0,0)'); vg.addColorStop(0.78, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
   ctx.fillStyle = vg; ctx.fillRect(0, 150, W, 380);
+  ctx.globalAlpha = 0.22 * outK; ctx.fillStyle = ctx.createPattern(halftone(), 'repeat'); ctx.fillRect(0, 150, W, 380);   // 漫画网点
   ctx.restore();
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, 215); ctx.lineTo(W, 175); ctx.moveTo(0, 495); ctx.lineTo(W, 455); ctx.stroke();
   ctx.strokeStyle = ch.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 205); ctx.lineTo(W, 165); ctx.moveTo(0, 505); ctx.lineTo(W, 465); ctx.stroke();
