@@ -28,4 +28,4 @@
 
 ## 另外：手势圣诞树（`xmas/`）
 
-`xmas/index.html` 是一个独立的小网页，和格斗游戏无关，打包脚本不会动它。打开后用前置摄像头比手势控制一棵 3D 粒子圣诞树：张开手掌长彩球、捏一下亮彩灯、挥手转树、双手比心炸开成照片和祝福、握拳合拢。没有摄像头时可以用手指点、滑、双击，也能放自己的照片进去。用到 [Three.js](https://threejs.org)（MIT）和 Google 的 [MediaPipe 手势识别](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker)（Apache-2.0），都从网上加载，识别在手机本地完成。
+`xmas/index.html` 是一个独立的小网页，和格斗游戏无关，打包脚本不会动它。打开后用前置摄像头比手势玩一棵 3D 圣诞树：张开手照片顺着彩带飞出来、握拳收回、捏一下拉近看照片、双手比心拆礼物、挥手转树。没有摄像头时可以用手指点、滑、双击，点「相册」能换成自己的照片。用到 [Three.js](https://threejs.org)（MIT）和 Google 的 [MediaPipe 手势识别](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker)（Apache-2.0），都从网上加载，识别在手机本地完成。
