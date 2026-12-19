@@ -15,6 +15,16 @@ function glowSprite(key, stops) {
 const FIRE_HOT = () => glowSprite('fireHot', [[0, 'rgba(255,250,200,1)'], [0.45, 'rgba(255,110,30,0.8)'], [1, 'rgba(200,20,10,0)']]);
 const FIRE_WARM = () => glowSprite('fireWarm', [[0, 'rgba(255,200,80,1)'], [0.45, 'rgba(255,110,30,0.8)'], [1, 'rgba(200,20,10,0)']]);
 function flashSprite(rgb) { return glowSprite('f' + rgb, [[0, `rgba(${rgb},0.9)`], [1, `rgba(${rgb},0)`]]); }
+// 烟团：高光偏左上的渐变圆（和以前每帧现做的渐变一样）
+function smokeSprite(rgb) {
+  const key = 'smk' + rgb;
+  if (GLOW[key]) return GLOW[key];
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), g = x.createRadialGradient(32 - 9.6, 32 - 9.6, 3.2, 32, 32, 32);
+  g.addColorStop(0, `rgba(${rgb},0.9)`); g.addColorStop(1, `rgba(${rgb},0)`);
+  x.fillStyle = g; x.beginPath(); x.arc(32, 32, 32, 0, TAU); x.fill();
+  return (GLOW[key] = c);
+}
 function drawGlow(ctx, sp, x, y, r) { ctx.drawImage(sp, x - r, y - r, r * 2, r * 2); }
 
 // ---------- 渲染层状态：冲击帧、暗场 ----------
@@ -192,14 +202,35 @@ function moveStyle(F) {
   return { kind: 'volt', rgb: '255,222,70', edge: '130,220,255', w: 15, ono: ['啪!', '滋啦!', '砰!'] };
 }
 
-// ---------- 画质档位：手机上帧率掉了就自动关掉全屏后期 ----------
+// ---------- 画质：默认满清晰度；设置里可选 高清 / 均衡 / 省电 / 自动（自动 = 卡了先降清晰度，特效照常） ----------
 const VFX2 = { lite: false, autoLite: false, lastT: 0, slowN: 0, waves: [], ca: 0, caX: 0, rb: 0, rx: 0, ry: 0, cam: 0, cx: 0, cy: 0, tilt: 0, manga: null };
+// 画布清晰度（只是本机画面的像素多少，不影响对战）。pending：下一帧开头再改画布大小（画到一半改会清空画面）
+const RES = { lv: 0, steps: [1, 0.82, 0.68, 0.56], pending: false };
+const RES_FIXED = { high: 1, mid: 0.82, low: 0.68 };
+const RES_NAME = { high: '高清', mid: '均衡', low: '省电', auto: '自动' };
+try { localStorage.removeItem('rendou_res'); } catch (e) { /* 上一版会记住降过的档位，现在不用了，清掉免得一直糊 */ }
+function resMode() { return RES_NAME[SETTINGS.res] ? SETTINGS.res : 'high'; }
+function resScale() { const m = resMode(); return m === 'auto' ? RES.steps[RES.lv] : RES_FIXED[m]; }
 function vfxPerf() {
   const now = performance.now(), dt = now - VFX2.lastT; VFX2.lastT = now;
   if (dt > 0 && dt < 200) { if (dt > 26) VFX2.slowN = Math.min(120, VFX2.slowN + 1); else VFX2.slowN = Math.max(0, VFX2.slowN - 0.5); }
-  if (!VFX2.autoLite && VFX2.slowN > 60) VFX2.autoLite = true;   // 持续卡顿 1 秒左右 → 自动关掉全屏后期
+  if (resMode() === 'auto' && RES.lv < RES.steps.length - 1 && VFX2.slowN > 40 && !VFX2.autoLite) { RES.lv++; VFX2.slowN = 0; RES.pending = true; }   // 自动：持续卡顿大半秒先降一档清晰度
+  else if (!VFX2.autoLite && VFX2.slowN > 60) VFX2.autoLite = true;   // 还卡（或者选了固定画质）→ 关掉全屏后期
   VFX2.lite = VFX2.autoLite || SETTINGS.fx === 'low';   // 设置里也能手动选“流畅”
+  PERF.push(dt);
 }
+// 帧率小窗：网址后面加 ?fps 才显示，方便在手机上看实际帧率
+const PERF = {
+  on: /[?&]fps\b/.test(location.search), ts: [], fps: 0, n: 0,
+  push(dt) { if (!this.on || !(dt > 0 && dt < 500)) return; this.ts.push(dt); if (this.ts.length > 60) this.ts.shift(); if (++this.n % 15 === 0) this.fps = 1000 * this.ts.length / this.ts.reduce((a, b) => a + b, 0); },
+  draw(ctx, canvas) {
+    if (!this.on) return;
+    ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(W - 254, 140, 246, 30);
+    ctx.font = '700 16px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = this.fps < 50 ? '#ff8a7a' : '#9f9';
+    ctx.fillText(`${this.fps.toFixed(0)}fps ${canvas.width}x${canvas.height}${VFX2.lite ? ' 流畅' : ''}`, W - 246, 155);
+    ctx.restore();
+  }
+};
 
 // ---------- 命中时触发（applyHit 里调用；只改画面层的状态和粒子） ----------
 function vfxHit(att, def, x, y, dmg, big, ult, dirX) {
@@ -326,8 +357,7 @@ function drawPartV2(ctx, p, k) {
     case 'smk': {   // 翻滚的烟团：慢慢变大变淡
       const r = p.size + (p.max - p.life) * p.grow;
       ctx.save(); ctx.globalAlpha = Math.min(0.55, k * 0.9) * (k > 0.85 ? (1 - k) / 0.15 : 1);
-      const g = ctx.createRadialGradient(p.x - r * 0.3, p.y - r * 0.3, r * 0.1, p.x, p.y, r); g.addColorStop(0, `rgba(${p.col},0.9)`); g.addColorStop(1, `rgba(${p.col},0)`);
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
+      drawGlow(ctx, smokeSprite(p.col), p.x, p.y, r);   // 偏心渐变的烟团，贴图缓存，不再每个粒子新建渐变
       ctx.restore(); return true;
     }
     case 'ono': {   // 拟声字：弹出放大再回落，粗黑描边 + 渐变填色 + 斜向错位影

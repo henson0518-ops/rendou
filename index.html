@@ -222,11 +222,15 @@ button:focus-visible{outline:3px solid #ffd23a;outline-offset:2px}
 .tb-ult .ring{position:absolute;inset:-2px;border-radius:50%;pointer-events:none;opacity:0;
   background:conic-gradient(from 0deg,#fff6c0,#ff9a2a,#ff3a2a,#ffd23a,#fff6c0);
   -webkit-mask:radial-gradient(circle,transparent 60%,#000 62%);mask:radial-gradient(circle,transparent 60%,#000 62%)}
-.tb-ult.ready{opacity:1;animation:pulse .8s ease-in-out infinite;background:radial-gradient(circle at 50% 35%,#fff8d0,#ffb43a 40%,#c8361a 80%)}
+.tb-ult{z-index:1}
+.tb-ult.ready{opacity:1;background:radial-gradient(circle at 50% 35%,#fff8d0,#ffb43a 40%,#c8361a 80%)}
 .tb-ult.ready .ring{opacity:1;animation:spin 1.2s linear infinite}
 .tb-ult.ready b{text-shadow:0 2px 0 #7a1a08,0 0 calc(var(--u)*.6) #fff}
 @keyframes spin{to{transform:rotate(360deg)}}
-@keyframes pulse{50%{box-shadow:0 0 calc(var(--u)*2.4) #ffb43a,0 0 calc(var(--u)*.6) #fff}}
+/* 奥义就绪的呼吸光：单独一层只变透明度（交给显卡合成），不再每帧重画阴影 */
+.tglow{position:absolute;border-radius:50%;pointer-events:none;z-index:0;opacity:0;box-shadow:0 0 calc(var(--u)*2.4) #ffb43a,0 0 calc(var(--u)*.6) #fff;will-change:opacity}
+.tb-ult.ready+.tglow{animation:pulse .8s ease-in-out infinite}
+@keyframes pulse{50%{opacity:1}}
 .tb.lo{filter:grayscale(.85) brightness(.6)}
 .tb.adv{--kf:rgba(255,240,180,.45);box-shadow:0 0 calc(var(--u)*1.4) var(--k),inset 0 0 calc(var(--u)*1) rgba(255,255,255,.3)}
 .tb.adv b{color:#fff3c4}
@@ -385,7 +389,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
     <div class="panel">
       <h3>暂停</h3>
       <div class="row"><button class="btn" id="btnResume">继续</button><button class="btn ghost" id="btnRestart">重新开始</button><button class="btn ghost" id="btnQuit">返回选人</button><button class="btn home" id="btnHome">返回主页</button></div>
-      <div class="row"><button class="btn small ghost" id="tgMusic"></button><button class="btn small ghost" id="tgSfx"></button><button class="btn small ghost" id="tgTouch"></button><button class="btn small ghost" id="tgFx"></button><button class="btn small ghost" id="btnFull2">全屏</button></div>
+      <div class="row"><button class="btn small ghost" id="tgMusic"></button><button class="btn small ghost" id="tgSfx"></button><button class="btn small ghost" id="tgTouch"></button><button class="btn small ghost" id="tgFx"></button><button class="btn small ghost" id="tgRes"></button><button class="btn small ghost" id="btnFull2">全屏</button></div>
     </div>
   </section>
 
@@ -2236,6 +2240,16 @@ function glowSprite(key, stops) {
 const FIRE_HOT = () => glowSprite('fireHot', [[0, 'rgba(255,250,200,1)'], [0.45, 'rgba(255,110,30,0.8)'], [1, 'rgba(200,20,10,0)']]);
 const FIRE_WARM = () => glowSprite('fireWarm', [[0, 'rgba(255,200,80,1)'], [0.45, 'rgba(255,110,30,0.8)'], [1, 'rgba(200,20,10,0)']]);
 function flashSprite(rgb) { return glowSprite('f' + rgb, [[0, `rgba(${rgb},0.9)`], [1, `rgba(${rgb},0)`]]); }
+// 烟团：高光偏左上的渐变圆（和以前每帧现做的渐变一样）
+function smokeSprite(rgb) {
+  const key = 'smk' + rgb;
+  if (GLOW[key]) return GLOW[key];
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), g = x.createRadialGradient(32 - 9.6, 32 - 9.6, 3.2, 32, 32, 32);
+  g.addColorStop(0, `rgba(${rgb},0.9)`); g.addColorStop(1, `rgba(${rgb},0)`);
+  x.fillStyle = g; x.beginPath(); x.arc(32, 32, 32, 0, TAU); x.fill();
+  return (GLOW[key] = c);
+}
 function drawGlow(ctx, sp, x, y, r) { ctx.drawImage(sp, x - r, y - r, r * 2, r * 2); }
 
 // ---------- 渲染层状态：冲击帧、暗场 ----------
@@ -2413,14 +2427,35 @@ function moveStyle(F) {
   return { kind: 'volt', rgb: '255,222,70', edge: '130,220,255', w: 15, ono: ['啪!', '滋啦!', '砰!'] };
 }
 
-// ---------- 画质档位：手机上帧率掉了就自动关掉全屏后期 ----------
+// ---------- 画质：默认满清晰度；设置里可选 高清 / 均衡 / 省电 / 自动（自动 = 卡了先降清晰度，特效照常） ----------
 const VFX2 = { lite: false, autoLite: false, lastT: 0, slowN: 0, waves: [], ca: 0, caX: 0, rb: 0, rx: 0, ry: 0, cam: 0, cx: 0, cy: 0, tilt: 0, manga: null };
+// 画布清晰度（只是本机画面的像素多少，不影响对战）。pending：下一帧开头再改画布大小（画到一半改会清空画面）
+const RES = { lv: 0, steps: [1, 0.82, 0.68, 0.56], pending: false };
+const RES_FIXED = { high: 1, mid: 0.82, low: 0.68 };
+const RES_NAME = { high: '高清', mid: '均衡', low: '省电', auto: '自动' };
+try { localStorage.removeItem('rendou_res'); } catch (e) { /* 上一版会记住降过的档位，现在不用了，清掉免得一直糊 */ }
+function resMode() { return RES_NAME[SETTINGS.res] ? SETTINGS.res : 'high'; }
+function resScale() { const m = resMode(); return m === 'auto' ? RES.steps[RES.lv] : RES_FIXED[m]; }
 function vfxPerf() {
   const now = performance.now(), dt = now - VFX2.lastT; VFX2.lastT = now;
   if (dt > 0 && dt < 200) { if (dt > 26) VFX2.slowN = Math.min(120, VFX2.slowN + 1); else VFX2.slowN = Math.max(0, VFX2.slowN - 0.5); }
-  if (!VFX2.autoLite && VFX2.slowN > 60) VFX2.autoLite = true;   // 持续卡顿 1 秒左右 → 自动关掉全屏后期
+  if (resMode() === 'auto' && RES.lv < RES.steps.length - 1 && VFX2.slowN > 40 && !VFX2.autoLite) { RES.lv++; VFX2.slowN = 0; RES.pending = true; }   // 自动：持续卡顿大半秒先降一档清晰度
+  else if (!VFX2.autoLite && VFX2.slowN > 60) VFX2.autoLite = true;   // 还卡（或者选了固定画质）→ 关掉全屏后期
   VFX2.lite = VFX2.autoLite || SETTINGS.fx === 'low';   // 设置里也能手动选“流畅”
+  PERF.push(dt);
 }
+// 帧率小窗：网址后面加 ?fps 才显示，方便在手机上看实际帧率
+const PERF = {
+  on: /[?&]fps\b/.test(location.search), ts: [], fps: 0, n: 0,
+  push(dt) { if (!this.on || !(dt > 0 && dt < 500)) return; this.ts.push(dt); if (this.ts.length > 60) this.ts.shift(); if (++this.n % 15 === 0) this.fps = 1000 * this.ts.length / this.ts.reduce((a, b) => a + b, 0); },
+  draw(ctx, canvas) {
+    if (!this.on) return;
+    ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(W - 254, 140, 246, 30);
+    ctx.font = '700 16px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = this.fps < 50 ? '#ff8a7a' : '#9f9';
+    ctx.fillText(`${this.fps.toFixed(0)}fps ${canvas.width}x${canvas.height}${VFX2.lite ? ' 流畅' : ''}`, W - 246, 155);
+    ctx.restore();
+  }
+};
 
 // ---------- 命中时触发（applyHit 里调用；只改画面层的状态和粒子） ----------
 function vfxHit(att, def, x, y, dmg, big, ult, dirX) {
@@ -2547,8 +2582,7 @@ function drawPartV2(ctx, p, k) {
     case 'smk': {   // 翻滚的烟团：慢慢变大变淡
       const r = p.size + (p.max - p.life) * p.grow;
       ctx.save(); ctx.globalAlpha = Math.min(0.55, k * 0.9) * (k > 0.85 ? (1 - k) / 0.15 : 1);
-      const g = ctx.createRadialGradient(p.x - r * 0.3, p.y - r * 0.3, r * 0.1, p.x, p.y, r); g.addColorStop(0, `rgba(${p.col},0.9)`); g.addColorStop(1, `rgba(${p.col},0)`);
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
+      drawGlow(ctx, smokeSprite(p.col), p.x, p.y, r);   // 偏心渐变的烟团，贴图缓存，不再每个粒子新建渐变
       ctx.restore(); return true;
     }
     case 'ono': {   // 拟声字：弹出放大再回落，粗黑描边 + 渐变填色 + 斜向错位影
@@ -3387,8 +3421,8 @@ class AI {
 }
 
 // ================= 场景背景 =================
-// 背景分三层，各画一次缓存起来：远景（天空）、中景（山 / 楼阁 / 店面）、近景（地面）。
-// 远景和中景随两人中点轻微平移（视差），动的东西（灯笼摇、云飘、霓虹闪、蒸汽、人影、光束）每帧在 drawStageAnim 里画。
+// 背景分三层画：远景（天空）、中景（山 / 楼阁 / 店面）、近景（地面）。远景、中景连同定格的灯笼、云、霓虹、人影、光束合成一张缓存图，
+// 随两人中点轻微平移（视差）；手机流畅优先，背景不再每帧动（只剩屋顶飘落的花瓣和商场地砖倒影）。
 // 这里只读 FRAME 和两个人的位置，不改任何对战状态；随机数用固定种子，联机两边画得一样也无所谓。
 const STAGES = { roof: '黄昏屋顶', mall: '美食广场' };
 const BG_PAD = 40;   // 远景 / 中景四周多画一圈，平移时不露边
@@ -3400,24 +3434,27 @@ function layerCanvas(k, y0, y1, pad) {
   const x = c.getContext('2d'); x.setTransform(k, 0, 0, k, pad * k, (pad - y0) * k);
   return { c, x, y0, y1, pad };
 }
+const BG_FRAME = 120;   // 背景里会动的东西（灯笼、云、飞鸟、霓虹、人影、光束、热气）定格在这一帧，画进缓存，不再每帧画
 function getBg(id, k) {
   if (bgCache.id === id && bgCache.k === k && bgCache.L) return bgCache.L;
   const far = layerCanvas(k * 0.6, 0, H, BG_PAD);          // 天空糊一点没关系，省内存
   const mid = layerCanvas(k, id === 'mall' ? 0 : 140, GROUND, BG_PAD);
   const near = layerCanvas(k, GROUND - 40, H + 30, 0);
   if (id === 'mall') paintMall(far.x, mid.x, near.x); else paintRoof(far.x, mid.x, near.x);
-  bgCache = { id, k, L: { far, mid, near } };
+  // 远景 + 定格的天空动画 + 中景 + 定格的中景动画 → 合成一层，每帧只贴一次（手机上少画一整屏）
+  const bg = layerCanvas(k, 0, GROUND, BG_PAD), P = BG_PAD;
+  bg.x.drawImage(far.c, -P, -P, W + P * 2, H + P * 2);
+  drawStageSky(bg.x, id, 0, BG_FRAME);
+  bg.x.drawImage(mid.c, -P, mid.y0 - P, W + P * 2, mid.y1 - mid.y0 + P * 2);
+  drawStageMid(bg.x, id, 0, BG_FRAME);
+  bgCache = { id, k, L: { bg, near } };
   return bgCache.L;
 }
-// 视差：两人中点偏左，远处的东西就往右挪一点
+// 视差：两人中点偏左，背景就往右挪一点
 function drawStageBg(ctx, id, k) {
-  const L = getBg(id, k), g = game;
-  const mid = g.p1 && g.p2 ? (g.p1.x + g.p2.x) / 2 - W / 2 : 0;
-  const lay = (Ly, f) => { const dx = -mid * f; ctx.drawImage(Ly.c, -Ly.pad + dx, Ly.y0 - Ly.pad, W + Ly.pad * 2, Ly.y1 - Ly.y0 + Ly.pad * 2); };
-  lay(L.far, 0.025);
-  drawStageSky(ctx, id, -mid * 0.025);
-  lay(L.mid, 0.05);
-  drawStageMid(ctx, id, -mid * 0.05);
+  const L = getBg(id, k), g = game, Ly = L.bg;
+  const dx = g.p1 && g.p2 ? -((g.p1.x + g.p2.x) / 2 - W / 2) * 0.035 : 0;
+  ctx.drawImage(Ly.c, -Ly.pad + dx, Ly.y0 - Ly.pad, W + Ly.pad * 2, Ly.y1 - Ly.y0 + Ly.pad * 2);
   ctx.drawImage(L.near.c, -24, L.near.y0, W + 48, L.near.y1 - L.near.y0);   // 近景左右多拉一点，震屏时不露边
 }
 
@@ -3540,8 +3577,7 @@ function paintRoof(fx, mx, nx) {
 const ROOF_LANTERNS = Array.from({ length: 11 }, (_, i) => { const t = (i + 1) / 12; return [t * W, 250 + 80 * 4 * t * (1 - t) * 0.95, i * 1.7]; });
 // 远处飞鸟 / 飞舞的萤火（位置由 FRAME 和固定种子算出来）
 const ROOF_MOTES = (() => { const R = seeded(99); return Array.from({ length: 26 }, () => [R() * W, 300 + R() * 300, R() * TAU, 0.3 + R() * 0.7]); })();
-function drawRoofSky(ctx, dx) {
-  const f = FRAME;
+function drawRoofSky(ctx, dx, f) {
   // 太阳呼吸光晕
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.18 + 0.06 * Math.sin(f * 0.02);
   drawGlow(ctx, flashSprite('255,200,130'), ROOF_SUN[0] + dx, ROOF_SUN[1], 260);
@@ -3562,8 +3598,7 @@ function drawRoofSky(ctx, dx) {
   }
   ctx.restore();
 }
-function drawRoofMid(ctx, dx) {
-  const f = FRAME;
+function drawRoofMid(ctx, dx, f) {
   // 灯笼线 + 灯笼
   ctx.save();
   ctx.strokeStyle = 'rgba(30,12,24,0.9)'; ctx.lineWidth = 2;
@@ -3675,9 +3710,8 @@ function paintMall(fx, mx, nx) {
 }
 // 远处走动的人影（只是剪影，往返走）
 const MALL_PEOPLE = (() => { const R = seeded(5); return Array.from({ length: 7 }, (_, i) => [R() * W, 0.25 + R() * 0.5, R() < 0.5 ? 1 : -1, ['#3b3346', '#2e3a44', '#4a3a3a', '#34303e'][i % 4], 0.85 + R() * 0.3]); })();
-function drawMallSky(ctx, dx) {
+function drawMallSky(ctx, dx, f) {
   // 天窗月光的光束，缓慢摆动
-  const f = FRAME;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 4; i++) {
     const x = 180 + i * 300 + dx * 2 + Math.sin(f * 0.004 + i) * 30, a = 0.07 + 0.03 * Math.sin(f * 0.01 + i * 2);
@@ -3686,15 +3720,26 @@ function drawMallSky(ctx, dx) {
   }
   ctx.restore();
 }
-function drawMallMid(ctx, dx) {
-  const f = FRAME;
+// 霓虹字（描边 + 填色）画一次存成贴图，每帧只贴图：描边字每帧现画在手机上很费
+const NEON = {};
+function neonSprite(text, size, col, glow) {
+  const key = text + '|' + K;
+  if (NEON[key]) return NEON[key];
+  const c = document.createElement('canvas'), x = c.getContext('2d'), font = `900 ${size}px Arial,sans-serif`;
+  x.font = font; const w = Math.ceil(x.measureText(text).width + 16), h = Math.ceil(size * 1.5 + 10);
+  c.width = Math.ceil(w * K); c.height = Math.ceil(h * K); c.w = w; c.h = h;
+  x.setTransform(K, 0, 0, K, 0, 0); x.font = font; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.lineWidth = 5; x.strokeStyle = `rgba(${glow},0.9)`; x.strokeText(text, w / 2, h / 2); x.fillStyle = col; x.fillText(text, w / 2, h / 2);
+  return (NEON[key] = c);
+}
+function drawMallMid(ctx, dx, f) {
   // 霓虹招牌：偶尔闪一下
   const neon = (text, x, y, size, col, glow, ph) => {
     const flick = (Math.floor(f / 7 + ph) * 7919 % 97) < 3 ? 0.25 : 1;
-    ctx.save(); ctx.translate(dx, 0); ctx.font = `900 ${size}px Arial,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.save(); ctx.translate(dx, 0);
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5 * flick; drawGlow(ctx, flashSprite(glow), x, y, size * 2.6);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = flick;
-    ctx.lineWidth = 5; ctx.strokeStyle = `rgba(${glow},0.9)`; ctx.strokeText(text, x, y); ctx.fillStyle = col; ctx.fillText(text, x, y);
+    const sp = neonSprite(text, size, col, glow); ctx.drawImage(sp, x - sp.w / 2, y - sp.h / 2, sp.w, sp.h);
     ctx.restore();
   };
   neon('PIZZA', 640, 352, 44, '#fffaf0', '255,170,80', 0);
@@ -3732,8 +3777,8 @@ function drawMallMid(ctx, dx) {
   }
   ctx.restore();
 }
-function drawStageSky(ctx, id, dx) { if (id === 'mall') drawMallSky(ctx, dx); else drawRoofSky(ctx, dx); }
-function drawStageMid(ctx, id, dx) { if (id === 'mall') drawMallMid(ctx, dx); else drawRoofMid(ctx, dx); }
+function drawStageSky(ctx, id, dx, f) { if (id === 'mall') drawMallSky(ctx, dx, f); else drawRoofSky(ctx, dx, f); }
+function drawStageMid(ctx, id, dx, f) { if (id === 'mall') drawMallMid(ctx, dx, f); else drawRoofMid(ctx, dx, f); }
 // 画在地面之上、人物之下：商场地砖上的人物倒影
 function drawStageAnim(ctx, id) {
   if (id !== 'mall') return;
@@ -3767,7 +3812,7 @@ const game = {
     this.slow = 60; this.hitstop = 18; this.flash = 0.7; sfx('ko');
   }
 };
-const SETTINGS = { pc: 'red', diff: 'normal', stage: 'roof', names: { red: CHARS.red.defName, gold: CHARS.gold.defName }, touch: null };
+const SETTINGS = { pc: 'red', diff: 'normal', stage: 'roof', names: { red: CHARS.red.defName, gold: CHARS.gold.defName }, touch: null, res: 'high' };
 try { const s = JSON.parse(localStorage.getItem('ninja_duel') || '{}'); Object.assign(SETTINGS, s, { names: Object.assign(SETTINGS.names, s.names || {}) }); } catch (e) { /* ignore */ }
 // 旧版默认名（赤龙 / 金雷）存在本地设置里的，换成现在的默认名；玩家自己改过的名字不动
 { const OLD = { red: '赤龙', gold: '金雷' }; for (const id in OLD) if (SETTINGS.names[id] === OLD[id]) SETTINGS.names[id] = CHARS[id].defName; }
@@ -3898,7 +3943,7 @@ function tick() {
 
 // ================= 渲染 =================
 const cv = document.getElementById('cv');
-const ctx = cv.getContext('2d');
+const ctx = cv.getContext('2d', { alpha: false });   // 画面每帧都铺满，不要透明通道，手机合成更省
 let K = 1;
 function render() {
   ctx.setTransform(K, 0, 0, K, 0, 0);
@@ -3937,6 +3982,7 @@ function render() {
   }
   if (g.vs && g.mode === 'fight') drawVs(ctx);
   if (g.mode === 'finale') drawFinale(ctx);
+  PERF.draw(ctx, cv);
 }
 function hpColor(fr) { return fr > 0.5 ? ['#f9f871', '#7be05a'] : fr > 0.25 ? ['#ffd34d', '#ff9a2e'] : ['#ff7b6b', '#e0242a']; }
 function drawHUD(ctx) {
@@ -3993,18 +4039,28 @@ function statusChips(F) {
   if (F.bulkT > 0) out.push(['爆衣 ' + Math.ceil(F.bulkT / 60) + 's', '#ffb36b']);
   return out;
 }
+// 血条旁的圆形头像：圆形裁剪每帧做很费，画一次存成贴图
+const AVATAR = {};
+function hudAvatar(ch, right) {
+  const key = ch.head + (right ? 'R' : 'L') + K;
+  if (AVATAR[key]) return AVATAR[key];
+  const c = document.createElement('canvas'), x = c.getContext('2d');
+  c.width = c.height = Math.ceil(94 * K); x.setTransform(K, 0, 0, K, 47 * K, 47 * K);
+  x.fillStyle = ch.col; x.beginPath(); x.arc(0, 0, 46, 0, TAU); x.fill();
+  x.fillStyle = '#16121f'; x.beginPath(); x.arc(0, 0, 41, 0, TAU); x.fill();
+  x.beginPath(); x.arc(0, 0, 41, 0, TAU); x.clip();
+  const im = IMG[ch.head];
+  if (!im) return c;   // 图还没加载好就先不缓存
+  const h = 92, w = im.width / im.height * h; if (right) x.scale(-1, 1); x.drawImage(im, -w / 2, -h / 2 + 6, w, h);
+  return (AVATAR[key] = c);
+}
 function hudSide(ctx, F, right) {
   ctx.save();
   if (right) { ctx.translate(W, 0); ctx.scale(-1, 1); }
   const ch = F.ch;
   // 头像
   ctx.save(); ctx.translate(62, 58);
-  ctx.fillStyle = ch.col; ctx.beginPath(); ctx.arc(0, 0, 46, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#16121f'; ctx.beginPath(); ctx.arc(0, 0, 41, 0, TAU); ctx.fill();
-  ctx.save(); ctx.beginPath(); ctx.arc(0, 0, 41, 0, TAU); ctx.clip();
-  const im = IMG[ch.head];
-  if (im) { const h = 92, w = im.width / im.height * h; if (right) ctx.scale(-1, 1); ctx.drawImage(im, -w / 2, -h / 2 + 6, w, h); }
-  ctx.restore();
+  ctx.drawImage(hudAvatar(ch, right), -47, -47, 94, 94);
   if (F.hp <= 0) { ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.arc(0, 0, 41, 0, TAU); ctx.fill(); }
   ctx.restore();
   // 血条
@@ -4125,6 +4181,7 @@ function loop(now) {
   }
   netPump(now);
   updateTouchCd();
+  if (RES.pending) { RES.pending = false; fit(); VFX2.lastT = performance.now(); }
   render();
 }
 
@@ -4145,7 +4202,8 @@ function fit() {
   stage.style.width = cw + 'px'; stage.style.height = chh + 'px';
   document.documentElement.style.setProperty('--u', u + 'px');
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  K = Math.min(cw * dpr, 2560) / W;
+  const K0 = Math.min(cw * dpr, 2560) / W;
+  K = Math.max(Math.min(K0, 0.5), K0 * resScale());   // 卡的时候 resScale 会降一档（见 vfxPerf），最低不小于 640 像素宽
   cv.width = Math.round(W * K); cv.height = Math.round(H * K);
 }
 function show(id) {
@@ -4195,6 +4253,11 @@ function buildTouch() {
     el.addEventListener('pointerdown', down);
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
     touchEl.appendChild(el); TBEL[b.id] = el;
+    if (b.id === 'ult') {   // 奥义键后面垫一层呼吸光（见 .tglow）
+      const gl = document.createElement('div'); gl.className = 'tglow';
+      gl.style.width = gl.style.height = `calc(var(--u) * ${b.d})`; gl.style.right = el.style.right; gl.style.bottom = el.style.bottom;
+      touchEl.appendChild(gl);
+    }
   }
 }
 function pressLocal(a) { if (game.online) netPress(a); else P1IN.press(a); }
@@ -4300,6 +4363,7 @@ function syncToggles() {
   $('tgSfx').textContent = '音效：' + (AU.sfxOn ? '开' : '关');
   $('tgTouch').textContent = '触屏按键：' + (touchOn() ? '开' : '关');
   $('tgFx').textContent = '特效：' + (SETTINGS.fx === 'low' ? '流畅' : '华丽');
+  $('tgRes').textContent = '画质：' + RES_NAME[resMode()];
 }
 function showResult() {
   const g = game, p = g.me, q = p.opp, win = p.wins > q.wins, draw = p.wins === q.wins;
@@ -4382,6 +4446,11 @@ function bindUI() {
   $('btnTHelp').onclick = () => { sfx('select'); $('help2').innerHTML = $('help').innerHTML; $('titleHelp').classList.add('show'); };
   $('btnTHelpOk').onclick = () => { sfx('select'); $('titleHelp').classList.remove('show'); };
   $('tgSfx').onclick = () => { AU.sfxOn = !AU.sfxOn; syncToggles(); };
+  $('tgRes').onclick = () => {   // 高清 → 均衡 → 省电 → 自动 → 高清
+    const order = ['high', 'mid', 'low', 'auto'];
+    SETTINGS.res = order[(order.indexOf(resMode()) + 1) % order.length];
+    RES.lv = 0; RES.pending = true; VFX2.autoLite = false; VFX2.slowN = 0; saveSettings(); syncToggles();
+  };
   $('tgFx').onclick = () => { SETTINGS.fx = SETTINGS.fx === 'low' ? 'high' : 'low'; VFX2.autoLite = false; VFX2.slowN = 0; saveSettings(); syncToggles(); };
   $('tgTouch').onclick = () => { SETTINGS.touch = !touchOn(); saveSettings(); syncToggles(); buildSelect(); };
   $('btnAgain').onclick = () => { if (game.online) { sfx('select'); netAgain(); return; } hideAll(); startMatch(game.last); };
@@ -4420,7 +4489,7 @@ loadImages(ASSETS).then(() => {
   show('scrTitle');
   requestAnimationFrame(loop);
   netInit();
-  window.__ND = { game, tick, render, startMatch, startDemo, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, get FRAME() { return FRAME; }, get ROT() { return ROT; } };
+  window.__ND = { game, tick, render, startMatch, startDemo, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, get ROT() { return ROT; } };
 });
 
 // ================= 照片演出：开场 VS 画面 / 奥义画面 / 受击画面 / 胜利画面 / 失败画面 =================

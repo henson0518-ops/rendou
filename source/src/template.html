@@ -222,11 +222,15 @@ button:focus-visible{outline:3px solid #ffd23a;outline-offset:2px}
 .tb-ult .ring{position:absolute;inset:-2px;border-radius:50%;pointer-events:none;opacity:0;
   background:conic-gradient(from 0deg,#fff6c0,#ff9a2a,#ff3a2a,#ffd23a,#fff6c0);
   -webkit-mask:radial-gradient(circle,transparent 60%,#000 62%);mask:radial-gradient(circle,transparent 60%,#000 62%)}
-.tb-ult.ready{opacity:1;animation:pulse .8s ease-in-out infinite;background:radial-gradient(circle at 50% 35%,#fff8d0,#ffb43a 40%,#c8361a 80%)}
+.tb-ult{z-index:1}
+.tb-ult.ready{opacity:1;background:radial-gradient(circle at 50% 35%,#fff8d0,#ffb43a 40%,#c8361a 80%)}
 .tb-ult.ready .ring{opacity:1;animation:spin 1.2s linear infinite}
 .tb-ult.ready b{text-shadow:0 2px 0 #7a1a08,0 0 calc(var(--u)*.6) #fff}
 @keyframes spin{to{transform:rotate(360deg)}}
-@keyframes pulse{50%{box-shadow:0 0 calc(var(--u)*2.4) #ffb43a,0 0 calc(var(--u)*.6) #fff}}
+/* 奥义就绪的呼吸光：单独一层只变透明度（交给显卡合成），不再每帧重画阴影 */
+.tglow{position:absolute;border-radius:50%;pointer-events:none;z-index:0;opacity:0;box-shadow:0 0 calc(var(--u)*2.4) #ffb43a,0 0 calc(var(--u)*.6) #fff;will-change:opacity}
+.tb-ult.ready+.tglow{animation:pulse .8s ease-in-out infinite}
+@keyframes pulse{50%{opacity:1}}
 .tb.lo{filter:grayscale(.85) brightness(.6)}
 .tb.adv{--kf:rgba(255,240,180,.45);box-shadow:0 0 calc(var(--u)*1.4) var(--k),inset 0 0 calc(var(--u)*1) rgba(255,255,255,.3)}
 .tb.adv b{color:#fff3c4}
@@ -385,7 +389,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
     <div class="panel">
       <h3>暂停</h3>
       <div class="row"><button class="btn" id="btnResume">继续</button><button class="btn ghost" id="btnRestart">重新开始</button><button class="btn ghost" id="btnQuit">返回选人</button><button class="btn home" id="btnHome">返回主页</button></div>
-      <div class="row"><button class="btn small ghost" id="tgMusic"></button><button class="btn small ghost" id="tgSfx"></button><button class="btn small ghost" id="tgTouch"></button><button class="btn small ghost" id="tgFx"></button><button class="btn small ghost" id="btnFull2">全屏</button></div>
+      <div class="row"><button class="btn small ghost" id="tgMusic"></button><button class="btn small ghost" id="tgSfx"></button><button class="btn small ghost" id="tgTouch"></button><button class="btn small ghost" id="tgFx"></button><button class="btn small ghost" id="tgRes"></button><button class="btn small ghost" id="btnFull2">全屏</button></div>
     </div>
   </section>
 

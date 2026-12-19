@@ -10,7 +10,7 @@ const game = {
     this.slow = 60; this.hitstop = 18; this.flash = 0.7; sfx('ko');
   }
 };
-const SETTINGS = { pc: 'red', diff: 'normal', stage: 'roof', names: { red: CHARS.red.defName, gold: CHARS.gold.defName }, touch: null };
+const SETTINGS = { pc: 'red', diff: 'normal', stage: 'roof', names: { red: CHARS.red.defName, gold: CHARS.gold.defName }, touch: null, res: 'high' };
 try { const s = JSON.parse(localStorage.getItem('ninja_duel') || '{}'); Object.assign(SETTINGS, s, { names: Object.assign(SETTINGS.names, s.names || {}) }); } catch (e) { /* ignore */ }
 // 旧版默认名（赤龙 / 金雷）存在本地设置里的，换成现在的默认名；玩家自己改过的名字不动
 { const OLD = { red: '赤龙', gold: '金雷' }; for (const id in OLD) if (SETTINGS.names[id] === OLD[id]) SETTINGS.names[id] = CHARS[id].defName; }
@@ -141,7 +141,7 @@ function tick() {
 
 // ================= 渲染 =================
 const cv = document.getElementById('cv');
-const ctx = cv.getContext('2d');
+const ctx = cv.getContext('2d', { alpha: false });   // 画面每帧都铺满，不要透明通道，手机合成更省
 let K = 1;
 function render() {
   ctx.setTransform(K, 0, 0, K, 0, 0);
@@ -180,6 +180,7 @@ function render() {
   }
   if (g.vs && g.mode === 'fight') drawVs(ctx);
   if (g.mode === 'finale') drawFinale(ctx);
+  PERF.draw(ctx, cv);
 }
 function hpColor(fr) { return fr > 0.5 ? ['#f9f871', '#7be05a'] : fr > 0.25 ? ['#ffd34d', '#ff9a2e'] : ['#ff7b6b', '#e0242a']; }
 function drawHUD(ctx) {
@@ -236,18 +237,28 @@ function statusChips(F) {
   if (F.bulkT > 0) out.push(['爆衣 ' + Math.ceil(F.bulkT / 60) + 's', '#ffb36b']);
   return out;
 }
+// 血条旁的圆形头像：圆形裁剪每帧做很费，画一次存成贴图
+const AVATAR = {};
+function hudAvatar(ch, right) {
+  const key = ch.head + (right ? 'R' : 'L') + K;
+  if (AVATAR[key]) return AVATAR[key];
+  const c = document.createElement('canvas'), x = c.getContext('2d');
+  c.width = c.height = Math.ceil(94 * K); x.setTransform(K, 0, 0, K, 47 * K, 47 * K);
+  x.fillStyle = ch.col; x.beginPath(); x.arc(0, 0, 46, 0, TAU); x.fill();
+  x.fillStyle = '#16121f'; x.beginPath(); x.arc(0, 0, 41, 0, TAU); x.fill();
+  x.beginPath(); x.arc(0, 0, 41, 0, TAU); x.clip();
+  const im = IMG[ch.head];
+  if (!im) return c;   // 图还没加载好就先不缓存
+  const h = 92, w = im.width / im.height * h; if (right) x.scale(-1, 1); x.drawImage(im, -w / 2, -h / 2 + 6, w, h);
+  return (AVATAR[key] = c);
+}
 function hudSide(ctx, F, right) {
   ctx.save();
   if (right) { ctx.translate(W, 0); ctx.scale(-1, 1); }
   const ch = F.ch;
   // 头像
   ctx.save(); ctx.translate(62, 58);
-  ctx.fillStyle = ch.col; ctx.beginPath(); ctx.arc(0, 0, 46, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#16121f'; ctx.beginPath(); ctx.arc(0, 0, 41, 0, TAU); ctx.fill();
-  ctx.save(); ctx.beginPath(); ctx.arc(0, 0, 41, 0, TAU); ctx.clip();
-  const im = IMG[ch.head];
-  if (im) { const h = 92, w = im.width / im.height * h; if (right) ctx.scale(-1, 1); ctx.drawImage(im, -w / 2, -h / 2 + 6, w, h); }
-  ctx.restore();
+  ctx.drawImage(hudAvatar(ch, right), -47, -47, 94, 94);
   if (F.hp <= 0) { ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.arc(0, 0, 41, 0, TAU); ctx.fill(); }
   ctx.restore();
   // 血条
@@ -368,6 +379,7 @@ function loop(now) {
   }
   netPump(now);
   updateTouchCd();
+  if (RES.pending) { RES.pending = false; fit(); VFX2.lastT = performance.now(); }
   render();
 }
 
@@ -388,7 +400,8 @@ function fit() {
   stage.style.width = cw + 'px'; stage.style.height = chh + 'px';
   document.documentElement.style.setProperty('--u', u + 'px');
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  K = Math.min(cw * dpr, 2560) / W;
+  const K0 = Math.min(cw * dpr, 2560) / W;
+  K = Math.max(Math.min(K0, 0.5), K0 * resScale());   // 卡的时候 resScale 会降一档（见 vfxPerf），最低不小于 640 像素宽
   cv.width = Math.round(W * K); cv.height = Math.round(H * K);
 }
 function show(id) {
@@ -438,6 +451,11 @@ function buildTouch() {
     el.addEventListener('pointerdown', down);
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
     touchEl.appendChild(el); TBEL[b.id] = el;
+    if (b.id === 'ult') {   // 奥义键后面垫一层呼吸光（见 .tglow）
+      const gl = document.createElement('div'); gl.className = 'tglow';
+      gl.style.width = gl.style.height = `calc(var(--u) * ${b.d})`; gl.style.right = el.style.right; gl.style.bottom = el.style.bottom;
+      touchEl.appendChild(gl);
+    }
   }
 }
 function pressLocal(a) { if (game.online) netPress(a); else P1IN.press(a); }
@@ -543,6 +561,7 @@ function syncToggles() {
   $('tgSfx').textContent = '音效：' + (AU.sfxOn ? '开' : '关');
   $('tgTouch').textContent = '触屏按键：' + (touchOn() ? '开' : '关');
   $('tgFx').textContent = '特效：' + (SETTINGS.fx === 'low' ? '流畅' : '华丽');
+  $('tgRes').textContent = '画质：' + RES_NAME[resMode()];
 }
 function showResult() {
   const g = game, p = g.me, q = p.opp, win = p.wins > q.wins, draw = p.wins === q.wins;
@@ -625,6 +644,11 @@ function bindUI() {
   $('btnTHelp').onclick = () => { sfx('select'); $('help2').innerHTML = $('help').innerHTML; $('titleHelp').classList.add('show'); };
   $('btnTHelpOk').onclick = () => { sfx('select'); $('titleHelp').classList.remove('show'); };
   $('tgSfx').onclick = () => { AU.sfxOn = !AU.sfxOn; syncToggles(); };
+  $('tgRes').onclick = () => {   // 高清 → 均衡 → 省电 → 自动 → 高清
+    const order = ['high', 'mid', 'low', 'auto'];
+    SETTINGS.res = order[(order.indexOf(resMode()) + 1) % order.length];
+    RES.lv = 0; RES.pending = true; VFX2.autoLite = false; VFX2.slowN = 0; saveSettings(); syncToggles();
+  };
   $('tgFx').onclick = () => { SETTINGS.fx = SETTINGS.fx === 'low' ? 'high' : 'low'; VFX2.autoLite = false; VFX2.slowN = 0; saveSettings(); syncToggles(); };
   $('tgTouch').onclick = () => { SETTINGS.touch = !touchOn(); saveSettings(); syncToggles(); buildSelect(); };
   $('btnAgain').onclick = () => { if (game.online) { sfx('select'); netAgain(); return; } hideAll(); startMatch(game.last); };
@@ -663,5 +687,5 @@ loadImages(ASSETS).then(() => {
   show('scrTitle');
   requestAnimationFrame(loop);
   netInit();
-  window.__ND = { game, tick, render, startMatch, startDemo, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, get FRAME() { return FRAME; }, get ROT() { return ROT; } };
+  window.__ND = { game, tick, render, startMatch, startDemo, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, get ROT() { return ROT; } };
 });
