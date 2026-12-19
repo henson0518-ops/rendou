@@ -3455,7 +3455,7 @@ function drawReact(ctx) {
   const shake = t < 36 ? (1 - t / 36) * 20 : 0;
   ctx.save();
   ctx.translate(cx + (hash01(t * 5.1) - 0.5) * 2 * shake, cy + (hash01(t * 3.3) - 0.5) * 2 * shake);
-  const SZ = 0.42;   // 爆炸框整体缩小，不挡住大半个画面
+  const SZ = 0.5;   // 爆炸框整体缩小，不挡住大半个画面
   ctx.rotate((1 - k) * 0.5 - 0.05 + exitK * 0.9); ctx.scale(SZ * k * (1 - exitK * 0.85), SZ * k * (1 - exitK * 0.85));
   const burst = (R, rr) => {
     ctx.beginPath();
@@ -3465,11 +3465,13 @@ function drawReact(ctx) {
   burst(322, 270); ctx.fillStyle = '#000'; ctx.fill();
   burst(310, 258); ctx.fillStyle = A.ch.col; ctx.fill();
   burst(292, 242); ctx.fillStyle = '#fff'; ctx.fill();
-  ctx.save(); burst(278, 232); ctx.clip();
-  if (im) picDraw(ctx, key, im, -285, -245, 570, 490, 1 + t * 0.0016);
-  if (t < 9) { ctx.fillStyle = `rgba(255,255,255,${(9 - t) / 9})`; ctx.fillRect(-300, -260, 600, 520); }
-  cracks(ctx, 170, 140, 11, (t - 6) / 7, 150);   // 裂纹放在右下角、只裂一小片，不挡脸
-  ctx.restore();
+  // 照片整张放进框里（不裁、不加裂纹），整张脸都露出来
+  if (im) {
+    const [pw, ph] = picFit(im, 420, 470, 0.5, 2);
+    picFrame(ctx, pw, ph, 10, '#fff', '#000');
+    picDraw(ctx, key, im, -pw / 2, -ph / 2, pw, ph);
+    if (t < 9) { ctx.fillStyle = `rgba(255,255,255,${(9 - t) / 9})`; ctx.fillRect(-pw / 2, -ph / 2, pw, ph); }
+  }
   ctx.restore();
   // 拟声字
   const ok = (t - 8) / 8;
