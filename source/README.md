@@ -60,6 +60,7 @@ node source/tests/smoke.js        # 单机：选人、开打、放技能和奥�
 node source/tests/moves.js        # 进阶技和技巧：完美防御、反击、撞墙、灼烧爆燃、感电麻痹、两人各 4 个进阶技，再让两个极限电脑对打
 node source/tests/scenes.js       # 照片演出：开场 VS 画面 → 奥义画面 → 受击画面 → 胜利画面 → 失败画面 → 结算，点击跳过
 node source/tests/net_room.js     # 联机（模拟 claude.ai 实时房间，带延迟抖动）：两个 AI 打一整局，比较两边状态
+node source/tests/feel.js         # 手感表：逐招实测出招帧、全长、打中 / 被防后优势、停顿、震屏（只打印，不判通过与否）
 cd source/tests && npm install && cd ../..
 node source/tests/net_p2p.js      # 联机（浏览器直连，本机配对服务器）：邀请链接、房间已满、房间号错误、对手离开
 ```
