@@ -151,7 +151,7 @@ function render() {
   ctx.save(); ctx.translate(ox, oy);
   if (g.zoom > 0) { const z = 1 + g.zoom * 0.05, cx = clamp(g.zx, W * 0.2, W * 0.8), cy = clamp(g.zy, H * 0.3, H * 0.8); ctx.translate(cx, cy); ctx.scale(z, z); ctx.translate(-cx, -cy); }
   vfxCamera(ctx);
-  ctx.drawImage(getBg(g.stage, K), -W * 0.015, -H * 0.015, W * 1.03, H * 1.03);
+  drawStageBg(ctx, g.stage, K);
   drawStageAnim(ctx, g.stage);
   drawStageDim(ctx);
   drawShadow(ctx, g.p1); drawShadow(ctx, g.p2);

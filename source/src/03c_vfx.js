@@ -214,6 +214,10 @@ function vfxHit(att, def, x, y, dmg, big, ult, dirX) {
     if (dmg >= 70 || ult) { VFX2.rb = Math.max(VFX2.rb, ult ? 14 : 9); VFX2.rx = x; VFX2.ry = y; }
     if (!ult) onoText(x + (dirX || 1) * 60, y - 90, S.ono[(Math.random() * S.ono.length) | 0], S, 1);
   }
+  // 爆炸：重击炸开一团火球 + 烟 + 碎片，奥义收尾更大
+  if (big) explodeFx(x, y, S, ult && dmg >= 60 ? 2 : dmg >= 70 ? 1.4 : 1, dirX || 1);
+  // 手机震动（只是本机的感觉，不影响对战）
+  vibrateHit(ult && big ? 90 : big ? 40 : dmg >= 25 ? 18 : 0);
   // 形状语言：每种风格自己的火花
   const n = big ? 1 : 0.5;
   if (S.kind === 'fire') {
@@ -231,6 +235,22 @@ function vfxHit(att, def, x, y, dmg, big, ult, dirX) {
   }
   // 通用：沿速度方向拉长的高速火星（多层粒子的最外层）
   for (let i = 0; i < (big ? 14 : 6); i++) { const a = rnd(TAU), sp = rnd(8, 18); part({ x, y, vx: Math.cos(a) * sp + (dirX || 0) * 4, vy: Math.sin(a) * sp, grav: 0.3, type: 'spk', col: `rgb(${S.edge})`, size: rnd(1.5, 3), life: rnd(10, 20) | 0, drag: 0.9, glow: true }); }
+}
+// 爆炸：白热核心 → 彩色火球 → 外圈火团 → 往上翻的烟 → 飞溅碎片 → 地面冲击波
+const BOOM_COL = { fire: ['255,170,60', '#ff7a1a', '#ffd25a'], box: ['255,60,70', '#ff2a3a', '#ffb0a0'], volt: ['150,220,255', '#8fdcff', '#fff6a0'], bulk: ['255,190,90', '#ffb347', '#fff0c0'] };
+function explodeFx(x, y, S, sc, dir) {
+  const C = BOOM_COL[S.kind] || BOOM_COL.fire;
+  part({ x, y, type: 'boom', col: C[0], size: 120 * sc, life: 18, drag: 1 });
+  for (let i = 0; i < 9 * sc; i++) { const a = rnd(TAU), sp = rnd(2.5, 7) * sc; part({ x: x + Math.cos(a) * 12, y: y + Math.sin(a) * 12, vx: Math.cos(a) * sp + dir * 1.5, vy: Math.sin(a) * sp - 1, type: 'fball', col: i % 2 ? C[1] : C[2], size: rnd(26, 44) * sc, life: rnd(14, 22) | 0, drag: 0.88 }); }
+  for (let i = 0; i < 6 * sc; i++) { const a = rnd(TAU); part({ x: x + Math.cos(a) * 20 * sc, y: y + Math.sin(a) * 14 * sc, vx: Math.cos(a) * rnd(0.5, 2) + dir * 0.6, vy: rnd(-2.2, -0.8), type: 'smk', col: S.kind === 'volt' ? '70,80,110' : '60,40,45', size: rnd(22, 36) * sc, grow: rnd(1.2, 2), life: rnd(36, 56) | 0, drag: 0.97 }); }
+  shards(x, y, Math.round(8 * sc), S.kind === 'bulk' ? '#c9a06a' : '#6a5050');
+  if (y > GROUND - 260) { part({ x, y: GROUND, type: 'gring', col: C[2], size: 40, grow: 16 * sc, life: 20, drag: 1 }); dust(x - 60, GROUND, Math.round(6 * sc), -1); dust(x + 60, GROUND, Math.round(6 * sc), 1); }
+}
+let VIB_T = 0;
+function vibrateHit(ms) {
+  if (!ms || !navigator.vibrate || !(typeof IS_TOUCH !== 'undefined' && IS_TOUCH) || SETTINGS.fx === 'low') return;
+  const now = performance.now(); if (now - VIB_T < 60) return; VIB_T = now;   // 连打时别一直嗡嗡
+  try { navigator.vibrate(ms); } catch (e) { /* 有的浏览器不让震 */ }
 }
 // 奥义最后一击：漫画分镜收尾
 function vfxUltFinish(att, x, y) {
@@ -287,6 +307,28 @@ function drawPartV2(ctx, p, k) {
       const r = p.size + (p.max - p.life) * p.grow;
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = k * 0.9; ctx.strokeStyle = p.col; ctx.lineWidth = 6 * k + 1;
       ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * 0.16, 0, 0, TAU); ctx.stroke(); ctx.restore(); return true;
+    }
+    case 'boom': {   // 火球核心：一帧比一帧大，白热转彩色
+      const t = 1 - k, r = p.size * (0.35 + 0.9 * Math.min(1, t * 2.4));
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = Math.min(1, k * 1.6); drawGlow(ctx, flashSprite(p.col), p.x, p.y, r * 1.9);
+      ctx.globalAlpha = Math.min(1, k * 2.2); drawGlow(ctx, FIRE_HOT(), p.x, p.y, r);
+      if (t < 0.35) { ctx.globalAlpha = 1 - t / 0.35; drawGlow(ctx, flashSprite('255,255,255'), p.x, p.y, r * 0.7); }
+      ctx.restore(); return true;
+    }
+    case 'fball': {   // 外圈火团
+      const r = p.size * (0.5 + (1 - k) * 0.8);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, k * 1.8) * 0.85;
+      drawGlow(ctx, k > 0.5 ? FIRE_HOT() : FIRE_WARM(), p.x, p.y, r);
+      ctx.globalAlpha *= 0.5; drawGlow(ctx, flashSprite(p.col === '#8fdcff' ? '140,210,255' : '255,120,60'), p.x, p.y, r * 1.4);
+      ctx.restore(); return true;
+    }
+    case 'smk': {   // 翻滚的烟团：慢慢变大变淡
+      const r = p.size + (p.max - p.life) * p.grow;
+      ctx.save(); ctx.globalAlpha = Math.min(0.55, k * 0.9) * (k > 0.85 ? (1 - k) / 0.15 : 1);
+      const g = ctx.createRadialGradient(p.x - r * 0.3, p.y - r * 0.3, r * 0.1, p.x, p.y, r); g.addColorStop(0, `rgba(${p.col},0.9)`); g.addColorStop(1, `rgba(${p.col},0)`);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
+      ctx.restore(); return true;
     }
     case 'ono': {   // 拟声字：弹出放大再回落，粗黑描边 + 渐变填色 + 斜向错位影
       const t = 1 - k, pop = t < 0.15 ? 1.8 - t / 0.15 * 0.8 : 1 + Math.max(0, 0.1 - (t - 0.15)) * 0.5;

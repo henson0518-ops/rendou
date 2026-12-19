@@ -355,7 +355,11 @@ function renderFighter(ctx, F) {
   }
   const blink = F.inv > 0 && (F.state === 'idle' || F.state === 'walk' || F.state === 'air' || F.state === 'land') && FRAME % 6 < 3;
   ctx.globalAlpha = blink ? 0.55 : 1;
+  // 命中停顿里，挨打的人原地哆嗦（格斗游戏的“受击震动”），只是画的位置偏一下
+  const shiver = game.hitstop > 0 && (F.state === 'hit' || F.state === 'launched' || F.state === 'stun') ? Math.min(6, 2 + game.hitstop * 0.35) : 0;
+  if (shiver) { ctx.save(); ctx.translate(rnd(-shiver, shiver), rnd(-shiver, shiver) * 0.4); }
   drawFighter(ctx, F, null);
+  if (shiver) ctx.restore();
   if (F.slow > 0) { ctx.globalAlpha = 0.18; drawFighter(ctx, F, '#ffc21a'); }
   if (F.burn > 0) { ctx.globalAlpha = 0.07 * F.burn + 0.05 * Math.sin(FRAME * 0.4); drawFighter(ctx, F, '#ff5a1f'); }
   if (F.paraT > 0) { ctx.globalAlpha = 0.3 + 0.2 * Math.sin(FRAME * 1.3); drawFighter(ctx, F, '#bfefff'); }
