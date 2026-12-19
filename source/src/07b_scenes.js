@@ -496,7 +496,8 @@ function drawReact(ctx) {
   const shake = t < 36 ? (1 - t / 36) * 20 : 0;
   ctx.save();
   ctx.translate(cx + (hash01(t * 5.1) - 0.5) * 2 * shake, cy + (hash01(t * 3.3) - 0.5) * 2 * shake);
-  ctx.rotate((1 - k) * 0.5 - 0.05 + exitK * 0.9); ctx.scale(k * (1 - exitK * 0.85), k * (1 - exitK * 0.85));
+  const SZ = 0.62;   // 爆炸框整体缩小，不挡住大半个画面
+  ctx.rotate((1 - k) * 0.5 - 0.05 + exitK * 0.9); ctx.scale(SZ * k * (1 - exitK * 0.85), SZ * k * (1 - exitK * 0.85));
   const burst = (R, rr) => {
     ctx.beginPath();
     for (let i = 0; i < 32; i++) { const a = i / 32 * TAU - Math.PI / 2, d = i % 2 ? rr : R * (0.93 + hash01(i) * 0.14); ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d * 0.86); }
@@ -508,7 +509,7 @@ function drawReact(ctx) {
   ctx.save(); burst(278, 232); ctx.clip();
   if (im) picDraw(ctx, key, im, -285, -245, 570, 490, 1 + t * 0.0016);
   if (t < 9) { ctx.fillStyle = `rgba(255,255,255,${(9 - t) / 9})`; ctx.fillRect(-300, -260, 600, 520); }
-  cracks(ctx, 70, -70, 11, (t - 6) / 7, 330);
+  cracks(ctx, 170, 140, 11, (t - 6) / 7, 150);   // 裂纹放在右下角、只裂一小片，不挡脸
   ctx.restore();
   ctx.restore();
   // 拟声字
