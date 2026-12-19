@@ -74,13 +74,23 @@ const AU = {
       } catch (e) { /* ignore */ }
     }
   },
-  voice(name, vol = 1) {
+  voice(name, vol = 1.25) {
     if (!this.ctx || !this.sfxOn || game.demo) return;
-    const b = this.vbuf[name]; if (!b) return;
+    this.resume();
+    const b = this.vbuf[name];
+    if (this.vNow) { try { this.vNow.stop(); } catch (e) { /* ignore */ } this.vNow = null; }
+    if (!b) {   // 还没解码好或解码失败：退回用 <audio> 播
+      try { const a = new Audio(VOICE[name]); a.volume = 1; const pr = a.play(); if (pr && pr.catch) pr.catch(() => {}); this.vNow = { stop: () => a.pause() }; } catch (e) { /* ignore */ }
+      return;
+    }
     try {
-      if (this.vNow) { try { this.vNow.stop(); } catch (e) { /* ignore */ } }
-      const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; g.gain.value = vol;
+      const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = vol;
       s.connect(g); g.connect(this.master); s.start(); this.vNow = s;
+      // 说话时把音乐和其他音效压低，免得盖住人声
+      for (const [node, lo, hi] of [[this.mus, 0.05, 0.2], [this.sfx, 0.45, 0.9]]) {
+        node.gain.cancelScheduledValues(t); node.gain.setValueAtTime(lo, t);
+        node.gain.setValueAtTime(lo, t + b.duration); node.gain.linearRampToValueAtTime(hi, t + b.duration + 0.3);
+      }
     } catch (e) { /* ignore */ }
   },
   play(name) {

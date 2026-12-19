@@ -462,7 +462,7 @@ ACT.gold_ult = {   // 奥义·油光肉山崩：巨型脂包肌分身从天而�
       if (F.bulkT <= 0) {
         const cols = ['#efe2c4', '#f4f1e8', '#6b3519', '#1e1714'];
         for (let i = 0; i < 20; i++) part({ x: F.x + rnd(-24, 24), y: F.y - rnd(80, 190), vx: rnd(-10, 10), vy: rnd(-13, -3), grav: 0.45, drag: 0.98, vr: rnd(-0.35, 0.35), rot: rnd(TAU), life: rnd(50, 80) | 0, size: rnd(7, 13), type: 'leaf', col: cols[i % 4] });
-        sfx('crack');
+        sfx('crack'); AU.voice('goldBulk');   // 奥义里的爆衣也喊「妈的你」
       }
       F.bulkT = Math.max(F.bulkT, 600);
       part({ x: F.x, y: F.y - 130, type: 'flash', col: '255,220,150', life: 16, size: 260, glow: true });
