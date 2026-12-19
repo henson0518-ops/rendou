@@ -157,6 +157,7 @@ const P1IN = new Input();
 const NOIN = new Input();
 // 联机：每帧输入压成一个数字（按住的方向 + 这一帧新按下的键）
 const NIN = [new Input(), new Input()];
+const ULT_COST = 75;   // 放奥义要多少气（气条上限还是 100，多出来的气放完奥义后保留）
 const IBITS = { left: 1, right: 2, down: 4, jump: 8, atk: 16, dash: 32, s1: 64, s2: 128, s3: 256, ult: 512 };
 const PRESS_KEYS = ['jump', 'atk', 'dash', 's1', 's2', 's3', 'ult'];
 function applyCode(inp, c) {

@@ -27,10 +27,13 @@ async function netInit() {
     NET.mode = 'p2p'; NET.status = window.RTCPeerConnection ? 'ready' : 'none'; NET.conn = true;
     if (window.__NETBOT) NET.botLv = window.__NETBOT;   // 测试用：让电脑替这一方按键
     netUI();
-    const m = /^#r-([a-z0-9]{4,8})$/i.exec(location.hash || '');
+    // 邀请链接：新格式 ?r=房间号（微信转发时更稳），也认旧的 #r-房间号
+    const m = /^#r-([a-z0-9]{4,8})$/i.exec(location.hash || '') || /[?&]r=([a-z0-9]{4,8})(?:&|$)/i.exec(location.search || '');
     if (m) {
-      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ }
-      if (NET.status === 'ready') { showOnline(); p2pJoin(m[1]); }
+      try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
+      let mine = null; try { mine = sessionStorage.getItem('ndHost'); } catch (e) { /* ignore */ }
+      // 房主自己在微信里刷新页面时，地址栏里是自己的房间号，不要去加入自己已经关掉的房间
+      if (NET.status === 'ready' && m[1].toLowerCase() !== mine) { showOnline(); p2pJoin(m[1]); }
     }
     return;
   }
@@ -210,7 +213,7 @@ function netFrames(dt, now) {
 function netHash() {
   const g = game; let h = 0;
   const mix = v => { h = (Math.imul(h ^ (v | 0), 0x9E3779B1) + 0x7F4A7C15) | 0; };
-  for (const F of [g.p1, g.p2]) { mix(F.hp * 100); mix(F.x * 100); mix(F.y * 100); mix(F.vx * 100); mix(F.en * 100); mix(F.wins); mix(F.actSerial); mix(F.state.charCodeAt(0) * 31 + F.state.length); mix(F.burn * 7 + F.shock * 3 + F.paraT); mix(F.liveT); }
+  for (const F of [g.p1, g.p2]) { mix(F.hp * 100); mix(F.x * 100); mix(F.y * 100); mix(F.vx * 100); mix(F.en * 100); mix(F.wins); mix(F.actSerial); mix(F.state.charCodeAt(0) * 31 + F.state.length); mix(F.burn * 7 + F.shock * 3 + F.paraT); mix(F.liveT); mix(F.bulkT); mix(F.boxT * 16 + Math.round(F.atkAcc * 10)); }
   mix(g.round); mix(g.timer); mix(g.ents.length); mix(FRAME);
   NET.hashes.set(NET.nf, h); NET.lastHash = [NET.nf, h];
   if (NET.hashes.size > 40) NET.hashes.delete(NET.hashes.keys().next().value);
@@ -280,6 +283,8 @@ function netUI() {
     inv.style.display = '';
     if ($('onCodeShow').textContent !== NET.code) { $('onCodeShow').textContent = NET.code; $('onLink').value = inviteLink(); }
   } else inv.style.display = 'none';
+  wxSync();
+  if (inv.style.display === 'none') { $('btnWxOpen').style.display = 'none'; wxGuide(false); }
   $('onMain').classList.toggle('dim', !ok);
   // 我的角色
   for (const b of document.querySelectorAll('#onPick button')) { b.classList.toggle('on', b.dataset.v === SETTINGS.pc); b.disabled = !!NET.role; }
@@ -328,7 +333,20 @@ const ICE = [
 ];
 const peerOpts = () => Object.assign({ debug: 0, config: { iceServers: ICE } }, window.__PEERCFG || {});
 const peerId = c => 'ninjaduel-' + c;
-const inviteLink = () => location.origin + location.pathname + '#r-' + NET.code;
+const inviteLink = () => location.origin + location.pathname + '?r=' + NET.code;
+const inviteText = () => `来和我联机对打！房间号 ${NET.code}，点开链接直接进房间：`;
+const IN_WX = /MicroMessenger/i.test(navigator.userAgent || '');
+const BASE_TITLE = document.title;
+let wxCode = null;
+// 在微信里打开时：房间开着就把地址栏和标题换成邀请，这样右上角「发送给朋友」发出去的就是邀请链接
+function wxSync() {
+  if (!IN_WX) return;
+  const code = NET.mode === 'p2p' && NET.role === 'host' && NET.code && NET.phase !== 'opening' ? NET.code : null;
+  if (code === wxCode) return;
+  wxCode = code;
+  try { history.replaceState(null, '', location.pathname + (code ? '?r=' + code : '')); } catch (e) { /* ignore */ }
+  document.title = code ? `来和我联机对打！房间号 ${code} · ${BASE_TITLE}` : BASE_TITLE;
+}
 let peerLib = null;
 function loadPeerJS() {
   if (window.Peer) return Promise.resolve(window.Peer);
@@ -423,6 +441,7 @@ async function p2pHost() {
   pe.on('open', () => {
     if (NET.peer !== pe) return;
     NET.phase = 'wait';
+    try { sessionStorage.setItem('ndHost', NET.code); } catch (e) { /* ignore */ }
     netSet({ v: PROTO, nm: myName(), pc: SETTINGS.pc, host: { c: NET.code, st: SETTINGS.stage } });
     netUI();
   });
@@ -451,18 +470,42 @@ async function p2pJoin(code) {
   pe.on('open', id => { if (NET.peer !== pe) return; R.me = id; R.attach(pe.connect(peerId(code), { reliable: true, serialization: 'json' })); });
   pe.on('error', e => p2pErr(pe, e));
 }
-function copyInvite() {
-  const link = inviteLink(), box = $('onLink');
-  const fallback = () => { try { box.focus(); box.select(); } catch (e) { /* ignore */ } NET.note = '请长按上面的链接手动复制'; netUI(); };
+// 「发给微信好友」：微信里 → 提示点右上角转发；手机浏览器 → 系统分享面板（里面有微信）；其它 → 复制好后去微信粘贴
+function shareInvite() {
+  if (IN_WX) { wxSync(); wxGuide(true); return; }
   try {
     if (navigator.share && IS_TOUCH) {
-      navigator.share({ title: '忍斗·双雄对决', text: '来和我联机对打！房间号 ' + NET.code, url: link }).catch(() => {});
-      return;
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(link).then(() => { NET.note = '邀请链接已复制，发给朋友就行'; netUI(); }, fallback);
+      navigator.share({ title: '忍斗·双雄对决', text: inviteText(), url: inviteLink() })
+        .catch(e => { if (!e || e.name !== 'AbortError') copyInvite(true); });
       return;
     }
   } catch (e) { /* ignore */ }
-  fallback();
+  copyInvite(true);
+}
+function legacyCopy(str) {
+  const t = document.createElement('textarea');
+  t.value = str; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+  document.body.appendChild(t);
+  let ok = false;
+  try { t.select(); t.setSelectionRange(0, str.length); ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  t.remove();
+  return ok;
+}
+function copyInvite(forWx) {
+  const msg = inviteText() + inviteLink(), box = $('onLink');
+  const done = () => {
+    NET.note = forWx ? '邀请已复制，打开微信粘贴发给好友就行' : '邀请链接已复制，发给朋友就行';
+    netUI();
+    if (forWx && IS_TOUCH && !IN_WX) $('btnWxOpen').style.display = '';
+  };
+  const manual = () => { try { box.focus(); box.select(); } catch (e) { /* ignore */ } NET.note = '请长按上面的链接手动复制'; netUI(); };
+  const old = () => (legacyCopy(msg) ? done() : manual());
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(msg).then(done, old); return; }
+  } catch (e) { /* ignore */ }
+  old();
+}
+function wxGuide(on) {
+  const g = $('wxGuide'); if (!g) return;
+  g.classList.toggle('show', !!on);
 }
