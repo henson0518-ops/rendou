@@ -503,7 +503,7 @@ const CHARS = {
     col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60',
     pal: { skin: '#f2cdb0', skinD: '#d9b093', shirt: '#f4f1e8', shirtD: '#d8d4c9', over: '#efe2c4', overD: '#d3c3a1', spot: '#6b3519', spot2: '#1e1714', pants: '#22325e', pantsD: '#17234a', shoe: '#f1f1f1', sole: '#b9b9b9', belt: '#111', buckle: '#d5d9de', out: '#151318' },
     // 爆衣后：光膀子 + 深蓝短裤 + 拖鞋
-    bulkPal: { skin: '#f0c7a6', skinD: '#d8a988', shade: 'rgba(150,90,60,0.32)', hl: 'rgba(255,240,225,0.38)', pants: '#1d2436', pantsD: '#141a29', shoe: '#2b2522', sole: '#1a1614', out: '#151318' },
+    bulkPal: { skin: '#f3c39a', skinD: '#d49c76', shine: '#fff0dc', nip: '#c98a6c', shade: 'rgba(150,80,50,0.34)', hl: 'rgba(255,245,230,0.5)', pants: '#1d2436', pantsD: '#141a29', shoe: '#2b2522', sole: '#1a1614', out: '#151318' },
     skills: {
       s1: { name: '眼镜激光', short: '激光', cost: 15, cd: 180, desc: '推眼镜蓄光，射出贯穿全场的激光' },
       s2: { name: '皮带锁链鞭', short: '皮带鞭', cost: 20, cd: 360, desc: '抽皮带远距离鞭打并把对手拽到身前（无法防御）' },
@@ -629,6 +629,7 @@ function drawBulkFighter(ctx, F, tint) {
   const pal = tint ? tintPal(tint) : ch.bulkPal;
   const out = tint ? null : pal.out;
   ctx.save();
+  ctx.translate(F.x, F.y); ctx.scale(BULK_SIZE, BULK_SIZE); ctx.translate(-F.x, -F.y);   // 体型放大 20%（以脚底为中心）
   ctx.translate(F.x, F.y - s.hipH + p.bob);
   ctx.scale(F.face, 1); ctx.rotate(p.rot);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -639,6 +640,13 @@ function drawBulkFighter(ctx, F, tint) {
   drawHead(ctx, F, tint);
   drawBulkArm(ctx, s, s.elF, s.hdF, pal, out, false, tint);
   ctx.restore();
+}
+const BULK_SIZE = 1.2;
+// 油亮反光：白色小高光，带一点随时间闪动
+function gloss(ctx, x, y, rx, ry, rot, k = 1) {
+  const a = Math.min(1, (0.7 + 0.25 * Math.sin(FRAME * 0.13 + x * 0.3)) * k);
+  ctx.fillStyle = `rgba(255,255,255,${a.toFixed(3)})`;
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, TAU); ctx.fill();
 }
 function drawBulkLeg(ctx, kn, ft, shinA, pal, out, back) {
   const skin = back ? pal.skinD : pal.skin, pc = back ? pal.pantsD : pal.pants;
@@ -662,7 +670,11 @@ function drawBulkArm(ctx, s, el, hd, pal, out, back, tint) {
   dot(ctx, bi, 12.5, skin, null);
   dot(ctx, s.sh, 13, skin, null);
   if (!tint) {
-    ctx.fillStyle = pal.hl; ctx.beginPath(); ctx.arc(bi[0] + 2, bi[1] - 3, 5, 0, TAU); ctx.fill();
+    ctx.fillStyle = pal.hl; ctx.beginPath(); ctx.arc(bi[0] + 2, bi[1] - 3, 7, 0, TAU); ctx.fill();
+    const ang = Math.atan2(el[1] - s.sh[1], el[0] - s.sh[0]);
+    gloss(ctx, bi[0] + 3, bi[1] - 4, 6, 2.2, ang, back ? 0.6 : 1);
+    gloss(ctx, s.sh[0] + 3, s.sh[1] - 5, 4.5, 2, -0.5, back ? 0.6 : 1);
+    gloss(ctx, lerp(el[0], hd[0], 0.45) + 2, lerp(el[1], hd[1], 0.45) - 2, 4, 1.6, Math.atan2(hd[1] - el[1], hd[0] - el[0]), back ? 0.5 : 0.8);
     ctx.strokeStyle = pal.shade; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(lerp(s.sh[0], el[0], 0.25), lerp(s.sh[1], el[1], 0.25)); ctx.lineTo(lerp(s.sh[0], el[0], 0.8), lerp(s.sh[1], el[1], 0.8)); ctx.stroke();
   }
   dot(ctx, hd, 9.5, skin, out);
@@ -673,29 +685,43 @@ function drawBulkTorso(ctx, F, pal, out, tint) {
   ctx.fillStyle = tint || pal.skinD; ctx.fillRect(-9, -LIMB.torso - 10, 19, 16);   // 粗脖子
   const body = () => {
     ctx.beginPath();
-    ctx.moveTo(-18, 9); ctx.lineTo(18, 9);
-    ctx.bezierCurveTo(26, 0, 27, -18, 22, -28);      // 小肚腩
-    ctx.bezierCurveTo(29, -36, 29, -50, 21, -55);    // 胸
-    ctx.quadraticCurveTo(0, -64, -23, -56);           // 斜方肌
-    ctx.bezierCurveTo(-30, -40, -26, -15, -18, 9);    // 背
+    ctx.moveTo(-19, 9); ctx.lineTo(20, 9);
+    ctx.bezierCurveTo(33, 4, 35, -16, 26, -27);      // 圆滚滚的肚腩
+    ctx.bezierCurveTo(34, -32, 33, -50, 22, -56);    // 厚胸
+    ctx.quadraticCurveTo(0, -66, -24, -57);           // 斜方肌
+    ctx.bezierCurveTo(-33, -40, -29, -12, -19, 9);    // 背
     ctx.closePath();
   };
   body();
   if (out) { ctx.strokeStyle = out; ctx.lineWidth = 4; ctx.stroke(); }
-  ctx.fillStyle = pal.skin; ctx.fill();
+  if (tint) ctx.fillStyle = pal.skin;
+  else {   // 油亮皮肤：亮面在胸口
+    const g = ctx.createRadialGradient(14, -40, 3, 4, -26, 46);
+    g.addColorStop(0, pal.shine); g.addColorStop(0.45, pal.skin); g.addColorStop(1, pal.skinD);
+    ctx.fillStyle = g;
+  }
+  ctx.fill();
   if (!tint) {
     ctx.save(); body(); ctx.clip();
     // 背部阴影、胸肌高光
     ctx.fillStyle = pal.shade; ctx.fillRect(-32, -64, 12, 76);
     ctx.fillStyle = pal.hl; ctx.beginPath(); ctx.ellipse(12, -46, 10, 6, -0.2, 0, TAU); ctx.fill();
     ctx.strokeStyle = pal.shade; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(-4, -40); ctx.quadraticCurveTo(10, -31, 25, -36); ctx.stroke();      // 胸肌下沿
+    ctx.beginPath(); ctx.moveTo(-4, -38); ctx.quadraticCurveTo(14, -26, 30, -34); ctx.stroke();      // 胸下沿（肉往下坠）
     ctx.lineWidth = 1.8;
     ctx.beginPath(); ctx.moveTo(12, -30); ctx.quadraticCurveTo(10, -18, 11, -6); ctx.stroke();       // 腹中线
-    ctx.beginPath(); ctx.moveTo(4, -22); ctx.quadraticCurveTo(12, -20, 20, -22); ctx.stroke();       // 腹肌（被肚腩盖住一半）
+    ctx.beginPath(); ctx.moveTo(2, -4); ctx.quadraticCurveTo(16, 2, 30, -4); ctx.stroke();           // 肚腩下的褶
     ctx.beginPath(); ctx.moveTo(-10, -48); ctx.quadraticCurveTo(-14, -30, -8, -14); ctx.stroke();    // 背阔肌
-    ctx.fillStyle = pal.skinD; ctx.beginPath(); ctx.arc(17, -39, 2.2, 0, TAU); ctx.fill();
-    ctx.fillStyle = pal.shade; ctx.beginPath(); ctx.ellipse(13, -2, 2, 2.6, 0, 0, TAU); ctx.fill();  // 肚脐
+    ctx.fillStyle = pal.nip; ctx.beginPath(); ctx.ellipse(21, -35, 3.2, 2.6, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = pal.shade; ctx.beginPath(); ctx.ellipse(17, -10, 2.2, 3, 0, 0, TAU); ctx.fill();  // 肚脐
+    // 一层油光：胸口、肚皮、肩膀上的反光条，外加一点闪烁
+    gloss(ctx, 16, -47, 8, 3, -0.35);
+    gloss(ctx, 23, -21, 3.2, 8, 0.25);
+    gloss(ctx, 6, -18, 6, 2.2, -0.2, 0.7);
+    gloss(ctx, -6, -54, 7, 2.2, 0.1, 0.8);
+    gloss(ctx, 27, -42, 2.2, 5, 0.3, 0.9);
+    const tw = (FRAME * 3) % 140;
+    if (tw < 12) { ctx.fillStyle = `rgba(255,255,255,${(1 - tw / 12).toFixed(3)})`; star(ctx, 20, -46, 6 + tw * 0.4, tw * 0.1); }
     ctx.restore();
   }
   // 短裤腰
@@ -2033,6 +2059,10 @@ class Fighter {
   // 爆衣变身：力量 +20%（在 applyHit 里乘）、速度 +10%（spd）；时间到了穿回衣服
   get spd() { return this.bulkT > 0 ? BULK_SPD : 1; }
   bulkTick() {
+    if (this.hp > 0 && FRAME % 5 === 0) {   // 油汗往下滴
+      part({ x: this.x + rnd(-30, 30), y: this.y - rnd(90, 230), vx: rnd(-0.6, 0.6), vy: rnd(-1.5, 0), grav: 0.32, drag: 0.99, life: 34, size: rnd(2.5, 4), type: 'dot', col: '#d8f1ff' });
+      if (FRAME % 20 === 0) part({ x: this.x + rnd(-34, 34), y: this.y - rnd(90, 230), type: 'star', col: '#fffbe8', size: rnd(5, 9), life: 14, vr: 0.2, glow: true });
+    }
     if (this.hp > 0 && FRAME % 9 === 0) part({ x: this.x + rnd(-26, 26), y: this.y - rnd(120, 200), vx: rnd(-0.4, 0.4), vy: rnd(-1.6, -0.8), life: 30, size: rnd(5, 9), type: 'smoke', col: 'rgba(255,245,235,', grow: 0.4, drag: 0.97 });
     if (--this.bulkT === 0) {
       poofAt(this.x, this.y - 120, 16); sfx('poof');

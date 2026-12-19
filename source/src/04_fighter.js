@@ -108,6 +108,10 @@ class Fighter {
   // 爆衣变身：力量 +20%（在 applyHit 里乘）、速度 +10%（spd）；时间到了穿回衣服
   get spd() { return this.bulkT > 0 ? BULK_SPD : 1; }
   bulkTick() {
+    if (this.hp > 0 && FRAME % 5 === 0) {   // 油汗往下滴
+      part({ x: this.x + rnd(-30, 30), y: this.y - rnd(90, 230), vx: rnd(-0.6, 0.6), vy: rnd(-1.5, 0), grav: 0.32, drag: 0.99, life: 34, size: rnd(2.5, 4), type: 'dot', col: '#d8f1ff' });
+      if (FRAME % 20 === 0) part({ x: this.x + rnd(-34, 34), y: this.y - rnd(90, 230), type: 'star', col: '#fffbe8', size: rnd(5, 9), life: 14, vr: 0.2, glow: true });
+    }
     if (this.hp > 0 && FRAME % 9 === 0) part({ x: this.x + rnd(-26, 26), y: this.y - rnd(120, 200), vx: rnd(-0.4, 0.4), vy: rnd(-1.6, -0.8), life: 30, size: rnd(5, 9), type: 'smoke', col: 'rgba(255,245,235,', grow: 0.4, drag: 0.97 });
     if (--this.bulkT === 0) {
       poofAt(this.x, this.y - 120, 16); sfx('poof');
