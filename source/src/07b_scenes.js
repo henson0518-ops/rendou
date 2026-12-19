@@ -75,6 +75,7 @@ function finaleTick() {
   f.t++;
   if (f.part === 0) {
     if (f.t === 26) { sfx('heavy'); sfx('win'); }
+    if (f.t === 34 && f.w.id === 'gold') AU.voice('goldWin');   // 安皇赢了：「哈哈哈哈哈操」
     if (f.t >= FIN_WIN) { f.part = 1; f.t = 0; }
   } else {
     if (f.t === 4) sfx('lose');

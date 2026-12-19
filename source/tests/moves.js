@@ -189,6 +189,10 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   // ================= 安皇·爆衣变身 =================
   const press = async (k, down) => { await ev(([k, d]) => { __ND.KB.down = d; __ND.P1IN.press(k); }, [k, !!down]); await step(1); await ev(() => { __ND.KB.down = false; }); };
   const refill = () => ev(() => { const a = __ND.game.p1; a.en = 100; for (const k in a.cd) a.cd[k] = 0; });
+  // 记录播了哪些语音（真人录音），并确认 mp3 能解码
+  await ev(() => { const A = __ND.AU; A.init(); window.__vlog = []; const v = A.voice.bind(A); A.voice = (n, vol) => { window.__vlog.push(n); v(n, vol); }; });
+  await p.waitForFunction(() => __ND.AU.vbuf.goldBulk && __ND.AU.vbuf.goldWin, null, { timeout: 5000 }).catch(() => {});
+  ok(await ev(() => !!(__ND.AU.vbuf.goldBulk && __ND.AU.vbuf.goldWin && __ND.AU.vbuf.goldBulk.duration > 0.8 && __ND.AU.vbuf.goldWin.duration > 3)), '安皇语音能解码 ' + JSON.stringify(await ev(() => Object.fromEntries(Object.entries(__ND.AU.vbuf).map(([k, b]) => [k, +b.duration.toFixed(2)])))));
   await place({ ax: 500, bx: 800 });
   await press('s3');
   ok((await st()).a.a === 'gold_s3', '安皇 O 出爆衣变身');
@@ -196,6 +200,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await step(14); s = await st();
   ok(await ev(() => __ND.game.p1.skillOf('s3')[0] === 'm3' && __ND.game.p1.cd.s3 === 0), '变身后 O 的震地踏不吃变身的冷却');
   ok(s.a.bulk > 850 && s.texts.includes('爆衣变身!!'), '衣服炸开，进入变身 ' + s.a.bulk);
+  ok(await ev(() => window.__vlog.join() === 'goldBulk'), '爆衣时喊「妈的你」 ' + await ev(() => window.__vlog.join()));
   await shot('bulk_burst');
   await step(30); await shot('bulk_idle');
   // 速度 +10%
@@ -323,11 +328,14 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   u = await ultRun('gold');
   ok((await ev(() => __ND.VFX2.mangaN || 0)) === mg0 + 2, '安皇奥义最后一压放出漫画分镜');
   ok(u.bulk && u.giant && u.hp < 800, '安皇奥义：爆衣 + 巨型分身连压 ' + JSON.stringify(u));
-  // 奥义门槛 50 气、伤害八折、血量 1500
+  // 奥义门槛 60 气、伤害八折、血量 1500
   await setup('red'); await place({ ax: 350, bx: 750 });
-  let q = await ev(() => { const g = __ND.game; g.p1.en = 50; __ND.P1IN.press('ult'); return { cost: __ND.ULT_COST, dmg: __ND.ULT_DMG, max: g.p1.maxHp }; });
+  await ev(() => { __ND.game.p1.en = 59; __ND.P1IN.press('ult'); }); await step(3);
+  ok(await ev(() => __ND.game.p1.actName !== 'red_ult' && __ND.game.p1.state !== 'ultwait' && __ND.game.p1.en >= 59), '59 气放不出奥义');
+  await setup('red'); await place({ ax: 350, bx: 750 });
+  let q = await ev(() => { const g = __ND.game; g.p1.en = 60; __ND.P1IN.press('ult'); return { cost: __ND.ULT_COST, dmg: __ND.ULT_DMG, max: g.p1.maxHp }; });
   await step(3);
-  ok(q.cost === 50 && q.dmg === 0.8 && q.max === 1500 && (await ev(() => __ND.game.p1.en)) < 1, '奥义只要 50 气、伤害 ×0.8、满血 1500 ' + JSON.stringify(q));
+  ok(q.cost === 60 && q.dmg === 0.8 && q.max === 1500 && (await ev(() => __ND.game.p1.en)) < 1, '奥义只要 60 气、伤害 ×0.8、满血 1500 ' + JSON.stringify(q));
   // 被奥义打中涨的气减半
   await setup('red'); await place({ ax: 500, bx: 600 });
   q = await ev(() => { const g = __ND.game, A = g.p1, B = g.p2; B.en = 0; __ND.applyHit(A, B, { src: 'fist', dmg: 100, type: 'stun', stunT: 10, unblock: true, noScale: true }); const u = B.en; B.en = 0; B.setState('idle'); B.inv = 0; __ND.applyHit(A, B, { dmg: 100, type: 'stun', stunT: 10, unblock: true, noScale: true }); return { u: +u.toFixed(2), n: +B.en.toFixed(2), k: __ND.ULT_EN_DEF }; });

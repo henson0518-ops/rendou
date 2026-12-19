@@ -440,7 +440,7 @@ ACT.gold_s3 = {   // 爆衣变身：蓄力 → 衣服炸开，进入 15 秒肌�
       part({ x: F.x, y: F.y - 130, type: 'flash', col: '255,200,140', life: 16, size: 260, glow: true });
       for (let i = 0; i < 10; i++) part({ x: F.x, y: F.y - 130, type: 'streak', rot: rnd(TAU), size: rnd(70, 140), life: rnd(9, 14) | 0, col: '#ffe0b0', glow: true, drag: 1 });
       game.shake = Math.max(game.shake, 14); game.flash = Math.max(game.flash, 0.25);
-      sfx('crack'); sfx('heavy');
+      sfx('crack'); sfx('heavy'); AU.voice('goldBulk');   // 安皇本人：「妈的你」
       popText(F.x, F.y - 300, '爆衣变身!!', '#ffb36b', 36, 60);
       lightRays(F.x, F.y - 130, '255,210,140', 36, 380); lightPillar(F.x, '255,205,130', 26, 60);
       embers(F.x, F.y - 130, 16, '#ffe6a8', 60); impactFrame(F.x, F.y - 130, '255,215,150');
