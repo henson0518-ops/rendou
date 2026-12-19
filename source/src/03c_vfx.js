@@ -30,7 +30,7 @@ function drawGlow(ctx, sp, x, y, r) { ctx.drawImage(sp, x - r, y - r, r * 2, r *
 // ---------- 渲染层状态：冲击帧、暗场 ----------
 const VFX = { impactT: 0, ix: 0, iy: 0, icol: '255,255,255', dim: 0 };
 // 重击 / 奥义收尾：画面压暗 3 帧，打击点炸出白光（漫画里的“冲击帧”）
-function impactFrame(x, y, rgb) { VFX.impactT = 4; VFX.ix = x; VFX.iy = y; VFX.icol = rgb || '255,255,255'; }
+function impactFrame(x, y, rgb) { if (FXQ.on) { FXQ.fx.push(() => impactFrame(x, y, rgb)); return; } VFX.impactT = 4; VFX.ix = x; VFX.iy = y; VFX.icol = rgb || '255,255,255'; }
 
 // 四角压暗的暗角贴图（画一次缓存起来）
 function vignette() {
@@ -234,6 +234,7 @@ const PERF = {
 
 // ---------- 命中时触发（applyHit 里调用；只改画面层的状态和粒子） ----------
 function vfxHit(att, def, x, y, dmg, big, ult, dirX) {
+  if (FXQ.on) { FXQ.fx.push(() => vfxHit(att, def, x, y, dmg, big, ult, dirX)); return; }
   const S = moveStyle(att);
   // 镜头：往打击点推一下，重击带一点倾斜
   const z = ult && big ? 0.13 : big ? 0.075 : 0.025;
@@ -285,6 +286,7 @@ function vibrateHit(ms) {
 }
 // 奥义最后一击：漫画分镜收尾
 function vfxUltFinish(att, x, y) {
+  if (FXQ.on) { FXQ.fx.push(() => vfxUltFinish(att, x, y)); return; }
   const S = moveStyle(att);
   VFX2.mangaN = (VFX2.mangaN || 0) + 1;
   VFX2.manga = { t0: null, t: 0, x, y, S, snap: null, side: att.side, att, name: att.id === 'red' ? '冠军上勾!!' : '肉山崩!!' };

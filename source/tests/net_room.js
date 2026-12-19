@@ -74,7 +74,9 @@ const MOCK = ME => `(() => {
   // 记录两边各在第几帧开始播奥义画面 / 受击画面（演出期间帧号停住，所以两边看到的帧号应该完全一样）
   for (const p of [A, B]) await p.evaluate(() => {
     const L = window.__scn = { vs: 0, cut: [], react: [], fin: false, acts: {} }; let pc = null, pr = null;
-    const w = () => { const g = __ND.game, c = g.cutin, r = g.react && g.react.t >= 0 ? g.react : null; if (c && c !== pc) L.cut.push(__ND.FRAME); if (r && r !== pr) L.react.push(__ND.FRAME); if (g.vs) L.vs = Math.max(L.vs, g.vs.t); if (g.mode === 'finale') L.fin = true; for (const F of [g.p1, g.p2]) if (F && F.actName) L.acts[F.actName] = 1; pc = c; pr = r; requestAnimationFrame(w); };
+    // 回滚联机：屏幕上先显示的可能是猜出来的画面，所以奥义 / 受击画面只按“已确认”的帧记录
+    window.__NETCONF = (F, g, fr) => { const c = !!g.cutin, r = !!(g.react && g.react.t >= 0); if (c && !pc) L.cut.push(fr); if (r && !pr) L.react.push(fr); pc = c; pr = r; };
+    const w = () => { const g = __ND.game; if (g.vs) L.vs = Math.max(L.vs, g.vs.t); if (g.mode === 'finale') L.fin = true; for (const F of [g.p1, g.p2]) if (F && F.actName) L.acts[F.actName] = 1; requestAnimationFrame(w); };
     w();
   });
   const H = { A: new Map(), B: new Map() };
@@ -95,6 +97,7 @@ const MOCK = ME => `(() => {
   let same = 0, diff = 0;
   for (const [f, h] of H.A) if (H.B.has(f)) { if (H.B.get(f) === h) same++; else { diff++; if (diff < 4) console.log('DIFF at frame', f); } }
   console.log(`hash checkpoints compared: ${same + diff}, mismatches: ${diff}`);
+  for (const id of ['A', 'B']) console.log(`rollback ${id}:`, JSON.stringify(await pages[id].evaluate(() => { const N = __ND.NET; return { D: N.D, rtt: Math.round(N.rtt), rollbacks: N.rbN, maxRollbackFrames: N.rbMax, waits: N.waitN, slowdowns: N.slowN, lead: +N.lead.toFixed(1) }; })));
   console.log('stall samples', JSON.stringify(stalls), 'max stall ms', JSON.stringify(maxStall), 'max presence bytes', JSON.stringify(maxSize));
   console.log('final', JSON.stringify(A.__last.w), JSON.stringify(B.__last.w), A.__last.mode, B.__last.mode);
   const scA = await A.evaluate(() => window.__scn), scB = await B.evaluate(() => window.__scn);

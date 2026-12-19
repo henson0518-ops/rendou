@@ -18,6 +18,10 @@ const SRND = {
   range(a, b) { return a + this.next() * (b - a); }
 };
 
+// 联机回滚重算时，粒子、声音、画面特效先攒在这里（见 08_net.js 的 rbRedo）：
+// 同一帧原来已经放过的就丢掉，重算后才出现的才补放。纯画面和声音，不影响对战
+const FXQ = { on: false, sig: null, parts: [], sfx: [], fx: [] };
+
 // ================= 音效（WebAudio 合成，无需外部文件） =================
 const AU = {
   ctx: null, master: null, sfx: null, mus: null, nb: null,
@@ -77,6 +81,8 @@ const AU = {
     }
   },
   voice(name, vol = 1.25) {
+    if (FXQ.sig) FXQ.sig.push('v:' + name);
+    if (FXQ.on) { FXQ.fx.push(() => this.voice(name, vol)); return; }
     if (!this.ctx || !this.sfxOn || game.demo) return;
     this.resume();
     const b = this.vbuf[name];
@@ -96,6 +102,8 @@ const AU = {
     } catch (e) { /* ignore */ }
   },
   play(name, v) {
+    if (FXQ.sig) FXQ.sig.push(name);
+    if (FXQ.on) { FXQ.sfx.push([name, v]); return; }
     if (!this.ctx || !this.sfxOn || game.demo) return;
     const S = SOUNDS[name];
     if (S) try { S(this, v); } catch (e) { /* ignore */ }

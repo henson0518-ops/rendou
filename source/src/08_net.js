@@ -4,8 +4,9 @@
 //  · p2p 模式：放在普通网站上时，用 PeerJS（WebRTC）让两台设备直接相连，不需要任何账号；
 //    这里把这条连接包装成和 room 一样的接口（双方互发 presence 的增量）。
 // 同步方式是“帧锁定”：双方各自跑同一套模拟，只交换每一帧的按键；某一帧双方的按键都到了才往前算，
-// 所以两边画面和结果完全一致。为抵消网络延迟，自己的按键会延后 D 帧生效（D 按测得的延迟自动定）。
-const PROTO = 1;
+// 所以两边结果完全一致。为了手感，对手按键没到时先猜着往前算，猜错了读档重算（“回滚”，见下面 rbRedo），
+// 自己的按键只延后 D 帧（通常 2 帧，网络特别慢时才加大）。
+const PROTO = 2;   // 2：回滚联机（和旧版本不互通）
 const NET = {
   room: null, status: 'init', conn: false, err: null, me: null, peers: [], pres: {},
   role: null, phase: 'idle', code: null, opp: null, mt: null, mid: null, note: '',
@@ -95,7 +96,7 @@ function hostProcess() {
 function hostStart(o) {
   const st = SETTINGS.stage === 'random' ? (Math.random() < 0.5 ? 'roof' : 'mall') : SETTINGS.stage;
   const rtt = NET.rtts.length ? NET.rtt : 220;
-  const d = clamp(Math.ceil(rtt / 2 / STEP) + 3, 4, 16);
+  const d = clamp(Math.ceil(rtt / 2 / STEP) - RB_MAX + 3, 2, 12);   // 单程延迟超出回滚能盖住的部分才加输入延迟
   NET.mt = {
     id: rid(6), seed: (Math.random() * 2147483647) | 0, g: NET.opp, d, st,
     hc: SETTINGS.pc, gc: CHARS[o.pc] ? o.pc : (SETTINGS.pc === 'red' ? 'gold' : 'red'),
@@ -164,12 +165,109 @@ function netAgain() {
   NET.phase = 'again'; netSet({ again: NET.mid }); netProcess(); netUI();
 }
 
-// ---- 帧锁定 ----
+// ---- 帧同步 + 回滚 ----
+// 自己的按键只延后 D 帧（通常 2 帧）。对手的按键还没到的帧，先“猜”对手照旧按着方向键、不按新键，接着往前算；
+// 真按键到了发现猜错，就读回那一帧的存档，用真按键把后面几帧瞬间重算一遍。最多只比确认过的帧超前 RB_MAX 帧。
+// 两边最终用的都是同一份真按键，所以结果仍然完全一致；猜的只是“先显示出来的那几帧”。
+const RB_MAX = 8;
+let RB_ST = null;
+// 招式表、角色表这些常量对象：存档时直接共用，不复制（代码里有 A === ACT.dash 这种比较）
+function rbStatic() {
+  if (RB_ST) return RB_ST;
+  const S = new WeakSet();
+  const walk = o => {
+    if (!o || typeof o !== 'object' || S.has(o)) return;
+    S.add(o);
+    if (o instanceof Map || o instanceof Set) { for (const v of o.values()) walk(v); return; }
+    for (const k of Object.keys(o)) walk(o[k]);
+  };
+  for (const t of [CHARS, ACT, STAGES, STANCE]) walk(t);
+  return (RB_ST = S);
+}
+function rbClone(v, memo) {
+  if (v === null || typeof v !== 'object') return v;
+  const m = memo.get(v); if (m !== undefined) return m;
+  if (rbStatic().has(v) || Object.isFrozen(v)) return v;
+  let c;
+  if (Array.isArray(v)) { c = new Array(v.length); memo.set(v, c); for (let i = 0; i < v.length; i++) c[i] = rbClone(v[i], memo); return c; }
+  if (v instanceof Set) { c = new Set(); memo.set(v, c); for (const x of v) c.add(rbClone(x, memo)); return c; }
+  if (v instanceof Map) { c = new Map(); memo.set(v, c); for (const [k, x] of v) c.set(k, rbClone(x, memo)); return c; }
+  const pr = Object.getPrototypeOf(v);
+  if (!(pr === Object.prototype || pr === null || v instanceof Fighter || v instanceof Ent || v instanceof Input || v instanceof AI)) return v;   // 图片、画布之类：只读，共用（AI 只在单机测试时出现）
+  c = Object.create(pr); memo.set(v, c);
+  for (const k of Object.keys(v)) c[k] = rbClone(v[k], memo);
+  return c;
+}
+// 存档：game 上所有会被模拟改动的东西（粒子、本机设置除外）+ 帧号、编号、随机数种子、两份联机输入
+const RB_SKIP = new Set(['parts', 'me', 'online', 'demo', 'paused', 'last', 'manual']);
+function rbSave() {
+  const g = game, memo = new Map(), s = { g: {}, FRAME, UID, rs: SRND.s, nin: null };
+  for (const k of Object.keys(g)) if (!RB_SKIP.has(k) && typeof g[k] !== 'function') s.g[k] = rbClone(g[k], memo);
+  s.nin = NIN.map(i => rbClone(i, memo));
+  return s;
+}
+// 读档：两个角色和两份输入原地写回（game.me、电脑 AI 手里的引用继续有效），其余直接换成存档的副本
+function rbLoad(s) {
+  const g = game, memo = new Map(), own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const live = [[s.g.p1, g.p1], [s.g.p2, g.p2], [s.nin[0], NIN[0]], [s.nin[1], NIN[1]]];
+  for (const [a, b] of live) memo.set(a, b);
+  for (const [a, b] of live) {
+    for (const k of Object.keys(b)) if (!own(a, k)) delete b[k];
+    for (const k of Object.keys(a)) b[k] = rbClone(a[k], memo);
+  }
+  for (const k of Object.keys(g)) if (!RB_SKIP.has(k) && typeof g[k] !== 'function' && !own(s.g, k)) delete g[k];
+  for (const k of Object.keys(s.g)) if (k !== 'p1' && k !== 'p2') g[k] = rbClone(s.g[k], memo);
+  FRAME = s.FRAME; UID = s.UID; SRND.s = s.rs;
+}
+// 猜对手这一帧的按键：方向键照旧（最后一帧确认过的），不按新键
+const rbGuess = () => (NET.theirs.get(NET.ack) || 0) & 7;
+// 算一帧：先存档，再用双方按键（对手没到就用猜的）跑 tick；返回这一帧放了哪些声音（用来判断重算后要不要补特效）
+function rbStep(f) {
+  NET.snaps.set(f, rbSave());
+  const a = NET.mine.get(f), b = NET.theirs.has(f) ? NET.theirs.get(f) : rbGuess();
+  NET.used.set(f, b);
+  applyCode(NIN[0], NET.side === 0 ? a : b); applyCode(NIN[1], NET.side === 0 ? b : a);
+  FXQ.sig = [];
+  tick();
+  const sig = FXQ.sig.join(','); FXQ.sig = null;
+  NET.nf = f + 1;
+  return sig;
+}
+// 从第 from 帧读档重算到现在。重算时的粒子 / 声音 / 特效先攒着：这一帧和原来放的声音一样就丢掉（原来已经演过），
+// 不一样（比如猜错了没打中、其实打中了）才补放新出现的
+function rbRedo(from) {
+  const s = NET.snaps.get(from);
+  if (!s) { if (!NET.desync) { NET.desync = true; console.warn('[net] 回滚存档丢失 @', from); } return; }
+  const end = NET.nf;
+  NET.rbN++; NET.rbMax = Math.max(NET.rbMax, end - from);
+  rbLoad(s);
+  for (let f = from; f < end; f++) {
+    FXQ.on = true; FXQ.parts = []; FXQ.sfx = []; FXQ.fx = [];
+    const sig = rbStep(f);
+    FXQ.on = false;
+    const old = NET.sigs.get(f);
+    NET.sigs.set(f, sig);
+    if (sig === old) continue;
+    for (const p of FXQ.parts) game.parts.push(p);
+    const had = old ? old.split(',') : [];
+    for (const [n, v] of FXQ.sfx) { const i = had.indexOf(n); if (i >= 0) had.splice(i, 1); else AU.play(n, v); }
+    for (const fn of FXQ.fx) { try { fn(); } catch (e) { /* 纯画面 */ } }
+  }
+  FXQ.parts = []; FXQ.sfx = []; FXQ.fx = [];
+}
+// 能不能先猜着往前算：最多超前 RB_MAX 帧；K.O. 收尾的最后一段（可能弹出结算界面，没法重来）只按确认过的按键算
+function rbCanGuess() {
+  const g = game;
+  if (NET.nf - NET.ack > RB_MAX) return false;
+  if ((g.phase === 'ko' || g.phase === 'timeup') && g.phaseT >= 200) return false;
+  return true;
+}
 function netBegin(mt) {
   NET.mid = mt.id; NET.side = NET.role === 'host' ? 0 : 1; NET.D = mt.d;
   NET.nf = 0; NET.mine = new Map(); NET.theirs = new Map(); NET.hashes = new Map(); NET.lastHash = null; NET.desync = false;
+  NET.snaps = new Map(); NET.used = new Map(); NET.sigs = new Map(); NET.rbFrom = Infinity; NET.rbN = 0; NET.rbMax = 0; NET.confF = 0; NET.waitN = 0; NET.slowN = 0;
   for (let i = 0; i < NET.D; i++) { NET.mine.set(i, 0); NET.theirs.set(i, 0); }
-  NET.ack = NET.D - 1; NET.rAck = NET.D - 1; NET.rf = 0; NET.pend.clear(); NET.lastSent = '';
+  NET.ack = NET.D - 1; NET.rAck = NET.D - 1; NET.rf = 0; NET.rfAt = performance.now(); NET.lead = 0; NET.slowAt = 0; NET.pend.clear(); NET.lastSent = '';
   NET.lastProg = performance.now(); NET.stall = 0; NET.stream = true;
   AU.init(); AU.startMusic();
   hideAll();
@@ -195,34 +293,55 @@ function netCapture() {
 }
 function netFrames(dt, now) {
   if (dt > 1000) NET.lastProg = now;
+  // 1. 有猜错的帧：读档重算到现在
+  if (NET.rbFrom < NET.nf) rbRedo(NET.rbFrom);
+  NET.rbFrom = Infinity;
+  if (game.mode !== 'fight' || !game.online) return;
+  // 2. 两边对齐：估计对手现在跑到第几帧，自己领先 1 帧以上就每 10 帧少走一帧，让两边一样“超前”
+  NET.lead = NET.nf - (NET.rf + ((now - NET.rfAt) + NET.rtt / 2) / STEP);
   acc += dt; if (acc > STEP * 8) acc = STEP * 8;
+  if (NET.lead > 1 && NET.nf - NET.slowAt >= 10 && acc >= STEP) { acc -= STEP; NET.slowAt = NET.nf; NET.slowN++; }
+  // 3. 往前算新的帧
   let n = 0;
   while (acc >= STEP && n < 6 && game.mode === 'fight' && game.online) {
     const f = NET.nf;
     if (!NET.mine.has(f + NET.D)) NET.mine.set(f + NET.D, netCapture());
-    if (!NET.theirs.has(f)) break;
-    const a = NET.mine.get(f), b = NET.theirs.get(f);
-    applyCode(NIN[0], NET.side === 0 ? a : b); applyCode(NIN[1], NET.side === 0 ? b : a);
-    tick(); NET.nf++; acc -= STEP; n++;
-    if (NET.nf % 60 === 0) netHash();
+    if (!NET.theirs.has(f) && !rbCanGuess()) { NET.waitN++; break; }
+    NET.sigs.set(f, rbStep(f)); acc -= STEP; n++;
   }
   if (n > 0) NET.lastProg = now;
   NET.stall = now - NET.lastProg;
+  // 4. 已经完全确认的帧：每 60 帧算一次校验码和对手比对
+  netConfirm();
+  // 旧存档清掉
+  const old = NET.nf - RB_MAX - 6;
+  for (const M of [NET.snaps, NET.used, NET.sigs]) for (const k of M.keys()) { if (k < old) M.delete(k); else break; }
   if (NET.stall > 30000) netDrop('对手长时间没有响应，联机已断开');
 }
-function netHash() {
-  const g = game; let h = 0;
+function netConfirm() {
+  const top = Math.min(NET.nf, NET.ack + 1);
+  while (NET.confF < top) {
+    const F = ++NET.confF, s = F === NET.nf ? null : NET.snaps.get(F);
+    if (F !== NET.nf && !s) continue;
+    const g = s ? s.g : game;
+    if (window.__NETCONF) window.__NETCONF(F, g, s ? s.FRAME : FRAME);   // 测试用：看确认过的画面
+    if (F % 60 === 0) netHash(F, g, s ? s.FRAME : FRAME);
+  }
+}
+function netHash(F, g, frame) {
+  let h = 0;
   const mix = v => { h = (Math.imul(h ^ (v | 0), 0x9E3779B1) + 0x7F4A7C15) | 0; };
-  for (const F of [g.p1, g.p2]) { mix(F.hp * 100); mix(F.x * 100); mix(F.y * 100); mix(F.vx * 100); mix(F.en * 100); mix(F.wins); mix(F.actSerial); mix(F.state.charCodeAt(0) * 31 + F.state.length); mix(F.burn * 7 + F.shock * 3 + F.paraT); mix(F.liveT); mix(F.bulkT); mix(F.boxT * 16 + Math.round(F.atkAcc * 10)); }
-  mix(g.round); mix(g.timer); mix(g.ents.length); mix(FRAME);
-  NET.hashes.set(NET.nf, h); NET.lastHash = [NET.nf, h];
+  for (const P of [g.p1, g.p2]) { mix(P.hp * 100); mix(P.x * 100); mix(P.y * 100); mix(P.vx * 100); mix(P.en * 100); mix(P.wins); mix(P.actSerial); mix(P.state.charCodeAt(0) * 31 + P.state.length); mix(P.burn * 7 + P.shock * 3 + P.paraT); mix(P.liveT); mix(P.bulkT); mix(P.boxT * 16 + Math.round(P.atkAcc * 10)); }
+  mix(g.round); mix(g.timer); mix(g.ents.length); mix(frame); mix(g.hitstop);
+  mix(g.cutin ? g.cutin.t + 1 : 0); mix(g.react ? g.react.t + 1000 : 0); mix(g.vs ? g.vs.t + 1 : 0);
+  NET.hashes.set(F, h); NET.lastHash = [F, h];
   if (NET.hashes.size > 40) NET.hashes.delete(NET.hashes.keys().next().value);
 }
 function netRecv() {
   const o = oppP(); if (!o || !o.n || o.n.m !== NET.mid) return;
   const n = o.n;
   if (typeof n.a === 'number' && n.a > NET.rAck) NET.rAck = n.a;
-  if (typeof n.f === 'number') NET.rf = n.f;
+  if (typeof n.f === 'number' && n.f > NET.rf) { NET.rf = n.f; NET.rfAt = performance.now(); }
   if (typeof n.s === 'number' && typeof n.i === 'string') {
     const len = n.i.length >> 1;
     for (let k = 0; k < len; k++) {
@@ -231,6 +350,8 @@ function netRecv() {
       const c = parseInt(n.i.substr(k * 2, 2), 36);
       if (!(c >= 0 && c < 1024)) break;
       NET.theirs.set(fr, c); NET.ack = fr;
+      // 这一帧已经按猜的算过了，猜错了就记下来，下一次画面刷新前重算
+      if (fr < NET.nf && NET.used.get(fr) !== c && fr < NET.rbFrom) NET.rbFrom = fr;
     }
   }
   if (Array.isArray(n.h) && NET.hashes.has(n.h[0]) && NET.hashes.get(n.h[0]) !== n.h[1] && !NET.desync) {
@@ -333,6 +454,7 @@ const ICE = [
 ];
 const peerOpts = () => Object.assign({ debug: 0, config: { iceServers: ICE } }, window.__PEERCFG || {});
 const peerId = c => 'ninjaduel-' + c;
+const FAST_LABEL = 'nd-fast';
 const inviteLink = () => location.origin + location.pathname + '?r=' + NET.code;
 const inviteText = () => `来和我联机对打！房间号 ${NET.code}，点开链接直接进房间：`;
 const IN_WX = /MicroMessenger/i.test(navigator.userAgent || '');
@@ -361,14 +483,17 @@ function loadPeerJS() {
 // 把一条 PeerJS 数据连接包装成和 room 一样的接口：presence / peers / onPeers
 function p2pRoom(myLabel) {
   // 代号用双方的 PeerJS 编号，两边看到的一致（和 room 的 peer 标签一样）
-  const R = { conn: null, my: {}, opp: null, hs: [], me: myLabel, them: '', lastRecv: 0 };
+  // fast：第二条“不排队”的通道，只走每帧按键（n）。主通道要求按顺序到，丢一个包后面的都得等它重传；
+  // 按键消息每条都带着对方还没确认的全部按键，丢了下一条就补上，不用等
+  const R = { conn: null, fast: null, my: {}, opp: null, hs: [], me: myLabel, them: '', lastRecv: 0 };
   const mk = (label, pres, me) => Object.freeze({ peer: label, by: null, isMe: me, sameTab: me, kind: 'viewer', guest: false, presence: Object.freeze(Object.assign({}, pres)), updatedAt: Date.now() });
   const list = () => Object.freeze(R.opp ? [mk(R.me, R.my, true), mk(R.them, R.opp, false)] : [mk(R.me, R.my, true)]);
   const fire = (j, l, u) => { const ps = list(); for (const h of R.hs) { try { h({ peers: ps, joined: j, left: l, updated: u }); } catch (e) { console.error(e); } } };
   R.api = {
     presence(patch) {
       for (const k in patch) { if (patch[k] === null) delete R.my[k]; else R.my[k] = patch[k]; }
-      if (R.conn && R.conn.open) { try { R.conn.send({ p: patch }); } catch (e) { /* ignore */ } }
+      const ks = Object.keys(patch), ch = ks.length === 1 && ks[0] === 'n' && R.fast && R.fast.open ? R.fast : R.conn;
+      if (ch && ch.open) { try { ch.send({ p: patch }); } catch (e) { /* ignore */ } }
       return Promise.resolve();
     },
     peers: list,
@@ -398,6 +523,17 @@ function p2pRoom(myLabel) {
     conn.on('close', gone); conn.on('error', gone);
     R.drop = () => { gone(); try { conn.close(); } catch (e) { /* ignore */ } };
   };
+  R.attachFast = fc => {
+    R.fast = fc;
+    fc.on('data', d => {
+      if (R.fast !== fc || !R.conn || !R.opp || !d || !d.p || typeof d.p.n !== 'object') return;
+      R.lastRecv = performance.now();
+      R.opp.n = d.p.n;
+      fire([], [], [list()[1]]);
+    });
+    const off = () => { if (R.fast === fc) R.fast = null; };
+    fc.on('close', off); fc.on('error', off);
+  };
   return R;
 }
 // 心跳：每 2 秒发一次（切到后台时计时器也还会跑一阵）；15 秒收不到对方任何消息就当作对方已离开
@@ -411,6 +547,7 @@ window.addEventListener('pagehide', () => { if (NET.peer) { try { if (NET.p2p &&
 function p2pClose() {
   const pe = NET.peer, R = NET.p2p;
   NET.peer = null; NET.p2p = null; NET.room = null; NET.peers = []; NET.pres = {};
+  if (R && R.fast) { const c = R.fast; R.fast = null; try { c.close(); } catch (e) { /* ignore */ } }
   if (R && R.conn) { const c = R.conn; R.conn = null; try { c.close(); } catch (e) { /* ignore */ } }
   if (pe) setTimeout(() => { try { pe.destroy(); } catch (e) { /* ignore */ } }, 50);
 }
@@ -446,6 +583,10 @@ async function p2pHost() {
     netUI();
   });
   pe.on('connection', conn => {
+    if (conn.label === FAST_LABEL) {   // 加入者开的按键通道
+      if (NET.peer === pe && R.conn && R.conn.peer === conn.peer) R.attachFast(conn); else setTimeout(() => { try { conn.close(); } catch (e) { /* ignore */ } }, 400);
+      return;
+    }
     if (NET.peer !== pe || (R.conn && R.conn.open)) {
       conn.on('open', () => { try { conn.send({ busy: 1 }); } catch (e) { /* ignore */ } setTimeout(() => { try { conn.close(); } catch (e) { /* ignore */ } }, 400); });
       return;
@@ -467,7 +608,14 @@ async function p2pJoin(code) {
   const R = p2pSetup('me');
   netSet({ v: PROTO, nm: myName(), pc: SETTINGS.pc, join: code });
   const pe = new Peer(peerOpts()); NET.peer = pe;
-  pe.on('open', id => { if (NET.peer !== pe) return; R.me = id; R.attach(pe.connect(peerId(code), { reliable: true, serialization: 'json' })); });
+  pe.on('open', id => {
+    if (NET.peer !== pe) return;
+    R.me = id;
+    const conn = pe.connect(peerId(code), { reliable: true, serialization: 'json' });
+    R.attach(conn);
+    // 主通道连上后再开一条不排队的按键通道（开不了也没关系，按键照样走主通道）
+    conn.on('open', () => { if (NET.peer === pe && R.conn === conn) { try { R.attachFast(pe.connect(peerId(code), { reliable: false, serialization: 'json', label: FAST_LABEL })); } catch (e) { /* ignore */ } } });
+  });
   pe.on('error', e => p2pErr(pe, e));
 }
 // 「发给微信好友」：微信里 → 提示点右上角转发；手机浏览器 → 系统分享面板（里面有微信）；其它 → 复制好后去微信粘贴

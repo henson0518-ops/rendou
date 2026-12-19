@@ -467,6 +467,7 @@ function updateTouch() {
   const vis = touchOn() && game.mode === 'fight' && !game.paused && !menu && !game.vs;
   touchEl.classList.toggle('show', vis);
   $('btnPause').classList.toggle('show', game.mode === 'fight' && !game.paused && !menu && !game.vs);
+  $('btnFullF').classList.toggle('show', game.mode === 'fight' && !game.paused && !menu && !game.vs && canFull() && !isFull());
   if (!vis) { TOUCH.left = TOUCH.right = TOUCH.down = false; }
   if (game.me && game.mode === 'fight') {
     TBEL.ult.querySelector('i').textContent = String(ULT_COST);
@@ -578,6 +579,8 @@ function showResult() {
   $('btnBack').textContent = g.online ? '离开房间' : '重新选人';
   show('scrResult'); netUI();
 }
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const canFull = () => { const d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen); };
 function fullscreen() {
   const d = document.documentElement;
   try {
@@ -620,8 +623,14 @@ function bindUI() {
     }
     sfx('select'); fullscreen();
   };
-  $('btnFull2').onclick = fullscreen;
-  const fullSync = () => { const on = !!(document.fullscreenElement || document.webkitFullscreenElement); $('btnFull').classList.toggle('on', on); $('btnFull').querySelector('span').textContent = on ? '退出全屏' : '全屏玩'; };
+  // 选人页、暂停菜单、对战中也能切全屏
+  for (const id of ['btnFull2', 'btnFullSel', 'btnFullF']) $(id).onclick = e => { e.stopPropagation(); fullscreen(); };
+  if (!canFull()) $('btnFullSel').style.display = 'none';
+  const fullSync = () => {
+    const on = isFull(); $('btnFull').classList.toggle('on', on); $('btnFull').querySelector('span').textContent = on ? '退出全屏' : '全屏玩';
+    for (const b of document.querySelectorAll('.fsbtn')) b.textContent = on ? '退出全屏' : '全屏';
+    updateTouch();
+  };
   document.addEventListener('fullscreenchange', fullSync); document.addEventListener('webkitfullscreenchange', fullSync);
   $('btnGo').onclick = go;
   $('btnSelBack').onclick = () => { sfx('select'); $('help').classList.remove('show'); show('scrTitle'); };
@@ -690,5 +699,5 @@ loadImages(ASSETS).then(() => {
   show('scrTitle');
   requestAnimationFrame(loop);
   netInit();
-  window.__ND = { game, tick, render, startMatch, startDemo, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, get ROT() { return ROT; } };
+  window.__ND = { game, tick, render, startMatch, startDemo, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, rbSave, rbLoad, NIN };
 });

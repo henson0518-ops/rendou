@@ -1,7 +1,7 @@
 // ================= 粒子特效 =================
 function part(o) {
   const p = Object.assign({ x: 0, y: 0, vx: 0, vy: 0, life: 30, size: 4, col: '#fff', type: 'dot', grav: 0, drag: 0.96, glow: false, rot: 0, vr: 0, grow: 0 }, o);
-  p.max = p.life; game.parts.push(p); return p;
+  p.max = p.life; (FXQ.on ? FXQ.parts : game.parts).push(p); return p;
 }
 function burst(x, y, n, o) {
   for (let i = 0; i < n; i++) {
