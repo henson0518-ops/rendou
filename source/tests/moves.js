@@ -194,6 +194,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   ok((await st()).a.a === 'gold_s3', '安皇 O 出爆衣变身');
   await step(12); await shot('bulk_charge');
   await step(14); s = await st();
+  ok(await ev(() => __ND.game.p1.skillOf('s3')[0] === 'm3' && __ND.game.p1.cd.s3 === 0), '变身后 O 的震地踏不吃变身的冷却');
   ok(s.a.bulk > 850 && s.texts.includes('爆衣变身!!'), '衣服炸开，进入变身 ' + s.a.bulk);
   await shot('bulk_burst');
   await step(30); await shot('bulk_idle');

@@ -11,7 +11,7 @@ class AI {
     this.me = me; this.L = LEVELS[lv] || LEVELS.normal; this.inp = new Input(); this.plan = null; this.wait = 30; this.threat = null; this.subDone = false;
     this.aaRoll = null; this.trapSeen = {}; this.stanceSeen = -1; me.isAI = true;
   }
-  can(k) { const me = this.me; if (me.cd[k] > 0) return false; const [, sk] = me.skillOf(k); return me.en >= sk.cost; }
+  can(k) { const me = this.me, [, sk] = me.skillOf(k); if (me.cd[sk.cdKey || k] > 0) return false; return me.en >= sk.cost; }
   tick() {
     const me = this.me, op = me.opp, L = this.L, inp = this.inp;
     inp.left = inp.right = inp.down = false;
