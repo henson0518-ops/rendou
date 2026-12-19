@@ -114,6 +114,8 @@ button:focus-visible{outline:3px solid #ffd23a;outline-offset:2px}
 /* 选人 */
 #scrSelect{background:linear-gradient(180deg,rgba(8,6,16,.95),rgba(8,6,16,.9))}
 .sel{width:94%;height:94%;display:flex;flex-direction:column;gap:calc(var(--u)*1)}
+.sel{position:relative}
+.btn.back{position:absolute;left:0;top:0;z-index:1;font-size:calc(var(--u)*1.15);padding:calc(var(--u)*.4) calc(var(--u)*1.1);letter-spacing:.05em}
 .sel h2{font-size:calc(var(--u)*2.6);font-weight:900;text-align:center;letter-spacing:.15em}
 .sel h2 small{display:block;font-size:calc(var(--u)*1.15);font-weight:500;letter-spacing:.1em;opacity:.65;margin-top:calc(var(--u)*.3)}
 #cards{display:flex;gap:calc(var(--u)*2);flex:1;min-height:0}
@@ -308,6 +310,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
 
   <section id="scrSelect" class="scr">
     <div class="sel">
+      <button class="btn small ghost back" id="btnSelBack">‹ 返回主页</button>
       <h2>选择你的角色<small>点击卡片选择，另一位由电脑操控 · 名字可以直接改</small></h2>
       <div id="cards"></div>
       <div class="opts">
@@ -317,7 +320,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
         <button class="btn" id="btnGo">开 战 !</button>
       </div>
       <div class="help" id="help">
-        <b>键盘：</b>A/D 移动 · W 或 K 跳（空中再按可二段跳）· S 按住防御 · J 普攻（连按打出三段）· L 冲刺（按住后退键为后撤步）· U / I / O 技能 · 空格 奥义（气满100）· P 暂停<br>
+        <b>键盘：</b>A/D 移动 · W 或 K 跳（空中再按可二段跳）· S 按住防御 · J 普攻（连按打出三段）· L 冲刺（按住后退键为后撤步）· U / I / O 技能 · 空格 奥义（气到60）· P 暂停<br>
         <b>手机：</b>左下 ◀ ▶ 移动、「防」按住防御；右下「攻」普攻、「跳」「冲」和三个技能键，「奥义」气满后发光可用<br>
         <b>进阶技：</b>按住 S（手机按住「防」）再按 U / I / O 出进阶技；跳到空中按 I（手机「技2」）出空中技。按住「防」时技能键会换成进阶技的名字<br>
         <b>完美防御：</b>攻击打到前一瞬间才按下防御 → 不掉血、马上能动、回8气，近身出招的对手会露出「破绽」。一直乱按防御不算<br>
@@ -566,8 +569,8 @@ const P1IN = new Input();
 const NOIN = new Input();
 // 联机：每帧输入压成一个数字（按住的方向 + 这一帧新按下的键）
 const NIN = [new Input(), new Input()];
-const ULT_COST = 50;   // 放奥义要多少气（气条上限还是 100，多出来的气放完奥义后保留）
-const ULT_DMG = 0.8;   // 奥义伤害倍率（门槛降到 50 气后，奥义伤害整体打八折）
+const ULT_COST = 60;   // 放奥义要多少气（气条上限还是 100，多出来的气放完奥义后保留）
+const ULT_DMG = 0.8;   // 奥义伤害倍率（门槛降到 50～60 气后，奥义伤害整体打八折）
 const ULT_EN_DEF = 0.5;   // 被奥义打中时，挨打方涨的气 ×0.5（防止对面接着放奥义）
 const IBITS = { left: 1, right: 2, down: 4, jump: 8, atk: 16, dash: 32, s1: 64, s2: 128, s3: 256, ult: 512 };
 const PRESS_KEYS = ['jump', 'atk', 'dash', 's1', 's2', 's3', 'ult'];
@@ -4301,6 +4304,7 @@ function bindUI() {
   for (const b of document.querySelectorAll('#onPick button')) b.onclick = () => { if (NET.role) return; SETTINGS.pc = b.dataset.v; saveSettings(); sfx('select'); refreshSelect(); netUI(); };
   $('btnFull').onclick = fullscreen; $('btnFull2').onclick = fullscreen;
   $('btnGo').onclick = go;
+  $('btnSelBack').onclick = () => { sfx('select'); $('help').classList.remove('show'); show('scrTitle'); };
   $('btnHelp').onclick = () => $('help').classList.toggle('show');
   for (const b of document.querySelectorAll('#segDiff button')) b.onclick = () => { SETTINGS.diff = b.dataset.v; saveSettings(); sfx('select'); refreshSelect(); };
   for (const b of document.querySelectorAll('#segStage button, #onStage button')) b.onclick = () => { if (NET.role) return; SETTINGS.stage = b.dataset.v; saveSettings(); sfx('select'); refreshSelect(); };
@@ -4338,7 +4342,7 @@ function bindUI() {
     if (game.mode === 'fight' && a) e.preventDefault();
     if (!a) { if (e.code === 'Enter') { if ($('scrTitle').classList.contains('show')) { if ($('titleHelp').classList.contains('show')) $('btnTHelpOk').click(); else $('btnStart').click(); } else if ($('scrSelect').classList.contains('show')) go(); } return; }
     AU.init();
-    if (a === 'pause') { togglePause(); return; }
+    if (a === 'pause') { if (e.code === 'Escape' && $('scrSelect').classList.contains('show')) { $('btnSelBack').click(); return; } togglePause(); return; }
     if (a in KB) KB[a] = true; else if (!e.repeat && game.mode === 'fight' && !game.paused) pressLocal(a);
   });
   window.addEventListener('keyup', e => { const a = KEYMAP[e.code]; if (a in KB) KB[a] = false; });

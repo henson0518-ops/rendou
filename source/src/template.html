@@ -114,6 +114,8 @@ button:focus-visible{outline:3px solid #ffd23a;outline-offset:2px}
 /* 选人 */
 #scrSelect{background:linear-gradient(180deg,rgba(8,6,16,.95),rgba(8,6,16,.9))}
 .sel{width:94%;height:94%;display:flex;flex-direction:column;gap:calc(var(--u)*1)}
+.sel{position:relative}
+.btn.back{position:absolute;left:0;top:0;z-index:1;font-size:calc(var(--u)*1.15);padding:calc(var(--u)*.4) calc(var(--u)*1.1);letter-spacing:.05em}
 .sel h2{font-size:calc(var(--u)*2.6);font-weight:900;text-align:center;letter-spacing:.15em}
 .sel h2 small{display:block;font-size:calc(var(--u)*1.15);font-weight:500;letter-spacing:.1em;opacity:.65;margin-top:calc(var(--u)*.3)}
 #cards{display:flex;gap:calc(var(--u)*2);flex:1;min-height:0}
@@ -308,6 +310,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
 
   <section id="scrSelect" class="scr">
     <div class="sel">
+      <button class="btn small ghost back" id="btnSelBack">‹ 返回主页</button>
       <h2>选择你的角色<small>点击卡片选择，另一位由电脑操控 · 名字可以直接改</small></h2>
       <div id="cards"></div>
       <div class="opts">
@@ -317,7 +320,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
         <button class="btn" id="btnGo">开 战 !</button>
       </div>
       <div class="help" id="help">
-        <b>键盘：</b>A/D 移动 · W 或 K 跳（空中再按可二段跳）· S 按住防御 · J 普攻（连按打出三段）· L 冲刺（按住后退键为后撤步）· U / I / O 技能 · 空格 奥义（气满100）· P 暂停<br>
+        <b>键盘：</b>A/D 移动 · W 或 K 跳（空中再按可二段跳）· S 按住防御 · J 普攻（连按打出三段）· L 冲刺（按住后退键为后撤步）· U / I / O 技能 · 空格 奥义（气到60）· P 暂停<br>
         <b>手机：</b>左下 ◀ ▶ 移动、「防」按住防御；右下「攻」普攻、「跳」「冲」和三个技能键，「奥义」气满后发光可用<br>
         <b>进阶技：</b>按住 S（手机按住「防」）再按 U / I / O 出进阶技；跳到空中按 I（手机「技2」）出空中技。按住「防」时技能键会换成进阶技的名字<br>
         <b>完美防御：</b>攻击打到前一瞬间才按下防御 → 不掉血、马上能动、回8气，近身出招的对手会露出「破绽」。一直乱按防御不算<br>
