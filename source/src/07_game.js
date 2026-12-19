@@ -591,7 +591,16 @@ function bindUI() {
   $('btnJoinCode').onclick = () => { AU.init(); sfx('select'); $('onCode').blur(); p2pJoin($('onCode').value); };
   $('onCode').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('btnJoinCode').click(); });
   for (const b of document.querySelectorAll('#onPick button')) b.onclick = () => { if (NET.role) return; SETTINGS.pc = b.dataset.v; saveSettings(); sfx('select'); refreshSelect(); netUI(); };
-  $('btnFull').onclick = fullscreen; $('btnFull2').onclick = fullscreen;
+  $('btnFull').onclick = () => {
+    const d = document.documentElement;
+    if (!(d.requestFullscreen || d.webkitRequestFullscreen)) {   // 苹果手机 Safari 没有网页全屏，给个办法
+      const t = $('fullTip'); t.classList.add('show'); clearTimeout(t.tm); t.tm = setTimeout(() => t.classList.remove('show'), 5000); return;
+    }
+    sfx('select'); fullscreen();
+  };
+  $('btnFull2').onclick = fullscreen;
+  const fullSync = () => { const on = !!(document.fullscreenElement || document.webkitFullscreenElement); $('btnFull').classList.toggle('on', on); $('btnFull').querySelector('span').textContent = on ? '退出全屏' : '全屏玩'; };
+  document.addEventListener('fullscreenchange', fullSync); document.addEventListener('webkitfullscreenchange', fullSync);
   $('btnGo').onclick = go;
   $('btnSelBack').onclick = () => { sfx('select'); $('help').classList.remove('show'); show('scrTitle'); };
   $('btnHelp').onclick = () => $('help').classList.toggle('show');
