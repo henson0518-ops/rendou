@@ -13,8 +13,9 @@
 1. 只改 `source/src/`、`source/assets/` 里的文件。**不要直接改根目录的 `index.html`、`peerjs.min.js`、`peerjs.LICENSE.txt`**，它们是打包生成的，下次打包就会被覆盖。
 2. 运行 `/check`（就是 `bash .claude/scripts/check.sh`）：重新打包、确认 `index.html` 和源文件一致、跑浏览器测试。只改了一点时可以 `/check quick`。
 3. 改了画面、界面或演出，要打开 `rendou-shots/` 里的截图看一眼，测试通过不代表画面对。
-4. 新加的招式或机制，在 `source/tests/` 里对应的测试（多半是 `moves.js`）加上检查。
-5. 推送 `main` 就是上线。没有用户明确说，不要推 `main`；在别的分支上做，开 PR 给用户看。
+4. 改了招式的速度、伤害、停顿，或者加了新招，用 `/feel` 看手感表，改之前存一份、改完对比。
+5. 新加的招式或机制，在 `source/tests/` 里对应的测试（多半是 `moves.js`）加上检查。
+6. 推送 `main` 就是上线。没有用户明确说，不要推 `main`；在别的分支上做，开 PR 给用户看。
 
 ## 联机铁律（改模拟代码时一定要守）
 
