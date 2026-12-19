@@ -1,5 +1,7 @@
 // ================= 战斗角色 =================
 const NEUTRAL = new Set(['idle', 'walk', 'guard', 'land']);
+// 技能取消：技能打中后最早第几帧能取消、每段连击最多取消几次、对手处在哪些状态才算连上
+const CANCEL_GAP = 3, CANCEL_MAX = 2, COMBO_ST = new Set(['hit', 'launched', 'stun']);
 // 安皇爆衣变身：持续帧数、力量 / 速度倍率、变身期间技能键对应的肌肉招式
 const BULK_DUR = 900, BULK_DMG = 1.2, BULK_SPD = 1.1, BULK_DEF = 0.8;   // BULK_DEF：变身期间受到的伤害倍率（脂包肌抗揍）
 const BULK_SKILL = { s1: 'm1', s2: 'm2', s3: 'm3', d1: 'md1', d2: 'md2', a2: 'ma2' };
@@ -18,7 +20,7 @@ class Fighter {
     this.state = 'intro'; this.st = 0; this.act = null; this.actName = null; this.actF = 0; this.actSerial = 0;
     this.hitstun = 0; this.inv = 0; this.blockstun = 0; this.stunT = 0; this.slow = 0; this.downT = 0;
     this.cd = { s1: 0, s2: 0, s3: 0, d1: 0, d2: 0, d3: 0, a2: 0, tf: 0 };   // tf：变身单独冷却，变身期间 O 键的招式不受影响 this.dashCd = 0; this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
-    this.combo = 0; this.juggle = 0; this.pullX = null; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0;
+    this.combo = 0; this.comboDmg = 0; this.cancelN = 0; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0;
     this.ghosts = []; this.hitIds = new Set(); this.hitConfirm = false;
     this.noBelt = false; this.beltLen = 0; this.beltAmp = 0; this.flipT = -1; this.dashBack = false; this.walkDir = 1;
     this.denyT = 0;
@@ -67,6 +69,7 @@ class Fighter {
 
   update(inp) {
     this.st++;
+    if (this.opp.combo === 0) this.cancelN = 0;   // 这一段连击结束，技能取消次数清零
     for (const k in this.cd) if (this.cd[k] > 0) this.cd[k]--;
     if (this.dashCd > 0) this.dashCd--; if (this.inv > 0) this.inv--; if (this.slow > 0) this.slow--;
     if (this.flash > 0) this.flash--; if (this.hurtT > 0) this.hurtT--; if (this.squash > 0) this.squash--; if (this.hidden > 0) this.hidden--; if (this.denyT > 0) this.denyT--;
@@ -221,6 +224,16 @@ class Fighter {
         }
         if (!A.air && inp.take('ult') && this.en >= ULT_COST) { this.startUlt(); return; }
       }
+      // 技能打中后取消：对手还在硬直 / 被打飞 / 晕眩时，可以马上接另一个技能或奥义（被防住不行）
+      if (!A.normal && !A.ult && A !== ACT.dash && this.hitSer === this.actSerial && f >= Math.max(this.hitAt + CANCEL_GAP, A.cancelF || 0) && COMBO_ST.has(this.opp.state)) {
+        const low = GROUND - this.y < 60;   // 只是小跳一下（连拳上勾）也算在地面，能接地面技能和奥义；跳高了只能接空中技
+        if (this.cancelN < CANCEL_MAX) for (const k of ['s1', 's2', 's3']) {
+          const key = !low ? (k === 's2' ? 'a2' : null) : (inp.down ? 'd' + k[1] : k);
+          if (!key || this.id + '_' + this.skillOf(key)[0] === this.actName) continue;
+          if (inp.take(k) && this.trySkill(key)) { this.cancelN++; cancelFx(this, this.cancelN); this.physics(!low); return; }
+        }
+        if (low && inp.take('ult') && this.en >= ULT_COST) { cancelFx(this, 3); this.startUlt(); return; }
+      }
     }
     this.actF++;
     // 拳王附身：攻速 +20%，每 5 帧出招动作多走 1 帧（奥义和冲刺不加速）
@@ -269,11 +282,11 @@ class Fighter {
     const sp = this.vx * side;
     if (sp > 7 && !this.wallUsed && this.hp > 0 && game.phase === 'fight') {
       this.wallUsed = true; this.vx = -side * 3.2; this.vy = Math.min(this.vy, -8.5);
-      const d = Math.min(this.hp - 1, 20); this.hp -= d; this.opp.stats.dmg += d; this.combo++;
-      game.comboPop = { side: this.opp.side, n: this.combo, t: 70 };
+      const d = Math.min(this.hp - 1, 20); this.hp -= d; this.opp.stats.dmg += d; this.comboDmg = (this.combo ? this.comboDmg : 0) + d; this.combo++;
+      game.comboPop = { side: this.opp.side, n: this.combo, dmg: this.comboDmg, t: 70 };
       game.hitstop = Math.max(game.hitstop, 6); game.shake = Math.max(game.shake, 10);
       game.zoom = 0.8; game.zx = this.x; game.zy = this.y - 110;
-      wallFx(this.x + side * 16, this.y - 110, side); sfx('heavy');
+      wallFx(this.x + side * 16, this.y - 110, side); sfx('heavy'); sfx('wall');
       popText(this.x - side * 50, this.y - 250, '撞墙!', '#ffb36b', 30, 46);
     } else if (sp > 5) { this.vx = -side * 2.5; dust(this.x, this.y - 80, 6); }
   }
@@ -281,7 +294,7 @@ class Fighter {
     if (this.state === 'air') { this.setState('land'); this.vx *= 0.3; dust(this.x, GROUND, 4); sfx('land'); this.flipT = -1; this.pose.rot = 0; }
     else if (this.state === 'launched') {
       if (this.hp <= 0) this.setState('ko'); else { this.setState('down'); this.downT = 40; }
-      this.vx *= 0.5; dust(this.x, GROUND, 10); sfx('land'); game.shake = Math.max(game.shake, 5);
+      this.vx *= 0.5; dust(this.x, GROUND, 10); sfx('slam'); game.shake = Math.max(game.shake, 5);
     } else if (this.state === 'action' && this.act && this.act.landEnd) { this.endAct(); this.setState('land'); dust(this.x, GROUND, 4); }
     this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
   }

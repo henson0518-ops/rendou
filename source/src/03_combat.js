@@ -156,7 +156,7 @@ function applyHit(att, def, p) {
     def.blockstun = Math.round(8 + (p.stun || 16) * 0.5);
     def.vx = dirX * Math.min(8, Math.abs(p.kb || 3) * 0.8 + 1);
     def.en = Math.min(100, def.en + 2.5);
-    hitFx(hx, hy, 'block', false); sfx('block');
+    hitFx(hx, hy, 'block', false); sfx(p.heavy || p.dmg >= 55 ? 'blockH' : 'block');
     game.hitstop = Math.max(game.hitstop, 3);
     return 'block';
   }
@@ -169,6 +169,7 @@ function applyHit(att, def, p) {
   const burn = p.burn || (live ? 1 : 0);
   const boom = burn > 0 && def.burn >= 3 && (p.heavy || dmg >= 55);
   if (boom) dmg += 60;
+  def.comboDmg = (def.combo ? def.comboDmg : 0) + dmg;
   def.hp -= dmg; def.combo++; def.hurtT = 45;   // 换成受击脸（纯画面用）
   if (game.dmgLog) { const kk = att.id + ':' + (p.src || att.actName || '?'); game.dmgLog[kk] = (game.dmgLog[kk] || 0) + dmg; }
   att.stats.dmg += dmg; att.stats.maxCombo = Math.max(att.stats.maxCombo, def.combo);
@@ -215,7 +216,11 @@ function applyHit(att, def, p) {
   hitFx(hx, hy, p.fx || att.id, big);
   vfxHit(att, def, hx, hy, dmg, big, !!ULT_SRC[p.src], dirX);   // 特效 2.0（纯画面）
   if (ULT_SRC[p.src] && p.type === 'launch') vfxUltFinish(att, hx, hy);
-  sfx(p.sfx || (dmg >= 55 ? 'heavy' : 'hit'));
+  // 打击音效分级：轻 / 中 / 重 / 爆；招式自带音效时再垫一层肉感；连击越多越亮；反击加一声重音
+  const tier = dmg >= 90 || (ULT_SRC[p.src] && big) ? 'crush' : dmg >= 55 ? 'heavy' : dmg >= 30 ? 'hitM' : 'hit';
+  sfx(p.sfx || tier); if (p.sfx && p.sfx !== tier) sfx(tier === 'hit' ? 'thump' : tier);
+  if (def.combo >= 3) AU.play('combo', def.combo);
+  if (counter) sfx('counter');
   // 打击感：停顿和震屏按伤害分级（重击停得更久、震得更狠，反击再多停一点）
   const hs0 = p.hitstop !== undefined ? p.hitstop : (dmg >= 55 ? 10 : 6);
   game.hitstop = Math.max(game.hitstop, Math.min(22, Math.round(hs0 * (big ? 1.25 : 1.1)) + (counter ? 4 : 0)));
@@ -223,7 +228,8 @@ function applyHit(att, def, p) {
   if (big) { game.zoom = 1; game.zx = hx; game.zy = hy; }
   if (dmg >= 70 || (ULT_SRC[p.src] && big)) impactFrame(hx, hy, { red: '255,120,60', gold: '255,220,120' }[att.id]);
   popText(def.x + rnd(-14, 14), def.y - 250, '-' + dmg, dmg >= 55 ? '#ffd23a' : '#fff', dmg >= 55 ? 30 : 24, 36);
-  if (def.combo >= 2) game.comboPop = { side: att.side, n: def.combo, t: 70 };
+  if (def.combo >= 2) game.comboPop = { side: att.side, n: def.combo, dmg: def.comboDmg, t: 70 };
+  if (att.state === 'action') { att.hitSer = att.actSerial; att.hitAt = att.actF; }   // 记下这一招打中了（技能取消用）
   return 'hit';
 }
 // 完美防御：刚按下防御就挡住 → 不掉血、立刻能动、回气；近身出招的一方露出破绽
@@ -297,7 +303,7 @@ ACT.red_s1 = {
   pose(F, f) { return f < 10 ? P({ lean: -0.05, aF: [-1.0, -1.2], aB: [0.9, 1.3], prop: 'egg' }) : f < 18 ? P({ lean: 0.35, aF: [1.65, 0.1], aB: [-0.3, 0.8], lF: [0.7, -0.5], lB: [-0.55, 0] }) : P({}); }
 };
 ACT.red_s2 = {
-  dur: 58, hitF: 10, threat: { range: 430, kind: 'melee' },
+  dur: 58, hitF: 10, cancelF: 46, threat: { range: 430, kind: 'melee' },
   run(F, f) {
     const o = F.opp, rel = (o.x - F.x) * F.face;
     if (f === 0) sfx('fire');
@@ -668,7 +674,7 @@ ACT.red_b1 = {   // 刺拳风压
   pose(F, f) { return f < 3 ? P({ lean: 0.15, aF: [0.8, 2.2], aB: [0.6, 2.35] }) : f < 14 ? JAB : P({}); }
 };
 ACT.red_b2 = {   // 疾风连打
-  dur: 58, hitF: 8, threat: { range: 320, kind: 'melee' },
+  dur: 58, hitF: 8, cancelF: 44, threat: { range: 320, kind: 'melee' },
   run(F, f) {
     const o = F.opp, rel = (o.x - F.x) * F.face;
     if (f < 6) F.vx = 0;

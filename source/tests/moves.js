@@ -69,6 +69,40 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   ok(s.b.wall && s.texts.includes('撞墙!'), '撞墙：重击打到场边会弹回 ' + JSON.stringify(s.b));
   await step(2); await shot('wall');
 
+  // 技能取消：技能打中后马上接另一个技能 / 奥义；被防住、打空、多段招还没打完都不能取消
+  const cancelTry = async (o) => {
+    await place({ ax: 500, bx: o.bx || 590 });
+    if (o.guard) await ev(() => { __ND.game.p2.state = 'guard'; __ND.game.ai2.inp.down = true; });
+    await ev(k => { if (k[0] === 'd') __ND.KB.down = true; __ND.P1IN.press('s' + k[1]); }, o.from); await step(1); await ev(() => { __ND.KB.down = false; });
+    for (let i = 0; i < 80; i++) { if (await ev(f => { const a = __ND.game.p1; return a.state !== 'action' || a.actF >= f; }, o.at)) break; await step(); }
+    await ev(k => k === 'ult' ? __ND.P1IN.press('ult') : __ND.P1IN.press(k), o.to); await step(2);
+    const r = await ev(() => { const g = __ND.game; return { a: g.p1.actName, s: g.p1.state, n: g.p1.cancelN, cut: !!g.cutin, b: g.p2.state }; });
+    await ev(() => { __ND.game.ai2.inp.down = false; });
+    return Object.assign(r, { texts: (await st()).texts });
+  };
+  let cx = await cancelTry({ from: 'd2', at: 8, to: 's2' });
+  ok(cx.a === 'red_a2' && cx.n === 1 && cx.texts.includes('取消!'), '技能取消：升龙打中后在空中接流星火踵 ' + JSON.stringify(cx));
+  cx = await cancelTry({ from: 's2', at: 47, to: 'ult' });
+  ok(cx.s === 'ultwait' && cx.cut, '技能取消：连拳上勾打中后接奥义 ' + JSON.stringify(cx));
+  cx = await cancelTry({ from: 'd2', at: 8, to: 's2', bx: 900 });
+  ok(cx.a === 'red_d2', '技能打空不能取消 ' + JSON.stringify(cx));
+  cx = await cancelTry({ from: 'd2', at: 8, to: 's2', guard: true });
+  ok(cx.a === 'red_d2' && cx.b === 'guard', '技能被防住不能取消 ' + JSON.stringify(cx));
+  cx = await cancelTry({ from: 's2', at: 20, to: 's1' });
+  ok(cx.a === 'red_s2', '连拳没打完（最后一下上勾之前）不能取消 ' + JSON.stringify(cx));
+  cx = await cancelTry({ from: 's2', at: 47, to: 's1' });
+  ok(cx.a === 'red_s1', '连拳上勾打中后可以取消 ' + JSON.stringify(cx));
+  // 一段连击最多取消 2 次
+  await ev(() => { __ND.game.p1.cancelN = 2; __ND.game.p2.combo = 3; });
+  await ev(() => __ND.P1IN.press('d2'));
+  await place({ ax: 500, bx: 590 });
+  await ev(() => { __ND.KB.down = true; __ND.P1IN.press('s2'); }); await step(1); await ev(() => { __ND.KB.down = false; __ND.game.p1.cancelN = 2; });
+  await step(7); await ev(() => { __ND.game.p1.cancelN = 2; __ND.P1IN.press('s2'); }); await step(2);
+  s = await st(); ok(s.a.a === 'red_d2', '一段连击最多取消 2 次 ' + s.a.a);
+  // 连击数旁边显示这段连击的总伤害
+  const cp = await ev(() => __ND.game.comboPop);
+  ok(cp && cp.dmg > 0, '连击显示总伤害 ' + JSON.stringify(cp));
+
   // ================= 隆帝 =================
   // ↓U 荷包蛋地雷
   await place({ ax: 400, bx: 800 });
