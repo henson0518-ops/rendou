@@ -33,3 +33,10 @@
 ## 体积
 
 `index.html` 大约 900 KB，大部分是 `assets/assets.json` 里的图片。加新图片前先压缩，并告诉用户页面会变大多少。
+
+## 外部技能（`npx skills add` 装的，别直接改）
+
+`.claude/skills/game-feel` 和 `.claude/skills/web-game-playtest` 来自 [awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills)（Apache-2.0），版本记在 `skills-lock.json`，用 `npx skills update` 更新。它们是通用写法，用在 rendou 上要注意：
+
+- **game-feel**：里面的停顿、震屏示例是 Godot / Unity 写法，按"真实时间"计时。rendou 不能这样做：停顿是 `game.hitstop`，在 `tick()` 里按帧数倒数，两边联机必须一致；只有纯画面的东西（震屏怎么抖、闪白、粒子）才可以用 `rnd` 或本机时间。分级（小 / 中 / 大）和"减弱震屏 / 闪烁"开关的思路可以参考。改完用 `/feel` 对比停顿和震屏数字。
+- **web-game-playtest**：用 JSON 写一段"按键 → 期望看到什么 → 截图"的试玩路线，适合临时检查手机横竖屏、按钮位置。跑法：`NODE_PATH=$(npm root -g) node .claude/skills/web-game-playtest/scripts/playtest.mjs --file index.html --plan 路线.json --out 新文件夹`。它和 `source/tests/` 的测试不冲突；要长期保留的检查还是写进 `source/tests/`。
