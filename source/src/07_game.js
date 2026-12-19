@@ -412,8 +412,8 @@ const TB = [
 ];
 const TBEL = {};
 const TB_ICON = {
-  left: '<svg viewBox="0 0 24 24"><path fill="#fff" d="M15.5 4.5 7 12l8.5 7.5z"/></svg>',
-  right: '<svg viewBox="0 0 24 24"><path fill="#fff" d="M8.5 4.5 17 12l-8.5 7.5z"/></svg>'
+  left: '<svg viewBox="0 0 24 24"><path fill="#16100c" d="M15.5 4.5 7 12l8.5 7.5z"/></svg>',
+  right: '<svg viewBox="0 0 24 24"><path fill="#16100c" d="M8.5 4.5 17 12l-8.5 7.5z"/></svg>'
 };
 function buildTouch() {
   // 左手 ◀ ▶ 下面垫一条胶囊底座，像手柄的方向键
@@ -606,6 +606,12 @@ function bindUI() {
   $('tgMusic').onclick = () => { AU.musOn = !AU.musOn; syncToggles(); };
   $('tgMusic2').onclick = () => { AU.init(); AU.musOn = !AU.musOn; if (AU.musOn) AU.startMusic(); syncToggles(); };
   $('btnHome').onclick = goHome; $('btnHome2').onclick = goHome;
+  // 主页彩蛋：戳头像会说一句话（纯界面，和对战无关）
+  const SAY = { heroA: ['看我百裂拳！', '直播开麦了啊', '别跑！', '红衣服显瘦', '再戳我收费了'], heroB: ['衣服要炸了…', '眼镜别打！', '皮带看破！', '肌肉是真的', '再戳就爆衣'] };
+  for (const id of ['heroA', 'heroB']) {
+    const el = $(id), bub = el.querySelector('.say'); let n = 0, tm = null;
+    el.onclick = () => { AU.init(); sfx('select'); bub.textContent = SAY[id][n++ % SAY[id].length]; bub.classList.add('show'); clearTimeout(tm); tm = setTimeout(() => bub.classList.remove('show'), 1400); };
+  }
   $('btnTHelp').onclick = () => { sfx('select'); $('help2').innerHTML = $('help').innerHTML; $('titleHelp').classList.add('show'); };
   $('btnTHelpOk').onclick = () => { sfx('select'); $('titleHelp').classList.remove('show'); };
   $('tgSfx').onclick = () => { AU.sfxOn = !AU.sfxOn; syncToggles(); };
