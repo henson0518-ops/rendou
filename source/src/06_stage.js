@@ -298,15 +298,27 @@ function drawMallSky(ctx, dx) {
   }
   ctx.restore();
 }
+// 霓虹字（描边 + 填色）画一次存成贴图，每帧只贴图：描边字每帧现画在手机上很费
+const NEON = {};
+function neonSprite(text, size, col, glow) {
+  const key = text + '|' + K;
+  if (NEON[key]) return NEON[key];
+  const c = document.createElement('canvas'), x = c.getContext('2d'), font = `900 ${size}px Arial,sans-serif`;
+  x.font = font; const w = Math.ceil(x.measureText(text).width + 16), h = Math.ceil(size * 1.5 + 10);
+  c.width = Math.ceil(w * K); c.height = Math.ceil(h * K); c.w = w; c.h = h;
+  x.setTransform(K, 0, 0, K, 0, 0); x.font = font; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.lineWidth = 5; x.strokeStyle = `rgba(${glow},0.9)`; x.strokeText(text, w / 2, h / 2); x.fillStyle = col; x.fillText(text, w / 2, h / 2);
+  return (NEON[key] = c);
+}
 function drawMallMid(ctx, dx) {
   const f = FRAME;
   // 霓虹招牌：偶尔闪一下
   const neon = (text, x, y, size, col, glow, ph) => {
     const flick = (Math.floor(f / 7 + ph) * 7919 % 97) < 3 ? 0.25 : 1;
-    ctx.save(); ctx.translate(dx, 0); ctx.font = `900 ${size}px Arial,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.save(); ctx.translate(dx, 0);
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5 * flick; drawGlow(ctx, flashSprite(glow), x, y, size * 2.6);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = flick;
-    ctx.lineWidth = 5; ctx.strokeStyle = `rgba(${glow},0.9)`; ctx.strokeText(text, x, y); ctx.fillStyle = col; ctx.fillText(text, x, y);
+    const sp = neonSprite(text, size, col, glow); ctx.drawImage(sp, x - sp.w / 2, y - sp.h / 2, sp.w, sp.h);
     ctx.restore();
   };
   neon('PIZZA', 640, 352, 44, '#fffaf0', '255,170,80', 0);
