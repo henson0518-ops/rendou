@@ -328,6 +328,10 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   let q = await ev(() => { const g = __ND.game; g.p1.en = 50; __ND.P1IN.press('ult'); return { cost: __ND.ULT_COST, dmg: __ND.ULT_DMG, max: g.p1.maxHp }; });
   await step(3);
   ok(q.cost === 50 && q.dmg === 0.8 && q.max === 1500 && (await ev(() => __ND.game.p1.en)) < 1, '奥义只要 50 气、伤害 ×0.8、满血 1500 ' + JSON.stringify(q));
+  // 被奥义打中涨的气减半
+  await setup('red'); await place({ ax: 500, bx: 600 });
+  q = await ev(() => { const g = __ND.game, A = g.p1, B = g.p2; B.en = 0; __ND.applyHit(A, B, { src: 'fist', dmg: 100, type: 'stun', stunT: 10, unblock: true, noScale: true }); const u = B.en; B.en = 0; B.setState('idle'); B.inv = 0; __ND.applyHit(A, B, { dmg: 100, type: 'stun', stunT: 10, unblock: true, noScale: true }); return { u: +u.toFixed(2), n: +B.en.toFixed(2), k: __ND.ULT_EN_DEF }; });
+  ok(q.k === 0.5 && Math.abs(q.u - q.n * 0.5) < 0.01, '被奥义打中涨的气只有普通的一半 ' + JSON.stringify(q));
   // 受击脸：挨打就换脸，过一会儿恢复
   await setup('red'); await place({ ax: 500, bx: 590 });
   q = await ev(() => ({ a: !!__ND.IMG.hitHeadA, b: !!__ND.IMG.hitHeadB }));

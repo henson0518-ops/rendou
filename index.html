@@ -465,6 +465,7 @@ const NOIN = new Input();
 const NIN = [new Input(), new Input()];
 const ULT_COST = 50;   // 放奥义要多少气（气条上限还是 100，多出来的气放完奥义后保留）
 const ULT_DMG = 0.8;   // 奥义伤害倍率（门槛降到 50 气后，奥义伤害整体打八折）
+const ULT_EN_DEF = 0.5;   // 被奥义打中时，挨打方涨的气 ×0.5（防止对面接着放奥义）
 const IBITS = { left: 1, right: 2, down: 4, jump: 8, atk: 16, dash: 32, s1: 64, s2: 128, s3: 256, ult: 512 };
 const PRESS_KEYS = ['jump', 'atk', 'dash', 's1', 's2', 's3', 'ult'];
 function applyCode(inp, c) {
@@ -1091,7 +1092,7 @@ function applyHit(att, def, p) {
   if (game.dmgLog) { const kk = att.id + ':' + (p.src || att.actName || '?'); game.dmgLog[kk] = (game.dmgLog[kk] || 0) + dmg; }
   att.stats.dmg += dmg; att.stats.maxCombo = Math.max(att.stats.maxCombo, def.combo);
   att.en = Math.min(100, att.en + p.dmg * 0.1 + (live ? 3 : 0));
-  def.en = Math.min(100, def.en + p.dmg * 0.06);
+  def.en = Math.min(100, def.en + p.dmg * 0.06 * (ULT_SRC[p.src] ? ULT_EN_DEF : 1));   // 被奥义打中涨的气减半，防止对面接着放奥义
   def.flash = 5; def.squash = 8; def.paraT = 0;
   if (def.act && def.act.end) def.act.end(def);
   def.act = null; def.actName = null; def.noBelt = false; def.beltLen = 0;
@@ -3948,7 +3949,7 @@ loadImages(ASSETS).then(() => {
   show('scrTitle');
   requestAnimationFrame(loop);
   netInit();
-  window.__ND = { game, tick, render, startMatch, startDemo, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, VFX2, get FRAME() { return FRAME; }, get ROT() { return ROT; } };
+  window.__ND = { game, tick, render, startMatch, startDemo, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, get FRAME() { return FRAME; }, get ROT() { return ROT; } };
 });
 
 // ================= 照片演出：开场 VS 画面 / 奥义画面 / 受击画面 / 胜利画面 / 失败画面 =================

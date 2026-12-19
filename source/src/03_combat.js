@@ -172,7 +172,7 @@ function applyHit(att, def, p) {
   if (game.dmgLog) { const kk = att.id + ':' + (p.src || att.actName || '?'); game.dmgLog[kk] = (game.dmgLog[kk] || 0) + dmg; }
   att.stats.dmg += dmg; att.stats.maxCombo = Math.max(att.stats.maxCombo, def.combo);
   att.en = Math.min(100, att.en + p.dmg * 0.1 + (live ? 3 : 0));
-  def.en = Math.min(100, def.en + p.dmg * 0.06);
+  def.en = Math.min(100, def.en + p.dmg * 0.06 * (ULT_SRC[p.src] ? ULT_EN_DEF : 1));   // 被奥义打中涨的气减半，防止对面接着放奥义
   def.flash = 5; def.squash = 8; def.paraT = 0;
   if (def.act && def.act.end) def.act.end(def);
   def.act = null; def.actName = null; def.noBelt = false; def.beltLen = 0;
