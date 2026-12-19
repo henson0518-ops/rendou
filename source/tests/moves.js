@@ -308,6 +308,19 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await refill(); await press('s3');
   ok((await st()).a.a === 'red_s3', '变回来后 O 又是拳王附身');
 
+  // ================= 新奥义 =================
+  const ultRun = async (pc) => {
+    await setup(pc); await place({ ax: 350, bx: 750 });
+    await ev(() => { __ND.game.p1.en = 100; __ND.P1IN.press('ult'); });
+    for (let i = 0; i < 400; i++) { await step(); if (!(await ev(() => !!__ND.game.cutin))) break; }
+    let seen = {}; for (let i = 0; i < 160; i++) { await step(); const r = await ev(() => { const g = __ND.game; return { box: g.p1.boxT, bulk: g.p1.bulkT, giant: g.ents.some(e => e.constructor.name === 'GiantSlam'), hp: g.p2.hp }; }); Object.assign(seen, { box: seen.box || r.box > 0, bulk: seen.bulk || r.bulk > 0, giant: seen.giant || r.giant, hp: r.hp }); }
+    return seen;
+  };
+  let u = await ultRun('red');
+  ok(u.box && u.hp < 750, '隆帝奥义：戴上拳套百裂拳 ' + JSON.stringify(u));
+  u = await ultRun('gold');
+  ok(u.bulk && u.giant && u.hp < 750, '安皇奥义：爆衣 + 巨型分身连压 ' + JSON.stringify(u));
+
   // ================= 两个极限电脑对打 =================
   const used = {};
   for (const pc of ['red', 'gold']) {

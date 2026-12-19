@@ -345,6 +345,7 @@ function renderFighter(ctx, F) {
   for (const g of F.ghosts) { ctx.globalAlpha = g.life / 14 * 0.4; drawFighter(ctx, g, F.ch.col); }
   ctx.globalAlpha = 1;
   if (F.hidden > 0) return;
+  drawAura(ctx, F);
   if (F.en >= ULT_COST && F.hp > 0 && F.state !== 'ko') {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     const a = 0.22 + 0.1 * Math.sin(FRAME * 0.15);
