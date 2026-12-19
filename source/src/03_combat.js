@@ -165,8 +165,8 @@ function applyHit(att, def, p) {
   // 隆帝直播中：普攻加伤并附带灼烧
   const live = att.liveT > 0 && !p.src && att.act && att.act.normal;
   const scale = p.noScale ? 1 : Math.max(0.4, 1 - def.combo * 0.075);
-  let dmg = Math.max(1, Math.round(p.dmg * scale * (att.ch.dmgMul || 1) * (counter ? 1.2 : 1) * (live ? 1.2 : 1) * (att.bulkT > 0 ? BULK_DMG : 1) * (def.bulkT > 0 ? BULK_DEF : 1) * (ULT_SRC[p.src] ? ULT_DMG : 1)));
-  const burn = p.burn || (live ? 1 : 0);
+  let dmg = Math.max(1, Math.round(p.dmg * scale * (att.ch.dmgMul || 1) * (counter ? 1.2 : 1) * (live ? 1.1 : 1) * (att.bulkT > 0 ? BULK_DMG : 1) * (def.bulkT > 0 ? BULK_DEF : 1) * (ULT_SRC[p.src] ? ULT_DMG : 1)));
+  const burn = p.burn || 0;
   const boom = burn > 0 && def.burn >= 3 && (p.heavy || dmg >= 55);
   if (boom) dmg += 60;
   def.comboDmg = (def.combo ? def.comboDmg : 0) + dmg;
@@ -389,7 +389,7 @@ ACT.red_ult = {   // 奥义·炎拳王百裂拳：冲到面前百裂拳，最后
     }
     if (f === 88) { F.vy = -9; F.y = Math.min(F.y, GROUND - 1); sfx('fire'); }
     if (f >= 90 && f <= 96) {
-      const r = F.strike('uup', { x0: -10, x1: 110, y0: -280, y1: -20 }, { src: 'fist', dmg: 120, kb: 3, kbY: -20, type: 'launch', unblock: true, noScale: true, otg: true, fx: 'red', heavy: true, burn: 1, hitstop: 16, sfx: 'heavy' });
+      const r = F.strike('uup', { x0: -10, x1: 110, y0: -280, y1: -20 }, { src: 'fist', dmg: 135, kb: 3, kbY: -20, type: 'launch', unblock: true, noScale: true, otg: true, fx: 'red', heavy: true, burn: 1, hitstop: 16, sfx: 'heavy' });
       if (r === 'hit') { popText(o.x, o.y - 340, '冠军上勾!!', '#ffd23a', 38, 60); game.shake = 20; lightPillar(o.x, '255,100,40', 30, 110); lightRays(o.x, o.y - 160, '255,140,70', 30, 420); embers(o.x, o.y - 160, 26, '#ffb347', 70); game.flash = Math.max(game.flash, 0.4); for (let i = 0; i < 18; i++) fireAt(F.x + F.face * 60, F.y - i * 18, 1, 1.6); }
     }
     if (f > 90 && f < 104) { const h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); fireAt(h[0], h[1], 3, 1.4); }
@@ -506,7 +506,7 @@ ACT.red_d2 = {   // 升龙炎拳：起手无敌的对空技，打空了落地有
     if (f === 2) { F.vy = -15.5; F.vx = F.face * 2.6; F.y = Math.min(F.y, GROUND - 1); sfx('swing'); }
     if (f >= 2 && f <= 13) {
       const air = !F.opp.grounded;
-      const r = F.strike('dp', { x0: -5, x1: 84, y0: -260, y1: -40 }, { dmg: 78, kb: 3.2, kbY: -15.5, type: 'launch', fx: 'red', heavy: true, burn: 1, hitstop: 11, sfx: 'heavy' });
+      const r = F.strike('dp', { x0: -5, x1: 84, y0: -260, y1: -40 }, { dmg: 60, kb: 3.2, kbY: -15.5, type: 'launch', fx: 'red', heavy: true, burn: 1, hitstop: 11, sfx: 'heavy' });
       if (r === 'hit' && air) popText(F.opp.x, F.opp.y - 330, '对空!', '#ffcf5a', 30, 46);
     }
     if (f >= 2 && f <= 24 && F.landF < 0) {
@@ -944,7 +944,7 @@ class Beam extends Ent {
   }
 }
 // 安皇奥义：巨型油光脂包肌分身，跳过去连压四下（伤害还会乘安皇的伤害倍率和爆衣加成，实际约 ×1.4）
-const GIANT_LAND = [36, 58, 80, 108], GIANT_HOP = [0, 160, 160, 300], GIANT_DMG = [40, 40, 40, 105];
+const GIANT_LAND = [36, 58, 80, 108], GIANT_HOP = [0, 160, 160, 300], GIANT_DMG = [30, 30, 30, 90];
 class GiantSlam extends Ent {
   constructor(F) {
     super(F); this.x = F.x; this.x0 = F.x; this.y = GROUND; this.face = F.face; this.n = 0; this.squashT = 0;

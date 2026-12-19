@@ -338,7 +338,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
         <b>进阶技：</b>按住 S（手机按住「防」）再按 U / I / O 出进阶技；跳到空中按 I（手机「技2」）出空中技。按住「防」时技能键会换成进阶技的名字<br>
         <b>完美防御：</b>攻击打到前一瞬间才按下防御 → 不掉血、马上能动、回8气，近身出招的对手会露出「破绽」。一直乱按防御不算<br>
         <b>反击：</b>趁对手出招时打中他，伤害和硬直更高 · <b>撞墙：</b>重击把人打到场地边缘会弹回来，可以继续追打<br>
-        <b>隆帝·灼烧：</b>火焰招式叠灼烧（最多3层，持续掉血），叠满后用火焰回旋踢、升龙炎拳等重击打中 → 「爆燃」追加60伤害。直播开麦期间普攻也带火<br>
+        <b>隆帝·灼烧：</b>火焰招式叠灼烧（最多3层，持续掉血），叠满后用火焰回旋踢、升龙炎拳等重击打中 → 「爆燃」追加60伤害<br>
         <b>安皇·感电：</b>雷电招式叠感电，叠满3层后在地面被打中 → 「麻痹」1秒左右动不了。皮带看破能化解任何非奥义攻击，奶牛铃铛可以先插好再瞬移回去<br>
         <b>其他：</b>被连打时按「冲 / L」消耗25气发动替身术脱身 · 普攻打中后可以直接接技能（也能接进阶技）· 电脑难度「极限」会对空、看破和完美防御 · 3局2胜，每局99秒<br>
         <b>联机：</b>标题页点「联机对战」，一人创建房间，另一人加入（或者直接点开邀请链接）即可实时对打
@@ -658,7 +658,7 @@ const CHARS = {
       ult: { name: '奥义·炎拳王百裂拳', short: '奥义', cost: ULT_COST, desc: '戴上拳套冲到面前打出百裂火拳，最后一记冠军上勾' },
       d1: { name: '荷包蛋地雷', short: '蛋地雷', cost: 10, cd: 300, desc: '在身前放一个荷包蛋，对手踩到会滑倒浮空（无法防御，可跳过）' },
       d2: { name: '升龙炎拳', short: '升龙', cost: 20, cd: 300, desc: '起手无敌的火焰上勾拳，专打跳过来的人；打空了落地有破绽' },
-      d3: { name: '直播开麦', short: '开播', cost: 30, cd: 900, desc: '开直播 8 秒：普攻伤害提升并附带灼烧，打中涨粉回气；被重击会断播' },
+      d3: { name: '直播开麦', short: '开播', cost: 30, cd: 900, desc: '开直播 8 秒：普攻伤害提升，打中涨粉回气；被重击会断播' },
       a2: { name: '流星火踵', short: '火踵', cost: 15, cd: 200, desc: '空中斜向俯冲火焰踢，踢中会弹起可以继续追打' },
       // 拳王附身期间，技能键换成下面这些拳击招式（↓I 升龙炎拳、↓O 直播开麦不变）
       b1: { name: '刺拳风压', short: '刺拳', cost: 10, cd: 120, desc: '快速刺拳，拳风化成火焰拳影飞出去' },
@@ -1250,8 +1250,8 @@ function applyHit(att, def, p) {
   // 隆帝直播中：普攻加伤并附带灼烧
   const live = att.liveT > 0 && !p.src && att.act && att.act.normal;
   const scale = p.noScale ? 1 : Math.max(0.4, 1 - def.combo * 0.075);
-  let dmg = Math.max(1, Math.round(p.dmg * scale * (att.ch.dmgMul || 1) * (counter ? 1.2 : 1) * (live ? 1.2 : 1) * (att.bulkT > 0 ? BULK_DMG : 1) * (def.bulkT > 0 ? BULK_DEF : 1) * (ULT_SRC[p.src] ? ULT_DMG : 1)));
-  const burn = p.burn || (live ? 1 : 0);
+  let dmg = Math.max(1, Math.round(p.dmg * scale * (att.ch.dmgMul || 1) * (counter ? 1.2 : 1) * (live ? 1.1 : 1) * (att.bulkT > 0 ? BULK_DMG : 1) * (def.bulkT > 0 ? BULK_DEF : 1) * (ULT_SRC[p.src] ? ULT_DMG : 1)));
+  const burn = p.burn || 0;
   const boom = burn > 0 && def.burn >= 3 && (p.heavy || dmg >= 55);
   if (boom) dmg += 60;
   def.comboDmg = (def.combo ? def.comboDmg : 0) + dmg;
@@ -1474,7 +1474,7 @@ ACT.red_ult = {   // 奥义·炎拳王百裂拳：冲到面前百裂拳，最后
     }
     if (f === 88) { F.vy = -9; F.y = Math.min(F.y, GROUND - 1); sfx('fire'); }
     if (f >= 90 && f <= 96) {
-      const r = F.strike('uup', { x0: -10, x1: 110, y0: -280, y1: -20 }, { src: 'fist', dmg: 120, kb: 3, kbY: -20, type: 'launch', unblock: true, noScale: true, otg: true, fx: 'red', heavy: true, burn: 1, hitstop: 16, sfx: 'heavy' });
+      const r = F.strike('uup', { x0: -10, x1: 110, y0: -280, y1: -20 }, { src: 'fist', dmg: 135, kb: 3, kbY: -20, type: 'launch', unblock: true, noScale: true, otg: true, fx: 'red', heavy: true, burn: 1, hitstop: 16, sfx: 'heavy' });
       if (r === 'hit') { popText(o.x, o.y - 340, '冠军上勾!!', '#ffd23a', 38, 60); game.shake = 20; lightPillar(o.x, '255,100,40', 30, 110); lightRays(o.x, o.y - 160, '255,140,70', 30, 420); embers(o.x, o.y - 160, 26, '#ffb347', 70); game.flash = Math.max(game.flash, 0.4); for (let i = 0; i < 18; i++) fireAt(F.x + F.face * 60, F.y - i * 18, 1, 1.6); }
     }
     if (f > 90 && f < 104) { const h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); fireAt(h[0], h[1], 3, 1.4); }
@@ -1591,7 +1591,7 @@ ACT.red_d2 = {   // 升龙炎拳：起手无敌的对空技，打空了落地有
     if (f === 2) { F.vy = -15.5; F.vx = F.face * 2.6; F.y = Math.min(F.y, GROUND - 1); sfx('swing'); }
     if (f >= 2 && f <= 13) {
       const air = !F.opp.grounded;
-      const r = F.strike('dp', { x0: -5, x1: 84, y0: -260, y1: -40 }, { dmg: 78, kb: 3.2, kbY: -15.5, type: 'launch', fx: 'red', heavy: true, burn: 1, hitstop: 11, sfx: 'heavy' });
+      const r = F.strike('dp', { x0: -5, x1: 84, y0: -260, y1: -40 }, { dmg: 60, kb: 3.2, kbY: -15.5, type: 'launch', fx: 'red', heavy: true, burn: 1, hitstop: 11, sfx: 'heavy' });
       if (r === 'hit' && air) popText(F.opp.x, F.opp.y - 330, '对空!', '#ffcf5a', 30, 46);
     }
     if (f >= 2 && f <= 24 && F.landF < 0) {
@@ -2029,7 +2029,7 @@ class Beam extends Ent {
   }
 }
 // 安皇奥义：巨型油光脂包肌分身，跳过去连压四下（伤害还会乘安皇的伤害倍率和爆衣加成，实际约 ×1.4）
-const GIANT_LAND = [36, 58, 80, 108], GIANT_HOP = [0, 160, 160, 300], GIANT_DMG = [40, 40, 40, 105];
+const GIANT_LAND = [36, 58, 80, 108], GIANT_HOP = [0, 160, 160, 300], GIANT_DMG = [30, 30, 30, 90];
 class GiantSlam extends Ent {
   constructor(F) {
     super(F); this.x = F.x; this.x0 = F.x; this.y = GROUND; this.face = F.face; this.n = 0; this.squashT = 0;
@@ -2953,7 +2953,7 @@ class Fighter {
   }
   burnTick() {
     this.burnT--;
-    if (this.burnT % 30 === 0 && game.phase === 'fight' && this.hp > 1) { const d = Math.min(this.hp - 1, 3 * this.burn); this.hp -= d; this.opp.stats.dmg += d; }
+    if (this.burnT % 30 === 0 && game.phase === 'fight' && this.hp > 1) { const d = Math.min(this.hp - 1, 2 * this.burn); this.hp -= d; this.opp.stats.dmg += d; }
     if (this.burnT <= 0) this.burn = 0;
     if (this.hp > 0 && FRAME % (5 - this.burn) === 0) fireAt(this.x + rnd(-26, 26), this.y - rnd(20, 190), 1, 0.5 + this.burn * 0.15);
   }
@@ -3285,7 +3285,11 @@ class AI {
         const A = op.act;
         if (op.state === 'action' && A && op.actName === this.threat.act) { if (op.actF >= (A.hitF || 4) - 3) inp.down = true; this.plan = null; return; }
       }
-      if (r === 'parry') { inp.down = true; inp.press('s2'); this.threat.resp = 'done'; this.plan = null; return; }
+      if (r === 'parry') {
+        // 来不及摆出看破架势（对手这一下马上就打到了）：改成普通防御，别白白露破绽
+        const A = op.act;
+        if (op.state === 'action' && A && op.actName === this.threat.act && op.actF > (A.hitF || 4) - 3) { this.threat.resp = 'guard'; inp.down = true; this.plan = null; return; }
+        inp.down = true; inp.press('s2'); this.threat.resp = 'done'; this.plan = null; return; }
       if (r === 'jump') { inp[away] = true; inp.press('jump'); this.threat.resp = 'done'; this.plan = null; return; }
       if (r === 'back') { inp[away] = true; inp.press('dash'); this.threat.resp = 'done'; this.plan = null; return; }
     }

@@ -137,7 +137,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   ok(s.a.live > 400 && s.texts.includes('直播开麦!'), '隆帝 ↓O 开播 ' + s.a.live);
   await shot('live');
   await ev(() => __ND.P1IN.press('atk')); await step(10); s = await st();
-  ok(s.b.hp === 1000 - 38 && s.b.burn === 1, '直播中普攻 ×1.2 并带灼烧 ' + JSON.stringify(s.b));
+  ok(s.b.hp === 1000 - 35 && s.b.burn === 0, '直播中普攻 ×1.1（不再带灼烧） ' + JSON.stringify(s.b));
   // 灼烧持续掉血、叠满后重击爆燃
   await ev(() => { __ND.game.p2.burn = 3; __ND.game.p2.burnT = 300; }); await step(60);
   const hpAfterDot = (await st()).b.hp;

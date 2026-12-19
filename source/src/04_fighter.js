@@ -129,7 +129,7 @@ class Fighter {
   }
   burnTick() {
     this.burnT--;
-    if (this.burnT % 30 === 0 && game.phase === 'fight' && this.hp > 1) { const d = Math.min(this.hp - 1, 3 * this.burn); this.hp -= d; this.opp.stats.dmg += d; }
+    if (this.burnT % 30 === 0 && game.phase === 'fight' && this.hp > 1) { const d = Math.min(this.hp - 1, 2 * this.burn); this.hp -= d; this.opp.stats.dmg += d; }
     if (this.burnT <= 0) this.burn = 0;
     if (this.hp > 0 && FRAME % (5 - this.burn) === 0) fireAt(this.x + rnd(-26, 26), this.y - rnd(20, 190), 1, 0.5 + this.burn * 0.15);
   }
