@@ -35,6 +35,17 @@ const { chromium } = require('playwright');
   await p.waitForTimeout(1500);
   const st = await p.evaluate(() => { const g = __ND.game; return { phase: g.phase, p1: [g.p1.state, g.p1.hp, g.p1.en|0], p2: [g.p2.state, g.p2.hp, g.p2.en|0], ents: g.ents.length, parts: g.parts.length }; });
   console.log(JSON.stringify(st));
+  // 卡顿时先降清晰度、特效不关：假装连续卡了一阵，看画布变小、全屏后期还开着
+  const perf = await p.evaluate(async () => {
+    const R = __ND.RES, cv = document.getElementById('cv'); R.lv = 0; localStorage.removeItem('rendou_res'); __ND.fit();
+    const full = cv.width; __ND.VFX2.slowN = 999;
+    await new Promise(r => setTimeout(r, 300));
+    const out = { full, lowered: cv.width, lv: R.lv, lite: __ND.VFX2.lite, saved: localStorage.getItem('rendou_res') };
+    R.lv = 0; localStorage.removeItem('rendou_res'); __ND.VFX2.slowN = 0; __ND.fit();
+    return out;
+  });
+  console.log('perf', JSON.stringify(perf));
+  if (!(perf.lowered < perf.full && perf.lv >= 1 && !perf.lite && perf.saved === String(perf.lv))) errs.push('PERF 卡顿时没有先降清晰度：' + JSON.stringify(perf));
   console.log(errs.join('\n') || 'no errors');
   await b.close();
 })();
