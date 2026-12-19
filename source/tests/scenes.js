@@ -44,10 +44,10 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     ok(waited >= 0, pc + ': 奥义画面播完');
     // 受击画面要等奥义整段放完
     const r1 = await until(() => __ND.game.react && __ND.game.react.t >= 0, 900);
-    // 还能打中人的奥义召唤物（打完最后一下、正在飞出画面的火龙不算）
-    const busyLeft = await p.evaluate(() => { const g = __ND.game; return g.ents.filter(e => e.owner === g.p1 && !e.dead && ((e.constructor.name === 'Dragon' && !e.fin && e.x < 1290 && e.x > -10) || (e.constructor.name === 'Cow' && !e.hitDone && (e.x - g.p2.x) * e.dir < 160) || (e.constructor.name === 'SkyBolt' && e.t < 19))).map(e => e.constructor.name); });
+    // 还能打中人的奥义（还没压完的巨型分身 / 还在打的百裂拳）
+    const busyLeft = await p.evaluate(() => { const g = __ND.game; return g.ents.filter(e => e.owner === g.p1 && !e.dead && (e.constructor.name === 'GiantSlam' && e.t <= 108)).map(e => e.constructor.name); });
     ok(r1 >= 0, pc + `: 受击画面出现（奥义结束后第 ${r1} 帧）`);
-    ok(!busyLeft.some(n => ['Dragon', 'Cow', 'SkyBolt'].includes(n)), pc + ': 出受击画面时奥义已经打完 ' + JSON.stringify(busyLeft));
+    ok(!busyLeft.length && await p.evaluate(() => { const a = __ND.game.p1; return !(a.actName === a.id + '_ult' && a.actF <= a.act.lastSpawn); }), pc + ': 出受击画面时奥义已经打完 ' + JSON.stringify(busyLeft));
     await step(6); await shot(pc + '_react1');
     await step(24); await shot(pc + '_react2');
     const fr = await p.evaluate(() => __ND.FRAME); await step(10);

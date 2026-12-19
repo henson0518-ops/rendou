@@ -4,7 +4,7 @@ const VS_DUR = 170, VS_OUT = 18, VS_SKIP = 30;    // 开场 VS 画面总长 / �
 const CUT_DUR = 108, CUT_PHOTO = 40;        // 奥义演出总长；前 40 帧是原来的眼部特写，之后换成照片
 const REACT_DUR = 110;                      // 被奥义打中后的受击画面
 const FIN_WIN = 210, FIN_LOSE = 200, FIN_SKIP = 40;   // 胜利画面 / 失败画面 / 播放多少帧后可以点击跳过
-const ULT_SRC = { dragon: 1, cow: 1, bolt: 1 };       // 这些伤害来源算“被奥义打中”（普攻和小技能不算）
+const ULT_SRC = { fist: 1, giant: 1 };       // 这些伤害来源算“被奥义打中”（普攻和小技能不算）
 // 照片裁切时对准的位置（0~1，相对整张图）
 const PIC_FOCUS = { vsA: [0.48, 0.38], vsB: [0.45, 0.45], ultA: [0.5, 0.45], ultB: [0.5, 0.5], hitA: [0.5, 0.5], hitB: [0.45, 0.55], winA: [0.5, 0.42], winB: [0.5, 0.3], loseA: [0.5, 0.4], loseB: [0.5, 0.32] };
 
@@ -47,9 +47,7 @@ function ultBusy(F) {
   if (F.actName === F.id + '_ult' && F.actF <= (F.act.lastSpawn || 0)) return true;
   for (const e of game.ents) {
     if (e.owner !== F || e.dead) continue;
-    if (e instanceof Dragon && !e.fin && (e.dir > 0 ? e.x < ARENA_R + 60 : e.x > ARENA_L - 60)) return true;
-    if (e instanceof Cow && !e.hitDone && (e.x - F.opp.x) * e.dir < 160) return true;
-    if (e instanceof SkyBolt && e.t < 19) return true;
+    if (e instanceof GiantSlam && e.t <= GIANT_LAND[3]) return true;
   }
   return false;
 }
@@ -413,7 +411,7 @@ function drawCutPhoto(ctx, c, u) {
     const xx = dir > 0 ? x : W - x; ctx.beginPath(); ctx.moveTo(xx, y); ctx.lineTo(xx - dir * 260, y); ctx.stroke();
   }
   ctx.restore();
-  // 火星（隆帝）/ 电弧（安皇）
+  // 火星（隆帝）/ 油光（安皇）
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   if (ch.id === 'red') {
     for (let i = 0; i < 46; i++) {
@@ -422,14 +420,15 @@ function drawCutPhoto(ctx, c, u) {
       g.addColorStop(0, 'rgba(255,230,140,0.9)'); g.addColorStop(1, 'rgba(255,70,0,0)'); ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(x, y, r * 3, 0, TAU); ctx.fill();
     }
-  } else {
-    ctx.strokeStyle = 'rgba(255,240,150,0.85)'; ctx.lineWidth = 3;
-    for (let i = 0; i < 5; i++) {
-      const a = rnd(TAU), r0 = 260, x0 = cx + Math.cos(a) * r0, y0 = cy + Math.sin(a) * r0 * 0.9;
-      ctx.beginPath(); ctx.moveTo(x0, y0); let x = x0, y = y0;
-      for (let s = 0; s < 6; s++) { x += Math.cos(a) * 26 + rnd(-18, 18); y += Math.sin(a) * 26 + rnd(-18, 18); ctx.lineTo(x, y); }
-      ctx.stroke();
+  } else {   // 安皇：油光闪闪 —— 往上飘的油珠和闪光
+    for (let i = 0; i < 40; i++) {
+      const sp = 2 + hash01(i + 50) * 5, x = hash01(i) * W + Math.sin(u * 0.08 + i) * 16, y = H + 30 - ((u + 2) * sp + hash01(i + 99) * H) % (H + 60);
+      const r = 3 + hash01(i + 3) * 6, g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r * 2);
+      g.addColorStop(0, 'rgba(255,255,240,0.95)'); g.addColorStop(0.4, 'rgba(255,215,120,0.6)'); g.addColorStop(1, 'rgba(255,180,60,0)'); ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r * 2, 0, TAU); ctx.fill();
     }
+    ctx.fillStyle = '#fffbe8';
+    for (let i = 0; i < 8; i++) { const k = ((u + i * 7) % 20) / 20, a = hash01(i + 20) * TAU, r0 = 200 + hash01(i + 30) * 160; star(ctx, cx + Math.cos(a) * r0, cy + Math.sin(a) * r0 * 0.8, 14 * Math.sin(k * Math.PI), k * 2); }
   }
   ctx.restore();
   // 冲击波

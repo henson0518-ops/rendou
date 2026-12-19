@@ -31,7 +31,7 @@ const { chromium } = require('playwright');
   await p.keyboard.press('Space'); await p.waitForTimeout(600);
   await p.screenshot({ path: S + '06_cutin.png' });
   await p.waitForTimeout(1100);
-  await p.screenshot({ path: S + '07_dragon.png' });
+  await p.screenshot({ path: S + '07_ult.png' });
   await p.waitForTimeout(1500);
   const st = await p.evaluate(() => { const g = __ND.game; return { phase: g.phase, p1: [g.p1.state, g.p1.hp, g.p1.en|0], p2: [g.p2.state, g.p2.hp, g.p2.en|0], ents: g.ents.length, parts: g.parts.length }; });
   console.log(JSON.stringify(st));
