@@ -316,9 +316,12 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     let seen = {}; for (let i = 0; i < 160; i++) { await step(); const r = await ev(() => { const g = __ND.game; return { box: g.p1.boxT, bulk: g.p1.bulkT, giant: g.ents.some(e => e.constructor.name === 'GiantSlam'), hp: g.p2.hp }; }); Object.assign(seen, { box: seen.box || r.box > 0, bulk: seen.bulk || r.bulk > 0, giant: seen.giant || r.giant, hp: r.hp }); }
     return seen;
   };
+  const mg0 = await ev(() => __ND.VFX2.mangaN || 0);
   let u = await ultRun('red');
+  ok((await ev(() => __ND.VFX2.mangaN || 0)) === mg0 + 1, '隆帝奥义最后一击放出漫画分镜');
   ok(u.box && u.hp < 800, '隆帝奥义：戴上拳套百裂拳 ' + JSON.stringify(u));
   u = await ultRun('gold');
+  ok((await ev(() => __ND.VFX2.mangaN || 0)) === mg0 + 2, '安皇奥义最后一压放出漫画分镜');
   ok(u.bulk && u.giant && u.hp < 800, '安皇奥义：爆衣 + 巨型分身连压 ' + JSON.stringify(u));
   // 奥义门槛 50 气、伤害八折、血量 1500
   await setup('red'); await place({ ax: 350, bx: 750 });

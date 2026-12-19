@@ -105,7 +105,7 @@ function drawParts(ctx) {
         ctx.fillStyle = '#f2f2f2'; ctx.fillRect(-p.size * 1.15, -p.size * 0.55, p.size * 0.4, p.size * 1.1);
         ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(p.size * 0.3, -p.size * 0.35, p.size * 0.4, p.size * 0.2, 0, 0, TAU); ctx.fill();
         ctx.restore(); break; }
-      default: drawPartX(ctx, p, k); break;
+      default: if (!drawPartV2(ctx, p, k)) drawPartX(ctx, p, k); break;
       case 'text': ctx.globalAlpha = Math.min(1, k * 2.5); ctx.font = `900 ${p.size}px sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.strokeText(p.text, p.x, p.y); ctx.fillStyle = p.col; ctx.fillText(p.text, p.x, p.y); break;
     }
   }
@@ -212,6 +212,8 @@ function applyHit(att, def, p) {
   if (live) { att.liveHits++; heartAt(att.x, att.y - 270, 3); }
   const big = p.heavy || dmg >= 55;
   hitFx(hx, hy, p.fx || att.id, big);
+  vfxHit(att, def, hx, hy, dmg, big, !!ULT_SRC[p.src], dirX);   // 特效 2.0（纯画面）
+  if (ULT_SRC[p.src] && p.type === 'launch') vfxUltFinish(att, hx, hy);
   sfx(p.sfx || (dmg >= 55 ? 'heavy' : 'hit'));
   game.hitstop = Math.max(game.hitstop, (p.hitstop !== undefined ? p.hitstop : (dmg >= 55 ? 8 : 5)) + (counter ? 3 : 0));
   game.shake = Math.max(game.shake, dmg >= 55 ? 10 : 4);
