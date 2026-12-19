@@ -110,7 +110,7 @@ class AI {
     this.wait = rnd(L.think[0], L.think[1]) | 0;
     if (op.state === 'down' || op.state === 'getup' || op.state === 'ko' || op.inv > 8) {
       // 对手倒地：隆帝趁机在他起身的位置放蛋地雷
-      if (me.id === 'red' && op.state === 'down' && dist > 150 && dist < 300 && this.can('d1') && R() < L.adv && !this.myTrap()) { this.plan = { k: 'press', a: 's1', down: true }; return; }
+      if (me.id === 'red' && me.boxT <= 0 && op.state === 'down' && dist > 150 && dist < 300 && this.can('d1') && R() < L.adv && !this.myTrap()) { this.plan = { k: 'press', a: 's1', down: true }; return; }
       if (dist > 300) this.plan = { k: 'walk', dir: toward, t: 20 };
       else if (dist < 120 && R() < 0.5) this.plan = { k: 'walk', dir: away, t: 14 };
       else this.plan = { k: 'idle', t: 12 };
@@ -146,10 +146,16 @@ class AI {
   pickSkill(dist) {
     const me = this.me, op = me.opp, opts = [], L = this.L, adv = () => Math.random() < L.adv;
     const can = k => this.can(k);
-    if (me.id === 'red') {
+    if (me.id === 'red' && me.boxT > 0) {   // 拳王附身中：刺拳 / 连打 / 勾拳 / 摇闪
+      if (can('s1') && dist > 120 && dist < 430) opts.push('s1');
+      if (can('s2') && dist < 320 && dist > 60) opts.push('s2', 's2');
+      if (can('s3') && dist < 150) opts.push('s3');
+      if (can('d1') && dist > 100 && dist < 240 && adv()) opts.push('d1');
+      if (can('d3') && me.liveT <= 0 && dist > 280 && adv()) opts.push('d3');
+    } else if (me.id === 'red') {
       if (can('s1') && dist > 230) opts.push('s1');
       if (can('s2') && dist < 380 && dist > 60) opts.push('s2');
-      if (can('s3') && dist < 300 && op.grounded) opts.push('s3');
+      if (can('s3') && (dist > 220 || me.hp < op.hp)) opts.push('s3', 's3');   // 拳王附身
       if (can('d1') && dist > 200 && dist < 520 && !this.myTrap() && adv()) opts.push('d1');
       if (can('d3') && me.liveT <= 0 && dist > 280 && adv()) opts.push('d3');
     } else if (me.bulkT > 0) {   // 爆衣变身中：冲撞 / 背摔 / 震地

@@ -306,23 +306,26 @@ ACT.red_s2 = {
     return P({});
   }
 };
-ACT.red_s3 = {
-  dur: 42, threat: { range: 360, kind: 'flash', unblock: true },
+ACT.red_s3 = {   // 拳王附身：拳王上身，戴上红拳套
+  dur: 44, hitF: 22,
+  start(F) { F.inv = Math.max(F.inv, 28); F.vx = 0; sfx('charge'); },
   run(F, f) {
-    if (f === 4) sfx('beep');
-    if (f === 16) {
-      sfx('shutter');
-      const ph = toWorld(F, F.sk.hdF[0] + 2, F.sk.hdF[1] - 12);
-      part({ x: ph[0], y: ph[1], type: 'flash', col: '255,255,255', life: 22, size: 340, glow: true });
-      part({ x: ph[0], y: ph[1], type: 'ring', col: '#fff', life: 14, size: 10, grow: 14, glow: true });
-      game.flash = Math.max(game.flash, 0.38);
-      const o = F.opp, rel = (o.x - F.x) * F.face;
-      if (rel > -15 && rel < 360 && o.y > GROUND - 70) {
-        if (applyHit(F, o, { dmg: 30, type: 'stun', stunT: 95, unblock: true, fx: 'flash', sfx: 'hit', hitstop: 6 })) popText(o.x, o.y - 270, '眩晕!', '#fff38a', 30, 50);
-      }
+    F.vx *= 0.6;
+    if (f < 22) { const a = f * 0.6; fireAt(F.x + Math.cos(a) * 55, F.y - 120 + Math.sin(a) * 70, 2, 1); }
+    if (f === 22) {
+      F.boxT = BOX_DUR; F.atkAcc = 0;
+      for (const hd of [F.sk.hdF, F.sk.hdB]) { const q = toWorld(F, hd[0], hd[1]); part({ x: q[0], y: q[1], type: 'ring', col: '#ff5a4a', life: 14, size: 8, grow: 6, glow: true }); fireAt(q[0], q[1], 6, 1.2); }
+      part({ x: F.x, y: F.y - 130, type: 'flash', col: '255,110,70', life: 16, size: 260, glow: true });
+      part({ x: F.x, y: F.y - 130, type: 'ring', col: '#ffd2a0', life: 16, size: 30, grow: 10, glow: true });
+      game.shake = Math.max(game.shake, 10); game.flash = Math.max(game.flash, 0.2);
+      sfx('fire'); sfx('heavy'); sfx('ting');
+      popText(F.x, F.y - 300, '拳王附身!!', '#ff6a4a', 36, 60);
     }
   },
-  pose(F, f) { return f < 28 ? P({ lean: 0.05, aF: [1.25, 0.75], aB: [0.5, 1.6], prop: 'phone', hd: -0.05 }) : P({}); }
+  pose(F, f) {
+    if (f < 22) return P({ lean: -0.1, bob: 8, aF: [0.5, 2.4], aB: [0.6, 2.3], lF: [0.5, -0.7], lB: [-0.45, -0.35], hd: -0.1 });
+    return f < 40 ? P({ lean: -0.05, aF: [2.9, 0.15], aB: [0.7, 2.3], lF: [0.35, -0.15], lB: [-0.3, -0.1], hd: -0.15 }) : P({});
+  }
 };
 ACT.red_ult = {
   dur: 90, ult: true, lastSpawn: 14,
@@ -577,6 +580,91 @@ ACT.gold_a2 = {   // 雷霆落：垂直砸地 + 冲击波
     if (f < 7) return P({ lean: 0.1, lF: [1.2, -2.0], lB: [0.3, -1.8], aF: [2.9, 0.2], aB: [2.7, 0.3], hd: -0.2 });
     if (F.landF < 0) return P({ lean: 0.05, lF: [0.25, -0.2], lB: [-0.2, -0.3], aF: [2.95, 0.05], aB: [2.85, 0.05], hd: 0.1 });
     return P({ bob: 22, lean: 0.4, lF: [1.1, -1.6], lB: [-0.6, -0.9], aF: [0.4, 0.3], aB: [-0.3, 0.6], hd: 0.25 });
+  }
+};
+
+// ---------- 隆帝·拳王附身后的拳击招式（↓I 升龙炎拳、↓O 直播开麦不变） ----------
+const JAB = P({ lean: 0.32, aF: [1.57, 0.05], aB: [0.6, 2.35], lF: [0.65, -0.45], lB: [-0.5, 0] });
+const JAB2 = P({ lean: 0.38, aB: [1.6, 0.05], aF: [0.8, 2.2], lF: [0.6, -0.5], lB: [-0.55, 0] });
+ACT.red_b1 = {   // 刺拳风压
+  dur: 24, hitF: 4, threat: { range: 420, kind: 'melee' },
+  run(F, f) {
+    if (f === 1) { F.vx = F.face * 3; sfx('swing'); }
+    if (f >= 3 && f <= 5) F.strike('jab', { x0: 18, x1: 108, y0: -185, y1: -110 }, { dmg: 30, stun: 16, kb: 3, fx: 'red' });
+    if (f === 4) { game.ents.push(new FistWave(F)); sfx('fire'); }
+  },
+  pose(F, f) { return f < 3 ? P({ lean: 0.15, aF: [0.8, 2.2], aB: [0.6, 2.35] }) : f < 14 ? JAB : P({}); }
+};
+ACT.red_b2 = {   // 疾风连打
+  dur: 58, hitF: 8, threat: { range: 320, kind: 'melee' },
+  run(F, f) {
+    const o = F.opp, rel = (o.x - F.x) * F.face;
+    if (f < 6) F.vx = 0;
+    else if (f < 38) {
+      F.vx = (rel > 74 || rel < 0) ? F.face * 8 : F.face * 0.4;
+      if (f >= 8 && (f - 8) % 4 === 0) { sfx('swing'); const h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); fireAt(h[0], h[1], 1, 0.7); }
+      if (f >= 8 && (f - 8) % 4 < 2) F.strike('p' + Math.floor((f - 8) / 4), { x0: 15, x1: 104, y0: -190, y1: -95 }, { dmg: 15, stun: 16, kb: 1.2, fx: 'red', hitstop: 2 });
+      if (f % 3 === 0) F.addGhost();
+    } else {
+      F.vx *= 0.7;
+      if (f === 39) sfx('heavy');
+      if (f >= 39 && f <= 43) F.strike('fin', { x0: 15, x1: 112, y0: -195, y1: -95 }, { dmg: 55, kb: 10, kbY: -7, type: 'knock', fx: 'red', heavy: true, burn: 1, hitstop: 9 });
+    }
+  },
+  pose(F, f) {
+    if (f < 6) return P({ lean: 0.3, bob: 10, aF: [0.75, 2.3], aB: [0.55, 2.4], lF: [0.7, -0.8], lB: [-0.5, -0.3] });
+    if (f < 38) return Math.floor((f - 8) / 4) % 2 ? JAB2 : JAB;
+    return f < 50 ? P({ lean: 0.48, aF: [1.6, 0.0], aB: [0.4, 2.3], lF: [0.9, -0.6], lB: [-0.8, 0] }) : P({});
+  }
+};
+ACT.red_b3 = {   // 致命勾拳：起手慢，无法防御
+  dur: 46, hitF: 13, threat: { range: 170, kind: 'melee', unblock: true },
+  start(F) { sfx('charge'); },
+  run(F, f) {
+    if (f < 13) { const h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); fireAt(h[0], h[1], 2, 1.1); }
+    if (f === 13) { F.vx = F.face * 7; sfx('swing'); sfx('fire'); }
+    if (f >= 13 && f <= 17) {
+      const r = F.strike('hook', { x0: 10, x1: 115, y0: -205, y1: -90 }, { dmg: 85, kb: 13, kbY: -9, type: 'knock', unblock: true, fx: 'red', heavy: true, burn: 1, hitstop: 13, sfx: 'heavy' });
+      if (r === 'hit') popText(F.opp.x, F.opp.y - 320, '致命一击!', '#ff6a4a', 30, 48);
+    }
+    if (f > 17) F.vx *= 0.75;
+  },
+  pose(F, f) {
+    if (f < 13) return P({ lean: -0.15, bob: 6, aF: [0.2, 1.6], aB: [0.7, 2.3], lF: [0.5, -0.5], lB: [-0.6, -0.4], hd: 0.05 });
+    return f < 30 ? P({ lean: 0.5, aF: [1.9, 1.1], aB: [0.4, 2.3], lF: [0.9, -0.6], lB: [-0.7, 0], hd: 0.1 }) : P({});
+  }
+};
+ACT.red_bd1 = {  // 摇闪反击：低头往前钻（无敌），钻到身前打腹部
+  dur: 42, hitF: 18, threat: { range: 220, kind: 'melee' },
+  start(F) { F.inv = Math.max(F.inv, 17); F.vx = F.face * 10; sfx('dash'); },
+  run(F, f) {
+    if (f < 16) { F.vx *= 0.94; if (f % 2 === 0) F.addGhost(); } else F.vx *= 0.6;
+    if (f === 17) sfx('swing');
+    if (f >= 17 && f <= 21) F.strike('body', { x0: 10, x1: 112, y0: -150, y1: -60 }, { dmg: 55, kb: 7, kbY: -7, type: 'knock', fx: 'red', heavy: true, burn: 1, hitstop: 10, sfx: 'heavy' });
+  },
+  pose(F, f) {
+    if (f < 16) { const w = Math.sin(f * 0.5) * 0.25; return P({ lean: 0.75 + w, bob: 34, aF: [0.9, 2.2], aB: [0.7, 2.3], lF: [1.1, -1.4], lB: [-0.6, -0.9], hd: 0.3 }); }
+    return f < 30 ? P({ lean: 0.4, bob: 16, aF: [1.35, 0.25], aB: [0.6, 2.3], lF: [0.9, -1.0], lB: [-0.6, -0.4] }) : P({});
+  }
+};
+ACT.red_ba2 = {  // 天降重拳：空中斜向俯冲一拳，打中弹起
+  dur: 90, air: true, noGrav: true, hitF: 7, threat: { range: 320, kind: 'melee' },
+  start(F) { F.vx *= 0.2; F.vy = Math.min(F.vy, 0) * 0.3 - 2; F.landF = -1; F.flipT = -1; F.pose.rot = 0; sfx('fire'); },
+  run(F, f) {
+    if (f < 6) { F.vy *= 0.6; F.vx *= 0.7; const h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); fireAt(h[0], h[1], 2, 1); }
+    if (f === 6) { F.vx = F.face * 11; F.vy = 13; sfx('dash'); }
+    if (f >= 6 && F.landF < 0) {
+      const h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); fireAt(h[0], h[1], 2, 1.2); if (f % 2 === 0) F.addGhost();
+      const r = F.strike('dpunch', { x0: -5, x1: 90, y0: -110, y1: 15 }, { dmg: 56, kb: 6, kbY: -8, type: 'knock', fx: 'red', burn: 1, hitstop: 8 });
+      if (r === 'hit' || r === 'block') { F.endAct(); F.vy = -11; F.vx = -F.face * 2.5; F.airAtk = 1; F.flipT = 0; return; }
+    }
+    if (f > 6 && F.grounded && F.landF < 0) { F.landF = f; F.vx *= 0.3; dust(F.x, GROUND, 10); sfx('land'); }
+    if (F.landF >= 0) { F.vx *= 0.7; if (f >= F.landF + 14) F.endAct(); }
+  },
+  pose(F, f) {
+    if (f < 6) return P({ lean: -0.1, lF: [1.0, -1.8], lB: [0.3, -1.6], aF: [-0.4, 2.4], aB: [0.6, 2.3], hd: -0.1 });
+    if (F.landF < 0) return P({ lean: 0.55, lF: [0.2, -0.8], lB: [-0.5, -0.9], aF: [1.05, 0.05], aB: [0.6, 2.3], hd: 0.3 });
+    return P({ bob: 16, lean: 0.35, lF: [0.9, -1.3], lB: [-0.5, -0.8], aF: [0.8, 2.2], aB: [0.6, 2.3] });
   }
 };
 
@@ -986,6 +1074,28 @@ class BeamUp extends Ent {
   }
 }
 // 奶牛铃铛：安皇的瞬移标记
+// 刺拳风压：飞出去的火焰拳影
+class FistWave extends Ent {
+  constructor(F) { super(F); this.dir = F.face; this.x = F.x + F.face * 110; this.y = F.y - 150; this.vx = F.face * 16; this.threat = { range: 380, kind: 'proj' }; }
+  update() {
+    this.t++; this.x += this.vx;
+    if (this.t % 2 === 0) fireAt(this.x - this.dir * 20, this.y, 1, 0.8);
+    const o = this.owner.opp;
+    if (overlap({ x: this.x - 26, y: this.y - 22, w: 52, h: 44 }, o.hurt())) {
+      if (applyHit(this.owner, o, { src: 'fistwave', dmg: 34, stun: 18, kb: 4, fx: 'red', dirX: this.dir, hy: this.y })) { this.dead = true; return; }
+    }
+    if (this.t > 22) this.dead = true;
+  }
+  draw(ctx) {
+    const k = this.t > 16 ? (22 - this.t) / 6 : 1;
+    ctx.save(); ctx.globalAlpha = 0.75 * k; ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(this.x, this.y); ctx.scale(this.dir, 1);
+    for (let i = 1; i <= 3; i++) { ctx.strokeStyle = 'rgba(255,170,90,0.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-20 - i * 14, -14 + i * 7); ctx.lineTo(-48 - i * 14, -14 + i * 7); ctx.stroke(); }
+    const g = ctx.createRadialGradient(4, 0, 2, 4, 0, 26); g.addColorStop(0, 'rgba(255,245,200,1)'); g.addColorStop(0.5, 'rgba(255,90,50,0.9)'); g.addColorStop(1, 'rgba(200,20,10,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(4, 0, 26, 22, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+}
 // 震地踏的地裂冲击波：沿地面往前冲，打站在地上的人
 class Quake extends Ent {
   constructor(F) { super(F); this.dir = F.face; this.x = F.x + F.face * 70; this.vx = F.face * 11; this.under = true; this.threat = { range: 700, kind: 'proj' }; }

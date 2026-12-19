@@ -9,12 +9,18 @@ const CHARS = {
     skills: {
       s1: { name: '荷包蛋手里剑', short: '荷包蛋', cost: 15, cd: 150, desc: '甩出旋转荷包蛋，命中后蛋黄黏身减速' },
       s2: { name: '隆帝连拳', short: '连拳', cost: 25, cd: 300, desc: '火焰拳突进连打，最后一记升龙上勾可破防' },
-      s3: { name: '自拍闪光', short: '闪光', cost: 20, cd: 480, desc: '举手机开闪光灯，近身致眩晕（无法防御）' },
+      s3: { name: '拳王附身', short: '附身', cost: 30, cd: 1500, desc: '拳王上身戴上红拳套、踩起拳击步，15 秒内攻速 +20%、速度 +10%、跳跃 +10%，技能换成拳击招式' },
       ult: { name: '奥义·隆帝炎舞', short: '奥义', cost: ULT_COST, desc: '召唤巨型火龙横扫全场' },
       d1: { name: '荷包蛋地雷', short: '蛋地雷', cost: 10, cd: 300, desc: '在身前放一个荷包蛋，对手踩到会滑倒浮空（无法防御，可跳过）' },
       d2: { name: '升龙炎拳', short: '升龙', cost: 20, cd: 300, desc: '起手无敌的火焰上勾拳，专打跳过来的人；打空了落地有破绽' },
       d3: { name: '直播开麦', short: '开播', cost: 30, cd: 900, desc: '开直播 8 秒：普攻伤害提升并附带灼烧，打中涨粉回气；被重击会断播' },
-      a2: { name: '流星火踵', short: '火踵', cost: 15, cd: 200, desc: '空中斜向俯冲火焰踢，踢中会弹起可以继续追打' }
+      a2: { name: '流星火踵', short: '火踵', cost: 15, cd: 200, desc: '空中斜向俯冲火焰踢，踢中会弹起可以继续追打' },
+      // 拳王附身期间，技能键换成下面这些拳击招式（↓I 升龙炎拳、↓O 直播开麦不变）
+      b1: { name: '刺拳风压', short: '刺拳', cost: 10, cd: 120, desc: '快速刺拳，拳风化成火焰拳影飞出去' },
+      b2: { name: '疾风连打', short: '连打', cost: 20, cd: 300, desc: '踩步贴身一顿快拳，最后一记直拳把人打飞' },
+      b3: { name: '致命勾拳', short: '勾拳', cost: 20, cd: 360, desc: '抡圆了的火焰摆拳，起手慢但无法防御' },
+      bd1: { name: '摇闪反击', short: '摇闪', cost: 15, cd: 240, desc: '低头摇闪往前钻（无敌），钻到身前就是一记腹部重拳' },
+      ba2: { name: '天降重拳', short: '重拳', cost: 15, cd: 200, desc: '空中斜向俯冲一拳砸下去，打中会弹起可以继续追打' }
     },
     trait: { name: '灼烧', desc: '火焰招式会叠灼烧（最多3层，持续掉血）；叠满后用重击打中会「爆燃」追加大伤害' }
   },
@@ -268,6 +274,7 @@ function drawArm(ctx, F, el, hd, pal, out, back) {
     seg(ctx, s.sh, el, 17, back ? pal.shirtD : pal.shirt, out);
     seg(ctx, el, hd, 11, skin, out);
     seg(ctx, s.sh, [lerp(s.sh[0], el[0], 0.55), lerp(s.sh[1], el[1], 0.55)], 17, back ? pal.shirtD : pal.shirt, null);
+    if (F.boxT > 0) { drawGlove(ctx, el, hd, back, out, pal); return; }
   } else {
     const mid = [lerp(s.sh[0], el[0], 0.62), lerp(s.sh[1], el[1], 0.62)];
     seg(ctx, s.sh, el, 12, skin, out);
@@ -276,6 +283,22 @@ function drawArm(ctx, F, el, hd, pal, out, back) {
     if (!out || pal.spot) { ctx.fillStyle = pal.spot; ctx.beginPath(); ctx.arc(lerp(s.sh[0], mid[0], 0.5), lerp(s.sh[1], mid[1], 0.5), 4, 0, TAU); ctx.fill(); }
   }
   dot(ctx, hd, 7.5, skin, out);
+}
+// 拳王附身：红色拳击手套（白色护腕）
+function drawGlove(ctx, el, hd, back, out, pal) {
+  const a = Math.atan2(hd[1] - el[1], hd[0] - el[0]);
+  ctx.save(); ctx.translate(hd[0], hd[1]); ctx.rotate(a); ctx.scale(1.3, 1.3);
+  const tint = !out && pal.skin === pal.out;
+  if (out) { ctx.fillStyle = out; ctx.beginPath(); ctx.ellipse(5, 0, 16, 14, 0, 0, TAU); ctx.fill(); }
+  ctx.fillStyle = tint ? pal.skin : back ? '#a3121b' : '#d8202a';
+  ctx.beginPath(); ctx.ellipse(5, 0, 14, 12, 0, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(4, -7, 6, 5, 0.3, 0, TAU); ctx.fill();   // 大拇指
+  if (!tint) {
+    ctx.fillStyle = '#f2f2f2'; ctx.fillRect(-12, -8, 6, 16);              // 护腕
+    ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.ellipse(9, -4, 6, 3, -0.3, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-2, 5); ctx.quadraticCurveTo(8, 9, 16, 4); ctx.stroke();
+  }
+  ctx.restore();
 }
 function drawTorso(ctx, F, pal, out, tint) {
   const p = F.pose, ch = F.ch;
