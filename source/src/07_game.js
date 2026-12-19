@@ -556,6 +556,9 @@ function bindUI() {
   $('btnHost').onclick = () => { AU.init(); sfx('select'); NET.note = ''; netHost(); };
   $('btnCancel').onclick = () => { sfx('select'); netLeave(); netUI(); };
   $('btnCopy').onclick = () => { sfx('select'); copyInvite(); };
+  $('btnWxShare').onclick = () => { sfx('select'); shareInvite(); };
+  $('btnWxOk').onclick = () => { sfx('select'); wxGuide(false); };
+  $('wxGuide').onclick = e => { if (e.target === $('wxGuide')) wxGuide(false); };
   $('btnJoinCode').onclick = () => { AU.init(); sfx('select'); $('onCode').blur(); p2pJoin($('onCode').value); };
   $('onCode').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('btnJoinCode').click(); });
   for (const b of document.querySelectorAll('#onPick button')) b.onclick = () => { if (NET.role) return; SETTINGS.pc = b.dataset.v; saveSettings(); sfx('select'); refreshSelect(); netUI(); };
