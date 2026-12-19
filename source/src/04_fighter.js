@@ -71,7 +71,7 @@ class Fighter {
     }
     if (this.liveT > 0 && --this.liveT === 0) popText(this.x, this.y - 280, '下播了~', '#d8d8e0', 20, 36);
     if (game.phase === 'fight' && this.hp > 0) this.en = Math.min(100, this.en + 0.05);
-    if (this.en >= 100 && this.hp > 0 && FRAME % 5 === 0) { if (this.id === 'red') fireAt(this.x + rnd(-35, 35), this.y - rnd(0, 40), 1, 0.8); else sparkAt(this.x + rnd(-40, 40), this.y - rnd(20, 200), 1); }
+    if (this.en >= ULT_COST && this.hp > 0 && FRAME % 5 === 0) { if (this.id === 'red') fireAt(this.x + rnd(-35, 35), this.y - rnd(0, 40), 1, 0.8); else sparkAt(this.x + rnd(-40, 40), this.y - rnd(20, 200), 1); }
     if (this.slow > 0 && this.st % 7 === 0) part({ x: this.x + rnd(-20, 20), y: this.y - rnd(60, 200), vy: 1, grav: 0.25, life: 24, size: 4, col: '#ffc21a', type: 'dot' });
     switch (this.state) {
       case 'idle': case 'walk': case 'guard': case 'land': this.sNeutral(inp); break;
@@ -131,7 +131,7 @@ class Fighter {
     this.physics();
   }
   tryActs(inp) {
-    if (inp.take('ult')) { if (this.en >= 100) { this.startUlt(); return true; } this.deny('奥义需满气'); }
+    if (inp.take('ult')) { if (this.en >= ULT_COST) { this.startUlt(); return true; } this.deny(`奥义需${ULT_COST}气`); }
     for (const k of ['s1', 's2', 's3']) if (inp.take(k) && this.trySkill(inp.down ? 'd' + k[1] : k)) return true;
     if (inp.take('atk')) { this.beginAct('atk1'); this.physics(); return true; }
     if (inp.take('dash') && this.dashCd <= 0) { const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); this.beginAct('dash', { back: d === -this.face }); this.physics(true); return true; }
@@ -164,7 +164,7 @@ class Fighter {
     this.physics();
   }
   startUlt() {
-    this.en -= 100; this.vx = 0; this.setState('ultwait'); this.ultN = (this.ultN || 0) + 1;
+    this.en -= ULT_COST; this.vx = 0; this.setState('ultwait'); this.ultN = (this.ultN || 0) + 1;
     game.cutin = { f: this, t: 0, dur: CUT_DUR }; sfx('cutin');
   }
   sAir(inp) {
@@ -192,7 +192,7 @@ class Fighter {
           const key = A.air ? (k === 's2' && !this.grounded ? 'a2' : null) : (inp.down ? 'd' + k[1] : k);
           if (key && inp.take(k) && this.trySkill(key)) { this.physics(A.air); return; }
         }
-        if (!A.air && inp.take('ult') && this.en >= 100) { this.startUlt(); return; }
+        if (!A.air && inp.take('ult') && this.en >= ULT_COST) { this.startUlt(); return; }
       }
     }
     this.actF++;
@@ -304,7 +304,7 @@ function renderFighter(ctx, F) {
   for (const g of F.ghosts) { ctx.globalAlpha = g.life / 14 * 0.4; drawFighter(ctx, g, F.ch.col); }
   ctx.globalAlpha = 1;
   if (F.hidden > 0) return;
-  if (F.en >= 100 && F.hp > 0 && F.state !== 'ko') {
+  if (F.en >= ULT_COST && F.hp > 0 && F.state !== 'ko') {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     const a = 0.22 + 0.1 * Math.sin(FRAME * 0.15);
     const g = ctx.createRadialGradient(F.x, F.y - 110, 10, F.x, F.y - 110, 150);

@@ -159,7 +159,7 @@ function shine(ctx, w, h, k) {
   ctx.restore();
 }
 // 照片上的裂纹（像玻璃被砸裂），k 控制裂到多长
-function cracks(ctx, x0, y0, seed, k, len) {
+function cracks(ctx, x0, y0, seed, k, len, lw = 1) {
   if (k <= 0) return;
   k = Math.min(1, k);
   const H1 = i => hash01(seed * 31 + i);
@@ -183,8 +183,8 @@ function cracks(ctx, x0, y0, seed, k, len) {
     segs.push([p, [mx, my], q]);
   }
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  for (const [lw, col] of [[4, 'rgba(0,0,0,0.45)'], [1.5, 'rgba(255,255,255,0.85)']]) {
-    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
+  for (const [w0, col] of [[4, 'rgba(0,0,0,0.45)'], [1.5, 'rgba(255,255,255,0.85)']]) {
+    ctx.strokeStyle = col; ctx.lineWidth = w0 * lw; ctx.beginPath();
     for (const p of segs) { ctx.moveTo(p[0][0], p[0][1]); for (const q of p) ctx.lineTo(q[0], q[1]); }
     ctx.stroke();
   }
@@ -488,15 +488,28 @@ function drawReact(ctx) {
   const cx = W / 2, cy = 338;
   ctx.save();
   ctx.globalAlpha = outK;
-  ctx.fillStyle = `rgba(10,4,8,${0.66 * inA})`; ctx.fillRect(0, 0, W, H);
-  if (t < 14) { ctx.fillStyle = `rgba(255,40,25,${(14 - t) / 14 * 0.6})`; ctx.fillRect(0, 0, W, H); }
-  focusLines(ctx, cx, cy, Math.floor(t / 3), 300, '#fff', 0.55 * inA);
+  ctx.fillStyle = `rgba(10,4,8,${0.3 * inA})`; ctx.fillRect(0, 0, W, H);
+  if (t < 14) { ctx.fillStyle = `rgba(255,40,25,${(14 - t) / 14 * 0.35})`; ctx.fillRect(0, 0, W, H); }
+  focusLines(ctx, cx, cy, Math.floor(t / 3), 230, '#fff', 0.22 * inA);
+  // 冲击力：四周红色暗角一闪、两圈冲击波往外扩（都在照片外面，不挡脸）
+  const vk = t < 30 ? 1 - t / 30 : 0.25;
+  const vgn = ctx.createRadialGradient(cx, cy, 260, cx, cy, 760);
+  vgn.addColorStop(0, 'rgba(200,0,10,0)'); vgn.addColorStop(1, `rgba(200,0,10,${0.55 * vk * inA})`);
+  ctx.fillStyle = vgn; ctx.fillRect(0, 0, W, H);
+  for (const [d, col] of [[0, '#fff'], [6, A.ch.col]]) {
+    const wk = (t - d) / 22;
+    if (wk > 0 && wk < 1) {
+      ctx.save(); ctx.globalAlpha *= 1 - wk; ctx.strokeStyle = col; ctx.lineWidth = 26 * (1 - wk) + 3;
+      ctx.beginPath(); ctx.ellipse(cx, cy, 170 + easeOut(wk) * 480, (170 + easeOut(wk) * 480) * 0.8, 0, 0, TAU); ctx.stroke(); ctx.restore();
+    }
+  }
   // 爆炸框里的照片
   const k = t < 14 ? easeBack(t / 14) : 1;
   const shake = t < 36 ? (1 - t / 36) * 20 : 0;
   ctx.save();
   ctx.translate(cx + (hash01(t * 5.1) - 0.5) * 2 * shake, cy + (hash01(t * 3.3) - 0.5) * 2 * shake);
-  ctx.rotate((1 - k) * 0.5 - 0.05 + exitK * 0.9); ctx.scale(k * (1 - exitK * 0.85), k * (1 - exitK * 0.85));
+  const SZ = 0.5;   // 爆炸框整体缩小，不挡住大半个画面
+  ctx.rotate((1 - k) * 0.5 - 0.05 + exitK * 0.9); ctx.scale(SZ * k * (1 - exitK * 0.85), SZ * k * (1 - exitK * 0.85));
   const burst = (R, rr) => {
     ctx.beginPath();
     for (let i = 0; i < 32; i++) { const a = i / 32 * TAU - Math.PI / 2, d = i % 2 ? rr : R * (0.93 + hash01(i) * 0.14); ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d * 0.86); }
@@ -505,17 +518,38 @@ function drawReact(ctx) {
   burst(322, 270); ctx.fillStyle = '#000'; ctx.fill();
   burst(310, 258); ctx.fillStyle = A.ch.col; ctx.fill();
   burst(292, 242); ctx.fillStyle = '#fff'; ctx.fill();
-  ctx.save(); burst(278, 232); ctx.clip();
-  if (im) picDraw(ctx, key, im, -285, -245, 570, 490, 1 + t * 0.0016);
-  if (t < 9) { ctx.fillStyle = `rgba(255,255,255,${(9 - t) / 9})`; ctx.fillRect(-300, -260, 600, 520); }
-  cracks(ctx, 70, -70, 11, (t - 6) / 7, 330);
+  // 照片整张放进框里（不裁），整张脸都露出来
+  if (im) {
+    const [pw, ph] = picFit(im, 420, 470, 0.5, 2);
+    // 背后的“玻璃”从相框后面往外裂开
+    cracks(ctx, 0, 0, 5, (t - 4) / 8, 760, 2.4);
+    picFrame(ctx, pw, ph, 10, t < 16 && t % 4 < 2 ? A.ch.col : '#fff', '#000');
+    picDraw(ctx, key, im, -pw / 2, -ph / 2, pw, ph);
+    if (t < 9) { ctx.fillStyle = `rgba(255,255,255,${(9 - t) / 9})`; ctx.fillRect(-pw / 2, -ph / 2, pw, ph); }
+    // 照片四个角也裂开，但中间脸的椭圆区域挖掉，裂纹不会压到脸
+    ctx.save(); ctx.beginPath(); ctx.rect(-pw / 2 - 14, -ph / 2 - 14, pw + 28, ph + 28);
+    ctx.ellipse(0, ph * 0.02, pw * 0.4, ph * 0.44, 0, 0, TAU); ctx.clip('evenodd');
+    [[-1, -1, 31], [1, -1, 47], [-1, 1, 59], [1, 1, 73]].forEach(([sx, sy, sd], i) => cracks(ctx, sx * pw / 2, sy * ph / 2, sd, (t - 8 - i * 3) / 7, 160, 2));
+    ctx.restore();
+  }
   ctx.restore();
-  ctx.restore();
+  // 碎片和火花从相框边上往外飞（起点在照片外面）
+  if (t < 34) {
+    ctx.save(); ctx.globalAlpha *= 1 - t / 34;
+    for (let i = 0; i < 26; i++) {
+      const a = hash01(i + 300) * TAU, sp = 9 + hash01(i + 330) * 13, r = 175 + t * sp, sz = 6 + hash01(i + 360) * 12;
+      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.8 + t * t * 0.08;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a + t * 0.3 * (i % 2 ? 1 : -1));
+      ctx.fillStyle = i % 3 ? '#fff' : A.ch.col; ctx.beginPath(); ctx.moveTo(-sz, -sz * 0.35); ctx.lineTo(sz, 0); ctx.lineTo(-sz, sz * 0.35); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   // 拟声字
   const ok = (t - 8) / 8;
   if (ok > 0) {
     const sc = ok < 1 ? 3 - 2 * easeOut(ok) : 1 + Math.sin(t * 0.5) * 0.03;
-    ctx.save(); ctx.translate(250, 140); ctx.rotate(-0.22); ctx.scale(sc, sc); ctx.globalAlpha *= clamp(ok * 2, 0, 1);
+    ctx.save(); ctx.translate(cx - 150, cy - 130); ctx.rotate(-0.22); ctx.scale(sc * 0.55, sc * 0.55); ctx.globalAlpha *= clamp(ok * 2, 0, 1);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     outlined(ctx, '嗷——!!', 0, 0, 92, '#fff', '#c0141e', 22, 900);
     outlined(ctx, '嗷——!!', 0, 0, 92, '#fff6c8', '#000', 9, 900);
@@ -525,6 +559,7 @@ function drawReact(ctx) {
   const bk = easeOut((t - 10) / 10);
   if (bk > 0) {
     ctx.save(); ctx.translate((1 - bk) * W, 0);
+    ctx.translate(W / 2, H); ctx.scale(0.7, 0.7); ctx.translate(-W / 2, -H);   // 字幕条缩小
     ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.beginPath(); ctx.moveTo(0, 628); ctx.lineTo(W, 612); ctx.lineTo(W, 684); ctx.lineTo(0, 700); ctx.closePath(); ctx.fill();
     ctx.fillStyle = A.ch.col; ctx.fillRect(0, 696, W, 5);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -642,7 +677,8 @@ function drawLoseCard(ctx, l, t) {
     else { ctx.fillStyle = `rgba(40,50,70,${gk * 0.6})`; ctx.fillRect(-cw / 2, -chh / 2, cw, chh); }
     const vg = ctx.createRadialGradient(0, 0, Math.min(cw, chh) * 0.3, 0, 0, Math.max(cw, chh) * 0.75);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(0,0,10,${0.55 * gk})`); ctx.fillStyle = vg; ctx.fillRect(-cw / 2, -chh / 2, cw, chh);
-    cracks(ctx, cw * 0.22, -chh * 0.18, 23, (t - 52) / 10, Math.max(cw, chh) * 0.75);
+    // 裂纹放在照片右下角、只裂一小片，不挡脸
+    cracks(ctx, cw * 0.36, chh * 0.34, 23, (t - 52) / 10, Math.max(cw, chh) * 0.3);
     ctx.restore();
     ctx.restore();
     // 钉子
