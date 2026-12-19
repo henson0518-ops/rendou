@@ -3118,7 +3118,7 @@ function shine(ctx, w, h, k) {
   ctx.restore();
 }
 // 照片上的裂纹（像玻璃被砸裂），k 控制裂到多长
-function cracks(ctx, x0, y0, seed, k, len) {
+function cracks(ctx, x0, y0, seed, k, len, lw = 1) {
   if (k <= 0) return;
   k = Math.min(1, k);
   const H1 = i => hash01(seed * 31 + i);
@@ -3142,8 +3142,8 @@ function cracks(ctx, x0, y0, seed, k, len) {
     segs.push([p, [mx, my], q]);
   }
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  for (const [lw, col] of [[4, 'rgba(0,0,0,0.45)'], [1.5, 'rgba(255,255,255,0.85)']]) {
-    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
+  for (const [w0, col] of [[4, 'rgba(0,0,0,0.45)'], [1.5, 'rgba(255,255,255,0.85)']]) {
+    ctx.strokeStyle = col; ctx.lineWidth = w0 * lw; ctx.beginPath();
     for (const p of segs) { ctx.moveTo(p[0][0], p[0][1]); for (const q of p) ctx.lineTo(q[0], q[1]); }
     ctx.stroke();
   }
@@ -3477,12 +3477,19 @@ function drawReact(ctx) {
   burst(322, 270); ctx.fillStyle = '#000'; ctx.fill();
   burst(310, 258); ctx.fillStyle = A.ch.col; ctx.fill();
   burst(292, 242); ctx.fillStyle = '#fff'; ctx.fill();
-  // 照片整张放进框里（不裁、不加裂纹），整张脸都露出来
+  // 照片整张放进框里（不裁），整张脸都露出来
   if (im) {
     const [pw, ph] = picFit(im, 420, 470, 0.5, 2);
+    // 背后的“玻璃”从相框后面往外裂开
+    cracks(ctx, 0, 0, 5, (t - 4) / 8, 760, 2.4);
     picFrame(ctx, pw, ph, 10, t < 16 && t % 4 < 2 ? A.ch.col : '#fff', '#000');
     picDraw(ctx, key, im, -pw / 2, -ph / 2, pw, ph);
     if (t < 9) { ctx.fillStyle = `rgba(255,255,255,${(9 - t) / 9})`; ctx.fillRect(-pw / 2, -ph / 2, pw, ph); }
+    // 照片四个角也裂开，但中间脸的椭圆区域挖掉，裂纹不会压到脸
+    ctx.save(); ctx.beginPath(); ctx.rect(-pw / 2 - 14, -ph / 2 - 14, pw + 28, ph + 28);
+    ctx.ellipse(0, ph * 0.02, pw * 0.4, ph * 0.44, 0, 0, TAU); ctx.clip('evenodd');
+    [[-1, -1, 31], [1, -1, 47], [-1, 1, 59], [1, 1, 73]].forEach(([sx, sy, sd], i) => cracks(ctx, sx * pw / 2, sy * ph / 2, sd, (t - 8 - i * 3) / 7, 160, 2));
+    ctx.restore();
   }
   ctx.restore();
   // 碎片和火花从相框边上往外飞（起点在照片外面）
