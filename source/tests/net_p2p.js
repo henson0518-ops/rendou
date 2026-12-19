@@ -43,6 +43,12 @@ const CFG = `window.__PEERCFG = { host: '127.0.0.1', port: 9000, path: '/', secu
   const info = await A.evaluate(() => ({ D: __ND.NET.D, rtt: __ND.NET.rtt, me: __ND.NET.me, opp: __ND.NET.opp }));
   const infoB = await B.evaluate(() => ({ hash: location.hash, me: __ND.NET.me, opp: __ND.NET.opp, side: __ND.NET.side }));
   console.log('match started via link', JSON.stringify(info), JSON.stringify(infoB));
+  // 按键走第二条“不排队”的通道（丢包不用等重传）
+  await A.waitForTimeout(1500);
+  const fast = [];
+  for (const P of [A, B]) fast.push(await P.evaluate(() => { const R = __ND.NET.p2p, f = R && R.fast; return !!(f && f.open && f.dataChannel && f.dataChannel.ordered === false); }));
+  console.log('fast input channel open (unordered):', JSON.stringify(fast));
+  if (!fast[0] || !fast[1]) console.log('FAIL 按键通道没有打开');
   // 第三个人用房间号加入 -> 应该提示房间已在对战
   const C = await mk('C');
   await C.goto('http://127.0.0.1:8080/'); await C.waitForTimeout(1500);
