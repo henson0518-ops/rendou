@@ -104,6 +104,14 @@ button:focus-visible{outline:3px solid #ffd23a;outline-offset:2px}
 .tools{display:flex;gap:calc(var(--u)*.8)}
 .chip{font-size:calc(var(--u)*1.15);font-weight:700;padding:calc(var(--u)*.4) calc(var(--u)*1.2);border-radius:999px;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.28);opacity:.9}
 .chip:active{background:rgba(255,255,255,.2)}
+.chip.full{display:inline-flex;align-items:center;gap:calc(var(--u)*.5);font-size:calc(var(--u)*1.3);font-weight:900;padding:calc(var(--u)*.45) calc(var(--u)*1.5);opacity:1;color:#1a1208;
+  background:linear-gradient(180deg,#ffe27a,#ffbf2a);border:1px solid #fff3c0;box-shadow:0 0 0 calc(var(--u)*.15) rgba(255,210,58,.35),0 calc(var(--u)*.3) calc(var(--u)*.9) rgba(0,0,0,.5);animation:fullHint 2.4s ease-in-out infinite}
+.chip.full svg{width:1.05em;height:1.05em}
+.chip.full.on{animation:none;color:#fff;background:rgba(0,0,0,.4);border-color:rgba(255,255,255,.28);box-shadow:none;font-size:calc(var(--u)*1.15);font-weight:700}
+@keyframes fullHint{0%,70%,100%{box-shadow:0 0 0 calc(var(--u)*.15) rgba(255,210,58,.35),0 calc(var(--u)*.3) calc(var(--u)*.9) rgba(0,0,0,.5)}85%{box-shadow:0 0 0 calc(var(--u)*.7) rgba(255,210,58,0),0 calc(var(--u)*.3) calc(var(--u)*.9) rgba(0,0,0,.5)}}
+.toast{position:absolute;left:50%;bottom:calc(var(--u)*4.5);transform:translateX(-50%);z-index:3;max-width:80%;text-align:center;font-size:calc(var(--u)*1.2);line-height:1.5;
+  background:rgba(10,6,18,.92);border:1px solid rgba(255,210,58,.5);border-radius:calc(var(--u)*.8);padding:calc(var(--u)*.6) calc(var(--u)*1.2);display:none}
+.toast.show{display:block}
 .foot{position:absolute;left:0;right:0;bottom:calc(var(--u)*1.4);text-align:center;font-size:calc(var(--u)*1.05);letter-spacing:.2em;color:#ffe2b8;opacity:.75;animation:blink 2.2s ease-in-out infinite}
 .title-help{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:78%;max-height:80%;display:none;flex-direction:column;gap:calc(var(--u)*.8);z-index:2;
   background:rgba(10,6,18,.94);border:1px solid rgba(255,210,58,.4);border-radius:calc(var(--u)*1.2);padding:calc(var(--u)*1.4) calc(var(--u)*1.8);box-shadow:0 0 calc(var(--u)*4) rgba(0,0,0,.8)}
@@ -302,9 +310,10 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
         <button class="mbtn solo" id="btnStart"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"><path d="M4 4l12.5 12.5M20 4 7.5 16.5"/><path d="M13.5 19l5.5-5.5M5 13.5l5.5 5.5"/><path d="M17 17l3 3M7 17l-3 3"/></g></svg><span class="t"><b>人机对战</b><small>先拿电脑练练手</small></span></button>
         <button class="mbtn on2" id="btnOnline"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M8 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8 0a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM8 13c-3.3 0-6 1.8-6 4v2h12v-2c0-2.2-2.7-4-6-4zm8 0c-.6 0-1.2.1-1.7.2 1.1.9 1.7 2.1 1.7 3.8v2h6v-2c0-2.2-2.7-4-6-4z"/></svg><span class="t"><b>联机对战</b><small>拉个朋友来过招</small></span></button><span class="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5c-5 1-10 5-13 11" fill="none" stroke="#ffd98a" stroke-width="1.6" stroke-linecap="round"/><path d="M5 12l3 4.5 4-2.5" fill="none" stroke="#ffd98a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>输了不许删好友</span>
       </div>
-      <div class="tools"><button class="chip" id="btnTHelp">操作说明</button><button class="chip" id="tgMusic2"></button><button class="chip" id="btnFull">全屏</button></div>
+      <div class="tools"><button class="chip" id="btnTHelp">操作说明</button><button class="chip" id="tgMusic2"></button><button class="chip full" id="btnFull"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>全屏玩</span></button></div>
     </div>
     <div class="foot" id="tFoot">三局两胜 · 每局 99 秒 · 戳一下头像试试</div>
+    <div class="toast" id="fullTip">这个浏览器不支持一键全屏。苹果手机可以在 Safari 里点「分享」→「添加到主屏幕」，从桌面图标打开就是全屏。</div>
     <div class="title-help" id="titleHelp"><div class="help" id="help2"></div><button class="btn small" id="btnTHelpOk">知道了</button></div>
   </section>
 
@@ -4325,7 +4334,16 @@ function bindUI() {
   $('btnJoinCode').onclick = () => { AU.init(); sfx('select'); $('onCode').blur(); p2pJoin($('onCode').value); };
   $('onCode').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('btnJoinCode').click(); });
   for (const b of document.querySelectorAll('#onPick button')) b.onclick = () => { if (NET.role) return; SETTINGS.pc = b.dataset.v; saveSettings(); sfx('select'); refreshSelect(); netUI(); };
-  $('btnFull').onclick = fullscreen; $('btnFull2').onclick = fullscreen;
+  $('btnFull').onclick = () => {
+    const d = document.documentElement;
+    if (!(d.requestFullscreen || d.webkitRequestFullscreen)) {   // 苹果手机 Safari 没有网页全屏，给个办法
+      const t = $('fullTip'); t.classList.add('show'); clearTimeout(t.tm); t.tm = setTimeout(() => t.classList.remove('show'), 5000); return;
+    }
+    sfx('select'); fullscreen();
+  };
+  $('btnFull2').onclick = fullscreen;
+  const fullSync = () => { const on = !!(document.fullscreenElement || document.webkitFullscreenElement); $('btnFull').classList.toggle('on', on); $('btnFull').querySelector('span').textContent = on ? '退出全屏' : '全屏玩'; };
+  document.addEventListener('fullscreenchange', fullSync); document.addEventListener('webkitfullscreenchange', fullSync);
   $('btnGo').onclick = go;
   $('btnSelBack').onclick = () => { sfx('select'); $('help').classList.remove('show'); show('scrTitle'); };
   $('btnHelp').onclick = () => $('help').classList.toggle('show');
