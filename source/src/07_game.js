@@ -145,6 +145,7 @@ function tick() {
     g.ai2.tick();
     i1 = g.ai1 ? g.ai1.inp : P1IN; i2 = g.ai2.inp;
   }
+  emoteTick(g.p1, i1); emoteTick(g.p2, i2);   // 表情嘲讽（只是画面，回合结束、K.O. 时也能发）
   const live = g.phase === 'fight';
   g.p1.update(live ? i1 : NOIN);
   g.p2.update(live ? i2 : NOIN);
@@ -188,6 +189,7 @@ function render() {
   drawLive(ctx);   // 实时火焰、电弧（跟着手、身体和飞行道具走）
   for (const e of g.ents) if (!e.under) e.draw(ctx);
   drawParts(ctx);
+  if (g.mode === 'fight') { drawEmote(ctx, g.p1); drawEmote(ctx, g.p2); }
   ctx.restore();
   vfxPerf(); postFx(ctx, cv);
   drawImpact(ctx);
@@ -541,7 +543,7 @@ function loop(now) {
     if (n >= 5) acc = 0;
   }
   netPump(now);
-  updateTouchCd();
+  updateTouchCd(); updateEmoCd();
   if (RES.pending) { RES.pending = false; fit(); VFX2.lastT = performance.now(); }
   render();
 }
@@ -630,6 +632,9 @@ function updateTouch() {
   touchEl.classList.toggle('show', vis);
   $('btnPause').classList.toggle('show', game.mode === 'fight' && !game.paused && !menu && !game.vs);
   $('btnFullF').classList.toggle('show', game.mode === 'fight' && !game.paused && !menu && !game.vs && canFull() && !isFull());
+  const emoOk = game.mode === 'fight' && !game.paused && !menu && !game.vs;
+  $('btnEmo').classList.toggle('show', emoOk);
+  if (!emoOk) emoPanel(false);
   if (!vis) { TOUCH.left = TOUCH.right = TOUCH.down = false; }
   if (game.me && game.mode === 'fight') {
     TBEL.ult.querySelector('i').textContent = String(ULT_COST);
@@ -813,6 +818,7 @@ function bindUI() {
   for (const b of document.querySelectorAll('#segDiff button')) b.onclick = () => { SETTINGS.diff = b.dataset.v; saveSettings(); sfx('select'); refreshSelect(); };
   for (const b of document.querySelectorAll('#segStage button, #onStage button')) b.onclick = () => { if (NET.role) return; SETTINGS.stage = b.dataset.v; saveSettings(); sfx('select'); refreshSelect(); };
   $('btnPause').onclick = () => togglePause(true);
+  $('btnEmo').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AU.init(); emoPanel(); });
   $('btnResume').onclick = () => togglePause(false);
   $('btnRestart').onclick = () => { game.paused = false; hideAll(); startMatch(game.last); };
   $('btnQuit').onclick = () => {
@@ -849,6 +855,10 @@ function bindUI() {
     if (game.vs && !e.repeat) skipVs();
     const a = KEYMAP[e.code];
     if (game.mode === 'fight' && a) e.preventDefault();
+    if (!a && game.mode === 'fight' && !game.paused && !game.vs && !e.repeat) {   // 表情：T 开关面板，数字键 1～6 直接发
+      if (e.code === 'KeyT') { emoPanel(); return; }
+      const d = /^(Digit|Numpad)([1-9])$/.exec(e.code); if (d) { sendEmote(+d[2]); return; }
+    }
     if (!a && e.code === 'KeyR' && game.train && game.mode === 'fight' && !game.paused && !e.repeat) { startMatch(game.last); return; }   // 训练场：R 重置位置
     if (!a) { if (e.code === 'Enter') { if ($('scrTitle').classList.contains('show')) { if ($('titleHelp').classList.contains('show')) $('btnTHelpOk').click(); else $('btnStart').click(); } else if ($('scrSelect').classList.contains('show')) go(); } return; }
     AU.init();

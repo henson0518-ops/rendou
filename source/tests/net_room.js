@@ -73,9 +73,9 @@ const MOCK = ME => `(() => {
   console.log('match start', JSON.stringify(info));
   // 记录两边各在第几帧开始播奥义画面 / 受击画面（演出期间帧号停住，所以两边看到的帧号应该完全一样）
   for (const p of [A, B]) await p.evaluate(() => {
-    const L = window.__scn = { vs: 0, cut: [], react: [], fin: false, acts: {} }; let pc = null, pr = null;
+    const L = window.__scn = { vs: 0, cut: [], react: [], emo: [], fin: false, acts: {} }; let pc = null, pr = null;
     // 回滚联机：屏幕上先显示的可能是猜出来的画面，所以奥义 / 受击画面只按“已确认”的帧记录
-    window.__NETCONF = (F, g, fr) => { const c = !!g.cutin, r = !!(g.react && g.react.t >= 0); if (c && !pc) L.cut.push(fr); if (r && !pr) L.react.push(fr); pc = c; pr = r; };
+    window.__NETCONF = (F, g, fr) => { const c = !!g.cutin, r = !!(g.react && g.react.t >= 0); if (c && !pc) L.cut.push(fr); for (const F of [g.p1, g.p2]) if (F.emoT === 150) L.emo.push(fr + ':' + F.side + ':' + F.emo); if (r && !pr) L.react.push(fr); pc = c; pr = r; };
     const w = () => { const g = __ND.game; if (g.vs) L.vs = Math.max(L.vs, g.vs.t); if (g.mode === 'finale') L.fin = true; for (const F of [g.p1, g.p2]) if (F && F.actName) L.acts[F.actName] = 1; requestAnimationFrame(w); };
     w();
   });
@@ -83,6 +83,8 @@ const MOCK = ME => `(() => {
   let shot = 0, t0 = Date.now(), stalls = { A: 0, B: 0 }, maxStall = { A: 0, B: 0 };
   while (Date.now() - t0 < DUR * 1000) {
     await A.waitForTimeout(1000);
+    // 两边的机器人隔一阵发个表情（和按键一起走帧同步），最后比两边看到的表情是不是同一帧、同一个
+    for (const id of ['A', 'B']) await pages[id].evaluate(() => { const b = __ND.NET.bot; if (b && Math.random() < 0.5) b.inp.emo = 1 + (Math.random() * 6 | 0); }).catch(() => {});
     for (const id of ['A', 'B']) {
       const r = await pages[id].evaluate(() => ({ h: Array.from(__ND.NET.hashes), mode: __ND.game.mode, nf: __ND.NET.nf, stall: __ND.NET.stall, round: __ND.game.round, w: [__ND.game.p1.wins, __ND.game.p2.wins], hp: [__ND.game.p1.hp, __ND.game.p2.hp], ds: __ND.NET.desync }));
       for (const [f, h] of r.h) H[id].set(f, h);
@@ -103,7 +105,9 @@ const MOCK = ME => `(() => {
   const scA = await A.evaluate(() => window.__scn), scB = await B.evaluate(() => window.__scn);
   console.log('advanced moves seen online:', Object.keys(scA.acts).filter(k => /_(d1|d2|d3|d3w|a2|d2c)$/.test(k)).sort().join(' '));
   console.log('ult cut-ins at frame A', JSON.stringify(scA.cut), 'B', JSON.stringify(scB.cut), '| hit pictures A', JSON.stringify(scA.react), 'B', JSON.stringify(scB.react), '| win/lose screens', scA.fin, scB.fin, '| VS screen seen up to frame', scA.vs, scB.vs);
+  console.log('emotes (frame:side:id) A', scA.emo.length, JSON.stringify(scA.emo.slice(0, 6)), 'B', scB.emo.length);
   if (JSON.stringify(scA.cut) !== JSON.stringify(scB.cut) || JSON.stringify(scA.react) !== JSON.stringify(scB.react)) console.log('SCENE MISMATCH');
+  if (!scA.emo.length || JSON.stringify(scA.emo) !== JSON.stringify(scB.emo)) { console.log('EMOTE MISMATCH'); process.exitCode = 1; }
   if (A.__last.mode === 'result') {
     await A.screenshot({ path: S + 'n3_resultA.png' }); await B.screenshot({ path: S + 'n3_resultB.png' });
     // 再来一局

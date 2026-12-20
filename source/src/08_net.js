@@ -6,7 +6,7 @@
 // 同步方式是“帧锁定”：双方各自跑同一套模拟，只交换每一帧的按键；某一帧双方的按键都到了才往前算，
 // 所以两边结果完全一致。为了手感，对手按键没到时先猜着往前算，猜错了读档重算（“回滚”，见下面 rbRedo），
 // 自己的按键只延后 D 帧（通常 2 帧，网络特别慢时才加大）。
-const PROTO = 2;   // 2：回滚联机（和旧版本不互通）
+const PROTO = 3;   // 2：回滚联机；3：按键码里带表情（发表情的那帧多一个字，和旧版本不互通）
 const NET = {
   room: null, status: 'init', conn: false, err: null, me: null, peers: [], pres: {},
   role: null, phase: 'idle', code: null, opp: null, mt: null, mid: null, note: '',
@@ -267,7 +267,7 @@ function netBegin(mt) {
   NET.nf = 0; NET.mine = new Map(); NET.theirs = new Map(); NET.hashes = new Map(); NET.lastHash = null; NET.desync = false;
   NET.snaps = new Map(); NET.used = new Map(); NET.sigs = new Map(); NET.rbFrom = Infinity; NET.rbN = 0; NET.rbMax = 0; NET.confF = 0; NET.waitN = 0; NET.slowN = 0;
   for (let i = 0; i < NET.D; i++) { NET.mine.set(i, 0); NET.theirs.set(i, 0); }
-  NET.ack = NET.D - 1; NET.rAck = NET.D - 1; NET.rf = 0; NET.rfAt = performance.now(); NET.lead = 0; NET.slowAt = 0; NET.pend.clear(); NET.lastSent = '';
+  NET.ack = NET.D - 1; NET.rAck = NET.D - 1; NET.rf = 0; NET.rfAt = performance.now(); NET.lead = 0; NET.slowAt = 0; NET.pend.clear(); NET.pendEmo = 0; NET.lastSent = '';
   NET.lastProg = performance.now(); NET.stall = 0; NET.stream = true;
   AU.init(); AU.startMusic();
   hideAll();
@@ -281,6 +281,7 @@ function netCapture() {
     NET.bot.tick(); const bi = NET.bot.inp;
     if (bi.left) c |= 1; if (bi.right) c |= 2; if (bi.down) c |= 4;
     for (const b of bi.buf) c |= IBITS[b.a] || 0; bi.buf.length = 0;
+    if (bi.emo) { c |= bi.emo << EMO_SHIFT; bi.emo = 0; }
     return c;
   }
   const m = game.mode === 'fight' && !$('scrPause').classList.contains('show');
@@ -289,6 +290,7 @@ function netCapture() {
   if (m && (KB.down || TOUCH.down)) c |= 4;
   for (const k of NET.pend) c |= IBITS[k] || 0;
   NET.pend.clear();
+  if (NET.pendEmo) { c |= NET.pendEmo << EMO_SHIFT; NET.pendEmo = 0; }   // 表情跟着按键码走
   return c;
 }
 function netFrames(dt, now) {
@@ -331,7 +333,7 @@ function netConfirm() {
 function netHash(F, g, frame) {
   let h = 0;
   const mix = v => { h = (Math.imul(h ^ (v | 0), 0x9E3779B1) + 0x7F4A7C15) | 0; };
-  for (const P of [g.p1, g.p2]) { mix(P.hp * 100); mix(P.x * 100); mix(P.y * 100); mix(P.vx * 100); mix(P.en * 100); mix(P.wins); mix(P.actSerial); mix(P.state.charCodeAt(0) * 31 + P.state.length); mix(P.burn * 7 + P.shock * 3 + P.paraT); mix(P.liveT); mix(P.bulkT); mix(P.boxT * 16 + Math.round(P.atkAcc * 10)); }
+  for (const P of [g.p1, g.p2]) { mix(P.hp * 100); mix(P.x * 100); mix(P.y * 100); mix(P.vx * 100); mix(P.en * 100); mix(P.wins); mix(P.actSerial); mix(P.state.charCodeAt(0) * 31 + P.state.length); mix(P.burn * 7 + P.shock * 3 + P.paraT); mix(P.liveT); mix(P.bulkT); mix(P.boxT * 16 + Math.round(P.atkAcc * 10)); mix(P.emo * 1000 + P.emoT); }
   mix(g.round); mix(g.timer); mix(g.ents.length); mix(frame); mix(g.hitstop);
   mix(g.cutin ? g.cutin.t + 1 : 0); mix(g.react ? g.react.t + 1000 : 0); mix(g.vs ? g.vs.t + 1 : 0);
   NET.hashes.set(F, h); NET.lastHash = [F, h];
@@ -343,12 +345,13 @@ function netRecv() {
   if (typeof n.a === 'number' && n.a > NET.rAck) NET.rAck = n.a;
   if (typeof n.f === 'number' && n.f > NET.rf) { NET.rf = n.f; NET.rfAt = performance.now(); }
   if (typeof n.s === 'number' && typeof n.i === 'string') {
-    const len = n.i.length >> 1;
-    for (let k = 0; k < len; k++) {
+    // 每帧两位 36 进制；带表情的帧（码 ≥ 1024）写成「_」加三位
+    for (let k = 0, at = 0; at < n.i.length; k++) {
+      const w = n.i[at] === '_' ? 3 : 2, c = parseInt(n.i.substr(at + (w === 3 ? 1 : 0), w), 36);
+      at += w + (w === 3 ? 1 : 0);
       const fr = n.s + k; if (fr <= NET.ack) continue;
       if (fr !== NET.ack + 1) break;
-      const c = parseInt(n.i.substr(k * 2, 2), 36);
-      if (!(c >= 0 && c < 1024)) break;
+      if (!(c >= 0 && c < (8 << EMO_SHIFT))) break;
       NET.theirs.set(fr, c); NET.ack = fr;
       // 这一帧已经按猜的算过了，猜错了就记下来，下一次画面刷新前重算
       if (fr < NET.nf && NET.used.get(fr) !== c && fr < NET.rbFrom) NET.rbFrom = fr;
@@ -365,7 +368,7 @@ function netPump(now) {
   if (NET.opp && now - NET.piT > 400) { NET.piT = now; netSet({ pi: Date.now() }); }
   if (!NET.stream) return;
   const from = NET.rAck + 1; let to = from, s = '';
-  while (NET.mine.has(to) && to - from < 300) { const c = NET.mine.get(to); s += (c < 36 ? '0' : '') + c.toString(36); to++; }
+  while (NET.mine.has(to) && to - from < 300) { const c = NET.mine.get(to); s += c >= 1296 ? '_' + c.toString(36).padStart(3, '0') : (c < 36 ? '0' : '') + c.toString(36); to++; }
   const key = from + s + '|' + NET.ack + '|' + NET.nf;
   if (key !== NET.lastSent) { NET.lastSent = key; netSet({ n: { m: NET.mid, s: from, i: s, a: NET.ack, f: NET.nf, h: NET.lastHash } }); }
   if (NET.nf % 120 === 0) {
