@@ -428,18 +428,21 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => { window.__vlog = []; const g = __ND.game; g.p2.en = 100; g.p2.cd = {}; g.ai2.tick = () => {}; g.ai2.inp.clear(); g.ai2.inp.press('s3'); });
   await step(40);
   ok(await ev(() => __ND.game.p2.bulkT > 0 && window.__vlog.join() === 'goldBox'), '对手（电脑）的安皇爆衣也喊 ' + await ev(() => window.__vlog.join()));
-  // 隆帝被连打到第 4 下：喊「oi！」，一套连招只喊一次，8 秒内不再喊
+  // 被平A第 6 下（击倒那一下）打中的瞬间喊一声：隆帝「oi！」、安皇自己的录音；两次之间至少隔 8 秒
   ok(await ev(() => !!(__ND.AU.vbuf.redUlt && __ND.AU.vbuf.redBox && __ND.AU.vbuf.redOi && __ND.AU.vbuf.redUlt.duration > 1.5 && __ND.AU.vbuf.redBox.duration > 1.5 && __ND.AU.vbuf.redOi.duration > 0.8)), '隆帝语音能解码');
-  const faceN = () => ev(() => window.__vlog.filter(n => n === 'redOi').length);
-  const combo = (n) => ev(n => { const g = __ND.game; g.p1.hp = g.p1.maxHp; g.p1.combo = 0; for (let i = 0; i < n; i++) { g.p1.inv = 0; g.p1.setState('idle'); g.p1.combo = i; __ND.applyHit(g.p2, g.p1, { dmg: 5 }); } }, n);
+  const vN = (k) => ev(k => window.__vlog.filter(n => n === k).length, k);
+  // 对手用 act 这一招、以 type 打中我方一下
+  const hitBy = (act, type) => ev(([act, type]) => { const g = __ND.game, A = g.p2, B = g.p1; B.hp = B.maxHp; B.inv = 0; B.setState('idle'); A.actName = act; __ND.applyHit(A, B, { dmg: 5, type }); A.actName = null; }, [act, type]);
   await place({ ax: 500, bx: 600 }); await ev(() => { window.__vlog = []; __ND.game.p1.vCd = 0; });
-  await combo(3); ok(await faceN() === 0, '挨 3 下还不喊');
-  await combo(6); ok(await faceN() === 1, '连挨到第 4 下喊「oi！」，后面几下不重复 ' + await ev(() => window.__vlog.join()));
-  await combo(6); ok(await faceN() === 1, '刚喊过，8 秒内下一套连招不再喊');
-  await ev(() => { __ND.game.p1.vCd = 0; }); await combo(4); ok(await faceN() === 2, '冷却过了，再被连打又喊');
+  for (const n of [1, 2, 3, 4, 5]) await hitBy('gold_n' + n, 'hit');
+  await hitBy('gold_d1', 'knock'); await hitBy('gold_n6', 'hit');
+  ok(await vN('redOi') === 0, '平A前 5 下、别的招打倒、第 6 招里的前一下都不喊 ' + await ev(() => window.__vlog.join()));
+  await hitBy('gold_n6', 'knock'); ok(await vN('redOi') === 1, '隆帝被平A第 6 下打倒的瞬间喊「oi！」');
+  await hitBy('gold_n6', 'knock'); ok(await vN('redOi') === 1, '刚喊过，8 秒内不再喊');
+  await ev(() => { __ND.game.p1.vCd = 0; }); await hitBy('gold_n6', 'knock'); ok(await vN('redOi') === 2, '冷却过了，再被打倒又喊');
   await setup('gold'); await place({ ax: 500, bx: 600 }); await ev(() => { window.__vlog = []; });
-  await ev(() => { const g = __ND.game; for (let i = 0; i < 5; i++) { g.p1.inv = 0; g.p1.setState('idle'); g.p1.combo = i; __ND.applyHit(g.p2, g.p1, { dmg: 5 }); } });
-  ok(await faceN() === 0 && await ev(() => window.__vlog.join() === 'goldOi'), '安皇被连打到第 4 下喊自己的语音，不喊隆帝的 ' + await ev(() => window.__vlog.join()));
+  await hitBy('red_n6', 'knock');
+  ok(await ev(() => window.__vlog.join() === 'goldOi'), '安皇被平A第 6 下打倒喊自己的语音，不喊隆帝的 ' + await ev(() => window.__vlog.join()));
   // ================= 新奥义 =================
   const ultRun = async (pc) => {
     await setup(pc); await place({ ax: 350, bx: 750 });
