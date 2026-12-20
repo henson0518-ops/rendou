@@ -132,7 +132,7 @@ class Fighter {
   }
   burnTick() {
     this.burnT--;
-    if (this.burnT % 30 === 0 && game.phase === 'fight' && this.hp > 1) { const d = Math.min(this.hp - 1, 2 * this.burn); this.hp -= d; this.opp.stats.dmg += d; }
+    if (this.burnT % 30 === 0 && game.phase === 'fight' && this.hp > 1) { const d = Math.min(this.hp - 1, 2 * this.burn); this.hp -= d; noteDmg(this.opp, this, d, 'burn'); }
     if (this.burnT <= 0) this.burn = 0;
     if (this.hp > 0 && FRAME % (5 - this.burn) === 0) fireAt(this.x + rnd(-26, 26), this.y - rnd(20, 190), 1, 0.5 + this.burn * 0.15);
   }
@@ -285,7 +285,7 @@ class Fighter {
     const sp = this.vx * side;
     if (sp > 7 && !this.wallUsed && this.hp > 0 && game.phase === 'fight') {
       this.wallUsed = true; this.vx = -side * 3.2; this.vy = Math.min(this.vy, -8.5);
-      const d = Math.min(this.hp - 1, 20); this.hp -= d; this.opp.stats.dmg += d; this.comboDmg = (this.combo ? this.comboDmg : 0) + d; this.combo++;
+      const d = Math.min(this.hp - 1, 20); this.hp -= d; this.comboDmg = this.combo ? this.comboDmg : 0; this.combo++; noteDmg(this.opp, this, d, 'wall');
       game.comboPop = { side: this.opp.side, n: this.combo, dmg: this.comboDmg, t: 70 };
       game.hitstop = Math.max(game.hitstop, 6); game.shake = Math.max(game.shake, 10);
       game.zoom = 0.8; game.zx = this.x; game.zy = this.y - 110;
