@@ -108,7 +108,7 @@ function drawParts(ctx) {
         ctx.restore(); break; }
       default: if (!drawPartV2(ctx, p, k)) drawPartX(ctx, p, k); break;
       case 'text': if (game.mode === 'demo') break;   // 主页背景里电脑对打的飘字不画，免得盖住标题
-        ctx.globalAlpha = Math.min(1, k * 2.5); ctx.font = `900 ${p.size}px sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.strokeText(p.text, p.x, p.y); ctx.fillStyle = p.col; ctx.fillText(p.text, p.x, p.y); break;
+        ctx.globalAlpha = Math.min(1, k * 2.5); ctx.font = /[^\x00-\x7f]/.test(p.text) ? `900 ${p.size}px ${FD}` : `italic 600 ${p.size * 1.15 | 0}px ${FN}`; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,6,8,0.85)'; ctx.strokeText(p.text, p.x, p.y); ctx.fillStyle = p.col; ctx.fillText(p.text, p.x, p.y); break;
     }
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -170,8 +170,10 @@ function applyHit(att, def, p) {
   const burn = p.burn || 0;
   const boom = burn > 0 && def.burn >= 3 && (p.heavy || dmg >= 55);
   if (boom) dmg += 20;
+  if (game.train && def.hp - dmg <= 0) def.hp += def.maxHp;   // 训练场：假人和玩家都不会被打死，血不够这一下就先补满
   def.comboDmg = (def.combo ? def.comboDmg : 0) + dmg;
   def.hp -= dmg; def.combo++; def.hurtT = 45;   // 换成受击脸（纯画面用）
+  if (game.train && def === game.p2) game.train.last = dmg;
   if (game.dmgLog) { const kk = att.id + ':' + (p.src || att.actName || '?'); game.dmgLog[kk] = (game.dmgLog[kk] || 0) + dmg; }
   att.stats.dmg += dmg; att.stats.maxCombo = Math.max(att.stats.maxCombo, def.combo);
   att.en = Math.min(100, att.en + p.dmg * 0.1 + (live ? 3 : 0));

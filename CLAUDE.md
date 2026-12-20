@@ -32,7 +32,7 @@
 
 ## 体积
 
-`index.html` 大约 900 KB，大部分是 `assets/assets.json` 里的图片。加新图片前先压缩，并告诉用户页面会变大多少。
+`index.html` 大约 1.4 MB，大部分是 `assets/assets.json` 里的图片，另有约 180 KB 是嵌入的界面字体（`assets/fonts.json`）。加新图片前先压缩，并告诉用户页面会变大多少。
 
 ## 外部技能（`npx skills add` 装的，别直接改）
 

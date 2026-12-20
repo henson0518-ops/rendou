@@ -6,6 +6,9 @@ const W = 1280, H = 720, GROUND = 615, ARENA_L = 48, ARENA_R = 1232, GRAV = 0.85
 const VIEW_MAX = 2.4;   // 最宽到 2.4:1，再宽就左右留边
 let VW = W, VX = 0;
 const TAU = Math.PI * 2;
+// 界面字体（打包时从 assets/fonts.json 嵌进页面，只含游戏里用到的字）：FD 标题宋体，FN 数字。还没加载好或缺字时退回系统字体
+const FD = '"RDSerif","Songti SC","STSong","Noto Serif CJK SC",serif';
+const FN = '"RDNum","Oswald","DIN Condensed","Arial Narrow",sans-serif';
 const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;

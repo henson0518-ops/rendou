@@ -473,6 +473,65 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await step(90);
   ok((await ev(() => __ND.game.p2.hurtT)) === 0 && (await st()).b.s === 'idle', '一会儿后换回普通脸');
 
+  // ================= 训练场：打假人 =================
+  await ev(() => { __ND.game.mode = 'boot'; __ND.show('scrTitle'); });
+  await p.click('#btnTrain'); await p.waitForTimeout(150);
+  q = await ev(() => ({ train: document.querySelector('.sel').classList.contains('train'), go: document.getElementById('btnGo').textContent, dummy: getComputedStyle(document.getElementById('segDummy')).display, diff: getComputedStyle(document.getElementById('segDiff')).display }));
+  ok(q.train && q.go === '进入训练' && q.dummy !== 'none' && q.diff === 'none', '主页「训练场」→ 选人页换成假人选项 ' + JSON.stringify(q));
+  await ev(() => { __ND.SETTINGS.pc = 'red'; __ND.SETTINGS.stage = 'roof'; });
+  await p.click('#btnGo'); await p.waitForTimeout(150);
+  await ev(() => { __ND.game.manual = true; });
+  await step(120);
+  q = await ev(() => { const g = __ND.game; return { tr: !!g.train, vs: !!g.vs, ph: g.phase, timer: g.timer, mode: g.ai2.mode, en: g.p1.en, tag: g.p2.isAI }; });
+  ok(q.tr && !q.vs && q.ph === 'fight' && q.timer === 99 * 60 && q.mode === 'stand' && q.en === 100, '训练场：没有开场画面、直接开打、不计时、气是满的 ' + JSON.stringify(q));
+  await ev(() => { const g = __ND.game; g.p1.x = 500; g.p2.x = 580; g.p1.face = 1; g.p2.face = -1; });
+  await chain(6);
+  q = await ev(() => Object.assign({}, __ND.game.train));
+  ok(q.hits >= 4 && q.dmg > 50 && q.best >= q.dmg && q.last > 0, '训练场：记下连击数、本套伤害、上一下、最高一套 ' + JSON.stringify(q));
+  await shot('train_hud');
+  // 打不死：只剩 5 血再挨一下，血补满接着打，不会 KO
+  await step(30);
+  await ev(() => { const g = __ND.game; g.p2.hp = 5; g.p1.x = g.p2.x - 80; g.p1.face = 1; g.p2.face = -1; g.p2.setState('idle'); g.p1.setState('idle'); });
+  await ev(() => __ND.P1IN.press('atk')); await step(20);
+  q = await ev(() => ({ hp: __ND.game.p2.hp, ph: __ND.game.phase, st: __ND.game.p2.state }));
+  ok(q.hp > 1000 && q.ph === 'fight' && q.st !== 'ko', '训练场：假人打不死 ' + JSON.stringify(q));
+  // 停手一秒，两边血都回满；放技能不耗气、没冷却
+  await step(120);
+  q = await ev(() => ({ hp: __ND.game.p2.hp, max: __ND.game.p2.maxHp }));
+  ok(q.hp === q.max, '训练场：停手后血回满 ' + JSON.stringify(q));
+  await ev(() => __ND.P1IN.press('s1')); await step(3);
+  q = await ev(() => ({ act: __ND.game.p1.actName, en: __ND.game.p1.en, cd: __ND.game.p1.cd.s1 }));
+  ok(q.act === 'red_s1' && q.en === 100 && q.cd === 0, '训练场：技能不耗气、没有冷却 ' + JSON.stringify(q));
+  await step(80);
+  // 暂停里改成「一直防御」：假人举防，只掉一点血
+  await ev(() => __ND.KB.down = false);
+  await p.keyboard.press('KeyP'); await p.waitForTimeout(100);
+  q = await ev(() => ({ set: getComputedStyle(document.querySelector('#scrPause .trainset')).display, rs: document.getElementById('btnRestart').textContent }));
+  ok(q.set !== 'none' && q.rs === '重置位置', '训练场暂停菜单里有训练设置 ' + JSON.stringify(q));
+  await shot('train_pause');
+  await p.click('#scrPause .segTrain[data-k="dummy"] button[data-v="guard"]');
+  await p.click('#btnResume'); await p.waitForTimeout(50);
+  await ev(() => { const g = __ND.game; g.p1.x = g.p2.x - 80; g.p1.face = 1; g.p2.face = -1; });
+  await step(10); const hp0 = await ev(() => __ND.game.p2.hp);
+  await ev(() => __ND.P1IN.press('atk')); await step(12);
+  q = await ev(() => ({ mode: __ND.game.ai2.mode, st: __ND.game.p2.state, hp: __ND.game.p2.hp, saved: __ND.SETTINGS.train.dummy }));
+  ok(q.mode === 'guard' && q.saved === 'guard' && q.st === 'guard' && hp0 - q.hp < 15, '训练场：假人改成一直防御 ' + JSON.stringify(q));
+  // 「会还手」：交给电脑，过一会儿会出招
+  await ev(() => __ND.setTrain('dummy', 'cpu'));
+  let acted = false;
+  for (let k = 0; k < 10 && !acted; k++) acted = await ev(() => { for (let i = 0; i < 60; i++) { __ND.tick(); if (__ND.game.p2.state === 'action') return true; } return false; });
+  ok(acted, '训练场：假人会还手');
+  // R 重置位置
+  await ev(() => { __ND.game.p1.x = 300; });
+  await p.keyboard.press('KeyR'); await step(2);
+  q = await ev(() => ({ x: __ND.game.p1.x, tr: !!__ND.game.train }));
+  ok(q.x === 390 && q.tr, '训练场：按 R 回到起始位置 ' + JSON.stringify(q));
+  await ev(() => { __ND.setTrain('dummy', 'stand'); __ND.openSelect(false); });
+  await p.click('#btnGo'); await p.waitForTimeout(100);
+  q = await ev(() => ({ sel: document.querySelector('.sel').classList.contains('train'), tr: !!__ND.game.train, ai: __ND.game.ai2.constructor.name, vs: !!__ND.game.vs }));
+  ok(!q.sel && !q.tr && q.ai === 'AI' && q.vs, '从人机对战进去是正常对局，不是训练场 ' + JSON.stringify(q));
+  await ev(() => { __ND.game.mode = 'boot'; __ND.game.vs = null; });
+
   // ================= 两个极限电脑对打 =================
   const used = {};
   for (const pc of ['red', 'gold']) {

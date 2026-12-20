@@ -13,6 +13,10 @@ tpl = open(os.path.join(here, 'src/template.html'), encoding='utf-8').read()
 code = '\n'.join(open(f, encoding='utf-8').read() for f in sorted(glob.glob(os.path.join(here, 'src/0*.js'))))
 assets = json.load(open(os.path.join(here, 'assets/assets.json')))
 voice = json.load(open(os.path.join(here, 'assets/voice.json')))   # 角色语音（mp3 的 data URI）
+fonts = json.load(open(os.path.join(here, 'assets/fonts.json')))   # 界面字体（只含用到的字，见 assets/fonts/make_fonts.py）
+face = ''.join('@font-face{font-family:%s;src:url(%s) format("woff2");font-weight:%s;font-display:swap}' % (n, fonts[k], w)
+               for n, k, w in (('RDSerif', 'serif', '100 900'), ('RDNum', 'num', '100 900')))
+tpl = tpl.replace('/*__FONTS__*/', face)
 page = tpl.replace('/*__ASSETS__*/null', json.dumps(assets)).replace('/*__VOICE__*/null', json.dumps(voice)).replace('/*__CODE__*/', code)
 open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(page)
 
