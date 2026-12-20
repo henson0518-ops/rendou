@@ -95,6 +95,11 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 .mbtn small{font-size:calc(var(--u)*.98);font-weight:500;opacity:.6;letter-spacing:.12em}
 .mbtn.solo{--b1:#d0402e;--b2:#b3301f}
 .mbtn.on2{--b1:#c9a566;--b2:#8a6a32}
+.mbtn.train{--b1:#9aa3ad;--b2:#4a525c;min-width:0}
+.mbtn.train:after{animation-delay:1.1s}
+.sel.train #segDiff,.sel:not(.train) #segDummy{display:none}
+.panel .trainset{display:none;flex-wrap:wrap;justify-content:center;gap:calc(var(--u)*.7)}
+#scrPause.train .trainset{display:flex}
 .hero small{position:relative;margin-top:calc(var(--u)*.15);font-size:calc(var(--u)*1.05);color:#ffe2b8;opacity:.8;letter-spacing:.08em;
   font-family:"KaiTi","STKaiti","Kaiti SC","楷体",serif;text-shadow:0 1px 2px rgba(0,0,0,.8)}
 .hero.r small{transform:rotate(-2deg)}.hero.g small{transform:rotate(2deg)}
@@ -352,6 +357,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
       <div class="subt">2D 忍者格斗对决</div>
       <div class="menu">
         <button class="mbtn solo" id="btnStart"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"><path d="M4 4l12.5 12.5M20 4 7.5 16.5"/><path d="M13.5 19l5.5-5.5M5 13.5l5.5 5.5"/><path d="M17 17l3 3M7 17l-3 3"/></g></svg><span class="t"><b>人机对战</b><small>先拿电脑练练手</small></span></button>
+        <button class="mbtn train" id="btnTrain"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.6"/><path d="M12 7.6V21M5 11h14M8 21h8"/><path d="M9 15.5h6"/></g></svg><span class="t"><b>训练场</b><small>打假人试招</small></span></button>
         <button class="mbtn on2" id="btnOnline"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M8 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8 0a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM8 13c-3.3 0-6 1.8-6 4v2h12v-2c0-2.2-2.7-4-6-4zm8 0c-.6 0-1.2.1-1.7.2 1.1.9 1.7 2.1 1.7 3.8v2h6v-2c0-2.2-2.7-4-6-4z"/></svg><span class="t"><b>联机对战</b><small>拉个朋友来过招</small></span></button><span class="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5c-5 1-10 5-13 11" fill="none" stroke="#ffd98a" stroke-width="1.6" stroke-linecap="round"/><path d="M5 12l3 4.5 4-2.5" fill="none" stroke="#ffd98a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>输了不许删好友</span>
       </div>
       <div class="tools"><button class="chip" id="btnTHelp">操作说明</button><button class="chip" id="tgMusic2"></button><button class="chip full" id="btnFull"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>全屏玩</span></button></div>
@@ -365,10 +371,11 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
     <div class="sel">
       <button class="btn small ghost back" id="btnSelBack">‹ 返回主页</button>
       <button class="btn small ghost fullsel fsbtn" id="btnFullSel">全屏</button>
-      <h2>选择你的角色<small>点击卡片选择，另一位由电脑操控 · 名字可以直接改</small></h2>
+      <h2><span id="selTitle">选择你的角色</span><small id="selSub">点击卡片选择，另一位由电脑操控 · 名字可以直接改</small></h2>
       <div id="cards"></div>
       <div class="opts">
         <div class="seg" id="segDiff"><span>电脑难度</span><button data-v="easy">简单</button><button data-v="normal">普通</button><button data-v="hard">困难</button><button data-v="hell">极限</button></div>
+        <div class="seg segTrain" id="segDummy" data-k="dummy"><span>假人</span><button data-v="stand">站着挨打</button><button data-v="guard">一直防御</button><button data-v="jump">来回跳</button><button data-v="cpu">会还手</button></div>
         <div class="seg" id="segStage"><span>场地</span><button data-v="roof">黄昏屋顶</button><button data-v="mall">美食广场</button><button data-v="random">随机</button></div>
         <button class="btn small ghost" id="btnHelp">操作说明</button>
         <button class="btn" id="btnGo">开 战 !</button>
@@ -430,6 +437,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
     <div class="panel">
       <h3>暂停</h3>
       <div class="row"><button class="btn" id="btnResume">继续</button><button class="btn ghost" id="btnRestart">重新开始</button><button class="btn ghost" id="btnQuit">返回选人</button><button class="btn home" id="btnHome">返回主页</button></div>
+      <div class="trainset"><div class="seg segTrain" data-k="dummy"><span>假人</span><button data-v="stand">站着挨打</button><button data-v="guard">一直防御</button><button data-v="jump">来回跳</button><button data-v="cpu">会还手</button></div><div class="seg segTrain" data-k="meter"><span>气</span><button data-v="inf">无限</button><button data-v="norm">正常</button></div><div class="seg segTrain" data-k="cd"><span>冷却</span><button data-v="off">无</button><button data-v="norm">正常</button></div><div class="seg segTrain" data-k="hp"><span>停手回血</span><button data-v="auto">回满</button><button data-v="off">不回</button></div></div>
       <div class="row"><button class="btn small ghost" id="tgMusic"></button><button class="btn small ghost" id="tgSfx"></button><button class="btn small ghost" id="tgTouch"></button><button class="btn small ghost" id="tgFx"></button><button class="btn small ghost" id="tgRes"></button><button class="btn small ghost" id="btnFull2" class="fsbtn">全屏</button></div>
     </div>
   </section>

@@ -244,3 +244,20 @@ class AI {
     }
   }
 }
+
+// ================= 训练场假人 =================
+// 和 AI 一样只通过按键操作角色。stand 站着挨打，guard 一直按住防御，jump 原地跳来跳去，cpu 交给普通难度电脑还手
+const DUMMY_MODES = ['stand', 'guard', 'jump', 'cpu'];
+class Dummy {
+  constructor(me, mode) {
+    this.me = me; this.own = new Input(); this.ai = new AI(me, 'normal'); this.setMode(mode); me.isAI = true;
+  }
+  setMode(m) { this.mode = DUMMY_MODES.includes(m) ? m : 'stand'; this.own.clear(); this.ai.inp.clear(); this.ai.plan = null; this.ai.threat = null; }
+  get inp() { return this.mode === 'cpu' ? this.ai.inp : this.own; }
+  tick() {
+    if (this.mode === 'cpu') { this.ai.tick(); return; }
+    const inp = this.own; inp.left = inp.right = false;
+    inp.down = this.mode === 'guard' && game.phase === 'fight';
+    if (this.mode === 'jump' && game.phase === 'fight' && this.me.grounded && NEUTRAL.has(this.me.state) && FRAME % 50 === 0) inp.press('jump');
+  }
+}
