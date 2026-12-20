@@ -74,7 +74,7 @@ class AI {
         }
       }
     }
-    if (!this.cx || me.actF < Math.max(me.hitAt + CANCEL_GAP, A.cancelF || 0)) return false;
+    if (!this.cx || me.actF < Math.max(me.hitAt + CANCEL_GAP, cancelAt(A, me))) return false;
     if (this.cx === 'ult') inp.press('ult');
     else { if (this.cx[0] === 'd') inp.down = true; inp.press(this.cx === 'a2' ? 's2' : 's' + this.cx[1]); }
     this.cx = null; return true;
@@ -89,13 +89,13 @@ class AI {
     } else if (this.can('d1') && dist > 50 && dist < 270 && h > 60 && front) { inp.down = true; inp.press('s1'); return true; }
     return false;
   }
-  // 走路时前面有荷包蛋地雷：大概率跳过去
+  // 走路时前面有火焰地雷：大概率跳过去
   avoidTrap(neutral) {
     const me = this.me, inp = this.inp;
     if (!neutral || !me.grounded || !(inp.left || inp.right)) return;
     const dir = inp.right ? 1 : -1;
     for (const e of game.ents) {
-      if (!(e instanceof EggTrap) || e.owner !== me.opp || e.dead || !e.armed) continue;
+      if (!(e instanceof FireMine) || e.owner !== me.opp || e.dead || !e.armed) continue;
       const d = (e.x - me.x) * dir;
       if (d > 30 && d < 100) {
         if (this.trapSeen[e.id] === undefined) this.trapSeen[e.id] = Math.random() < this.L.dodge + 0.3;
@@ -167,7 +167,7 @@ class AI {
       else this.plan = { k: 'backdash' };
     }
   }
-  myTrap() { for (const e of game.ents) if (e instanceof EggTrap && e.owner === this.me && !e.dead) return e; return null; }
+  myTrap() { for (const e of game.ents) if (e instanceof FireMine && e.owner === this.me && !e.dead) return e; return null; }
   pickSkill(dist) {
     const me = this.me, op = me.opp, opts = [], L = this.L, adv = () => Math.random() < L.adv;
     const can = k => this.can(k);
@@ -188,7 +188,7 @@ class AI {
       if (can('s2') && dist < 150 && op.grounded) opts.push('s2', 's2');
       if (can('s3') && dist > 200 && op.grounded) opts.push('s3');
     } else {
-      if (can('s1') && dist > 180 && op.grounded) opts.push('s1');
+      if (can('s1') && dist < 380 && dist > 60) opts.push('s1');   // 雷电连掌
       if (can('s2') && dist > 110 && dist < 350 && op.grounded) opts.push('s2');
       if (can('s3') && (dist > 220 || me.hp < op.hp)) opts.push('s3', 's3');   // 爆衣变身
       const b = me.bell();
@@ -231,7 +231,7 @@ class AI {
         if (p.i >= p.n && !p.fin) {
           p.fin = true;
           if (Math.random() < this.L.cancel && (me.en < ULT_COST - 30 || me.en >= ULT_COST)) {
-            // 连段收尾：隆帝连拳 / 升龙炎拳，安皇激光 / 皮带鞭
+            // 连段收尾：隆帝连拳 / 升龙炎拳，安皇雷电连掌 / 皮带鞭
             const list = me.id === 'red' ? ['s2', 'd2'] : ['s2', 's1'];
             const s = list[(Math.random() * list.length) | 0];
             if (this.can(s)) p.ender = s;
