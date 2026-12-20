@@ -432,7 +432,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     await setup(pc); await place({ ax: 350, bx: 750 });
     await ev(() => { __ND.game.p1.en = 100; __ND.P1IN.press('ult'); });
     for (let i = 0; i < 400; i++) { await step(); if (!(await ev(() => !!__ND.game.cutin))) break; }
-    let seen = {}; for (let i = 0; i < 160; i++) { await step(); const r = await ev(() => { const g = __ND.game; return { box: g.p1.boxT, bulk: g.p1.bulkT, giant: g.ents.some(e => e.constructor.name === 'GiantSlam'), hp: g.p2.hp }; }); Object.assign(seen, { box: seen.box || r.box > 0, bulk: seen.bulk || r.bulk > 0, giant: seen.giant || r.giant, hp: r.hp }); }
+    let seen = {}; for (let i = 0; i < 200; i++) { await step(); const r = await ev(() => { const g = __ND.game; return { box: g.p1.boxT, bulk: g.p1.bulkT, held: g.p2.state === 'held', rot: Math.abs(g.p2.pose.rot), hp: g.p2.hp, st: g.p2.state }; }); Object.assign(seen, { box: seen.box || r.box > 0, bulk: seen.bulk || r.bulk > 0, held: (seen.held || 0) + (r.held ? 1 : 0), flip: Math.max(seen.flip || 0, r.held ? r.rot : 0), hp: r.hp, st: r.st }); }
     return seen;
   };
   const mg0 = await ev(() => __ND.VFX2.mangaN || 0);
@@ -442,8 +442,15 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => { window.__vlog = []; });
   u = await ultRun('gold');
   ok(await ev(() => window.__vlog.includes('goldBulk')), '安皇奥义里爆衣也喊「妈的你」 ' + await ev(() => window.__vlog.join()));
-  ok((await ev(() => __ND.VFX2.mangaN || 0)) === mg0 + 2, '安皇奥义最后一压放出漫画分镜');
-  ok(u.bulk && u.giant && u.hp < 880, '安皇奥义：爆衣 + 巨型分身连压 ' + JSON.stringify(u));
+  ok((await ev(() => __ND.VFX2.mangaN || 0)) === mg0 + 2, '安皇奥义最后打桩放出漫画分镜');
+  ok(u.bulk && u.held > 60 && u.flip > 3 && u.hp < 850 && u.st !== 'held', '安皇奥义：爆衣 → 擒住 → 前后抡砸 → 倒栽葱，最后放手 ' + JSON.stringify(u));
+  // 奥义冲空（对手跳起来）：不会抓到人，很快收招
+  await setup('gold'); await place({ ax: 350, bx: 750 });
+  await ev(() => { __ND.game.p1.en = 100; __ND.P1IN.press('ult'); });
+  for (let i = 0; i < 400; i++) { await step(); if (!(await ev(() => !!__ND.game.cutin))) break; }
+  await ev(() => { const o = __ND.game.p2; o.inv = 60; });
+  let held = false; for (let i = 0; i < 70; i++) { await step(); if (await ev(() => __ND.game.p2.state === 'held')) held = true; }
+  ok(!held && await ev(() => __ND.game.p1.actName !== 'gold_ult'), '安皇奥义抓空就收招，不会抓住无敌中的人');
   // 奥义门槛 60 气、伤害八折、血量 1500
   await setup('red'); await place({ ax: 350, bx: 750 });
   await ev(() => { __ND.game.p1.en = 74; __ND.P1IN.press('ult'); }); await step(3);

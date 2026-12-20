@@ -51,7 +51,6 @@ function stageDimTarget() {
       if ((F.actName === 'gold_s3' || F.actName === 'red_s3') && F.actF < 34) return 0.7;
     }
   }
-  for (const e of game.ents) if (e instanceof GiantSlam && e.t < GIANT_LAND[3] + 10) return 1;
   return 0;
 }
 function drawStageDim(ctx) {
@@ -430,7 +429,7 @@ function vfxUltFinish(att, x, y) {
   if (FXQ.on) { FXQ.fx.push(() => vfxUltFinish(att, x, y)); return; }
   const S = moveStyle(att);
   VFX2.mangaN = (VFX2.mangaN || 0) + 1;
-  VFX2.manga = { t0: null, t: 0, x, y, S, snap: null, side: att.side, att, name: att.id === 'red' ? '冠军上勾!!' : '肉山崩!!' };
+  VFX2.manga = { t0: null, t: 0, x, y, S, snap: null, side: att.side, att, name: att.id === 'red' ? '冠军上勾!!' : '断骨摔!!' };
 }
 // 拟声字（漫画的“砰!”“轰!”）
 function onoText(x, y, text, S, sc = 1) {

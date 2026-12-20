@@ -22,7 +22,7 @@ class Fighter {
     this.state = 'intro'; this.st = 0; this.act = null; this.actName = null; this.actF = 0; this.actSerial = 0;
     this.hitstun = 0; this.inv = 0; this.blockstun = 0; this.stunT = 0; this.slow = 0; this.downT = 0;
     this.cd = { s1: 0, s2: 0, s3: 0, d1: 0, d2: 0, d3: 0, a2: 0, tf: 0 };   // tf：变身单独冷却，变身期间 O 键的招式不受影响 this.dashCd = 0; this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
-    this.combo = 0; this.comboDmg = 0; this.cancelN = 0; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.palmS = -1; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0;
+    this.combo = 0; this.comboDmg = 0; this.cancelN = 0; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.palmS = -1; this.heldRot = 0; this.holdTh = -Math.PI / 2; this.ultLock = -1; this.ultLand = -1; this.ultMiss = false; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0;
     this.ghosts = []; this.hitIds = new Set(); this.hitConfirm = false;
     this.noBelt = false; this.beltLen = 0; this.beltAmp = 0; this.flipT = -1; this.dashBack = false; this.walkDir = 1;
     this.denyT = 0;
@@ -103,6 +103,7 @@ class Fighter {
         if (this.st % 6 === 0 && this.paraT <= 0) { const h = headWorld(this); part({ x: h[0] + rnd(-30, 30), y: h[1] - 60, vy: -0.4, type: 'star', col: '#ffe14d', size: 8, life: 22, vr: 0.2 }); }
         if (this.stunT <= 0) this.setState('idle');
         break;
+      case 'held': this.vx = 0; this.vy = 0; break;   // 被安皇奥义抓着：位置由对方的招式每帧摆好
       default: this.vx *= 0.85; this.physics(); break;
     }
     if (NEUTRAL.has(this.state) || this.state === 'air' || this.state === 'action') {
@@ -305,7 +306,8 @@ class Fighter {
     let k = 0.3;
     if (this.state === 'action' || this.state === 'hit' || this.state === 'launched') k = 0.5;
     else if (this.state === 'getup') k = 0.22;
-    lerpPose(this.pose, t, k);
+    lerpPose(this.pose, t, this.state === 'held' ? 0.6 : k);
+    if (this.state === 'held') { this.pose.rot = this.heldRot; this.pose.bob = 0; this.pose.ly = 0; }
     if (this.flipT >= 0 && this.state === 'air') {
       if (this.flipT >= 22) { this.flipT = -1; this.pose.rot = 0; } else this.pose.rot = this.flipT / 22 * TAU;
     }
@@ -331,6 +333,7 @@ class Fighter {
       case 'down': case 'ko': return P({ ly: 1, rot: -Math.PI / 2, lean: 0, aF: [2.6, 0.2], aB: [2.9, 0.1], lF: [0.15, -0.05], lB: [-0.05, -0.1], hd: this.state === 'ko' ? 0.5 : 0.2 });
       case 'getup': return P({ bob: 16, lean: 0.3, lF: [1.0, -1.8], lB: [-0.3, -1.2], aF: [0.6, 1.2], aB: [0.2, 1.5] });
       case 'stun': return P({ lean: 0.15 + Math.sin(t * 0.12) * 0.12, hd: Math.sin(t * 0.09) * 0.3, aF: [0.15, 0.2], aB: [-0.15, 0.2], lF: [0.3 + Math.sin(t * 0.1) * 0.1, -0.2], lB: [-0.25, -0.1], bob: 3 });
+      case 'held': return P({ lean: -0.2, hd: -0.5, aF: [2.7, 0.4], aB: [2.3, 0.5], lF: [0.25, -0.1], lB: [-0.2, -0.15] });   // 被抡着：手臂甩开、腿被夹住
       case 'win': return this.winPose();
       case 'ultwait': return P({ lean: -0.1, bob: 6, aF: [0.4, 2.3], aB: [0.5, 2.2], lF: [0.6, -0.8], lB: [-0.5, -0.4] });
     }
@@ -371,7 +374,7 @@ function renderFighter(ctx, F) {
   const blink = F.inv > 0 && (F.state === 'idle' || F.state === 'walk' || F.state === 'air' || F.state === 'land') && FRAME % 6 < 3;
   ctx.globalAlpha = blink ? 0.55 : 1;
   // 命中停顿里，挨打的人原地哆嗦（格斗游戏的“受击震动”），只是画的位置偏一下
-  const shiver = game.hitstop > 0 && (F.state === 'hit' || F.state === 'launched' || F.state === 'stun') ? Math.min(6, 2 + game.hitstop * 0.35) : 0;
+  const shiver = game.hitstop > 0 && (F.state === 'hit' || F.state === 'launched' || F.state === 'stun' || F.state === 'held') ? Math.min(6, 2 + game.hitstop * 0.35) : 0;
   if (shiver) { ctx.save(); ctx.translate(rnd(-shiver, shiver), rnd(-shiver, shiver) * 0.4); }
   drawGuardBack(ctx, F);   // 防守时的边缘光（画在身后）
   drawFighter(ctx, F, null);

@@ -36,7 +36,7 @@ const CHARS = {
       s1: { name: '雷电连掌', short: '连掌', cost: 20, cd: 300, desc: '带电冲上去连拍五掌，最后一记雷掌把人震飞；一路叠感电，追上去再打就麻痹' },
       s2: { name: '皮带锁链鞭', short: '皮带鞭', cost: 20, cd: 360, desc: '抽皮带远距离鞭打并把对手拽到身前（无法防御），拽过来能接着打' },
       s3: { name: '爆衣变身', short: '变身', cost: 45, cd: 1500, cdKey: 'tf', desc: '肌肉充血撑爆衣服，15 秒内力量 +20%、速度 +10%，技能全部换成肌肉招式' },
-      ult: { name: '奥义·油光肉山崩', short: '奥义', cost: ULT_COST, desc: '爆衣召唤巨型油光肉身从天而降，连压四下' },
+      ult: { name: '奥义·霸王断骨摔', short: '奥义', cost: ULT_COST, desc: '爆衣冲上去擒住对手，抡起来前后各砸一下，再跳起倒栽葱打桩；冲空就收招' },
       d1: { name: '对空激光', short: '对空', cost: 15, cd: 200, desc: '抬头双眼朝斜上方射红色热视线，专打空中的对手，还能打掉火焰拳风' },
       d2: { name: '皮带看破', short: '看破', cost: 15, cd: 300, desc: '拉紧皮带摆架势，这时被打会化解并自动甩鞭反击；看错了就有破绽' },
       d3: { name: '奶牛铃铛', short: '插铃', cost: 10, cd: 45, desc: '在脚下插一个奶牛铃铛；再按一次瞬移回铃铛，路上留下雷电伤人' },
@@ -406,7 +406,7 @@ function drawWounds(ctx, F, dw, dh) {
   }
   ctx.restore();
 }
-const HURT_STATES = { hit: 1, launched: 1, down: 1, stun: 1, ko: 1 };
+const HURT_STATES = { hit: 1, launched: 1, down: 1, stun: 1, ko: 1, held: 1 };
 function drawProp(ctx, F) {
   const s = F.sk, prop = F.pose.prop;
   if (!prop) return;

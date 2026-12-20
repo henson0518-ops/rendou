@@ -4,7 +4,7 @@ const VS_DUR = 170, VS_OUT = 18, VS_SKIP = 30;    // 开场 VS 画面总长 / �
 const CUT_DUR = 108, CUT_PHOTO = 40;        // 奥义演出总长；前 40 帧是原来的眼部特写，之后换成照片
 const REACT_DUR = 110;                      // 被奥义打中后的受击画面
 const FIN_WIN = 210, FIN_LOSE = 200, FIN_SKIP = 40;   // 胜利画面 / 失败画面 / 播放多少帧后可以点击跳过
-const ULT_SRC = { fist: 1, giant: 1 };       // 这些伤害来源算“被奥义打中”（普攻和小技能不算）
+const ULT_SRC = { fist: 1, bulk: 1 };       // 这些伤害来源算“被奥义打中”（普攻和小技能不算）
 // 照片裁切时对准的位置（0~1，相对整张图）
 const PIC_FOCUS = { vsA: [0.48, 0.38], vsB: [0.45, 0.45], ultA: [0.5, 0.45], ultB: [0.5, 0.5], hitA: [0.5, 0.5], hitB: [0.45, 0.55], winA: [0.5, 0.42], winB: [0.5, 0.3], loseA: [0.5, 0.4], loseB: [0.5, 0.32] };
 
@@ -45,10 +45,6 @@ function noteUltHit(att, def) {
 function ultBusy(F) {
   if (F.state === 'ultwait') return true;
   if (F.actName === F.id + '_ult' && F.actF <= (F.act.lastSpawn || 0)) return true;
-  for (const e of game.ents) {
-    if (e.owner !== F || e.dead) continue;
-    if (e instanceof GiantSlam && e.t <= GIANT_LAND[3]) return true;
-  }
   return false;
 }
 // 返回 true 表示正在播受击画面（这一帧对战暂停）
