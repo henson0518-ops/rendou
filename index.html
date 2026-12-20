@@ -1638,40 +1638,40 @@ window.__N_TIMES = N_TIMES;   // 测试用
 // ---------- 隆帝：拳击连打 ----------
 ACT.red_n1 = {   // 刺拳：起手一闪
   dur: 13, chain: 6, next: 'red_n2', normal: true, hitF: 3, threat: { range: 130, kind: 'melee' },
-  arcs: [{ f: 1, len: 2, cx: 70, cy: -152, rx: 82, ry: 5, tilt: -0.03, a0: -2.9, sw: 2.9, w: 12 }],   // 直线戳出去
+  arcs: [{ f: 1, len: 3, cx: 75, cy: -150, rx: 95, ry: 50, tilt: -0.08, a0: -2.3, sw: 2.6, w: 24 }],   // 刺拳：从后上方甩到前面的一道扁火月牙
   run(F, f) { if (f === 1) { F.vx = F.face * 2.4; sfx('swing'); } if (f >= 3 && f <= 5) F.strike('n1', { x0: 18, x1: 96, y0: -175, y1: -100 }, { dmg: 20, stun: 16, kb: 2, fx: 'red', hitstop: 7, shake: 6 }); },
   pose(F, f) { return f < 2 ? P({ lean: 0.15, aF: [0.6, 1.9], aB: [0.5, 1.85] }) : f < 8 ? P({ lean: 0.28, bob: 3, aF: [1.57, 0.05], aB: [0.4, 1.95], lF: [0.6, -0.45], lB: [-0.45, 0] }) : P({}); }
 };
 ACT.red_n2 = {   // 第二记刺拳，更快
   dur: 13, chain: 6, next: 'red_n3', normal: true, hitF: 3, threat: { range: 130, kind: 'melee' },
-  arcs: [{ f: 1, len: 2, cx: 72, cy: -144, rx: 84, ry: 5, tilt: 0.03, a0: -2.9, sw: 2.9, w: 12 }],
+  arcs: [{ f: 1, len: 3, cx: 75, cy: -142, rx: 95, ry: 50, tilt: 0.08, a0: 2.3, sw: -2.6, w: 24 }],   // 第二下刺拳：从后下方翻上来，和第一下上下对着
   run(F, f) { if (f === 1) { F.vx = F.face * 2.6; sfx('swing'); } if (f >= 3 && f <= 5) F.strike('n2', { x0: 18, x1: 98, y0: -175, y1: -100 }, { dmg: 20, stun: 16, kb: 2, fx: 'red', hitstop: 7, shake: 6 }); },
   pose(F, f) { return f < 2 ? P({ lean: 0.2, aF: [0.9, 1.6], aB: [0.5, 1.85] }) : f < 8 ? P({ lean: 0.32, bob: 4, aF: [1.6, 0.02], aB: [0.45, 1.9], lF: [0.65, -0.45], lB: [-0.5, 0] }) : P({}); }
 };
 ACT.red_n3 = {   // 后手直拳：拧腰送肩
   dur: 15, chain: 7, next: 'red_n4', normal: true, hitF: 4, threat: { range: 140, kind: 'melee' },
-  arcs: [{ f: 2, len: 2, cx: 75, cy: -140, rx: 100, ry: 7, tilt: 0.02, a0: -2.95, sw: 2.95, w: 14 }],   // 后手直拳：更长更粗的一条直线
+  arcs: [{ f: 2, len: 3, cx: 85, cy: -140, rx: 115, ry: 60, tilt: 0, a0: -2.4, sw: 2.7, w: 28 }],   // 后手直拳：更长更宽的火月牙
   run(F, f) { if (f === 1) { F.vx = F.face * 3.2; sfx('swing'); } if (f >= 4 && f <= 6) F.strike('n3', { x0: 18, x1: 106, y0: -172, y1: -95 }, { dmg: 24, stun: 18, kb: 2.6, fx: 'red', hitstop: 8, shake: 8, sfx: 'hitM' }); },
   pose(F, f) { return f < 3 ? P({ lean: 0.05, aB: [0.2, 1.2], aF: [0.9, 1.7] }) : f < 10 ? P({ lean: 0.4, bob: 4, aB: [1.6, 0.04], aF: [0.4, 1.9], lF: [0.72, -0.5], lB: [-0.6, 0] }) : P({}); }
 };
 ACT.red_n4 = {   // 左勾拳：横着兜一大圈
   dur: 16, chain: 8, next: 'red_n5', normal: true, hitF: 5, threat: { range: 135, kind: 'melee' },
-  arcs: [{ f: 2, len: 3, cx: 40, cy: -150, rx: 78, ry: 32, tilt: -0.05, a0: -2.7, sw: 2.8, w: 15 }],   // 贴身短勾：紧的半圈
+  arcs: [{ f: 2, len: 3, cx: 65, cy: -150, rx: 95, ry: 62, tilt: -0.05, a0: -2.5, sw: 3.0, w: 28 }],   // 勾拳：横着兜一大圈
   run(F, f) { if (f === 1) { F.vx = F.face * 2.8; sfx('swing'); } if (f >= 5 && f <= 7) F.strike('n4', { x0: 10, x1: 104, y0: -180, y1: -95 }, { dmg: 24, stun: 20, kb: 2.8, fx: 'red', hitstop: 8, shake: 8, sfx: 'hitM' }); },
   pose(F, f) { return f < 3 ? P({ lean: -0.1, bob: 4, aF: [0.3, 2.2], aB: [0.6, 1.8] }) : f < 11 ? P({ lean: 0.38, bob: 6, aF: [1.35, 1.35], aB: [0.6, 1.9], lF: [0.6, -0.6], lB: [-0.55, -0.1], hd: 0.05 }) : P({}); }
 };
 ACT.red_n5 = {   // 上勾拳：从下往上竖着掀
   dur: 18, chain: 9, next: 'red_n6', normal: true, hitF: 5, threat: { range: 125, kind: 'melee' },
-  arcs: [{ f: 2, len: 3, cx: 50, cy: -130, rx: 32, ry: 115, tilt: 0.1, a0: 1.5, sw: -2.9, w: 16 }],   // 上勾：从下往上掀的一道窄弧
+  arcs: [{ f: 2, len: 4, cx: 75, cy: -130, rx: 60, ry: 125, tilt: 0.1, a0: 1.8, sw: -3.3, w: 28 }],   // 上勾：从下往上掀的竖月牙
   run(F, f) { if (f === 1) { F.vx = F.face * 2.4; sfx('swing'); } if (f >= 5 && f <= 7) F.strike('n5', { x0: 10, x1: 96, y0: -215, y1: -70 }, { dmg: 26, stun: 22, kb: 2.4, fx: 'red', hitstop: 9, shake: 10, sfx: 'hitM' }); },
   pose(F, f) { return f < 3 ? P({ lean: 0.25, bob: 16, aF: [0.2, 2.3], aB: [0.6, 1.9], lF: [0.8, -1.1], lB: [-0.5, -0.9] }) : f < 12 ? P({ lean: -0.12, bob: -4, aF: [2.6, 0.5], aB: [0.6, 1.9], lF: [0.45, -0.2], lB: [-0.35, -0.1], hd: -0.15 }) : P({}); }
 };
 ACT.red_n6 = {   // 收尾：双拳交叉打出 X，再一记炎·重拳，火焰月牙横着推出去
   dur: 34, chain: 17, normal: true, hitF: 4, threat: { range: 420, kind: 'melee' },
   arcs: [
-    { f: 2, len: 2, cx: 66, cy: -145, rx: 14, ry: 100, tilt: 0.7, a0: -1.5, sw: 3.0, w: 13 },    // 交叉双拳：两道短而直的斜线
-    { f: 4, len: 2, cx: 66, cy: -145, rx: 14, ry: 100, tilt: -0.7, a0: -1.5, sw: 3.0, w: 13 },
-    { f: 10, len: 3, cx: 170, cy: -142, rx: 220, ry: 10, tilt: 0, a0: -3.0, sw: 3.0, w: 30, big: true },   // 炎·重拳：一条笔直的火焰拳风捅出去
+    { f: 2, len: 2, cx: 85, cy: -145, rx: 40, ry: 105, tilt: 0.7, a0: -1.5, sw: 3.0, w: 22 },    // 交叉双拳：两道短而直的斜线
+    { f: 4, len: 2, cx: 85, cy: -145, rx: 40, ry: 105, tilt: -0.7, a0: -1.5, sw: 3.0, w: 22 },
+    { f: 10, len: 4, cx: 120, cy: -142, rx: 220, ry: 60, tilt: 0, a0: -2.9, sw: 3.0, w: 34, big: true },   // 炎·重拳：一道又长又宽的火焰月牙推出去
   ],
   run(F, f) {
     if (f === 1) { F.vx = F.face * 2.2; sfx('swing'); }
@@ -4172,13 +4172,13 @@ function swDetail(ctx, R, head, tail, span, k, fade, C, lite) {
   if (!lite && fade > 0.05 && Math.abs(span) > 0.05) {
     if (red) {
       // ---- 5. 火舌：沿弧的外沿往外、往上舔的火苗，大小一直在跳
-      const n = big ? 8 : Math.max(3, Math.round(Math.abs(span) * 2));
+      const n = big ? 14 : Math.max(5, Math.round(Math.abs(span) * 3.5));
       for (let j = 0; j < n; j++) {
         const t = (j + 0.5) / n, a = head - span * t * 0.9, q = out(a, s.w * 0.45), g = swTan(R, s, a);
-        const flick = 0.6 + 0.4 * Math.sin(FRAME * 0.9 + j * 2.3), len = s.w * (1.8 - t * 0.9) * flick * (big ? 1.3 : 1) + 4;
+        const flick = 0.6 + 0.4 * Math.sin(FRAME * 0.9 + j * 2.3), len = s.w * (2.2 - t * 1.0) * flick * (big ? 1.3 : 1) + 6;
         let ox = -g[1], oy = g[0]; if (oy > 0.3) { ox = -ox; oy = -oy; }                 // 火舌朝外、偏上
         ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(Math.atan2(oy - 0.6, ox) + Math.PI / 2); ctx.scale(0.45, 1);
-        ctx.globalAlpha = 0.5 * fade * (1 - t * 0.5); drawGlow(ctx, t < 0.4 ? FIRE_HOT() : FIRE_WARM(), 0, -len * 0.5, len);
+        ctx.globalAlpha = 0.65 * fade * (1 - t * 0.5); drawGlow(ctx, t < 0.4 ? FIRE_HOT() : FIRE_WARM(), 0, -len * 0.5, len);
         ctx.restore();
       }
     } else {

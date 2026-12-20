@@ -198,13 +198,13 @@ function swDetail(ctx, R, head, tail, span, k, fade, C, lite) {
   if (!lite && fade > 0.05 && Math.abs(span) > 0.05) {
     if (red) {
       // ---- 5. 火舌：沿弧的外沿往外、往上舔的火苗，大小一直在跳
-      const n = big ? 8 : Math.max(3, Math.round(Math.abs(span) * 2));
+      const n = big ? 14 : Math.max(5, Math.round(Math.abs(span) * 3.5));
       for (let j = 0; j < n; j++) {
         const t = (j + 0.5) / n, a = head - span * t * 0.9, q = out(a, s.w * 0.45), g = swTan(R, s, a);
-        const flick = 0.6 + 0.4 * Math.sin(FRAME * 0.9 + j * 2.3), len = s.w * (1.8 - t * 0.9) * flick * (big ? 1.3 : 1) + 4;
+        const flick = 0.6 + 0.4 * Math.sin(FRAME * 0.9 + j * 2.3), len = s.w * (2.2 - t * 1.0) * flick * (big ? 1.3 : 1) + 6;
         let ox = -g[1], oy = g[0]; if (oy > 0.3) { ox = -ox; oy = -oy; }                 // 火舌朝外、偏上
         ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(Math.atan2(oy - 0.6, ox) + Math.PI / 2); ctx.scale(0.45, 1);
-        ctx.globalAlpha = 0.5 * fade * (1 - t * 0.5); drawGlow(ctx, t < 0.4 ? FIRE_HOT() : FIRE_WARM(), 0, -len * 0.5, len);
+        ctx.globalAlpha = 0.65 * fade * (1 - t * 0.5); drawGlow(ctx, t < 0.4 ? FIRE_HOT() : FIRE_WARM(), 0, -len * 0.5, len);
         ctx.restore();
       }
     } else {
