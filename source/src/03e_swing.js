@@ -14,7 +14,7 @@ function swingSpawn(F) {
   const A = F.act;
   if (F.state !== 'action' || !A || !A.arcs || F.hidden || F.hp <= 0) return;
   for (let i = 0; i < A.arcs.length; i++) {
-    const a0 = A.arcs[i], o = F.id === 'gold' && a0.gold ? Object.assign({}, a0, a0.gold) : a0;
+    const o = A.arcs[i];
     if (F.actF < o.f) continue;
     let S = SWING.seen.get(F); if (!S) SWING.seen.set(F, S = new Set());
     const key = F.actSerial * 8 + i;
@@ -123,7 +123,7 @@ function drawSwing(ctx, R) {
 
 // 起手一闪：第一下出拳前，拳头上亮一下
 function drawSwingFlash(ctx, F) {
-  if (F.state !== 'action' || F.actName !== 'atk1' || F.actF > 3 || F.hidden) return;
+  if (F.state !== 'action' || F.actName !== F.id + '_n1' || F.actF > 3 || F.hidden) return;
   const C = SWING_COL[F.id] || SWING_COL.red, q = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]), k = 1 - F.actF / 4;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = 0.8 * k; drawGlow(ctx, flashSprite(C.glow), q[0], q[1], 46);

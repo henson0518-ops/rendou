@@ -28,7 +28,7 @@ const CHARS = {
     id: 'gold', defName: '安皇', tag: '金发眼镜 · 灵活控制型',
     desc: '金发眼镜青年，眼镜会发激光，掌心带电，皮带能当鞭子，奶牛纹衬衫暗藏玄机。',
     head: 'headB', hitHead: 'hitHeadB', hitChinX: 0.4, hitSide: true, cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, eyesX: [0.31, 0.7], headH: 112,
-    col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 1.18, normMul: 0.85,
+    col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 1.18,
     pal: { skin: '#f2cdb0', skinD: '#d9b093', shirt: '#f4f1e8', shirtD: '#d8d4c9', over: '#efe2c4', overD: '#d3c3a1', spot: '#6b3519', spot2: '#1e1714', pants: '#22325e', pantsD: '#17234a', shoe: '#f1f1f1', sole: '#b9b9b9', belt: '#111', buckle: '#d5d9de', out: '#151318' },
     // 爆衣后：光膀子 + 深蓝短裤 + 拖鞋
     bulkPal: { skin: '#f3c39a', skinD: '#d49c76', shine: '#fff0dc', nip: '#c98a6c', shade: 'rgba(150,80,50,0.34)', hl: 'rgba(255,245,230,0.5)', pants: '#1d2436', pantsD: '#141a29', shoe: '#2b2522', sole: '#1a1614', out: '#151318' },

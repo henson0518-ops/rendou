@@ -162,7 +162,7 @@ class Fighter {
   tryActs(inp) {
     if (inp.take('ult')) { if (this.en >= ULT_COST) { this.startUlt(); return true; } this.deny(`奥义需${ULT_COST}气`); }
     for (const k of ['s1', 's2', 's3']) if (inp.take(k) && this.trySkill(inp.down ? 'd' + k[1] : k)) return true;
-    if (inp.take('atk')) { this.beginAct('atk1'); this.physics(); return true; }
+    if (inp.take('atk')) { this.beginAct(this.id + '_n1'); this.physics(); return true; }
     if (inp.take('dash') && this.dashCd <= 0) { const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); this.beginAct('dash', { back: d === -this.face }); this.physics(true); return true; }
     if (inp.take('jump')) { this.doJump(inp); return true; }
     return false;
