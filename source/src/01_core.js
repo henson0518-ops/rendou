@@ -41,7 +41,42 @@ const AU = {
     this.nb = c.createBuffer(1, len, c.sampleRate);
     const d = this.nb.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.boneS = [0, 1, 2].map(() => this.makeBone(false)); this.boneL = [0, 1, 2].map(() => this.makeBone(true));
     this.resume(); this.loadVoice();
+  },
+  // 骨头碎裂声：逐个采样合成，开声音时生成几种，每次随机挑一个（只是声音，不碰对战状态）
+  // 组成：一下尖锐的主断裂（大的是“咔-嚓”两响）→ 骨头像干木头一样的“咔”共鸣 → 一串越来越小的碎裂噼啪 → 底下的闷响和骨渣摩擦声
+  makeBone(big) {
+    const c = this.ctx, sr = c.sampleRate, len = Math.floor(sr * (big ? 0.45 : 0.32)), buf = c.createBuffer(1, len, sr), d = buf.getChannelData(0), R = Math.random, TWO = Math.PI * 2;
+    const ev = [[0, 1, 0.0035]];
+    if (big) ev.push([0.014 + R() * 0.012, 0.85, 0.003]);
+    const n = big ? 11 + ((R() * 6) | 0) : 5 + ((R() * 4) | 0); let t = big ? 0.03 : 0.012;
+    for (let i = 0; i < n; i++) { t += 0.003 + R() * R() * (big ? 0.017 : 0.012); ev.push([t, (0.62 - i / n * 0.45) * (0.45 + R() * 0.55), 0.0005 + R() * 0.0012]); }   // 碎裂集中在断裂后 0.1 秒内，越来越小
+    // 激励：每个事件一小段迅速衰减的噪声
+    const e = new Float32Array(len);
+    for (const [t0, a, tau] of ev) { const s0 = Math.floor(t0 * sr), T = tau * sr, L = Math.min(len - s0, Math.floor(T * 6)); for (let k = 0; k < L; k++) e[s0 + k] += a * (R() * 2 - 1) * Math.exp(-k / T); }
+    // 直接的“噼啪”：激励的高频部分
+    let prev = 0; for (let i = 0; i < len; i++) { d[i] = (e[i] - prev) * 0.8; prev = e[i]; }
+    // 骨头的硬质共鸣：几个短促的谐振（二阶谐振器），被每一下噼啪敲响
+    const modes = [[850, 0.013], [1450, 0.01], [2300, 0.007], [3500, 0.005]];
+    for (const [f0, tau0] of modes) {
+      const f = f0 * (0.85 + R() * 0.3), tau = tau0 * (0.8 + R() * 0.5), r = Math.exp(-1 / (tau * sr)), w = TWO * f / sr, a1 = 2 * r * Math.cos(w), a2 = -r * r, g = (1 - r) * 5;
+      let y1 = 0, y2 = 0; for (let i = 0; i < len; i++) { const y = a1 * y1 + a2 * y2 + g * e[i]; y2 = y1; y1 = y; d[i] += y; }
+    }
+    // 闷响（骨头连着肉）+ 骨渣摩擦（低通噪声，跟着碎裂那段走）
+    let ph = 0, lp = 0; const endT = t + 0.04;
+    for (let i = 0; i < len; i++) {
+      const tt = i / sr; ph += TWO * (65 + 120 * Math.exp(-tt / 0.02)) / sr; d[i] += (big ? 0.55 : 0.4) * Math.sin(ph) * Math.exp(-tt / (big ? 0.05 : 0.035));
+      lp += ((R() * 2 - 1) - lp) * 0.12; const env = tt < endT ? Math.min(1, tt / 0.006) * (1 - tt / endT) : 0; d[i] += lp * env * (big ? 0.55 : 0.35);
+    }
+    let pk = 0; for (let i = 0; i < len; i++) pk = Math.max(pk, Math.abs(d[i]));
+    const fade = Math.floor(sr * 0.012); for (let i = 0; i < len; i++) d[i] *= (0.95 / (pk || 1)) * (i > len - fade ? (len - i) / fade : 1);
+    return buf;
+  },
+  buf(name, vol, delay = 0) {
+    const L = this[name]; if (!L || !L.length) return;
+    const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = L[(Math.random() * L.length) | 0];
+    s.playbackRate.value = rnd(0.88, 1.12); g.gain.value = vol; s.connect(g); g.connect(this.sfx); s.start(c.currentTime + delay);
   },
   resume() { try { if (this.ctx && this.ctx.state === 'suspended') { const r = this.ctx.resume(); if (r && r.catch) r.catch(() => {}); } } catch (e) { /* ignore */ } },
   o(type, f0, f1, dur, vol, delay = 0, dest) {
@@ -150,6 +185,10 @@ const SOUNDS = {
   blood: a => { const p = rnd(0.9, 1.1); a.n(0.1, 0.5, 'lowpass', 300 * p, 1800 * p, 0, 9); a.n(0.18, 0.32, 'bandpass', 2800 * p, 700, 0.015, 2.2); for (let i = 0; i < 3; i++) a.o('sine', rnd(700, 1300), rnd(180, 320), 0.035, 0.06, 0.07 + i * rnd(0.04, 0.07)); },
   bloodL: a => { SOUNDS.blood(a); a.n(0.14, 0.5, 'lowpass', 220, 1300, 0.04, 11); a.n(0.42, 0.34, 'bandpass', 2000, 380, 0.03, 1.8);
     for (let i = 0; i < 6; i++) { const t = 0.28 + i * rnd(0.035, 0.07); a.n(0.05, 0.28, 'lowpass', rnd(700, 1200), 250, t, 3); a.o('sine', rnd(450, 900), rnd(140, 260), 0.04, 0.05, t); } },
+  // 骨头碎裂：重击“咔嚓”，奥义 / KO / 超重击是更长的一串碎裂
+  // 晚 15～20 毫秒再响，和打击的闷响错开，“咔嚓”才听得清
+  bone: a => a.buf('boneS', 1.3, 0.015),
+  boneL: a => a.buf('boneL', 1.5, 0.02),
   thump: a => { a.o('sine', 130 * rnd(0.9, 1.1), 50, 0.1, 0.35); a.n(0.07, 0.35, 'lowpass', 1200, 300); },
   // 连击递进：连得越多这一声越高越亮（3 连起，到 12 连封顶）
   combo: (a, n) => { const k = Math.min(12, n || 3) - 3, f = 660 * Math.pow(2, k / 12 * 1.5); a.o('triangle', f, f * 1.02, 0.09, 0.07 + k * 0.006); a.o('sine', f * 2, f * 2, 0.06, 0.035, 0.015); },
