@@ -264,8 +264,8 @@ function vfxHit(att, def, x, y, dmg, big, ult, dirX, blood) {
     for (let i = 0; i < 12 * n; i++) { const a = -Math.PI / 2 + rnd(-1.4, 1.4), sp = rnd(5, 13); part({ x, y, vx: Math.cos(a) * sp + (dirX || 0) * 3, vy: Math.sin(a) * sp, grav: 0.55, type: 'drop', col: Math.random() < 0.6 ? '#ffe7a8' : '#fff8e6', size: rnd(4, 8), life: rnd(22, 34) | 0, drag: 0.98 }); }
     if (big) part({ x: def.x, y: GROUND, type: 'gring', col: '#ffd08a', size: 30, grow: 12, life: 18, drag: 1 });
   }
-  // 像素爆点（Anormal VFX Pix 烘焙的序列帧），垫在火星下面
-  pixHit(S, x, y, dmg, big, dirX);
+  // 实时火焰 / 电弧（03d_live.js）：顺着受击方向喷出
+  liveHit(S, x, y, dmg, big, dirX);
   // 通用：沿速度方向拉长的高速火星（多层粒子的最外层）
   for (let i = 0; i < (big ? 14 : 6); i++) { const a = rnd(TAU), sp = rnd(8, 18); part({ x, y, vx: Math.cos(a) * sp + (dirX || 0) * 4, vy: Math.sin(a) * sp, grav: 0.3, type: 'spk', col: `rgb(${S.edge})`, size: rnd(1.5, 3), life: rnd(10, 20) | 0, drag: 0.9, glow: true }); }
   // 喷血最后发，画在火光上面，不会被爆炸的亮光盖掉
@@ -440,7 +440,6 @@ function onoText(x, y, text, S, sc = 1) {
 // ---------- 新粒子的画法 ----------
 function drawPartV2(ctx, p, k) {
   switch (p.type) {
-    case 'pix': drawPix(ctx, p); return true;   // 像素序列帧特效（03d_pixfx.js）
     case 'blood': {   // 血滴：水滴形贴图，飞得越快拉得越长
       const B = bloodSprites(), sp = Math.hypot(p.vx, p.vy), h = p.size * 2.1, L = h * (1.2 + Math.min(2.6, sp * 0.22));
       ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, k * 4); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.vy, p.vx));
