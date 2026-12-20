@@ -18,7 +18,7 @@ const easeBounce = k => {
   return n * (k -= 2.625 / d) * k + 0.984375;
 };
 const hash01 = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-const CJK = '"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+const CJK = '"RDSerif","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 
 // ---------- 对战逻辑里的钩子 ----------
 // 开场 VS 画面：每场比赛第一回合之前播一次；播放期间对战停住（联机双方都从第 0 帧开始，所以同步）
@@ -317,13 +317,13 @@ function drawVs(ctx) {
     const sc = vk < 1 ? 4 - 3 * easeOut(vk) : 1 + Math.sin(t * 0.25) * 0.03;
     ctx.translate(cx, cy); ctx.rotate(-0.08); ctx.scale(sc, sc); ctx.globalAlpha *= clamp(vk * 2, 0, 1);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    ctx.font = 'italic 900 190px "Arial Black","Impact",sans-serif';
-    ctx.shadowColor = 'rgba(255,230,120,0.9)'; ctx.shadowBlur = 40;
-    ctx.lineWidth = 22; ctx.strokeStyle = '#000'; ctx.strokeText('VS', 0, 0);
-    ctx.shadowBlur = 0;
-    const vg = ctx.createLinearGradient(0, -80, 0, 80); vg.addColorStop(0, '#ffffff'); vg.addColorStop(0.45, '#ffe14a'); vg.addColorStop(1, '#ff6a12');
+    ctx.font = `italic 600 230px ${FN}`;
+    ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 36; ctx.shadowOffsetY = 8;
+    ctx.lineWidth = 10; ctx.strokeStyle = '#120c08'; ctx.strokeText('VS', 0, 0);
+    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; ctx.shadowColor = 'transparent';
+    const vg = ctx.createLinearGradient(0, -95, 0, 95); vg.addColorStop(0, '#fffdf6'); vg.addColorStop(0.46, '#f1e1bd'); vg.addColorStop(0.5, '#c4934c'); vg.addColorStop(0.75, '#e6c98f'); vg.addColorStop(1, '#9c7034');
     ctx.fillStyle = vg; ctx.fillText('VS', 0, 0);
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.strokeText('VS', 0, 0);
+    ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,250,235,0.5)'; ctx.strokeText('VS', 0, 0);
     ctx.restore();
   }
   // 顶部：场地 + 赛制
