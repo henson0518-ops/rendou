@@ -128,18 +128,22 @@ const AU = {
     if (!this.ctx || !this.sfxOn || game.demo) return;
     this.resume();
     const b = this.vbuf[name];
-    if (this.vNow) { try { this.vNow.stop(); } catch (e) { /* ignore */ } this.vNow = null; }
+    if (this.vNow) { try { this.vNow.stop(); } catch (e) { /* ignore */ } this.vNow = null; }   // 上一句还没说完：fadeStop 让它 0.08 秒内淡出
     if (!b) {   // 还没解码好或解码失败：退回用 <audio> 播
       try { const a = new Audio(VOICE[name]); a.volume = 1; const pr = a.play(); if (pr && pr.catch) pr.catch(() => {}); this.vNow = { stop: () => a.pause() }; } catch (e) { /* ignore */ }
       return;
     }
     try {
-      const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = vol;
-      s.connect(g); g.connect(this.master); s.start(); this.vNow = s;
-      // 说话时把音乐和其他音效压低，免得盖住人声
-      for (const [node, lo, hi] of [[this.mus, 0.05, 0.2], [this.sfx, 0.45, 0.9]]) {
-        node.gain.cancelScheduledValues(t); node.gain.setValueAtTime(lo, t);
-        node.gain.setValueAtTime(lo, t + b.duration); node.gain.linearRampToValueAtTime(hi, t + b.duration + 0.3);
+      const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), g = c.createGain(), d = b.duration; s.buffer = b;
+      // 音量包络：开头 0.06 秒淡入、结尾 0.25 秒淡出，不会“啪”地出现、“咔”地断掉
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.06);
+      g.gain.setValueAtTime(vol, t + Math.max(0.07, d - 0.25)); g.gain.linearRampToValueAtTime(0.0001, t + d);
+      s.connect(g); g.connect(this.master); s.start();
+      this.vNow = { stop: () => { const n = c.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0.0001, n + 0.08); s.stop(n + 0.1); } };
+      // 说话时把音乐和其他音效压低，免得盖住人声：0.15 秒慢慢压下去，说完 0.8 秒慢慢回来（不再一下子掉没）
+      for (const [node, lo, hi] of [[this.mus, 0.08, 0.2], [this.sfx, 0.55, 0.9]]) {
+        node.gain.cancelScheduledValues(t); node.gain.setValueAtTime(node.gain.value, t); node.gain.linearRampToValueAtTime(lo, t + 0.15);
+        node.gain.setValueAtTime(lo, t + Math.max(0.16, d - 0.2)); node.gain.linearRampToValueAtTime(hi, t + d + 0.6);
       }
     } catch (e) { /* ignore */ }
   },
