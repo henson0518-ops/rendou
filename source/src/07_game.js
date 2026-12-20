@@ -155,6 +155,7 @@ function render() {
   drawStageAnim(ctx, g.stage);
   drawStageDim(ctx);
   drawBloodFloor(ctx);
+  drawLiveFloor(ctx);   // 雷、火雷留下的焦痕
   drawShadow(ctx, g.p1); drawShadow(ctx, g.p2);
   for (const e of g.ents) if (e.under) e.draw(ctx);
   const order = (g.p2.state === 'action' || g.p1.state === 'hit' || g.p1.state === 'launched') ? [g.p1, g.p2] : [g.p2, g.p1];
