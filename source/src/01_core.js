@@ -1,6 +1,10 @@
 'use strict';
 // ================= 基础常量与工具 =================
 const W = 1280, H = 720, GROUND = 615, ARENA_L = 48, ARENA_R = 1232, GRAV = 0.85;
+// 画面视野（只给画面用，模拟里不许读）：屏幕比 16:9 宽时（手机横屏多半 19.5:9～21:9），左右多看一截场景，把屏幕铺满不留黑边。
+// VW 是视野宽（逻辑像素），VX 是 1280 宽的对战区在视野里往右挪了多少；画面代码都在『对战区坐标』里画，铺满整屏的东西从 -VX 画到 W + VX。
+const VIEW_MAX = 2.4;   // 最宽到 2.4:1，再宽就左右留边
+let VW = W, VX = 0;
 const TAU = Math.PI * 2;
 const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

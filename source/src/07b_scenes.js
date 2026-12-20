@@ -231,14 +231,14 @@ function drawVs(ctx) {
   // 左右两半：照片 + 角色色 + 速度线，开场从两边冲进来，结束时往两边分开
   for (const side of [0, 1]) {
     const F = side ? g.p2 : g.p1, ch = F.ch, key = ch.pics.vs, im = IMG[key], s = side ? 1 : -1;
-    const off = s * ((1 - easeOut(t / 16)) * W * 0.8 + easeOut(exK) * exK * W * 0.75);
+    const off = s * ((1 - easeOut(t / 16)) * VW * 0.8 + easeOut(exK) * exK * VW * 0.75);
     ctx.save(); ctx.translate(off, 0);
     ctx.beginPath();
-    if (side) { ctx.moveTo(seamT, 0); ctx.lineTo(W + 40, 0); ctx.lineTo(W + 40, H); ctx.lineTo(seamB, H); }
-    else { ctx.moveTo(-40, 0); ctx.lineTo(seamT, 0); ctx.lineTo(seamB, H); ctx.lineTo(-40, H); }
+    if (side) { ctx.moveTo(seamT, 0); ctx.lineTo(W + VX + 40, 0); ctx.lineTo(W + VX + 40, H); ctx.lineTo(seamB, H); }   // 两半伸到视野边上
+    else { ctx.moveTo(-VX - 40, 0); ctx.lineTo(seamT, 0); ctx.lineTo(seamB, H); ctx.lineTo(-VX - 40, H); }
     ctx.closePath(); ctx.save(); ctx.clip();
-    const bg = ctx.createLinearGradient(side ? W : 0, 0, W / 2, 0); bg.addColorStop(0, '#0b0710'); bg.addColorStop(1, ch.col);
-    ctx.fillStyle = bg; ctx.fillRect(-40, 0, W + 80, H);
+    const bg = ctx.createLinearGradient(side ? W + VX : -VX, 0, W / 2, 0); bg.addColorStop(0, '#0b0710'); bg.addColorStop(1, ch.col);
+    ctx.fillStyle = bg; ctx.fillRect(-VX - 40, 0, VW + 80, H);
     const rx = side ? W / 2 - 90 : -20, rw = 750;
     if (im) {
       ctx.save(); ctx.translate(-s * t * 0.18, 0);
@@ -246,12 +246,12 @@ function drawVs(ctx) {
       ctx.restore();
     }
     // 外侧压暗、底部压暗（让名字看得清）、靠中缝一侧泛角色色
-    let gg = ctx.createLinearGradient(side ? W : 0, 0, side ? W - 260 : 260, 0); gg.addColorStop(0, 'rgba(8,5,14,0.65)'); gg.addColorStop(1, 'rgba(8,5,14,0)');
-    ctx.fillStyle = gg; ctx.fillRect(-40, 0, W + 80, H);
+    let gg = ctx.createLinearGradient(side ? W + VX : -VX, 0, side ? W - 260 : 260, 0); gg.addColorStop(0, 'rgba(8,5,14,0.65)'); gg.addColorStop(1, 'rgba(8,5,14,0)');
+    ctx.fillStyle = gg; ctx.fillRect(-VX - 40, 0, VW + 80, H);
     gg = ctx.createLinearGradient(0, H * 0.55, 0, H); gg.addColorStop(0, 'rgba(0,0,0,0)'); gg.addColorStop(1, 'rgba(0,0,0,0.8)');
-    ctx.fillStyle = gg; ctx.fillRect(-40, 0, W + 80, H);
+    ctx.fillStyle = gg; ctx.fillRect(-VX - 40, 0, VW + 80, H);
     gg = ctx.createLinearGradient(W / 2 + s * 300, 0, W / 2, 0); gg.addColorStop(0, `rgba(${ch.rgb},0)`); gg.addColorStop(1, `rgba(${ch.rgb},0.55)`);
-    ctx.fillStyle = gg; ctx.fillRect(-40, 0, W + 80, H);
+    ctx.fillStyle = gg; ctx.fillRect(-VX - 40, 0, VW + 80, H);
     // 速度线（往中缝冲）
     ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; ctx.beginPath();
     for (let i = 0; i < 16; i++) {
@@ -337,7 +337,7 @@ function drawVs(ctx) {
   ctx.restore();
   // 砸下 VS 的白闪 / 退场时中缝的白闪
   const fl = t >= 24 && t < 32 ? (32 - t) / 8 * 0.7 : 0, fe = ex > 0 && ex < 6 ? (6 - ex) / 6 * 0.5 : 0;
-  if (fl + fe > 0) { ctx.fillStyle = `rgba(255,255,255,${fl + fe})`; ctx.fillRect(0, 0, W, H); }
+  if (fl + fe > 0) { ctx.fillStyle = `rgba(255,255,255,${fl + fe})`; ctx.fillRect(-VX, 0, VW, H); }
   if (!g.online && t > VS_SKIP && exK === 0) {
     ctx.save(); ctx.globalAlpha = 0.45 + Math.sin(t * 0.12) * 0.25; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     outlined(ctx, '点击跳过 ›', W / 2, H - 26, 20, '#fff', 'rgba(0,0,0,0.6)', 4, 700);
@@ -357,14 +357,16 @@ function drawCutBand(ctx, c, t) {
   const inK = Math.min(1, t / 8), outK = t > CUT_PHOTO - 6 ? clamp((CUT_PHOTO + 6 - t) / 12, 0, 1) : 1;
   const dir = F.side === 0 ? 1 : -1;
   ctx.save();
-  ctx.fillStyle = `rgba(0,0,0,${0.62 * outK})`; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = `rgba(0,0,0,${0.62 * outK})`; ctx.fillRect(-VX, 0, VW, H);
   ctx.globalAlpha = 0.5 * outK; ctx.strokeStyle = ch.col; ctx.lineWidth = 2;
-  for (let i = 0; i < 26; i++) { const y = (i * 53 + t * 37) % H; ctx.beginPath(); ctx.moveTo(dir > 0 ? (t * 60 + i * 97) % W : W - (t * 60 + i * 97) % W, y); ctx.lineTo(dir > 0 ? (t * 60 + i * 97) % W - 300 : W - (t * 60 + i * 97) % W + 300, y); ctx.stroke(); }
+  for (let i = 0; i < 26; i++) { const y = (i * 53 + t * 37) % H; ctx.beginPath(); ctx.moveTo(dir > 0 ? (t * 60 + i * 97) % VW - VX : W + VX - (t * 60 + i * 97) % VW, y); ctx.lineTo(dir > 0 ? (t * 60 + i * 97) % VW - VX - 300 : W + VX - (t * 60 + i * 97) % VW + 300, y); ctx.stroke(); }
   ctx.globalAlpha = outK;
-  ctx.translate((1 - inK) * W * -dir + (t > CUT_PHOTO - 6 ? (t - CUT_PHOTO + 6) * 40 * dir : 0), 0);
-  const band = () => { ctx.beginPath(); ctx.moveTo(0, 215); ctx.lineTo(W, 175); ctx.lineTo(W, 455); ctx.lineTo(0, 495); ctx.closePath(); };
+  ctx.translate((1 - inK) * VW * -dir + (t > CUT_PHOTO - 6 ? (t - CUT_PHOTO + 6) * 40 * dir : 0), 0);
+  // 斜条带从视野左边铺到右边（屏幕比 16:9 宽时也不断），sy(y, x) 是左端高 y 的那条斜线在 x 处的高度
+  const XL = -VX, XR = W + VX, sy = (y, x) => y - 40 * x / W;
+  const band = () => { ctx.beginPath(); ctx.moveTo(XL, sy(215, XL)); ctx.lineTo(XR, sy(215, XR)); ctx.lineTo(XR, sy(495, XR)); ctx.lineTo(XL, sy(495, XL)); ctx.closePath(); };
   ctx.save(); band(); ctx.clip();
-  ctx.fillStyle = ch.col; ctx.fillRect(0, 150, W, 380);
+  ctx.fillStyle = ch.col; ctx.fillRect(XL, 100, XR - XL, 480);
   const im = IMG[ch.cut];
   if (im) {
     const z = 1 + t * 0.0025, hh = 330 * z, ww = im.width / im.height * hh, ix = W / 2 - ww / 2;
@@ -375,11 +377,12 @@ function drawCutBand(ctx, c, t) {
     ctx.fillStyle = gg; ctx.fillRect(ix + ww - 200, 150, 201, 380);
   }
   const vg = ctx.createLinearGradient(0, 165, 0, 505); vg.addColorStop(0, 'rgba(0,0,0,0.55)'); vg.addColorStop(0.22, 'rgba(0,0,0,0)'); vg.addColorStop(0.78, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
-  ctx.fillStyle = vg; ctx.fillRect(0, 150, W, 380);
-  ctx.globalAlpha = 0.22 * outK; ctx.fillStyle = ctx.createPattern(halftone(), 'repeat'); ctx.fillRect(0, 150, W, 380);   // 漫画网点
+  ctx.fillStyle = vg; ctx.fillRect(XL, 100, XR - XL, 480);
+  ctx.globalAlpha = 0.22 * outK; ctx.fillStyle = ctx.createPattern(halftone(), 'repeat'); ctx.fillRect(XL, 100, XR - XL, 480);   // 漫画网点
   ctx.restore();
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, 215); ctx.lineTo(W, 175); ctx.moveTo(0, 495); ctx.lineTo(W, 455); ctx.stroke();
-  ctx.strokeStyle = ch.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 205); ctx.lineTo(W, 165); ctx.moveTo(0, 505); ctx.lineTo(W, 465); ctx.stroke();
+  const edge = ys => { ctx.beginPath(); for (const y of ys) { ctx.moveTo(XL, sy(y, XL)); ctx.lineTo(XR, sy(y, XR)); } ctx.stroke(); };
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; edge([215, 495]);
+  ctx.strokeStyle = ch.col; ctx.lineWidth = 3; edge([205, 505]);
   ctx.restore();
   // 角色名
   const nk = clamp((t - 8) / 8, 0, 1);
@@ -400,7 +403,7 @@ function drawCutPhoto(ctx, c, u) {
   ctx.save();
   ctx.translate((hash01(u * 3.1) - 0.5) * 26 * imp, (hash01(u * 5.7) - 0.5) * 18 * imp);
   ctx.globalAlpha = inA * outA;
-  ctx.fillStyle = 'rgba(8,6,14,0.84)'; ctx.fillRect(-30, -30, W + 60, H + 60);
+  ctx.fillStyle = 'rgba(8,6,14,0.84)'; ctx.fillRect(-VX - 30, -30, VW + 60, H + 60);
   rays(ctx, cx, cy, 18, u * 0.012 * dir, ch.col, 0.18);
   // 速度线
   ctx.save(); ctx.strokeStyle = ch.col; ctx.globalAlpha *= 0.35; ctx.lineWidth = 3;
@@ -485,14 +488,14 @@ function drawReact(ctx) {
   const cx = W / 2, cy = 338;
   ctx.save();
   ctx.globalAlpha = outK;
-  ctx.fillStyle = `rgba(10,4,8,${0.3 * inA})`; ctx.fillRect(0, 0, W, H);
-  if (t < 14) { ctx.fillStyle = `rgba(255,40,25,${(14 - t) / 14 * 0.35})`; ctx.fillRect(0, 0, W, H); }
+  ctx.fillStyle = `rgba(10,4,8,${0.3 * inA})`; ctx.fillRect(-VX, 0, VW, H);
+  if (t < 14) { ctx.fillStyle = `rgba(255,40,25,${(14 - t) / 14 * 0.35})`; ctx.fillRect(-VX, 0, VW, H); }
   focusLines(ctx, cx, cy, Math.floor(t / 3), 230, '#fff', 0.22 * inA);
   // 冲击力：四周红色暗角一闪、两圈冲击波往外扩（都在照片外面，不挡脸）
   const vk = t < 30 ? 1 - t / 30 : 0.25;
   const vgn = ctx.createRadialGradient(cx, cy, 340, cx, cy, 800);
   vgn.addColorStop(0, 'rgba(200,0,10,0)'); vgn.addColorStop(1, `rgba(200,0,10,${0.55 * vk * inA})`);
-  ctx.fillStyle = vgn; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = vgn; ctx.fillRect(-VX, 0, VW, H);
   for (const [d, col] of [[0, '#fff'], [6, A.ch.col]]) {
     const wk = (t - d) / 22;
     if (wk > 0 && wk < 1) {
@@ -589,7 +592,7 @@ function drawWinCard(ctx, w, l, t) {
   ctx.globalAlpha = inA;
   const bg = ctx.createRadialGradient(px, 360, 40, px, 360, 1000);
   bg.addColorStop(0, ch.col2); bg.addColorStop(0.35, ch.col); bg.addColorStop(1, '#120814');
-  ctx.fillStyle = bg; ctx.fillRect(-30, -30, W + 60, H + 60);
+  ctx.fillStyle = bg; ctx.fillRect(-VX - 30, -30, VW + 60, H + 60);
   rays(ctx, px, 360, 24, t * 0.006, '#fff', 0.13);
   // 彩纸
   const cols = ['#ffd23a', '#ff5a4a', '#7fd8ff', '#ffffff', '#9cff7a'];
@@ -649,7 +652,7 @@ function drawLoseCard(ctx, l, t) {
   const px = 420, nailY = 70;
   ctx.save();
   const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1e2636'); bg.addColorStop(1, '#06080d');
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = bg; ctx.fillRect(-VX, 0, VW, H);
   // 雨
   ctx.strokeStyle = 'rgba(170,192,225,0.28)'; ctx.lineWidth = 2; ctx.beginPath();
   for (let i = 0; i < 110; i++) {
@@ -697,6 +700,6 @@ function drawLoseCard(ctx, l, t) {
   }
   // 开头从黑场淡入；结尾淡出
   const a = Math.max(clamp(1 - t / 10, 0, 1), clamp((t - (FIN_LOSE - 12)) / 12, 0, 1));
-  if (a > 0) { ctx.fillStyle = `rgba(11,14,22,${a})`; ctx.fillRect(0, 0, W, H); }
+  if (a > 0) { ctx.fillStyle = `rgba(11,14,22,${a})`; ctx.fillRect(-VX, 0, VW, H); }
   ctx.restore();
 }

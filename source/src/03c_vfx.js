@@ -58,7 +58,7 @@ function drawStageDim(ctx) {
   VFX.dim += (tgt - VFX.dim) * (tgt > VFX.dim ? 0.18 : 0.08);
   if (VFX.dim < 0.01) return;
   ctx.save();
-  ctx.globalAlpha = VFX.dim; ctx.drawImage(vignette(), -40, -40, W + 80, H + 80);   // 一张贴图画完：整体压暗 + 四角更暗
+  ctx.globalAlpha = VFX.dim; ctx.drawImage(vignette(), -VX - 40, -40, VW + 80, H + 80);   // 一张贴图画完：整体压暗 + 四角更暗
   ctx.restore();
 }
 // 冲击帧：画在整个战斗画面上面（HUD 下面）
@@ -66,7 +66,7 @@ function drawImpact(ctx) {
   if (VFX.impactT <= 0) return;
   const k = VFX.impactT / 4; VFX.impactT--;
   ctx.save();
-  ctx.fillStyle = `rgba(10,4,18,${(0.55 * k).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = `rgba(10,4,18,${(0.55 * k).toFixed(3)})`; ctx.fillRect(-VX, 0, VW, H);
   ctx.globalCompositeOperation = 'lighter';
   drawGlow(ctx, flashSprite(VFX.icol), VFX.ix, VFX.iy, 260 + (1 - k) * 200);
   drawGlow(ctx, flashSprite('255,255,255'), VFX.ix, VFX.iy, 120);
@@ -609,9 +609,11 @@ function vfxCamera(ctx) {
 }
 
 // ---------- 全屏后期：冲击波扭曲、色差、径向模糊（半分辨率缓冲，手机也扛得住） ----------
+// 缓冲盖住整个视野（屏幕比 16:9 宽时比 1280 宽），坐标还是对战区坐标：视野左边是 -VX
 const PB = { buf: null, a: null, b: null };
 function pbuf(name) {
-  if (!PB[name]) { const c = document.createElement('canvas'); c.width = W / 2; c.height = H / 2; PB[name] = c; }
+  const w = Math.round(VW / 2);
+  if (!PB[name] || PB[name].width !== w) { const c = PB[name] || document.createElement('canvas'); c.width = w; c.height = H / 2; PB[name] = c; }
   return PB[name];
 }
 function postFx(ctx, canvas) {
@@ -620,7 +622,8 @@ function postFx(ctx, canvas) {
   const M = VFX2.manga;
   if (M && !M.snap) {   // 奥义收尾：打中那一刻的干净画面存一张（只存一次，全分辨率，在闪光之前）
     const c = PB.snap || (PB.snap = document.createElement('canvas')); c.width = W; c.height = H;
-    c.getContext('2d').drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, W, H); M.snap = c;
+    const kx = canvas.width / VW;   // 只截中间 1280 宽的对战区
+    c.getContext('2d').drawImage(canvas, VX * kx, 0, W * kx, canvas.height, 0, 0, W, H); M.snap = c;
   }
   if (!VFX2.lite && (VFX2.waves.length || VFX2.ca > 0 || VFX2.rb > 0)) {
     const buf = pbuf('buf'), bx = buf.getContext('2d');
@@ -629,7 +632,7 @@ function postFx(ctx, canvas) {
     if (VFX2.rb > 0) {
       const k = VFX2.rb / 14;
       ctx.save();
-      for (let i = 1; i <= 2; i++) { const s = 1 + 0.04 * i * k; ctx.globalAlpha = 0.18 * k + 0.05; ctx.drawImage(buf, VFX2.rx - VFX2.rx * s, VFX2.ry - VFX2.ry * s, W * s, H * s); }
+      for (let i = 1; i <= 2; i++) { const s = 1 + 0.04 * i * k, lx = VFX2.rx + VX; ctx.globalAlpha = 0.18 * k + 0.05; ctx.drawImage(buf, VFX2.rx - lx * s, VFX2.ry - VFX2.ry * s, VW * s, H * s); }
       ctx.restore();
     }
     // 2) 冲击波：环形区域里把画面放大一点，像空气被挤开
@@ -638,8 +641,8 @@ function postFx(ctx, canvas) {
       ctx.save(); ctx.beginPath(); ctx.arc(w.x, w.y, r + th, 0, TAU); ctx.arc(w.x, w.y, Math.max(1, r - th), 0, TAU, true); ctx.clip();
       const s = 1 + 0.085 * k * w.str, R = r + th;
       // 只取环外接方块那一块（省得每帧画整屏）：目标方块 [w.x-R, w.y-R, 2R]，对应源图里缩小 s 倍的方块
-      const sx = clamp(w.x - R / s, 0, W), sy = clamp(w.y - R / s, 0, H), sx2 = clamp(w.x + R / s, 0, W), sy2 = clamp(w.y + R / s, 0, H);
-      if (sx2 > sx && sy2 > sy) ctx.drawImage(buf, sx / 2, sy / 2, (sx2 - sx) / 2, (sy2 - sy) / 2, w.x + (sx - w.x) * s, w.y + (sy - w.y) * s, (sx2 - sx) * s, (sy2 - sy) * s);
+      const sx = clamp(w.x - R / s, -VX, W + VX), sy = clamp(w.y - R / s, 0, H), sx2 = clamp(w.x + R / s, -VX, W + VX), sy2 = clamp(w.y + R / s, 0, H);
+      if (sx2 > sx && sy2 > sy) ctx.drawImage(buf, (sx + VX) / 2, sy / 2, (sx2 - sx) / 2, (sy2 - sy) / 2, w.x + (sx - w.x) * s, w.y + (sy - w.y) * s, (sx2 - sx) * s, (sy2 - sy) * s);
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 * k; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(w.x, w.y, r + th * 0.6, 0, TAU); ctx.stroke();
       ctx.restore();
@@ -649,8 +652,8 @@ function postFx(ctx, canvas) {
       const k = VFX2.ca / 12, d = 10 * k * VFX2.caX;
       const tint = (name, col) => { const c = pbuf(name), x = c.getContext('2d'); x.globalCompositeOperation = 'source-over'; x.drawImage(buf, 0, 0); x.globalCompositeOperation = 'multiply'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); return c; };
       ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.globalAlpha = 0.35 * k;
-      ctx.drawImage(tint('a', '#ff0000'), d, 0, W, H);
-      ctx.drawImage(tint('b', '#00ffff'), -d, 0, W, H);
+      ctx.drawImage(tint('a', '#ff0000'), d - VX, 0, VW, H);
+      ctx.drawImage(tint('b', '#00ffff'), -d - VX, 0, VW, H);
       ctx.restore();
     }
   }
@@ -682,12 +685,12 @@ function drawManga(ctx) {
   const S = M.S, dir = M.side === 0 ? 1 : -1;
   // 三格斜分镜：左格人物特写、中格打击点大特写、右格全景
   const panels = [
-    { pts: [[0, 0], [470, 0], [380, H], [0, H]], z: 1.9, who: M.att, d: 0 },
+    { pts: [[-VX, 0], [470, 0], [380, H], [-VX, H]], z: 1.9, who: M.att, d: 0 },   // 两边的格子伸到视野边上
     { pts: [[490, 0], [880, 0], [790, H], [400, H]], z: 2.5, who: M.att.opp, head: true, d: 3 },
-    { pts: [[900, 0], [W, 0], [W, H], [810, H]], z: 1.05, fx: M.x, fy: M.y - 40, d: 6 },
+    { pts: [[900, 0], [W + VX, 0], [W + VX, H], [810, H]], z: 1.05, fx: M.x, fy: M.y - 40, d: 6 },
   ];
   ctx.save(); ctx.globalAlpha = out;
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);   // 白色格间
+  ctx.fillStyle = '#fff'; ctx.fillRect(-VX, 0, VW, H);   // 白色格间
   for (const P of panels) {
     const tt = t - P.d; if (tt < 0) continue;
     const ink = Math.min(1, tt / 5), slide = (1 - ink) * 160 * dir;
@@ -700,15 +703,15 @@ function drawManga(ctx) {
       const F = P.who, hw = P.head ? headWorld(F) : null, fx = P.head ? hw[0] : F.x, fy = P.head ? hw[1] + 30 : F.y - 150;
       const g = ctx.createRadialGradient(cx, H / 2, 20, cx, H / 2, 520);
       g.addColorStop(0, P.head ? '#fff4e8' : `rgb(${S.edge})`); g.addColorStop(0.5, `rgb(${S.rgb})`); g.addColorStop(1, '#1a0610');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = ctx.createPattern(halftone(), 'repeat'); ctx.globalAlpha = 0.3 * out; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = out;
+      ctx.fillStyle = g; ctx.fillRect(-VX, 0, VW, H);
+      ctx.fillStyle = ctx.createPattern(halftone(), 'repeat'); ctx.globalAlpha = 0.3 * out; ctx.fillRect(-VX, 0, VW, H); ctx.globalAlpha = out;
       lines(P.head ? '#1a0610' : '#ffffff', 0.75);
       ctx.save(); ctx.translate(cx, H / 2); ctx.scale(z, z); ctx.translate(-fx, -fy);
       if (P.head) { ctx.translate(rnd(-1.5, 1.5), rnd(-1.5, 1.5)); }   // 挨打那格微微抖
       drawFighter(ctx, F); ctx.restore();
     } else {   // 全景格：打中那一刻的画面
       ctx.drawImage(M.snap, cx - P.fx * z, H / 2 - P.fy * z, W * z, H * z);
-      ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgba(${S.rgb},0.25)`; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgba(${S.rgb},0.25)`; ctx.fillRect(-VX, 0, VW, H);
       ctx.globalCompositeOperation = 'source-over'; lines('#ffffff', 0.6);
     }
     ctx.restore();

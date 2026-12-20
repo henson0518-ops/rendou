@@ -231,7 +231,7 @@ function applyHit(att, def, p) {
   // 打击感：停顿和震屏按伤害分级（重击停得更久、震得更狠，反击再多停一点）
   const hs0 = p.hitstop !== undefined ? p.hitstop : (dmg >= 55 ? 10 : 6);
   game.hitstop = Math.max(game.hitstop, Math.min(22, Math.round(hs0 * (big ? 1.25 : 1.1)) + (counter ? 4 : 0)));
-  game.shake = Math.max(game.shake, ULT_SRC[p.src] && big ? 22 : dmg >= 90 ? 18 : dmg >= 55 ? 13 : dmg >= 30 ? 7 : 4);
+  game.shake = Math.max(game.shake, p.shake || 0, ULT_SRC[p.src] && big ? 22 : dmg >= 90 ? 18 : dmg >= 55 ? 13 : dmg >= 30 ? 7 : 4);
   if (big) { game.zoom = 1; game.zx = hx; game.zy = hy; }
   if (dmg >= 70 || (ULT_SRC[p.src] && big)) impactFrame(hx, hy, { red: '255,120,60', gold: '255,220,120' }[att.id]);
   popText(def.x + rnd(-14, 14), def.y - 250, '-' + dmg, dmg >= 55 ? '#ffd23a' : '#fff', dmg >= 55 ? 30 : 24, 36);
@@ -278,45 +278,45 @@ window.__N_TIMES = N_TIMES;   // 测试用
 // ---------- 隆帝：拳击连打 ----------
 ACT.red_n1 = {   // 刺拳：起手一闪
   dur: 13, chain: 6, next: 'red_n2', normal: true, hitF: 3, threat: { range: 130, kind: 'melee' },
-  arcs: [{ f: 1, len: 2, cx: 62, cy: -152, rx: 68, ry: 5, tilt: -0.03, a0: -2.9, sw: 2.9, w: 9 }],   // 直线戳出去
-  run(F, f) { if (f === 1) { F.vx = F.face * 2.4; sfx('swing'); } if (f >= 3 && f <= 5) F.strike('n1', { x0: 18, x1: 96, y0: -175, y1: -100 }, { dmg: 20, stun: 16, kb: 2 }); },
+  arcs: [{ f: 1, len: 2, cx: 70, cy: -152, rx: 82, ry: 5, tilt: -0.03, a0: -2.9, sw: 2.9, w: 24, rings: [1], ghost: true }],   // 直线戳出去，拳头前炸开一圈拳压
+  run(F, f) { if (f === 1) { F.vx = F.face * 2.4; sfx('swing'); } if (f >= 3 && f <= 5) F.strike('n1', { x0: 18, x1: 96, y0: -175, y1: -100 }, { dmg: 20, stun: 16, kb: 2, fx: 'red', hitstop: 7, shake: 6 }); },
   pose(F, f) { return f < 2 ? P({ lean: 0.15, aF: [0.6, 1.9], aB: [0.5, 1.85] }) : f < 8 ? P({ lean: 0.28, bob: 3, aF: [1.57, 0.05], aB: [0.4, 1.95], lF: [0.6, -0.45], lB: [-0.45, 0] }) : P({}); }
 };
 ACT.red_n2 = {   // 第二记刺拳，更快
   dur: 13, chain: 6, next: 'red_n3', normal: true, hitF: 3, threat: { range: 130, kind: 'melee' },
-  arcs: [{ f: 1, len: 2, cx: 64, cy: -144, rx: 70, ry: 5, tilt: 0.03, a0: -2.9, sw: 2.9, w: 9 }],
-  run(F, f) { if (f === 1) { F.vx = F.face * 2.6; sfx('swing'); } if (f >= 3 && f <= 5) F.strike('n2', { x0: 18, x1: 98, y0: -175, y1: -100 }, { dmg: 20, stun: 16, kb: 2 }); },
+  arcs: [{ f: 1, len: 2, cx: 72, cy: -144, rx: 84, ry: 5, tilt: 0.03, a0: -2.9, sw: 2.9, w: 24, rings: [1], ghost: true }],
+  run(F, f) { if (f === 1) { F.vx = F.face * 2.6; sfx('swing'); } if (f >= 3 && f <= 5) F.strike('n2', { x0: 18, x1: 98, y0: -175, y1: -100 }, { dmg: 20, stun: 16, kb: 2, fx: 'red', hitstop: 7, shake: 6 }); },
   pose(F, f) { return f < 2 ? P({ lean: 0.2, aF: [0.9, 1.6], aB: [0.5, 1.85] }) : f < 8 ? P({ lean: 0.32, bob: 4, aF: [1.6, 0.02], aB: [0.45, 1.9], lF: [0.65, -0.45], lB: [-0.5, 0] }) : P({}); }
 };
 ACT.red_n3 = {   // 后手直拳：拧腰送肩
   dur: 15, chain: 7, next: 'red_n4', normal: true, hitF: 4, threat: { range: 140, kind: 'melee' },
-  arcs: [{ f: 2, len: 2, cx: 60, cy: -140, rx: 80, ry: 7, tilt: 0.02, a0: -2.95, sw: 2.95, w: 12 }],   // 后手直拳：更长更粗的一条直线
-  run(F, f) { if (f === 1) { F.vx = F.face * 3.2; sfx('swing'); } if (f >= 4 && f <= 6) F.strike('n3', { x0: 18, x1: 106, y0: -172, y1: -95 }, { dmg: 24, stun: 18, kb: 2.6 }); },
+  arcs: [{ f: 2, len: 2, cx: 75, cy: -140, rx: 100, ry: 7, tilt: 0.02, a0: -2.95, sw: 2.95, w: 30, rings: [0.75, 1], ghost: true }],   // 后手直拳：更长更粗的一条直线，两圈拳压
+  run(F, f) { if (f === 1) { F.vx = F.face * 3.2; sfx('swing'); } if (f >= 4 && f <= 6) F.strike('n3', { x0: 18, x1: 106, y0: -172, y1: -95 }, { dmg: 24, stun: 18, kb: 2.6, fx: 'red', hitstop: 8, shake: 8, sfx: 'hitM' }); },
   pose(F, f) { return f < 3 ? P({ lean: 0.05, aB: [0.2, 1.2], aF: [0.9, 1.7] }) : f < 10 ? P({ lean: 0.4, bob: 4, aB: [1.6, 0.04], aF: [0.4, 1.9], lF: [0.72, -0.5], lB: [-0.6, 0] }) : P({}); }
 };
 ACT.red_n4 = {   // 左勾拳：横着兜一大圈
   dur: 16, chain: 8, next: 'red_n5', normal: true, hitF: 5, threat: { range: 135, kind: 'melee' },
-  arcs: [{ f: 2, len: 3, cx: 40, cy: -150, rx: 62, ry: 26, tilt: -0.05, a0: -2.6, sw: 2.6, w: 13 }],   // 贴身短勾：小而紧的半圈
-  run(F, f) { if (f === 1) { F.vx = F.face * 2.8; sfx('swing'); } if (f >= 5 && f <= 7) F.strike('n4', { x0: 10, x1: 104, y0: -180, y1: -95 }, { dmg: 24, stun: 20, kb: 2.8, fx: 'red' }); },
+  arcs: [{ f: 2, len: 3, cx: 40, cy: -150, rx: 78, ry: 32, tilt: -0.05, a0: -2.7, sw: 2.8, w: 30, rings: [1] }],   // 贴身短勾：紧的半圈，火更厚
+  run(F, f) { if (f === 1) { F.vx = F.face * 2.8; sfx('swing'); } if (f >= 5 && f <= 7) F.strike('n4', { x0: 10, x1: 104, y0: -180, y1: -95 }, { dmg: 24, stun: 20, kb: 2.8, fx: 'red', hitstop: 8, shake: 8, sfx: 'hitM' }); },
   pose(F, f) { return f < 3 ? P({ lean: -0.1, bob: 4, aF: [0.3, 2.2], aB: [0.6, 1.8] }) : f < 11 ? P({ lean: 0.38, bob: 6, aF: [1.35, 1.35], aB: [0.6, 1.9], lF: [0.6, -0.6], lB: [-0.55, -0.1], hd: 0.05 }) : P({}); }
 };
 ACT.red_n5 = {   // 上勾拳：从下往上竖着掀
   dur: 18, chain: 9, next: 'red_n6', normal: true, hitF: 5, threat: { range: 125, kind: 'melee' },
-  arcs: [{ f: 2, len: 3, cx: 50, cy: -125, rx: 26, ry: 95, tilt: 0.1, a0: 1.5, sw: -2.9, w: 14 }],   // 上勾：从下往上掀的一道窄弧
-  run(F, f) { if (f === 1) { F.vx = F.face * 2.4; sfx('swing'); } if (f >= 5 && f <= 7) F.strike('n5', { x0: 10, x1: 96, y0: -215, y1: -70 }, { dmg: 26, stun: 22, kb: 2.4, fx: 'red' }); },
+  arcs: [{ f: 2, len: 3, cx: 50, cy: -130, rx: 32, ry: 115, tilt: 0.1, a0: 1.5, sw: -2.9, w: 30, rings: [1] }],   // 上勾：从下往上掀的一道窄弧，掀出一圈火
+  run(F, f) { if (f === 1) { F.vx = F.face * 2.4; sfx('swing'); } if (f >= 5 && f <= 7) F.strike('n5', { x0: 10, x1: 96, y0: -215, y1: -70 }, { dmg: 26, stun: 22, kb: 2.4, fx: 'red', hitstop: 9, shake: 10, sfx: 'hitM' }); },
   pose(F, f) { return f < 3 ? P({ lean: 0.25, bob: 16, aF: [0.2, 2.3], aB: [0.6, 1.9], lF: [0.8, -1.1], lB: [-0.5, -0.9] }) : f < 12 ? P({ lean: -0.12, bob: -4, aF: [2.6, 0.5], aB: [0.6, 1.9], lF: [0.45, -0.2], lB: [-0.35, -0.1], hd: -0.15 }) : P({}); }
 };
 ACT.red_n6 = {   // 收尾：双拳交叉打出 X，再一记炎·重拳，火焰月牙横着推出去
   dur: 34, chain: 17, normal: true, hitF: 4, threat: { range: 170, kind: 'melee' },
   arcs: [
-    { f: 2, len: 2, cx: 66, cy: -145, rx: 12, ry: 85, tilt: 0.7, a0: -1.5, sw: 3.0, w: 11 },    // 交叉双拳：两道短而直的斜线
-    { f: 4, len: 2, cx: 66, cy: -145, rx: 12, ry: 85, tilt: -0.7, a0: -1.5, sw: 3.0, w: 11 },
-    { f: 10, len: 3, cx: 150, cy: -142, rx: 190, ry: 9, tilt: 0, a0: -3.0, sw: 3.0, w: 28, big: true },   // 炎·重拳：一条笔直的火焰拳风捅出去
+    { f: 2, len: 2, cx: 66, cy: -145, rx: 14, ry: 100, tilt: 0.7, a0: -1.5, sw: 3.0, w: 26 },    // 交叉双拳：两道短而直的斜线
+    { f: 4, len: 2, cx: 66, cy: -145, rx: 14, ry: 100, tilt: -0.7, a0: -1.5, sw: 3.0, w: 26 },
+    { f: 10, len: 3, cx: 170, cy: -142, rx: 220, ry: 10, tilt: 0, a0: -3.0, sw: 3.0, w: 54, big: true, rings: [0.45, 0.7, 1], ghost: true },   // 炎·重拳：一条笔直的火焰拳风捅出去
   ],
   run(F, f) {
     if (f === 1) { F.vx = F.face * 2.2; sfx('swing'); }
     if (f === 4) sfx('swing');
-    if (f >= 5 && f <= 6) F.strike('n6x', { x0: 15, x1: 112, y0: -205, y1: -80 }, { dmg: 18, stun: 20, kb: 1.2, fx: 'red' });
+    if (f >= 5 && f <= 6) F.strike('n6x', { x0: 15, x1: 112, y0: -205, y1: -80 }, { dmg: 18, stun: 20, kb: 1.2, fx: 'red', hitstop: 7, shake: 8 });
     if (f === 9) { F.vx = F.face * 5; sfx('fire'); dust(F.x, F.y, 4, F.face); }
     if (f >= 11 && f <= 14) {
       const r = F.strike('n6', { x0: 10, x1: 160, y0: -185, y1: -80 }, { dmg: 44, kb: 9, kbY: -8, type: 'knock', fx: 'red', heavy: true, burn: 1, hitstop: 10 });

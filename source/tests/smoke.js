@@ -47,6 +47,17 @@ const { chromium } = require('playwright');
   });
   console.log('perf', JSON.stringify(perf));
   if (!(perf.def === 'high' && perf.highW === perf.full && perf.autoW < perf.full && !perf.autoLite && perf.lowW < perf.autoW && perf.oldKey === null)) errs.push('PERF 画质选项不对：' + JSON.stringify(perf));
+  // 宽屏手机（约 2.2:1）：画面铺满整个窗口，左右不留黑边；16:9 时和原来一样
+  for (const [w, h] of [[1408, 640], [1280, 720], [800, 600]]) {
+    await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150);
+    const r = await p.evaluate(() => { const b = document.getElementById('stage').getBoundingClientRect(), cv = document.getElementById('cv'); return { sw: Math.round(b.width), sh: Math.round(b.height), cw: cv.width, ch: cv.height }; });
+    const fill = w / h >= 16 / 9 - 0.01 ? Math.abs(r.sw - w) <= 1 && Math.abs(r.sh - h) <= 1 : Math.abs(r.sw - w) <= 1;
+    const ratio = Math.abs(r.cw / r.ch - r.sw / r.sh) < 0.02;
+    console.log('view', w, h, JSON.stringify(r));
+    if (!fill || !ratio) errs.push('VIEW 画面没铺满：' + w + 'x' + h + ' ' + JSON.stringify(r));
+    await p.screenshot({ path: S + `08_view_${w}x${h}.png` });
+  }
+  await p.setViewportSize({ width: 1280, height: 720 });
   console.log(errs.join('\n') || 'no errors');
   await b.close();
 })();

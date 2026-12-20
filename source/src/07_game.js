@@ -144,9 +144,9 @@ const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d', { alpha: false });   // 画面每帧都铺满，不要透明通道，手机合成更省
 let K = 1;
 function render() {
-  ctx.setTransform(K, 0, 0, K, 0, 0);
+  ctx.setTransform(K, 0, 0, K, VX * K, 0);   // 对战区放在视野正中，两边多出来的部分 x 是负数 / 大于 W
   const g = game;
-  if (!g.p1) { ctx.fillStyle = '#0a0810'; ctx.fillRect(0, 0, W, H); return; }
+  if (!g.p1) { ctx.fillStyle = '#0a0810'; ctx.fillRect(-VX, 0, VW, H); return; }
   const sh = g.shake, ox = sh ? rnd(-sh, sh) : 0, oy = sh ? rnd(-sh, sh) * 0.6 : 0;
   ctx.save(); ctx.translate(ox, oy);
   if (g.zoom > 0) { const z = 1 + g.zoom * 0.05, cx = clamp(g.zx, W * 0.2, W * 0.8), cy = clamp(g.zy, H * 0.3, H * 0.8); ctx.translate(cx, cy); ctx.scale(z, z); ctx.translate(-cx, -cy); }
@@ -169,14 +169,14 @@ function render() {
   vfxPerf(); postFx(ctx, cv);
   drawImpact(ctx);
   drawScreenBlood(ctx);
-  if (g.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${g.flash})`; ctx.fillRect(0, 0, W, H); }
+  if (g.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${g.flash})`; ctx.fillRect(-VX, 0, VW, H); }
   drawManga(ctx);
   if (g.mode !== 'demo') drawHUD(ctx);
   if (g.cutin) drawCutin(ctx);
   if (g.react && g.react.t >= 0) drawReact(ctx);
   if (g.mode === 'fight') drawMessages(ctx);
   if (g.online && g.mode === 'fight' && NET.stall > 400) {
-    ctx.save(); ctx.fillStyle = 'rgba(6,4,12,0.55)'; ctx.fillRect(0, H / 2 - 60, W, 120);
+    ctx.save(); ctx.fillStyle = 'rgba(6,4,12,0.55)'; ctx.fillRect(-VX, H / 2 - 60, VW, 120);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.font = '800 40px sans-serif';
     ctx.fillText('等待对手…', W / 2, H / 2 - 12);
     ctx.font = '600 18px sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.7)';
@@ -403,14 +403,16 @@ function fit() {
   const vw = ROT ? ih : iw, vh = ROT ? iw : ih;
   rootEl.style.width = vw + 'px'; rootEl.style.height = vh + 'px';
   rootEl.style.transform = ROT ? `translate(${iw}px,0) rotate(90deg)` : 'none';
-  const s = Math.min(vw / W, vh / H);
-  const cw = W * s, chh = H * s, u = cw / 100;
-  stage.style.width = cw + 'px'; stage.style.height = chh + 'px';
+  // 屏幕比 16:9 宽就把视野放宽（左右多看一截场景）铺满，不再两边留黑边；人物大小不变（还是按高度缩放）
+  VW = Math.round(clamp(H * vw / vh, W, H * VIEW_MAX)); VX = (VW - W) / 2;
+  const s = Math.min(vw / VW, vh / H);
+  const cw = W * s, chh = H * s, u = cw / 100;   // 菜单、按键的尺寸单位还按 16:9 那一块算，不会因为屏幕宽就变大
+  stage.style.width = VW * s + 'px'; stage.style.height = chh + 'px';
   document.documentElement.style.setProperty('--u', u + 'px');
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const K0 = Math.min(cw * dpr, 2560) / W;
   K = Math.max(Math.min(K0, 0.5), K0 * resScale());   // 卡的时候 resScale 会降一档（见 vfxPerf），最低不小于 640 像素宽
-  cv.width = Math.round(W * K); cv.height = Math.round(H * K);
+  cv.width = Math.round(VW * K); cv.height = Math.round(H * K);
 }
 function show(id) {
   for (const s of document.querySelectorAll('.scr')) s.classList.toggle('show', s.id === id);
