@@ -49,8 +49,62 @@ const AU = {
     const d = this.nb.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.impS = {}; for (const k in this.IMPACT) this.impS[k] = [0, 1, 2, 3].map(() => this.makeImpact(k));
+    this.bloodS = {}; for (const k in this.BLOOD) this.bloodS[k] = [0, 1, 2].map(() => this.makeBlood(k));
     this.boneS = [0, 1, 2].map(() => this.makeBone(false)); this.boneL = [0, 1, 2].map(() => this.makeBone(true));
     this.resume(); this.loadVoice();
+  },
+  // 喷血声：三层合成，开声音时生成几种，每次随机挑一个（只是声音，不碰对战状态）。比打击声晚 25 毫秒出来、也更响，一听就知道见血了
+  //   第一层 湿爆“噗”：共振很强的滤波器从低往上扫，像一包液体被打爆，带一点低音
+  //   第二层 喷射“嗤——”：2～5 kHz 的嘶声，响度不停乱抖（血是一股一股喷出去的），慢慢变暗变小，是听出“喷血”的关键
+  //   第三层 血滴“啪嗒”：喷出去的血点落下，几声湿的小拍击，越重的档落得越多、越晚
+  BLOOD: {
+    //      长度  噗(衰减,扫到Hz)  喷射(长度,中心Hz) 抖动  滴数  落地起始
+    blood:  [0.45, 0.05, 1600, 0.2, 3800, 0.55, 3, 0.16],
+    bloodL: [0.75, 0.07, 1900, 0.38, 3400, 0.7, 6, 0.22],
+    bloodX: [1.1, 0.09, 2100, 0.6, 3000, 0.8, 11, 0.26]
+  },
+  makeBlood(lv) {
+    const [L, popT, popF, sprL, sprF, flut, nDrop, dropT] = this.BLOOD[lv];
+    const c = this.ctx, sr = c.sampleRate, len = Math.floor(sr * L), R = Math.random, TWO = Math.PI * 2;
+    const pop = new Float32Array(len), spr = new Float32Array(len), drp = new Float32Array(len);
+    // 状态变量滤波器的一步（返回 [低通, 带通]）
+    const svf = (st, x, fc, q) => { const F = 2 * Math.sin(Math.PI * Math.min(fc, sr * 0.2) / sr); st[0] += F * st[1]; const hi = x - st[0] - q * st[1]; st[1] += F * hi; return st; };
+    // —— 第一层：湿爆“噗” ——
+    let st = [0, 0], ph = 0; const p0 = 220 * (0.85 + R() * 0.3), p1 = popF * (0.85 + R() * 0.3);
+    for (let i = 0; i < len; i++) {
+      const t = i / sr, fc = p0 * Math.pow(p1 / p0, Math.min(1, t / (popT * 1.4))), env = Math.min(1, t / 0.002) * Math.exp(-t / popT);
+      svf(st, R() * 2 - 1, fc, 0.12);   // q 很小 = 共振很强，听起来“湿”
+      ph += TWO * (90 + 60 * Math.exp(-t / 0.015)) / sr;
+      pop[i] = (st[1] * 0.8 + Math.sin(ph) * 0.5 * Math.exp(-t / 0.04)) * env;
+    }
+    // —— 第二层：喷射“嗤——” ——
+    st = [0, 0]; let am = 1, amT = 0, lp = 0, sm = 0; const sl = sprL * (0.85 + R() * 0.3), d0 = 0.012;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr; if (t < d0) continue; const u = t - d0;
+      if (--amT <= 0) { am = 1 - flut + flut * R(); amT = Math.floor(sr * (0.008 + R() * 0.02)); }   // 一股一股的
+      lp += (am - lp) * 0.004;
+      const fc = sprF * (1 - 0.45 * Math.min(1, u / sl)) * (0.9 + 0.2 * lp);
+      svf(st, R() * 2 - 1, fc, 0.7);
+      const env = Math.min(1, u / 0.01) * (u < sl ? 1 - 0.55 * u / sl : 0.45 * Math.exp(-(u - sl) / 0.05));
+      sm += (st[1] - sm) * 0.45;   // 去掉最尖的嘶嘶声
+      spr[i] = sm * env * lp;
+    }
+    // —— 第三层：血滴“啪嗒” ——
+    for (let k = 0; k < nDrop; k++) {
+      const t0 = dropT * (0.7 + R() * 0.3) + R() * (L - dropT - 0.08), s0 = Math.floor(t0 * sr), a = 0.4 + R() * 0.6, f0 = 500 + R() * 700, n = Math.min(len - s0, Math.floor(sr * 0.05));
+      let q1 = 0, b = [0, 0], fph = 0;
+      for (let j = 0; j < n; j++) {
+        const tt = j / sr; q1 += ((R() * 2 - 1) - q1) * 0.3;
+        svf(b, q1, f0 * (1 + tt * 18), 0.25); fph += TWO * f0 * 1.6 * (1 + tt * 25) / sr;   // 水滴的音高往上翘
+        drp[s0 + j] += a * (b[1] * Math.exp(-tt / 0.006) + 0.35 * Math.sin(fph) * Math.exp(-tt / 0.012));
+      }
+    }
+    const norm = x => { let p = 0; for (let i = 0; i < len; i++) p = Math.max(p, Math.abs(x[i])); return p || 1; };
+    const gP = 0.85 / norm(pop), gS = 0.75 / norm(spr), gD = 0.45 / norm(drp);
+    const buf = c.createBuffer(1, len, sr), o = buf.getChannelData(0), fade = Math.floor(sr * 0.02);
+    for (let i = 0; i < len; i++) o[i] = Math.tanh((pop[i] * gP + spr[i] * gS + drp[i] * gD) * 1.2);
+    const pk = norm(o); for (let i = 0; i < len; i++) o[i] *= (0.95 / pk) * (i > len - fade ? (len - i) / fade : 1);
+    return buf;
   },
   // 打击音效：三层合成，开声音时逐个采样生成几种，每次随机挑一个（只是声音，不碰对战状态）
   //   第一层 低频重击：音高快速往下掉的低音“咚”，加一点失真让手机小喇叭也听得出分量，前面带一下短促的“啪”做起音
@@ -231,10 +285,10 @@ const SOUNDS = {
   crush: a => { a.buf(a.impS.crush, 0.9, 0, 0.96, 1.04); a.o('sine', 52, 30, 0.6, 0.35, 0.01); },   // 爆击再垫一层很低的余震
   // 肉响：低频闷击 + 皮肉拍击的“啪”
   flesh: a => { const p = rnd(0.85, 1.15); a.o('sine', 115 * p, 42, 0.11, 0.5); a.n(0.08, 0.55, 'lowpass', 900 * p, 150, 0, 1); a.n(0.03, 0.4, 'bandpass', 1500 * p, 900, 0, 1.4); },
-  // 喷血：带共鸣的“噗”（滤波器往上扫，听起来湿）+ 一股喷出去的嘶声 + 几滴落下
-  blood: a => { const p = rnd(0.9, 1.1); a.n(0.1, 0.5, 'lowpass', 300 * p, 1800 * p, 0, 9); a.n(0.18, 0.32, 'bandpass', 2800 * p, 700, 0.015, 2.2); for (let i = 0; i < 3; i++) a.o('sine', rnd(700, 1300), rnd(180, 320), 0.035, 0.06, 0.07 + i * rnd(0.04, 0.07)); },
-  bloodL: a => { SOUNDS.blood(a); a.n(0.14, 0.5, 'lowpass', 220, 1300, 0.04, 11); a.n(0.42, 0.34, 'bandpass', 2000, 380, 0.03, 1.8);
-    for (let i = 0; i < 6; i++) { const t = 0.28 + i * rnd(0.035, 0.07); a.n(0.05, 0.28, 'lowpass', rnd(700, 1200), 250, t, 3); a.o('sine', rnd(450, 900), rnd(140, 260), 0.04, 0.05, t); } },
+  // 喷血：湿爆“噗” + 喷射“嗤——” + 血滴“啪嗒”三层（见 AU.makeBlood），中击 / 重击 / 爆击三档；比打击声晚 25 毫秒、更响，打击声盖不住
+  blood: a => a.buf(a.bloodS.blood, 0.85, 0.025, 0.92, 1.08),
+  bloodL: a => a.buf(a.bloodS.bloodL, 0.95, 0.025, 0.93, 1.07),
+  bloodX: a => a.buf(a.bloodS.bloodX, 1.1, 0.025, 0.94, 1.06),
   // 骨头碎裂：重击“咔嚓”，奥义 / KO / 超重击是更长的一串碎裂
   // 晚 15～20 毫秒再响，和打击的闷响错开，“咔嚓”才听得清
   bone: a => a.buf('boneS', 1.3, 0.015),
