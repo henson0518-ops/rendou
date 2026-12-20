@@ -56,17 +56,17 @@ function bodyPt(F, name) { const s = F.sk; if (!s) return [F.x, F.y - 120]; cons
 function randBodyPt(F) { const p = bodyPt(F, BODY_PTS[(Math.random() * BODY_PTS.length) | 0]); return [p[0] + rnd(-10, 10), p[1] + rnd(-10, 10)]; }
 
 // ---------- 命中：顺着受击方向喷火 / 炸出电弧（vfxHit 里调用，已在 FXQ 之后） ----------
-function liveHit(S, x, y, dmg, big, dirX) {
-  const d = dirX || 1, n = (big ? 22 : dmg >= 25 ? 10 : 5) * (lite() ? 0.5 : 1);
+function liveHit(S, x, y, dmg, big, dirX, soft) {   // soft：隆帝平A，火苗少、小
+  const d = dirX || 1, n = (big ? 22 : dmg >= 25 ? 10 : 5) * (lite() ? 0.5 : 1) * (soft ? 0.35 : 1);
   if (S.kind === 'fire' || S.kind === 'box') {
     const hot = S.kind === 'fire' ? 1 : 0.7;
     for (let i = 0; i < n; i++) {
       const a = (d > 0 ? 0 : Math.PI) + rnd(-0.55, 0.55) - 0.15 * d, sp = rnd(3, big ? 13 : 8);
-      flame(x + rnd(-8, 8), y + rnd(-8, 8), Math.cos(a) * sp, Math.sin(a) * sp - 1, rnd(10, big ? 26 : 18), rnd(14, 26) | 0, hot);
+      flame(x + rnd(-8, 8), y + rnd(-8, 8), Math.cos(a) * sp, Math.sin(a) * sp - 1, rnd(10, big ? 26 : 18) * (soft ? 0.6 : 1), rnd(14, 26) | 0, hot);
     }
     for (let i = 0; i < n * 0.8; i++) { const a = (d > 0 ? 0 : Math.PI) + rnd(-0.8, 0.8), sp = rnd(6, 16); ember(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 2); }
     for (let i = 0; i < n * 0.25; i++) floatEmber(x + rnd(-30, 30), y + rnd(-30, 20));
-    if (big) for (let i = 0; i < 14 * (lite() ? 0.5 : 1); i++) { const a = i / 14 * TAU; flame(x + Math.cos(a) * 12, y + Math.sin(a) * 12, Math.cos(a) * 9 + d * 2, Math.sin(a) * 6, rnd(9, 14), rnd(8, 12) | 0, 1); }   // 一圈往外推的火环
+    if (big && !soft) for (let i = 0; i < 14 * (lite() ? 0.5 : 1); i++) { const a = i / 14 * TAU; flame(x + Math.cos(a) * 12, y + Math.sin(a) * 12, Math.cos(a) * 9 + d * 2, Math.sin(a) * 6, rnd(9, 14), rnd(8, 12) | 0, 1); }   // 一圈往外推的火环
     if (big && y > GROUND - 240) groundLight(x, '255,120,40', 220, 22);
   } else if (S.kind === 'volt') {
     const m = big ? 6 : dmg >= 25 ? 4 : 2;
