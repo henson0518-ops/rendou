@@ -74,6 +74,19 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     ok(seen.arcs >= 2, `平A 有拳风 / 腿风弧光（${pc}）` + seen.arcs);
     const sw = await ev(() => { const k = () => { const seen = new WeakSet(); return JSON.stringify(__ND.rbSave(), (kk, v) => { if (v && typeof v === 'object') { if (seen.has(v)) return '~'; seen.add(v); } return v; }); }; __ND.game.p1.beginAct(__ND.game.p1.id + '_n3'); for (let i = 0; i < 5; i++) __ND.tick(); const before = k(); for (let i = 0; i < 4; i++) __ND.render(); return before === k(); });
     ok(sw, `弧光只画画面，不改对战状态（${pc}）`);
+    // 第六下：对手站在远处也能打中（隆帝火焰月牙脱手飞出、安皇没抓到就跺出贴地电光月牙）；近身打中时不再多放一发
+    const far = { red: 'N6Flame', gold: 'N6Bolt' }[pc];
+    for (const [gap, want] of [[320, true], [400, true], [560, false]]) {
+      await place({ ax: 400, bx: 400 + gap });
+      await ev(pc => __ND.game.p1.beginAct(pc + '_n6'), pc);
+      let saw = false; for (let i = 0; i < 60; i++) { await step(); s = await st(); if (s.ents.includes(far)) saw = true; }
+      ok(saw && (s.b.hp < 1000) === want, `平A 第六下隔 ${gap} 远${want ? '也能打中' : '打不到（射程有限）'}（${pc}）` + JSON.stringify({ saw, b: s.b }));
+    }
+    await place({ ax: 500, bx: 590 });
+    if (pc === 'gold') await ev(() => { __ND.game.p2.setState('hit'); __ND.game.p2.hitstun = 30; });
+    await ev(pc => __ND.game.p1.beginAct(pc + '_n6'), pc);
+    { let saw = false; for (let i = 0; i < 50; i++) { await step(); s = await st(); if (s.ents.includes(far)) saw = true; }
+      ok(!saw && s.b.hp < 1000, `平A 第六下近身打中就不再放远程月牙（${pc}）` + JSON.stringify(s.b)); }
   }
   await setup('red');
   // 乱按防御不算完美防御
@@ -506,6 +519,10 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await chain(6);
   q = await ev(() => Object.assign({}, __ND.game.train));
   ok(q.hits >= 4 && q.dmg > 50 && q.best >= q.dmg && q.last > 0, '训练场：记下连击数、本套伤害、上一下、最高一套 ' + JSON.stringify(q));
+  // 不走普通命中的掉血（灼烧、感电麻痹、防御削血）也要记进“上一下”和本套伤害
+  q = await ev(() => { const g = __ND.game, d = g.p2; d.combo = 1; d.comboDmg = 100; const h0 = d.hp; d.burn = 2; d.burnT = 31; d.burnTick(); const r = { burnLast: g.train.last, burnHp: h0 - d.hp, combo: d.comboDmg };
+    d.setState('hit'); d.hitstun = 20; d.shock = 2; d.shockImm = 0; __ND.applyHit(g.p1, d, { dmg: 10, stun: 10, kb: 1, shock: 1 }); r.para = g.train.last; r.paraState = d.state; return r; });
+  ok(q.burnLast === q.burnHp && q.burnHp > 0 && q.combo === 100 + q.burnHp && q.para === 75, '训练场：灼烧、麻痹的伤害也记下来 ' + JSON.stringify(q));
   await shot('train_hud');
   // 打不死：只剩 5 血再挨一下，血补满接着打，不会 KO
   await step(30);

@@ -1496,7 +1496,7 @@ function applyHit(att, def, p) {
   // 安皇·蛮牛冲撞：冲刺中硬吃一下攻击，只掉一半血、不被打断（奥义除外）
   if (def.state === 'action' && def.act && def.act.armor && def.actF <= def.act.armor && !def.armorHit && !ULT_SRC[p.src]) {
     const d = Math.max(1, Math.round(p.dmg * 0.5));
-    def.hp = Math.max(1, def.hp - d); att.stats.dmg += d; def.armorHit = true; def.flash = 5; def.hurtT = 30;
+    def.hp = Math.max(1, def.hp - d); noteDmg(att, def, d, 'armor'); def.armorHit = true; def.flash = 5; def.hurtT = 30;
     hitFx(hx, hy, 'bulk', false); sfx('block'); popText(def.x, def.y - 280, '硬吃!', '#ffb36b', 26, 40);
     game.hitstop = Math.max(game.hitstop, 6);
     return 'block';
@@ -1505,7 +1505,7 @@ function applyHit(att, def, p) {
   if (!p.unblock && def.state === 'guard' && def.face === -dirX && def.grounded) {
     if (def.jgWin > 0) { justGuard(att, def, p, dirX, hx, hy); return 'block'; }
     const chip = Math.max(1, Math.round(p.dmg * 0.12));
-    def.hp = Math.max(1, def.hp - chip);
+    const c0 = def.hp; def.hp = Math.max(1, def.hp - chip); noteDmg(att, def, c0 - def.hp, 'chip');
     def.blockstun = Math.round(8 + (p.stun || 16) * 0.5);
     def.vx = dirX * Math.min(8, Math.abs(p.kb || 3) * 0.8 + 1);
     def.en = Math.min(100, def.en + 2.5);
@@ -1595,6 +1595,13 @@ function applyHit(att, def, p) {
   if (att.state === 'action') { att.hitSer = att.actSerial; att.hitAt = att.actF; }   // 记下这一招打中了（技能取消用）
   return 'hit';
 }
+// 记伤害：不走 applyHit 的掉血（防御削血、硬吃、感电麻痹、灼烧、撞墙）也要记进战绩、连击伤害和训练场的“上一下”
+function noteDmg(att, def, d, tag) {
+  att.stats.dmg += d;
+  if (def.combo > 0) def.comboDmg += d;
+  if (game.train && def === game.p2) game.train.last = d;
+  if (game.dmgLog) { const kk = att.id + ':' + tag; game.dmgLog[kk] = (game.dmgLog[kk] || 0) + d; }
+}
 // 完美防御：刚按下防御就挡住 → 不掉血、立刻能动、回气；近身出招的一方露出破绽
 function justGuard(att, def, p, dirX, hx, hy) {
   def.blockstun = 3; def.vx = dirX * 1.2; def.en = Math.min(100, def.en + 8); def.jgWin = 6; def.flash = 7;
@@ -1611,8 +1618,8 @@ function addShock(def) {
   if (def.shockImm > 0) return;
   def.shock = Math.min(3, def.shock + 1); def.shockT = 360;
   if (def.shock >= 3 && def.state === 'hit') {
-    def.setState('stun'); def.stunT = 55; def.paraT = 55; def.vx = 0; def.shock = 0; def.shockImm = 420; def.hp = Math.max(1, def.hp - 75);
-    popText(def.x, def.y - 300, '麻痹!!', '#bfefff', 40, 60); sfx('para'); sfx('thunder');
+    def.setState('stun'); def.stunT = 55; def.paraT = 55; def.vx = 0; def.shock = 0; def.shockImm = 420; const h0 = def.hp; def.hp = Math.max(1, def.hp - 75); noteDmg(def.opp, def, h0 - def.hp, 'para');
+    popText(def.x, def.y - 300, '麻痹!!', '#bfefff', 40, 60); popText(def.x + 30, def.y - 250, '-' + (h0 - def.hp), '#bfefff', 26, 36); sfx('para'); sfx('thunder');
     game.hitstop = Math.max(game.hitstop, 12); game.shake = Math.max(game.shake, 12); game.flash = Math.max(game.flash, 0.18);
     liveSky(def);   // 天雷劈下来（实时生成的电弧）
     lightPillar(def.x, '150,220,255', 22, 50); impactFrame(def.x, def.y - 120, '160,225,255');
@@ -1663,7 +1670,7 @@ ACT.red_n5 = {   // 上勾拳：从下往上竖着掀
   pose(F, f) { return f < 3 ? P({ lean: 0.25, bob: 16, aF: [0.2, 2.3], aB: [0.6, 1.9], lF: [0.8, -1.1], lB: [-0.5, -0.9] }) : f < 12 ? P({ lean: -0.12, bob: -4, aF: [2.6, 0.5], aB: [0.6, 1.9], lF: [0.45, -0.2], lB: [-0.35, -0.1], hd: -0.15 }) : P({}); }
 };
 ACT.red_n6 = {   // 收尾：双拳交叉打出 X，再一记炎·重拳，火焰月牙横着推出去
-  dur: 34, chain: 17, normal: true, hitF: 4, threat: { range: 170, kind: 'melee' },
+  dur: 34, chain: 17, normal: true, hitF: 4, threat: { range: 420, kind: 'melee' },
   arcs: [
     { f: 2, len: 2, cx: 66, cy: -145, rx: 14, ry: 100, tilt: 0.7, a0: -1.5, sw: 3.0, w: 13 },    // 交叉双拳：两道短而直的斜线
     { f: 4, len: 2, cx: 66, cy: -145, rx: 14, ry: 100, tilt: -0.7, a0: -1.5, sw: 3.0, w: 13 },
@@ -1679,6 +1686,7 @@ ACT.red_n6 = {   // 收尾：双拳交叉打出 X，再一记炎·重拳，火�
       if (r === 'hit') game.shake = Math.max(game.shake, 12);   // 收尾这一下要沉
       const q = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); fireAt(q[0], q[1], 2, 1);
     }
+    if (f === 14 && !F.hitIds.has('n6')) game.ents.push(new N6Flame(F));   // 拳头没够着：火焰月牙脱手飞出去，远处也能打中
   },
   pose(F, f) {
     if (f < 2) return P({ lean: 0.05, aF: [-0.6, 1.9], aB: [-0.4, 1.9] });                                     // 双拳举起
@@ -1763,6 +1771,10 @@ ACT.gold_n6 = {   // 收尾：过肩摔！把人从头顶抡到身后砸在地�
       const held = F.opp.state === 'hit';
       const r = F.strike('n6', { x0: 0, x1: 100, y0: -210, y1: -20 }, { dmg: 42, kb: 7, kbY: 3, type: 'knock', unblock: held, fx: 'gold', heavy: true, shock: 1, sfx: 'heavy', hitstop: 12, dirX: held ? -F.face : undefined, hy: F.y - 160 });
       if (r === 'hit') { F.hugF = f; F.vx = 0; popText(F.x, F.y - 300, '过肩摔!', '#ffe680', 30, 46); if (held) { F.opp.y = Math.min(F.opp.y, F.y - 165); F.opp.x = F.x + F.face * 20; } }   // 举过头顶（高过 150 才不会被挤回前面）
+    }
+    if (f === 8 && F.hugF < 0 && !F.hitIds.has('n6')) {   // 没抓到人（离得远）：一脚跺地，电光月牙贴着地面冲出去，远处也能打中
+      sfx('thunder'); game.shake = Math.max(game.shake, 8); dust(F.x + F.face * 60, GROUND, 5, F.face);
+      game.ents.push(new N6Bolt(F));
     }
     if (F.hugF >= 0 && f === F.hugF + 14) {   // 砸地（对手大约这时落地）
       sfx('thunder'); game.shake = Math.max(game.shake, 15);
@@ -2465,7 +2477,7 @@ ACT.gold_md2 = {  // 金刚硬气功：绷紧肌肉硬吃一下（只掉三成�
   start(F) { sfx('charge'); },
   onParry(F, att, p) {
     const d = Math.max(1, Math.round(p.dmg * 0.3));
-    F.hp = Math.max(1, F.hp - d); att.stats.dmg += d;
+    F.hp = Math.max(1, F.hp - d); noteDmg(att, F, d, 'parry');
     game.hitstop = Math.max(game.hitstop, 12); F.inv = Math.max(F.inv, 22); F.flash = 5;
     const y = F.y - 130;
     part({ x: F.x, y, type: 'ring', col: '#ffd9a0', life: 16, size: 26, grow: 9, glow: true });
@@ -2538,6 +2550,49 @@ class FlameWave extends Ent {
       ctx.fillStyle = c; ctx.beginPath();
       ctx.moveTo(-6, -46 * w * fl); ctx.quadraticCurveTo(34 * w + 8, 0, -6, 46 * w * fl); ctx.quadraticCurveTo(12 * w, 0, -6, -46 * w * fl); ctx.fill();
     }
+    ctx.restore();
+  }
+}
+// 平A第六下的远程余波：近身那一下没打中才放出来，飞一小段就散（射程约 420），伤害比近身低
+// 隆帝：炎·重拳的火焰月牙脱手飞出
+class N6Flame extends FlameWave {
+  constructor(F) { super(F); this.x = F.x + F.face * 150; this.y = F.y - 140; this.vx = F.face * 17; this.life = 16; this.threat = { range: 300, kind: 'proj' }; }
+  update() {
+    this.t++; this.x += this.vx;
+    if (this.t % 2 === 0) fireAt(this.x - this.dir * 18, this.y + rnd(-30, 30), 1, 0.8);
+    const o = this.owner.opp;
+    if (overlap({ x: this.x - 28, y: this.y - 55, w: 56, h: 110 }, o.hurt())) {
+      const r = applyHit(this.owner, o, { src: 'n6far', dmg: 30, kb: 7, kbY: -6, type: 'knock', burn: 1, fx: 'red', heavy: true, sfx: 'fire', hitstop: 9, shake: 10, dirX: this.dir, hy: this.y });
+      if (r) { this.dead = true; return; }
+    }
+    if (this.t >= this.life || this.x < -60 || this.x > W + 60) this.dead = true;
+  }
+  draw(ctx) {
+    const k = Math.min(1, (this.life - this.t + 2) / 6);   // 快到头时淡掉
+    ctx.save(); ctx.globalAlpha = k; super.draw(ctx); ctx.restore();
+  }
+}
+// 安皇：贴地的电光月牙
+class N6Bolt extends Ent {
+  constructor(F) { super(F); this.dir = F.face; this.x = F.x + F.face * 90; this.y = GROUND; this.vx = F.face * 15; this.life = 20; this.threat = { range: 300, kind: 'proj' }; }
+  update() {
+    this.t++; this.x += this.vx;
+    if (this.t % 3 === 0) boltFx(this.x, this.y - 6, this.x - this.dir * rnd(40, 90), this.y - rnd(20, 80), '#cff6ff', 8, 2);
+    const o = this.owner.opp;
+    if (overlap({ x: this.x - 30, y: this.y - 120, w: 60, h: 120 }, o.hurt())) {
+      const r = applyHit(this.owner, o, { src: 'n6far', dmg: 30, kb: 6, kbY: -7, type: 'knock', shock: 1, fx: 'gold', heavy: true, sfx: 'heavy', hitstop: 10, shake: 10, dirX: this.dir, hy: this.y - 80 });
+      if (r) { this.dead = true; return; }
+    }
+    if (this.t >= this.life || this.x < -60 || this.x > W + 60) this.dead = true;
+  }
+  draw(ctx) {
+    const k = Math.min(1, (this.life - this.t + 2) / 6);
+    ctx.save(); ctx.translate(this.x, this.y); ctx.scale(this.dir * 1.35, 1.35); ctx.globalCompositeOperation = 'lighter';
+    for (const [w, c] of [[1.0, 'rgba(90,170,255,0.45)'], [0.7, 'rgba(180,230,255,0.8)'], [0.4, 'rgba(250,253,255,1)']]) {   // 贴地竖起的月牙
+      ctx.globalAlpha = k; ctx.fillStyle = c; ctx.beginPath();
+      ctx.moveTo(-30, 0); ctx.quadraticCurveTo(26 * w + 10, -60 * w, -4, -112 * w); ctx.quadraticCurveTo(6 * w, -50 * w, -30, 0); ctx.fill();
+    }
+    ctx.globalAlpha = 0.5 * k; ctx.fillStyle = 'rgba(140,210,255,1)'; ctx.beginPath(); ctx.ellipse(-20, -2, 70, 7, 0, 0, TAU); ctx.fill();   // 地面一道电光
     ctx.restore();
   }
 }
@@ -4312,7 +4367,7 @@ class Fighter {
   }
   burnTick() {
     this.burnT--;
-    if (this.burnT % 30 === 0 && game.phase === 'fight' && this.hp > 1) { const d = Math.min(this.hp - 1, 2 * this.burn); this.hp -= d; this.opp.stats.dmg += d; }
+    if (this.burnT % 30 === 0 && game.phase === 'fight' && this.hp > 1) { const d = Math.min(this.hp - 1, 2 * this.burn); this.hp -= d; noteDmg(this.opp, this, d, 'burn'); }
     if (this.burnT <= 0) this.burn = 0;
     if (this.hp > 0 && FRAME % (5 - this.burn) === 0) fireAt(this.x + rnd(-26, 26), this.y - rnd(20, 190), 1, 0.5 + this.burn * 0.15);
   }
@@ -4467,7 +4522,7 @@ class Fighter {
     const sp = this.vx * side;
     if (sp > 7 && !this.wallUsed && this.hp > 0 && game.phase === 'fight') {
       this.wallUsed = true; this.vx = -side * 3.2; this.vy = Math.min(this.vy, -8.5);
-      const d = Math.min(this.hp - 1, 20); this.hp -= d; this.opp.stats.dmg += d; this.comboDmg = (this.combo ? this.comboDmg : 0) + d; this.combo++;
+      const d = Math.min(this.hp - 1, 20); this.hp -= d; this.comboDmg = this.combo ? this.comboDmg : 0; this.combo++; noteDmg(this.opp, this, d, 'wall');
       game.comboPop = { side: this.opp.side, n: this.combo, dmg: this.comboDmg, t: 70 };
       game.hitstop = Math.max(game.hitstop, 6); game.shake = Math.max(game.shake, 10);
       game.zoom = 0.8; game.zx = this.x; game.zy = this.y - 110;
