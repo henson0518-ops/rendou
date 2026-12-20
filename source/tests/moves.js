@@ -32,8 +32,8 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     a.x = o.ax; b.x = o.bx; a.face = Math.sign(b.x - a.x); b.face = -a.face;
   }, o);
   // 按平A 六段的节奏按键（按模拟帧算，打中停顿不算）；n 按几下
-  const chain = async (n = 6) => { const T = await ev(() => window.__N_TIMES[__ND.game.p1.id]); for (let f = 0; f < 80; f++) { if (T.slice(0, n).includes(f)) await ev(() => __ND.P1IN.press('atk')); await ev(() => { const f0 = __ND.FRAME; for (let i = 0; i < 40 && __ND.FRAME === f0; i++) __ND.tick(); __ND.render(); }); } };
-  const st = () => ev(() => { const g = __ND.game, f = F => ({ s: F.state, a: F.actName, hp: F.hp, x: Math.round(F.x), burn: F.burn, shock: F.shock, para: F.paraT, live: F.liveT, bulk: F.bulkT, box: F.boxT, combo: F.combo, wall: F.wallUsed, en: Math.round(F.en) }); return { a: f(g.p1), b: f(g.p2), ents: g.ents.map(e => e.constructor.name), texts: g.parts.filter(q => q.type === 'text').map(q => q.text) }; });
+  const chain = async (n = 6, until) => { const T = await ev(() => window.__N_TIMES[__ND.game.p1.id]); for (let f = 0; f < 80; f++) { if (T.slice(0, n).includes(f)) await ev(() => __ND.P1IN.press('atk')); await ev(() => { const f0 = __ND.FRAME; for (let i = 0; i < 40 && __ND.FRAME === f0; i++) __ND.tick(); __ND.render(); }); if (until && await until()) break; } };   // until：满足就提前停
+  const st = () => ev(() => { const g = __ND.game, f = F => ({ s: F.state, a: F.actName, hp: F.hp, x: Math.round(F.x), burn: F.burn, shock: F.shock, para: F.paraT, live: F.liveT, bulk: F.bulkT, box: F.boxT, combo: F.combo, wall: F.wallUsed, en: Math.round(F.en) }); return { a: f(g.p1), b: f(g.p2), ents: g.ents.map(e => e.constructor.name), texts: g.parts.filter(q => q.type === 'text').map(q => q.text), fl: __ND.LIVE.ps.filter(q => q.k === 'fl').length, bolts: __ND.LIVE.bolts.length }; });
 
   // ================= 通用技巧（隆帝视角） =================
   await setup('red');
@@ -156,6 +156,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   const tx = await ev(() => __ND.game.ents.find(e => e.constructor.name === 'FireMine').x);
   await ev(tx => { __ND.game.p2.x = tx + 3; }, tx); await step(2); s = await st();
   ok(s.b.s === 'launched' && !s.ents.includes('FireMine') && s.texts.includes('踩到火雷了!'), '踩到火焰地雷会被掀上天 ' + s.b.s);
+  ok(s.fl >= 30, '火雷炸开喷出火柱（实时火焰） ' + s.fl);
   await step(4); await shot('trap');
   // ↓I 升龙炎拳 对空
   await place({ ax: 500, bx: 640 });
@@ -187,9 +188,10 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   ok(hpAfterDot < 1000 - Math.round(20 * 1.1), '灼烧持续掉血 ' + hpAfterDot);
   await place({ ax: 500, bx: 590 });
   await ev(() => { __ND.game.p2.burn = 3; __ND.game.p2.burnT = 300; __ND.game.p2.combo = 0; });
-  await chain(6);
+  await chain(6, async () => (await st()).texts.includes('爆燃!!'));
   s = await st();
   ok(s.texts.includes('爆燃!!') && s.b.burn === 0, '灼烧满层被重击 → 爆燃 ' + JSON.stringify(s.b));
+  ok(s.fl >= 30, '爆燃炸出一团火（实时火焰） ' + s.fl);
   await step(2); await shot('boom');
   // 空中 I 流星火踵
   await place({ ax: 420, bx: 600 });
@@ -258,6 +260,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   for (let i = 0; i < 20; i++) { await step(); if ((await st()).b.para > 0) break; }
   s = await st();
   ok(s.b.s === 'stun' && s.b.para > 0 && s.texts.includes('麻痹!!'), '感电叠满被打 → 麻痹 ' + JSON.stringify(s.b));
+  ok(s.bolts >= 8, '麻痹有天雷和身上的电流（实时电弧） ' + s.bolts);
   await step(6); await shot('para');
   // U 雷电连掌：冲上去连拍五掌 + 雷掌震飞，打完叠满 3 层感电；射程和隆帝连拳差不多，不能隔着全场打
   await place({ ax: 400, bx: 700 });
