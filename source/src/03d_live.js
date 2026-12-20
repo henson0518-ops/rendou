@@ -4,8 +4,8 @@
 // tick 里触发的（爆燃、火雷、麻痹）走 FXQ，联机回滚重算时不会重复放。
 const LIVE = { ps: [], bolts: [], scorch: [], f: -1, mem: new WeakMap() };
 const LIVE_MAX = 520, BOLT_MAX = 40;
-const FIRE_DEEP = () => glowSprite('fireDeep', [[0, 'rgba(255,96,30,0.85)'], [0.5, 'rgba(170,30,8,0.45)'], [1, 'rgba(70,0,0,0)']]);
-const VOLT_GLOW = () => glowSprite('voltGlow', [[0, 'rgba(230,250,255,0.95)'], [0.35, 'rgba(120,200,255,0.45)'], [1, 'rgba(40,90,255,0)']]);
+const FIRE_DEEP = glowOnce('fireDeep', [[0, 'rgba(255,96,30,0.85)'], [0.5, 'rgba(170,30,8,0.45)'], [1, 'rgba(70,0,0,0)']]);
+const VOLT_GLOW = glowOnce('voltGlow', [[0, 'rgba(230,250,255,0.95)'], [0.35, 'rgba(120,200,255,0.45)'], [1, 'rgba(40,90,255,0)']]);
 // 火舌贴图：底部圆、顶上尖、两边有起伏的水滴形，三种温度 × 三种形状，第一次用时画好
 const TONGUE = { hot: [], warm: [], deep: [] };
 const TONGUE_COL = {

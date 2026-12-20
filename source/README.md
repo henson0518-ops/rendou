@@ -77,7 +77,7 @@
 需要 Node.js 和 Playwright（能 `require('playwright')` 并启动 Chromium）。
 
 ```bash
-node source/tests/smoke.js        # 单机：选人、开打、放技能和奥义
+node source/tests/smoke.js        # 单机：选人、开打、放技能和奥义；画质选项；宽屏铺满；帧节奏（60Hz 每次刷新正好走 1 帧，120Hz 不重复画）
 node source/tests/moves.js        # 进阶技和技巧：完美防御、反击、撞墙、灼烧爆燃、感电麻痹、两人各 4 个进阶技，再让两个极限电脑对打
 node source/tests/scenes.js       # 照片演出：开场 VS 画面 → 奥义画面 → 受击画面 → 胜利画面 → 失败画面 → 结算，点击跳过
 node source/tests/net_room.js     # 联机（模拟 claude.ai 实时房间，带延迟抖动）：两个 AI 打一整局，比较两边状态
