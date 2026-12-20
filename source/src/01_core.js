@@ -48,8 +48,72 @@ const AU = {
     this.nb = c.createBuffer(1, len, c.sampleRate);
     const d = this.nb.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.impS = {}; for (const k in this.IMPACT) this.impS[k] = [0, 1, 2, 3].map(() => this.makeImpact(k));
     this.boneS = [0, 1, 2].map(() => this.makeBone(false)); this.boneL = [0, 1, 2].map(() => this.makeBone(true));
     this.resume(); this.loadVoice();
+  },
+  // 打击音效：三层合成，开声音时逐个采样生成几种，每次随机挑一个（只是声音，不碰对战状态）
+  //   第一层 低频重击：音高快速往下掉的低音“咚”，加一点失真让手机小喇叭也听得出分量，前面带一下短促的“啪”做起音
+  //   第二层 中频碎裂：一串由密到疏的碎响颗粒，敲响几个中频共鸣，像骨肉被砸实、东西被压碎的“咔啦”
+  //   第三层 高频风声：拳风 / 气流被打散的“唰”，滤波器从高往低扫，尾巴比前两层略长
+  // 四档（轻 / 中 / 重 / 爆）用同一套做法，越重越低、越长、碎响越多，风声越宽
+  IMPACT: {
+    //        长度  低音起→落(Hz)  低音衰减 失真 低层  碎响数 碎裂衰减 中层  风声衰减 风声起→落(Hz) 高层
+    hit:   [0.26, 180, 65, 0.05, 1.6, 0.9, 4, 0.028, 0.6, 0.055, 8000, 3400, 0.6],
+    hitM:  [0.34, 160, 56, 0.08, 2.0, 1.0, 7, 0.04, 0.7, 0.075, 7500, 2800, 0.7],
+    heavy: [0.55, 140, 48, 0.13, 2.6, 1.0, 12, 0.065, 0.8, 0.11, 7000, 2400, 0.8],
+    crush: [0.9, 120, 40, 0.22, 3.2, 1.0, 22, 0.11, 0.9, 0.17, 6500, 1800, 0.85]
+  },
+  makeImpact(tier) {
+    const [L, f0, f1, lowT, drive, lowA, nG, midT, midA, airT, a0, a1, airA] = this.IMPACT[tier];
+    const c = this.ctx, sr = c.sampleRate, len = Math.floor(sr * L), R = Math.random, TWO = Math.PI * 2;
+    const low = new Float32Array(len), mid = new Float32Array(len), air = new Float32Array(len), d = new Float32Array(len);
+    // —— 第一层：低频重击 ——
+    let ph = 0; const fa = f0 * (0.94 + R() * 0.12), fb = f1 * (0.94 + R() * 0.12);
+    for (let i = 0; i < len; i++) {
+      const t = i / sr, f = fb + (fa - fb) * Math.exp(-t / 0.03); ph += TWO * f / sr;
+      const env = Math.min(1, t / 0.0015) * Math.exp(-t / lowT);
+      const body = Math.sin(ph) + 0.35 * Math.sin(ph * 2.02) * Math.exp(-t / 0.02);   // 二次谐波只在开头，像皮肉被砸的“嘭”
+      low[i] = Math.tanh(drive * body * env) / Math.tanh(drive);
+    }
+    // 起音：2 毫秒的低通噪声“啪”
+    let lp = 0; const cl = Math.floor(sr * 0.006);
+    for (let i = 0; i < cl; i++) { lp += ((R() * 2 - 1) - lp) * 0.35; low[i] += lp * 1.6 * Math.exp(-i / (sr * 0.0018)); }
+    // —— 第二层：中频碎裂 ——
+    const ex = new Float32Array(len); let t = 0;
+    for (let k = 0; k < nG; k++) {
+      const a = (k === 0 ? 1 : (0.85 - k / nG * 0.6) * (0.4 + R() * 0.6)), tau = (k === 0 ? 0.004 : 0.0006 + R() * 0.0018) * sr;
+      const s0 = Math.floor(t * sr), n = Math.min(len - s0, Math.floor(tau * 6));
+      for (let j = 0; j < n; j++) ex[s0 + j] += a * (R() * 2 - 1) * Math.exp(-j / tau);
+      t += 0.002 + R() * R() * midT * 0.9;   // 越往后越稀
+    }
+    // 底下一层持续的碎渣声（带通噪声），跟着碎裂衰减
+    for (let i = 0; i < len; i++) ex[i] += (R() * 2 - 1) * 0.22 * Math.min(1, i / (sr * 0.002)) * Math.exp(-i / (sr * midT));
+    // 几个中频共鸣（二阶谐振器）：骨肉 / 硬物被压碎的“咔啦”
+    const modes = [[520, 0.018, 0.9], [880, 0.014, 1], [1350, 0.011, 0.8], [2100, 0.008, 0.55], [3000, 0.006, 0.35]];
+    for (const [m, mt, mg] of modes) {
+      const f = m * (0.85 + R() * 0.3), tau = mt * (0.8 + R() * 0.5), r = Math.exp(-1 / (tau * sr)), w = TWO * f / sr, b1 = 2 * r * Math.cos(w), b2 = -r * r, g = (1 - r) * 4 * mg;
+      let y1 = 0, y2 = 0; for (let i = 0; i < len; i++) { const y = b1 * y1 + b2 * y2 + g * ex[i]; y2 = y1; y1 = y; mid[i] += y; }
+    }
+    let hp = 0; for (let i = 0; i < len; i++) { const x = ex[i] - hp; hp += x * 0.06; mid[i] += x * 0.35; }   // 留一点直达的噼啪，碎得更清楚
+    for (let i = 0; i < len; i++) mid[i] = Math.tanh(mid[i] * 1.8);
+    // —— 第三层：高频风声 ——
+    // 白噪声过一个状态变量带通，中心频率从高往低扫；起音 4 毫秒，尾巴最长
+    let lo = 0, bp = 0, sm = 0; const q = 0.45;
+    for (let i = 0; i < len; i++) {
+      const tt = i / sr, fc = a1 + (a0 - a1) * Math.exp(-tt / (airT * 0.6)), F = 2 * Math.sin(Math.PI * Math.min(fc, sr * 0.22) / sr);
+      const x = R() * 2 - 1; lo += F * bp; const hi = x - lo - q * bp; bp += F * hi;
+      const env = Math.min(1, tt / 0.004) * Math.exp(-tt / airT) * (1 + 0.25 * Math.sin(TWO * 23 * tt + R() * 0.3));   // 一点起伏，像气流
+      sm += (bp * 0.85 + hi * 0.15 - sm) * 0.55;   // 去掉最刺耳的嘶嘶声，只留“唰”
+      air[i] = sm * env;
+    }
+    // —— 三层合一：各自定好响度再相加，最后整体归一 ——
+    const norm = x => { let p = 0; for (let i = 0; i < len; i++) p = Math.max(p, Math.abs(x[i])); return p || 1; };
+    const gL = lowA / norm(low), gM = midA / norm(mid), gA = airA / norm(air);
+    for (let i = 0; i < len; i++) d[i] = Math.tanh((low[i] * gL + mid[i] * gM + air[i] * gA) * 1.1);
+    const buf = c.createBuffer(1, len, sr), o = buf.getChannelData(0), pk = norm(d), fade = Math.floor(sr * 0.015);
+    for (let i = 0; i < len; i++) o[i] = d[i] * (0.95 / pk) * (i > len - fade ? (len - i) / fade : 1);
+    return buf;
   },
   // 骨头碎裂声：逐个采样合成，开声音时生成几种，每次随机挑一个（只是声音，不碰对战状态）
   // 组成：一下尖锐的主断裂（大的是“咔-嚓”两响）→ 骨头像干木头一样的“咔”共鸣 → 一串越来越小的碎裂噼啪 → 底下的闷响和骨渣摩擦声
@@ -80,10 +144,10 @@ const AU = {
     const fade = Math.floor(sr * 0.012); for (let i = 0; i < len; i++) d[i] *= (0.95 / (pk || 1)) * (i > len - fade ? (len - i) / fade : 1);
     return buf;
   },
-  buf(name, vol, delay = 0) {
-    const L = this[name]; if (!L || !L.length) return;
+  buf(name, vol, delay = 0, r0 = 0.88, r1 = 1.12) {
+    const L = typeof name === 'string' ? this[name] : name; if (!L || !L.length) return;
     const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = L[(Math.random() * L.length) | 0];
-    s.playbackRate.value = rnd(0.88, 1.12); g.gain.value = vol; s.connect(g); g.connect(this.sfx); s.start(c.currentTime + delay);
+    s.playbackRate.value = rnd(r0, r1); g.gain.value = vol; s.connect(g); g.connect(this.sfx); s.start(c.currentTime + delay);
   },
   resume() { try { if (this.ctx && this.ctx.state === 'suspended') { const r = this.ctx.resume(); if (r && r.catch) r.catch(() => {}); } } catch (e) { /* ignore */ } },
   o(type, f0, f1, dur, vol, delay = 0, dest) {
@@ -160,11 +224,11 @@ const AU = {
 };
 const SOUNDS = {
   swing: a => a.n(0.11, 0.22, 'bandpass', 900, 3200, 0, 1.2),
-  // 打击音效（每次音高随机偏一点，连着打不会像复读机）：轻击清脆、中击带肉感、重击有低频轰、爆击再加碎裂声
-  hit: a => { const p = rnd(0.88, 1.15); a.n(0.03, 0.5, 'highpass', 2600, 2600, 0, 0.7); a.n(0.09, 0.55, 'lowpass', 2600 * p, 500); a.o('square', 190 * p, 60, 0.09, 0.2); a.o('sine', 120 * p, 50, 0.08, 0.35); },
-  hitM: a => { const p = rnd(0.9, 1.1); a.n(0.03, 0.6, 'highpass', 2200, 2200, 0, 0.7); a.n(0.14, 0.7, 'lowpass', 2200 * p, 300); a.o('sine', 160 * p, 45, 0.16, 0.5); a.o('square', 230 * p, 70, 0.07, 0.16); },
-  heavy: a => { const p = rnd(0.92, 1.08); a.n(0.03, 0.7, 'highpass', 1800, 1800, 0, 0.7); a.n(0.25, 0.8, 'lowpass', 1800 * p, 200); a.o('sine', 140 * p, 38, 0.3, 0.6); a.o('square', 90 * p, 40, 0.15, 0.14); a.o('sine', 60, 32, 0.4, 0.45, 0.01); },
-  crush: a => { SOUNDS.heavy(a); a.n(0.35, 0.55, 'bandpass', 900, 160, 0.02, 1.4); a.o('sawtooth', 70, 28, 0.5, 0.22); a.n(0.12, 0.5, 'highpass', 4200, 1500, 0.04, 0.8); },
+  // 打击音效：三层合一（低频重击 + 中频碎裂 + 高频风声，见 AU.makeImpact），轻 / 中 / 重 / 爆四档；每次随机挑一种、音高偏一点，连着打不会像复读机
+  hit: a => a.buf(a.impS.hit, 0.6, 0, 0.94, 1.08),
+  hitM: a => a.buf(a.impS.hitM, 0.7, 0, 0.94, 1.06),
+  heavy: a => a.buf(a.impS.heavy, 0.8, 0, 0.95, 1.05),
+  crush: a => { a.buf(a.impS.crush, 0.9, 0, 0.96, 1.04); a.o('sine', 52, 30, 0.6, 0.35, 0.01); },   // 爆击再垫一层很低的余震
   // 肉响：低频闷击 + 皮肉拍击的“啪”
   flesh: a => { const p = rnd(0.85, 1.15); a.o('sine', 115 * p, 42, 0.11, 0.5); a.n(0.08, 0.55, 'lowpass', 900 * p, 150, 0, 1); a.n(0.03, 0.4, 'bandpass', 1500 * p, 900, 0, 1.4); },
   // 喷血：带共鸣的“噗”（滤波器往上扫，听起来湿）+ 一股喷出去的嘶声 + 几滴落下
