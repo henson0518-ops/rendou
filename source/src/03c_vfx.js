@@ -250,7 +250,9 @@ function vfxHit(att, def, x, y, dmg, big, ult, dirX, blood) {
   // 手机震动（只是本机的感觉，不影响对战）
   vibrateHit(ult && big ? 90 : big ? 40 : dmg >= 25 ? 18 : 0);
   // 形状语言：每种风格自己的火花
-  const n = big ? 1 : 0.5;
+  // 隆帝平A：命中的火只点到为止（和安皇平A的电火花差不多多），不糊住对手
+  const soft = S.kind === 'fire' && /^red_n/.test(att.actName || '');
+  const n = (big ? 1 : 0.5) * (soft ? 0.4 : 1);
   if (S.kind === 'fire') {
     for (let i = 0; i < 10 * n; i++) { const a = rnd(TAU), sp = rnd(4, 11); part({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, type: 'petal', col: Math.random() < 0.5 ? '#ffd25a' : '#ff6a20', size: rnd(10, 20), life: rnd(12, 20) | 0, drag: 0.9, glow: true }); }
   } else if (S.kind === 'box') {
@@ -264,7 +266,7 @@ function vfxHit(att, def, x, y, dmg, big, ult, dirX, blood) {
     if (big) part({ x: def.x, y: GROUND, type: 'gring', col: '#ffd08a', size: 30, grow: 12, life: 18, drag: 1 });
   }
   // 实时火焰 / 电弧（03d_live.js）：顺着受击方向喷出
-  liveHit(S, x, y, dmg, big, dirX);
+  liveHit(S, x, y, dmg, big, dirX, soft);
   // 通用：沿速度方向拉长的高速火星（多层粒子的最外层）
   for (let i = 0; i < (big ? 14 : 6); i++) { const a = rnd(TAU), sp = rnd(8, 18); part({ x, y, vx: Math.cos(a) * sp + (dirX || 0) * 4, vy: Math.sin(a) * sp, grav: 0.3, type: 'spk', col: `rgb(${S.edge})`, size: rnd(1.5, 3), life: rnd(10, 20) | 0, drag: 0.9, glow: true }); }
   // 喷血最后发，画在火光上面，不会被爆炸的亮光盖掉

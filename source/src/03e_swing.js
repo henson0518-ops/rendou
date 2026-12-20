@@ -94,30 +94,6 @@ function drawSwing(ctx, R) {
     ctx.globalAlpha = 0.75; drawGlow(ctx, flashSprite(C.glow), q[0], q[1], s.w * (big ? 3.4 : 2.4));
     ctx.globalAlpha = 0.9; drawGlow(ctx, flashSprite('255,255,255'), q[0], q[1], s.w * 1.1);
   }
-  // 拳压圈（隆帝的直拳、勾拳）：拳头打到头的地方炸开一圈竖着的气浪，往外扩、变淡；几圈的话沿路一圈接一圈
-  if (s.rings) {
-    for (let i = 0; i < s.rings.length; i++) {
-      const t = age - (s.len - 1) - i;          // 第 i 圈晚一帧
-      if (t < 0 || t > 11) continue;
-      const a = s.a0 + s.sw * s.rings[i], q = swPt(s, a), q2 = swPt(s, a + Math.sign(s.sw) * 0.05);
-      const ang = Math.atan2(q2[1] - q[1], q2[0] - q[0]), u = t / 11, r = (s.big ? 26 : 16) + u * (s.big ? 90 : 52);
-      ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(ang);
-      ctx.globalAlpha = (1 - u) * 0.55; ctx.strokeStyle = `rgba(${C.glow},1)`; ctx.lineWidth = (s.big ? 14 : 9) * (1 - u) + 2;
-      ctx.beginPath(); ctx.ellipse(0, 0, r * 0.3, r, 0, 0, TAU); ctx.stroke();
-      ctx.globalAlpha = (1 - u) * 0.9; ctx.strokeStyle = C.core; ctx.lineWidth = (s.big ? 4 : 2.5) * (1 - u) + 1;
-      ctx.beginPath(); ctx.ellipse(0, 0, r * 0.3, r, 0, -1.2, 1.2); ctx.stroke();   // 前半圈更亮
-      if (t < 4) { ctx.globalAlpha = 1 - t / 4; drawGlow(ctx, flashSprite('255,255,255'), 0, 0, r * 0.9); drawGlow(ctx, flashSprite(C.glow), 0, 0, r * 1.6); }
-      ctx.restore();
-    }
-  }
-  // 拳影：出拳时沿路留下几个渐淡的拳头光团（快拳的残像）
-  if (s.ghost && k === 0) {
-    for (let i = 1; i <= 3; i++) {
-      const a = s.a0 + s.sw * Math.max(0, e - i * 0.18), q = swPt(s, a);
-      ctx.globalAlpha = 0.5 / i; drawGlow(ctx, flashSprite(C.glow), q[0], q[1], s.w * 1.4);
-      ctx.globalAlpha = 0.6 / i; drawGlow(ctx, flashSprite('255,240,210'), q[0], q[1], s.w * 0.6);
-    }
-  }
   ctx.restore();
   swDetail(ctx, R, head, tail, span, k, fade, C, lite);
   return true;
@@ -130,7 +106,7 @@ function swTan(R, s, a) {                                                       
   const d = Math.sign(s.sw) * 0.02, p0 = swW(R, swPt(s, a)), p1 = swW(R, swPt(s, a + d));
   const dx = p1[0] - p0[0], dy = p1[1] - p0[1], L = Math.hypot(dx, dy) || 1; return [dx / L, dy / L];
 }
-function swPush(R, o) { if (!R.ps) R.ps = []; if (R.ps.length < 160) R.ps.push(o); }
+function swPush(R, o) { if (!R.ps) R.ps = []; if (R.ps.length < 90) R.ps.push(o); }
 // 按 FRAME 推进粒子；emit 是这一帧要新放的东西（划完以后传 null）
 function swDetailStep(R, emit) {
   if (!R.ps) R.ps = [];
@@ -143,7 +119,6 @@ function swDetailStep(R, emit) {
       if (q.k === 'em') { q.vx = q.vx * 0.96 + Math.sin(q.t * 0.35 + q.w) * 0.12; q.vy = q.vy * 0.97 - 0.05; }      // 余烬：往上飘、左右摆
       else if (q.k === 'sm') { q.vx *= 0.94; q.vy = q.vy * 0.94 - 0.04; q.r += 0.7; }                             // 烟：慢慢胀开往上走
       else if (q.k === 'sp') { q.vx *= 0.9; q.vy = q.vy * 0.9 + 0.45; }                                            // 电火花：有重力
-      else if (q.k === 'fl') { q.vx *= 0.94; q.vy = q.vy * 0.95 - 0.14; q.r *= 0.965; }                            // 火苗：往上窜、慢慢变小
       else if (q.k === 'dr') { q.vx *= 0.9; q.vy = q.vy * 0.9 + 0.25; }                                            // 命中溅出的火滴
     }
     R.ps = R.ps.filter(q => q.t < q.life);
@@ -160,9 +135,7 @@ function swDetailDraw(ctx, R) {
       continue;
     }
     ctx.globalCompositeOperation = 'lighter';
-    if (q.k === 'fl') {   // 火苗：先白热后橙红
-      ctx.globalAlpha = (1 - k) * 0.75; drawGlow(ctx, k < 0.3 ? FIRE_HOT() : FIRE_WARM(), q.x, q.y, q.r);
-    } else if (q.k === 'em') {   // 余烬：一闪一闪，从亮黄冷却成暗红
+    if (q.k === 'em') {   // 余烬：一闪一闪，从亮黄冷却成暗红
       const tw = 0.6 + 0.4 * Math.sin(q.t * 0.9 + q.w);
       ctx.globalAlpha = (1 - k) * tw; ctx.fillStyle = k < 0.35 ? '#fff0b0' : k < 0.7 ? '#ffae4a' : '#ff5a20';
       ctx.fillRect(q.x - q.r / 2, q.y - q.r / 2, q.r, q.r);
@@ -187,25 +160,20 @@ function swDetail(ctx, R, head, tail, span, k, fade, C, lite) {
       swPush(R, { k: red ? 'dr' : 'sp', x: hx, y: hy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, r: rnd(1.4, 3), life: rnd(10, 20) | 0, t: 0, col: red ? (i % 3 ? '#ffb04a' : '#fff0c0') : (i % 3 ? '#bfeaff' : '#ffffff') });
     }
     if (!red) R.zap = { x: hx, y: hy, t: 0 };   // 安皇：命中点再炸几道短电弧
-    if (red) {   // 隆帝：拳头砸进肉里——命中点一团白热火爆开，四周甩出火苗
-      R.imp = { x: hx, y: hy, t: 0, a: Math.atan2(tg[1], tg[0]), big, ln: [0, 1, 2, 3, 4, 5, 6, 7].map(i => i * TAU / 8 + rnd(-0.25, 0.25)) };
-      for (let i = 0; i < (lite ? 3 : big ? 10 : 6); i++) { const a = rnd(TAU), sp = rnd(3, 7); swPush(R, { k: 'fl', x: hx, y: hy, vx: Math.cos(a) * sp + tg[0] * 3, vy: Math.sin(a) * sp - 1.5, r: rnd(8, 15) * (big ? 1.4 : 1), life: rnd(10, 16) | 0, t: 0 }); }
-    }
   }
   // ---- 2. 这一帧要放的粒子
   swDetailStep(R, () => {
     if (k === 0) {
       if (red) {   // 火：弧头甩出余烬
-        for (let i = 0; i < (lite ? 2 : big ? 6 : 4); i++) { const q = out(head - span * rnd(0, 0.6), rnd(-0.4, 0.4) * s.w); swPush(R, { k: 'fl', x: q[0], y: q[1], vx: tg[0] * rnd(0.5, 2) + rnd(-0.6, 0.6), vy: tg[1] * rnd(0.5, 2) - rnd(0.5, 1.5), r: s.w * rnd(0.6, 1.1), life: rnd(12, 22) | 0, t: 0 }); }
-        for (let i = 0; i < (lite ? 1 : big ? 8 : 5); i++) { const q = out(head - span * rnd(0, 0.5), rnd(-0.6, 0.9) * s.w); swPush(R, { k: 'em', x: q[0], y: q[1], vx: tg[0] * rnd(1, 5) + nx * rnd(-2, 2), vy: tg[1] * rnd(1, 5) - rnd(0.5, 2.5), r: rnd(2, 4.2), life: rnd(24, 44) | 0, t: 0, w: rnd(TAU) }); }
+        for (let i = 0; i < (lite ? 1 : big ? 4 : 2); i++) { const q = out(head - span * rnd(0, 0.5), rnd(-0.6, 0.9) * s.w); swPush(R, { k: 'em', x: q[0], y: q[1], vx: tg[0] * rnd(1, 5) + nx * rnd(-2, 2), vy: tg[1] * rnd(1, 5) - rnd(0.5, 2.5), r: rnd(2, 4.2), life: rnd(24, 44) | 0, t: 0, w: rnd(TAU) }); }
       } else {     // 电：弧头崩出带重力的电火花
         for (let i = 0; i < (lite ? 1 : 2); i++) { const a = Math.atan2(tg[1], tg[0]) + rnd(-1.2, 1.2), sp = rnd(4, 9); swPush(R, { k: 'sp', x: hq[0], y: hq[1], vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: rnd(1, 2), life: rnd(8, 14) | 0, t: 0, col: Math.random() < 0.3 ? '#ffe680' : '#dff6ff' }); }
       }
     } else if (!lite && Math.abs(span) > 0.05) {
       // 收尾：火的弧沿线冒烟、零星余烬；电的弧零星火花
       const q = out(tail + span * rnd(), rnd(-0.5, 0.5) * s.w);
-      if (red) { for (let i = 0; i < (big ? 4 : 2); i++) { const z = out(tail + span * rnd(), rnd(-0.4, 0.4) * s.w); swPush(R, { k: 'fl', x: z[0], y: z[1], vx: rnd(-0.5, 0.5), vy: -rnd(0.5, 1.8), r: s.w * rnd(0.5, 0.9) * fade + 4, life: rnd(12, 20) | 0, t: 0 }); }   // 拳风散的时候整条还在烧
-        if (Math.random() < 0.9) swPush(R, { k: 'sm', x: q[0], y: q[1], vx: rnd(-0.6, 0.6), vy: -rnd(0.3, 1), r: rnd(8, 14) * (big ? 1.4 : 1), life: rnd(26, 40) | 0, t: 0, rgb: '70,48,40' }); if (Math.random() < 0.5) swPush(R, { k: 'em', x: q[0], y: q[1], vx: rnd(-0.5, 0.5), vy: -rnd(0.5, 1.5), r: rnd(1.2, 2.2), life: rnd(26, 46) | 0, t: 0, w: rnd(TAU) }); }
+      if (red) {
+        if (Math.random() < 0.5) swPush(R, { k: 'sm', x: q[0], y: q[1], vx: rnd(-0.6, 0.6), vy: -rnd(0.3, 1), r: rnd(8, 14) * (big ? 1.4 : 1), life: rnd(26, 40) | 0, t: 0, rgb: '70,48,40' }); if (Math.random() < 0.5) swPush(R, { k: 'em', x: q[0], y: q[1], vx: rnd(-0.5, 0.5), vy: -rnd(0.5, 1.5), r: rnd(1.2, 2.2), life: rnd(26, 46) | 0, t: 0, w: rnd(TAU) }); }
       else if (Math.random() < 0.6) swPush(R, { k: 'sp', x: q[0], y: q[1], vx: rnd(-3, 3), vy: rnd(-4, 0), r: rnd(0.8, 1.6), life: rnd(8, 14) | 0, t: 0, col: '#dff6ff' });
     }
   });
@@ -230,16 +198,13 @@ function swDetail(ctx, R, head, tail, span, k, fade, C, lite) {
   if (!lite && fade > 0.05 && Math.abs(span) > 0.05) {
     if (red) {
       // ---- 5. 火舌：沿弧的外沿往外、往上舔的火苗，大小一直在跳
-      const n = big ? 22 : Math.max(7, Math.round(Math.abs(span) * 5));
-      // 整条拳风在烧：贴着拳风一串跳动的火团（底火）
-      for (let j = 0; j < n; j++) { const t = (j + 0.5) / n, a = head - span * t, q = out(a, 0), fl = 0.7 + 0.3 * Math.sin(FRAME * 1.3 + j * 1.7);
-        ctx.globalAlpha = 0.55 * fade * (1 - t * 0.5); drawGlow(ctx, j % 3 ? FIRE_WARM() : FIRE_HOT(), q[0], q[1] - s.w * 0.25, s.w * (1.1 + 0.5 * fl) * (big ? 1.2 : 1)); }
+      const n = big ? 8 : Math.max(3, Math.round(Math.abs(span) * 2));
       for (let j = 0; j < n; j++) {
         const t = (j + 0.5) / n, a = head - span * t * 0.9, q = out(a, s.w * 0.45), g = swTan(R, s, a);
-        const flick = 0.6 + 0.4 * Math.sin(FRAME * 0.9 + j * 2.3), len = s.w * (2.8 - t * 1.2) * flick * (big ? 1.5 : 1) + 10;
+        const flick = 0.6 + 0.4 * Math.sin(FRAME * 0.9 + j * 2.3), len = s.w * (1.8 - t * 0.9) * flick * (big ? 1.3 : 1) + 4;
         let ox = -g[1], oy = g[0]; if (oy > 0.3) { ox = -ox; oy = -oy; }                 // 火舌朝外、偏上
         ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(Math.atan2(oy - 0.6, ox) + Math.PI / 2); ctx.scale(0.45, 1);
-        ctx.globalAlpha = 0.85 * fade * (1 - t * 0.5); drawGlow(ctx, t < 0.4 ? FIRE_HOT() : FIRE_WARM(), 0, -len * 0.5, len);
+        ctx.globalAlpha = 0.5 * fade * (1 - t * 0.5); drawGlow(ctx, t < 0.4 ? FIRE_HOT() : FIRE_WARM(), 0, -len * 0.5, len);
         ctx.restore();
       }
     } else {
@@ -259,20 +224,6 @@ function swDetail(ctx, R, head, tail, span, k, fade, C, lite) {
       ctx.globalAlpha = 1 * fade; ctx.strokeStyle = '#f2fbff'; ctx.lineWidth = 2.2; line(R.bp.pts);
       for (const b of R.bp.br) { ctx.globalAlpha = 0.4 * fade; ctx.strokeStyle = 'rgb(110,190,255)'; ctx.lineWidth = 5; line(b); ctx.globalAlpha = 0.85 * fade; ctx.strokeStyle = '#f2fbff'; ctx.lineWidth = 1.4; line(b); }
     }
-  }
-  // 隆帝命中点：停顿那几帧定格在最亮的一下（白热核 + 一圈压扁的冲击波 + 放射状的重击线），停顿结束再散开
-  if (R.imp && R.imp.t < 10) {
-    const z = R.imp; if (R.ifr !== FRAME) { R.ifr = FRAME; z.t++; }
-    const k = z.t / 10, e = 1 - k, B = z.big ? 1.5 : 1;
-    ctx.globalAlpha = 0.6 * e; drawGlow(ctx, FIRE_WARM(), z.x, z.y, 55 * B * (0.8 + k * 0.6));
-    ctx.globalAlpha = e * e; drawGlow(ctx, flashSprite('255,255,255'), z.x, z.y, 24 * B * (1 - k * 0.5));
-    ctx.save(); ctx.translate(z.x, z.y); ctx.rotate(z.a);
-    ctx.save(); ctx.scale(0.45, 1); ctx.globalAlpha = 0.8 * e; ctx.strokeStyle = '#ffb060'; ctx.lineWidth = 4 * e + 1;
-    ctx.beginPath(); ctx.arc(0, 0, (30 + 90 * Math.sqrt(k)) * B, 0, TAU); ctx.stroke(); ctx.restore();   // 打进去那一下的冲击波，顺着出拳方向压扁
-    ctx.strokeStyle = '#fff4e0'; ctx.lineCap = 'round';
-    for (const a of z.ln) { const r0 = (18 + 50 * k) * B, r1 = r0 + (46 - 30 * k) * B * (Math.cos(a) > 0 ? 1.4 : 0.8);   // 重击线：往拳头前进方向更长
-      ctx.globalAlpha = 0.85 * e; ctx.lineWidth = 3 * e + 0.5; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); ctx.stroke(); }
-    ctx.restore();
   }
   // 安皇命中点的短电弧
   if (R.zap && R.zap.t < 8) {
