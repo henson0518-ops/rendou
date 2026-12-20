@@ -65,11 +65,7 @@ function updateParts() {
   for (let i = ps.length - 1; i >= 0; i--) {
     const p = ps[i];
     p.x += p.vx; p.y += p.vy; p.vy += p.grav; p.vx *= p.drag; p.vy *= p.drag; p.rot += p.vr; p.life--;
-    // 血珠落地 → 变成地上的一摊血迹，留几秒再淡掉（纯画面）
-    if (p.type === 'blood' && p.vy > 0 && p.y >= GROUND - 2) {
-      p.type = 'bsplat'; p.y = GROUND + rnd(-2, 8); p.vx = p.vy = p.grav = 0; p.vr = 0; p.rot = rnd(-1, 1);
-      p.size *= rnd(2.2, 3.6); p.life = p.max = rnd(200, 320) | 0; p.col = Math.random() < 0.5 ? '#7a000e' : '#94000f';
-    }
+    if (p.type === 'blood' && p.vy > 0 && p.y >= GROUND - 2) bloodLand(p);   // 血滴落地变成地上的血（纯画面）
     if (p.life <= 0) ps.splice(i, 1);
   }
   if (ps.length > 700) ps.splice(0, ps.length - 700);
