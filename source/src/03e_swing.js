@@ -94,6 +94,30 @@ function drawSwing(ctx, R) {
     ctx.globalAlpha = 0.75; drawGlow(ctx, flashSprite(C.glow), q[0], q[1], s.w * (big ? 3.4 : 2.4));
     ctx.globalAlpha = 0.9; drawGlow(ctx, flashSprite('255,255,255'), q[0], q[1], s.w * 1.1);
   }
+  // 拳压圈（隆帝的直拳、勾拳）：拳头打到头的地方炸开一圈竖着的气浪，往外扩、变淡；几圈的话沿路一圈接一圈
+  if (s.rings) {
+    for (let i = 0; i < s.rings.length; i++) {
+      const t = age - (s.len - 1) - i;          // 第 i 圈晚一帧
+      if (t < 0 || t > 11) continue;
+      const a = s.a0 + s.sw * s.rings[i], q = swPt(s, a), q2 = swPt(s, a + Math.sign(s.sw) * 0.05);
+      const ang = Math.atan2(q2[1] - q[1], q2[0] - q[0]), u = t / 11, r = (s.big ? 26 : 16) + u * (s.big ? 90 : 52);
+      ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(ang);
+      ctx.globalAlpha = (1 - u) * 0.55; ctx.strokeStyle = `rgba(${C.glow},1)`; ctx.lineWidth = (s.big ? 14 : 9) * (1 - u) + 2;
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 0.3, r, 0, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = (1 - u) * 0.9; ctx.strokeStyle = C.core; ctx.lineWidth = (s.big ? 4 : 2.5) * (1 - u) + 1;
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 0.3, r, 0, -1.2, 1.2); ctx.stroke();   // 前半圈更亮
+      if (t < 4) { ctx.globalAlpha = 1 - t / 4; drawGlow(ctx, flashSprite('255,255,255'), 0, 0, r * 0.9); drawGlow(ctx, flashSprite(C.glow), 0, 0, r * 1.6); }
+      ctx.restore();
+    }
+  }
+  // 拳影：出拳时沿路留下几个渐淡的拳头光团（快拳的残像）
+  if (s.ghost && k === 0) {
+    for (let i = 1; i <= 3; i++) {
+      const a = s.a0 + s.sw * Math.max(0, e - i * 0.18), q = swPt(s, a);
+      ctx.globalAlpha = 0.5 / i; drawGlow(ctx, flashSprite(C.glow), q[0], q[1], s.w * 1.4);
+      ctx.globalAlpha = 0.6 / i; drawGlow(ctx, flashSprite('255,240,210'), q[0], q[1], s.w * 0.6);
+    }
+  }
   ctx.restore();
   swDetail(ctx, R, head, tail, span, k, fade, C, lite);
   return true;
