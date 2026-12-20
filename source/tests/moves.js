@@ -55,9 +55,9 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => __ND.game.ai2.inp.press('atk')); await step(2); await ev(() => { __ND.KB.down = true; }); await step(8);
   s = await st();
   ok(!s.texts.includes('完美防御!'), '连续乱按防御不触发完美防御');
-  // 反击：对手出招（扔蛋起手）时打中他
+  // 反击：对手出招（连掌蓄电）时打中他
   await place({ ax: 500, bx: 590 });
-  await ev(() => __ND.game.ai2.inp.press('s1')); await step(2);   // 对手是安皇：激光起手很慢
+  await ev(() => __ND.game.ai2.inp.press('s1')); await step(2);   // 对手是安皇：连掌蓄电时打中他
   await ev(() => __ND.P1IN.press('atk')); await step(8);
   s = await st();
   ok(s.b.hp === 1000 - 38 && s.texts.includes('反击!'), '反击：伤害 ×1.2 ' + s.b.hp);
@@ -114,15 +114,21 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   ok(cp && cp.dmg > 0, '连击显示总伤害 ' + JSON.stringify(cp));
 
   // ================= 隆帝 =================
-  // ↓U 荷包蛋地雷
+  // U 烈焰拳风：打出火焰拳风，打中叠灼烧
+  await place({ ax: 400, bx: 800 });
+  await ev(() => __ND.P1IN.press('s1'));
+  let seenWave = false;
+  for (let i = 0; i < 60; i++) { await step(); s = await st(); if (s.ents.includes('FlameWave')) seenWave = true; if (s.b.hp < 1000) break; }
+  ok(seenWave && s.b.hp < 1000 && s.b.burn >= 1, '隆帝 U 烈焰拳风飞出去打中、叠灼烧 ' + JSON.stringify(s.b));
+  // ↓U 火焰地雷
   await place({ ax: 400, bx: 800 });
   await ev(() => { __ND.KB.down = true; __ND.P1IN.press('s1'); }); await step(1); await ev(() => { __ND.KB.down = false; });
-  s = await st(); ok(s.a.a === 'red_d1', '隆帝 ↓U 出荷包蛋地雷 ' + s.a.a);
-  await step(40); s = await st();
-  ok(s.ents.includes('EggTrap'), '地上有蛋地雷');
-  const tx = await ev(() => __ND.game.ents.find(e => e.constructor.name === 'EggTrap').x);
+  s = await st(); ok(s.a.a === 'red_d1', '隆帝 ↓U 出火焰地雷 ' + s.a.a);
+  await step(85); s = await st();
+  ok(s.ents.includes('FireMine'), '地上有火焰地雷');
+  const tx = await ev(() => __ND.game.ents.find(e => e.constructor.name === 'FireMine').x);
   await ev(tx => { __ND.game.p2.x = tx + 3; }, tx); await step(2); s = await st();
-  ok(s.b.s === 'launched' && !s.ents.includes('EggTrap') && s.texts.includes('踩到蛋了!'), '踩到蛋地雷会滑倒浮空 ' + s.b.s);
+  ok(s.b.s === 'launched' && !s.ents.includes('FireMine') && s.texts.includes('踩到火雷了!'), '踩到火焰地雷会被掀上天 ' + s.b.s);
   await step(4); await shot('trap');
   // ↓I 升龙炎拳 对空
   await place({ ax: 500, bx: 640 });
@@ -225,8 +231,38 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => { __ND.game.p2.shock = 2; __ND.game.p2.shockT = 300; __ND.P1IN.press('s2'); });
   for (let i = 0; i < 20; i++) { await step(); if ((await st()).b.para > 0) break; }
   s = await st();
-  ok(s.b.s === 'stun' && s.b.para > 0 && s.texts.includes('麻痹!'), '感电叠满被打 → 麻痹 ' + JSON.stringify(s.b));
+  ok(s.b.s === 'stun' && s.b.para > 0 && s.texts.includes('麻痹!!'), '感电叠满被打 → 麻痹 ' + JSON.stringify(s.b));
   await step(6); await shot('para');
+  // U 雷电连掌：冲上去连拍五掌 + 雷掌震飞，打完叠满 3 层感电；射程和隆帝连拳差不多，不能隔着全场打
+  await place({ ax: 400, bx: 700 });
+  await ev(() => __ND.P1IN.press('s1')); await step(2);
+  ok((await st()).a.a === 'gold_s1', '安皇 U 出雷电连掌');
+  let hits = 0, last = 1000;
+  for (let i = 0; i < 70; i++) { await step(); s = await st(); if (s.b.hp < last) { hits++; last = s.b.hp; } if (s.a.s !== 'action') break; }
+  ok(hits >= 5 && s.b.shock === 3 && 1000 - s.b.hp > 70, '雷电连掌：连拍多掌 + 雷掌，叠满感电 ' + JSON.stringify({ hits, b: s.b }));
+  await place({ ax: 200, bx: 1000 });
+  await ev(() => __ND.P1IN.press('s1'));
+  for (let i = 0; i < 70; i++) { await step(); if ((await st()).a.s !== 'action') break; }
+  ok((await st()).b.hp === 1000, '雷电连掌打不到全场那么远 ' + JSON.stringify((await st()).b));
+  // 被挡住：最后一掌可以防，安皇要吃亏
+  await place({ ax: 400, bx: 600 });
+  await ev(() => { __ND.game.ai2.inp.down = true; __ND.P1IN.press('s1'); });
+  for (let i = 0; i < 70; i++) { await step(); if ((await st()).a.s !== 'action') break; }
+  await ev(() => { __ND.game.ai2.inp.down = false; });
+  s = await st();
+  ok(s.b.hp > 960 && s.b.shock === 0, '雷电连掌被防住：只掉一点血、不叠感电 ' + JSON.stringify(s.b));
+  // 皮带鞭拽过来能接普攻：鞭子 → 普攻 → 雷电连掌，叠满感电打出麻痹
+  await place({ ax: 400, bx: 700 });
+  await ev(() => __ND.P1IN.press('s2'));
+  for (let i = 0; i < 60; i++) { await step(); s = await st(); if (s.a.s !== 'action' && s.b.hp < 1000) break; }
+  const pulled = s.b.s === 'hit';
+  await ev(() => __ND.P1IN.press('atk')); await step(10); s = await st();
+  ok(pulled && s.b.hp < 1000 - 40 && s.b.combo >= 2, '皮带鞭拽过来后普攻能接上 ' + JSON.stringify(s.b));
+  await ev(() => __ND.P1IN.press('s1'));
+  for (let i = 0; i < 60; i++) { await step(); if ((await st()).b.para > 0) break; }
+  s = await st();
+  ok(s.b.para > 0, '皮带鞭 → 普攻 → 雷电连掌：叠满感电麻痹 ' + JSON.stringify(s.b));
+  await shot('specs_para');
   // 进阶技状态栏 / 技能条（按住 S 时换成进阶技）
   await ev(() => { __ND.KB.down = true; }); await step(1); await shot('skillbar_down'); await ev(() => { __ND.KB.down = false; });
 
@@ -378,15 +414,15 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   u = await ultRun('gold');
   ok(await ev(() => window.__vlog.includes('goldBulk')), '安皇奥义里爆衣也喊「妈的你」 ' + await ev(() => window.__vlog.join()));
   ok((await ev(() => __ND.VFX2.mangaN || 0)) === mg0 + 2, '安皇奥义最后一压放出漫画分镜');
-  ok(u.bulk && u.giant && u.hp < 800, '安皇奥义：爆衣 + 巨型分身连压 ' + JSON.stringify(u));
+  ok(u.bulk && u.giant && u.hp < 880, '安皇奥义：爆衣 + 巨型分身连压 ' + JSON.stringify(u));
   // 奥义门槛 60 气、伤害八折、血量 1500
   await setup('red'); await place({ ax: 350, bx: 750 });
-  await ev(() => { __ND.game.p1.en = 59; __ND.P1IN.press('ult'); }); await step(3);
-  ok(await ev(() => __ND.game.p1.actName !== 'red_ult' && __ND.game.p1.state !== 'ultwait' && __ND.game.p1.en >= 59), '59 气放不出奥义');
+  await ev(() => { __ND.game.p1.en = 74; __ND.P1IN.press('ult'); }); await step(3);
+  ok(await ev(() => __ND.game.p1.actName !== 'red_ult' && __ND.game.p1.state !== 'ultwait' && __ND.game.p1.en >= 74), '74 气放不出奥义');
   await setup('red'); await place({ ax: 350, bx: 750 });
-  let q = await ev(() => { const g = __ND.game; g.p1.en = 60; __ND.P1IN.press('ult'); return { cost: __ND.ULT_COST, dmg: __ND.ULT_DMG, max: g.p1.maxHp }; });
+  let q = await ev(() => { const g = __ND.game; g.p1.en = 75; __ND.P1IN.press('ult'); return { cost: __ND.ULT_COST, dmg: __ND.ULT_DMG, max: g.p1.maxHp }; });
   await step(3);
-  ok(q.cost === 60 && q.dmg === 0.8 && q.max === 1500 && (await ev(() => __ND.game.p1.en)) < 1, '奥义只要 60 气、伤害 ×0.8、满血 1500 ' + JSON.stringify(q));
+  ok(q.cost === 75 && q.dmg === 0.92 && q.max === 1500 && (await ev(() => __ND.game.p1.en)) < 1, '奥义要 75 气、伤害 ×0.92、满血 1500 ' + JSON.stringify(q));
   // 被奥义打中涨的气减半
   await setup('red'); await place({ ax: 500, bx: 600 });
   q = await ev(() => { const g = __ND.game, A = g.p1, B = g.p2; B.en = 0; __ND.applyHit(A, B, { src: 'fist', dmg: 100, type: 'stun', stunT: 10, unblock: true, noScale: true }); const u = B.en; B.en = 0; B.setState('idle'); B.inv = 0; __ND.applyHit(A, B, { dmg: 100, type: 'stun', stunT: 10, unblock: true, noScale: true }); return { u: +u.toFixed(2), n: +B.en.toFixed(2), k: __ND.ULT_EN_DEF }; });

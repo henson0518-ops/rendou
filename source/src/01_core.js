@@ -216,8 +216,8 @@ const P1IN = new Input();
 const NOIN = new Input();
 // 联机：每帧输入压成一个数字（按住的方向 + 这一帧新按下的键）
 const NIN = [new Input(), new Input()];
-const ULT_COST = 60;   // 放奥义要多少气（气条上限还是 100，多出来的气放完奥义后保留）
-const ULT_DMG = 0.8;   // 奥义伤害倍率（门槛降到 50～60 气后，奥义伤害整体打八折）
+const ULT_COST = 75;   // 放奥义要多少气（气条上限还是 100，多出来的气放完奥义后保留）
+const ULT_DMG = 0.92;   // 奥义伤害倍率（原来八折，用户要求再提高 15%：0.8 × 1.15）
 const ULT_EN_DEF = 0.5;   // 被奥义打中时，挨打方涨的气 ×0.5（防止对面接着放奥义）
 const IBITS = { left: 1, right: 2, down: 4, jump: 8, atk: 16, dash: 32, s1: 64, s2: 128, s3: 256, ult: 512 };
 const PRESS_KEYS = ['jump', 'atk', 'dash', 's1', 's2', 's3', 'ult'];
