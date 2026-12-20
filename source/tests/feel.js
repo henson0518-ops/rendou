@@ -13,7 +13,7 @@ const jsonOut = arg('--json'), cmpIn = arg('--compare');
 // 要测的招式。key：按的键；down：按住↓（进阶技）；air：先跳起来；act：直接开始某个动作（连段第二、三下）
 // pre：出招前的准备；opp：对手在第几帧做什么（测看破、对空用）；place：只放东西、不直接打人
 const MOVES = [
-  { name: '普攻 1', key: 'atk' }, { name: '普攻 2', act: 'atk2' }, { name: '普攻 3', act: 'atk3' },
+  { name: '普攻 1', key: 'atk' }, { name: '普攻 2', act: 'n2' }, { name: '普攻 3', act: 'n3' }, { name: '普攻 4', act: 'n4' }, { name: '普攻 5', act: 'n5' }, { name: '普攻 6', act: 'n6' },
   { name: '空中踢', key: 'atk', air: true }, { name: '冲刺', key: 'dash', noHit: true },
   { name: 's1', key: 's1' }, { name: 's2', key: 's2' }, { name: 's3', key: 's3' },
   { name: 'd1', key: 's1', down: true }, { name: 'd2', key: 's2', down: true }, { name: 'd3', key: 's3', down: true },
@@ -61,7 +61,7 @@ const SPECIAL = {
         const run = (dist, guard) => {
           reset(300, 300 + dist, guard); stops = 0;
           if (m.air) { I1.press('jump'); for (let i = 0; i < 7; i++) step(); }
-          if (m.act) A.beginAct(m.act); else { K.down = !!m.down; I1.press(m.key); }
+          if (m.act) A.beginAct(pc + '_' + m.act); else { K.down = !!m.down; I1.press(m.key); }
           let hit = 0, blocked = false, unblock = false, atkFree = 0, defFree = 0, started = false, maxHS = 0, maxShake = 0, stopsAtHit = 0;
           let hp = B.hp, bs = B.blockstun;
           for (let f = 1; f <= 300; f++) {
@@ -79,7 +79,7 @@ const SPECIAL = {
           }
           return { hit, atkFree, defFree, dmg: 1000 - B.hp, hs: maxHS, stops: stops, shake: Math.round(maxShake), blocked, unblock };
         };
-        const actName = m.act || (m.key === 'atk' ? (m.air ? 'airk' : 'atk1') : m.key === 'dash' ? 'dash' : m.key === 'ult' ? pc + '_ult' : pc + '_' + (m.air ? 'a2' : (m.down ? 'd' : 's') + m.key[1]));
+        const actName = m.act ? pc + '_' + m.act : (m.key === 'atk' ? (m.air ? 'airk' : pc + '_n1') : m.key === 'dash' ? 'dash' : m.key === 'ult' ? pc + '_ult' : pc + '_' + (m.air ? 'a2' : (m.down ? 'd' : 's') + m.key[1]));
         const sk = A.ch.skills[m.name] || null;
         const out = { pc, move: m.name, act: actName, label: sk ? sk.name : m.name };
         if (m.noHit || m.place) { const r = run(900, false); return Object.assign(out, { total: r.atkFree, kind: m.place ? '放置' : '无攻击' }); }

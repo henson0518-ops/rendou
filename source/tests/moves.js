@@ -31,6 +31,8 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     g.ents = []; g.parts = []; g.hitstop = 0; g.slow = 0; g.cutin = null; g.react = null; g.timer = 99 * 60;
     a.x = o.ax; b.x = o.bx; a.face = Math.sign(b.x - a.x); b.face = -a.face;
   }, o);
+  // 按平A 六段的节奏按键（按模拟帧算，打中停顿不算）；n 按几下
+  const chain = async (n = 6, until) => { const T = await ev(() => window.__N_TIMES[__ND.game.p1.id]); for (let f = 0; f < 80; f++) { if (T.slice(0, n).includes(f)) await ev(() => __ND.P1IN.press('atk')); await ev(() => { const f0 = __ND.FRAME; for (let i = 0; i < 40 && __ND.FRAME === f0; i++) __ND.tick(); __ND.render(); }); if (until && await until()) break; } };   // until：满足就提前停
   const st = () => ev(() => { const g = __ND.game, f = F => ({ s: F.state, a: F.actName, hp: F.hp, x: Math.round(F.x), burn: F.burn, shock: F.shock, para: F.paraT, live: F.liveT, bulk: F.bulkT, box: F.boxT, combo: F.combo, wall: F.wallUsed, en: Math.round(F.en) }); return { a: f(g.p1), b: f(g.p2), ents: g.ents.map(e => e.constructor.name), texts: g.parts.filter(q => q.type === 'text').map(q => q.text), fl: __ND.LIVE.ps.filter(q => q.k === 'fl').length, bolts: __ND.LIVE.bolts.length }; });
 
   // ================= 通用技巧（隆帝视角） =================
@@ -52,6 +54,28 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   // 防守特效只是画面：举着防的时候连画几帧，对战状态（存档）一点不变
   const gfx = await ev(() => { const g = __ND.game; const k = () => { const seen = new WeakSet(); return JSON.stringify(__ND.rbSave(), (kk, v) => { if (v && typeof v === 'object') { if (seen.has(v)) return '~'; seen.add(v); } return v; }); }; const before = k(); for (let i = 0; i < 5; i++) __ND.render(); return { same: before === k(), st: g.p1.state }; });
   ok(gfx.st === 'guard' && gfx.same, '防守特效只画画面，不改对战状态 ' + JSON.stringify(gfx));
+  // 平A 六段：隆帝拳击快打（刺拳×2 → 直拳 → 勾拳 → 上勾 → 交叉 X + 炎·重拳），安皇慢而重（重掌 → 反手掌 → 回旋鞭腿 → 跳劈 → 交叉锁抱 → 过肩摔）；
+  // 全中最后一下把人打倒（安皇摔到身后）；弧光只画画面
+  for (const pc of ['red', 'gold']) {
+    if (pc === 'gold') await setup('gold');
+    await place({ ax: 500, bx: 590 });
+    const seen = [], T = await ev(() => window.__N_TIMES[__ND.game.p1.id]);
+    for (let f = 0; f < 150; f++) {
+      if (T.includes(f)) await ev(() => __ND.P1IN.press('atk'));
+      const r = await ev(() => { const g = __ND.game, f0 = __ND.FRAME; for (let i = 0; i < 40 && __ND.FRAME === f0; i++) __ND.tick(); __ND.render(); return { a: g.p1.actName, b: g.p2.state, arcs: window.__SWING.list.length }; });
+      if (r.a && seen[seen.length - 1] !== r.a) seen.push(r.a);
+      if (r.b === 'launched' || r.b === 'down') seen.down = true;
+      if (r.a === pc + '_n6' && r.arcs) seen.arcs = Math.max(seen.arcs || 0, r.arcs);
+      if (f === T[5] + 4) await shot('combo6_' + pc);
+    }
+    s = await st();
+    ok(seen.join() === [1, 2, 3, 4, 5, 6].map(i => pc + '_n' + i).join() && seen.down && s.b.hp < 900, `平A 六段连上并把人打倒（${pc}）` + JSON.stringify({ seen, b: s.b }));
+    if (pc === 'gold') ok(s.b.x < s.a.x, '安皇过肩摔把人摔到身后 ' + JSON.stringify([s.a.x, s.b.x]));
+    ok(seen.arcs >= 2, `平A 有拳风 / 腿风弧光（${pc}）` + seen.arcs);
+    const sw = await ev(() => { const k = () => { const seen = new WeakSet(); return JSON.stringify(__ND.rbSave(), (kk, v) => { if (v && typeof v === 'object') { if (seen.has(v)) return '~'; seen.add(v); } return v; }); }; __ND.game.p1.beginAct(__ND.game.p1.id + '_n3'); for (let i = 0; i < 5; i++) __ND.tick(); const before = k(); for (let i = 0; i < 4; i++) __ND.render(); return before === k(); });
+    ok(sw, `弧光只画画面，不改对战状态（${pc}）`);
+  }
+  await setup('red');
   // 乱按防御不算完美防御
   await place({ ax: 500, bx: 590 });
   for (let i = 0; i < 3; i++) { await ev(() => { __ND.KB.down = true; }); await step(4); await ev(() => { __ND.KB.down = false; }); await step(4); }
@@ -63,10 +87,10 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => __ND.game.ai2.inp.press('s1')); await step(2);   // 对手是安皇：连掌蓄电时打中他
   await ev(() => __ND.P1IN.press('atk')); await step(8);
   s = await st();
-  ok(s.b.hp === 1000 - 38 && s.texts.includes('反击!'), '反击：伤害 ×1.2 ' + s.b.hp);
-  // 撞墙：在场边打出三段普攻
+  ok(s.b.hp === 1000 - Math.round(20 * 1.2) && s.texts.includes('反击!'), '反击：伤害 ×1.2 ' + s.b.hp);
+  // 撞墙：在场边打出平A 六段
   await place({ ax: 1080, bx: 1170 });
-  for (const t of [0, 9, 10]) { await step(t); await ev(() => __ND.P1IN.press('atk')); }
+  await chain(6);
   for (let i = 0; i < 40; i++) { await step(); if ((await st()).b.wall) break; }
   s = await st();
   ok(s.b.wall && s.texts.includes('撞墙!'), '撞墙：重击打到场边会弹回 ' + JSON.stringify(s.b));
@@ -157,15 +181,14 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   ok(s.a.live > 400 && s.texts.includes('直播开麦!'), '隆帝 ↓O 开播 ' + s.a.live);
   await shot('live');
   await ev(() => __ND.P1IN.press('atk')); await step(10); s = await st();
-  ok(s.b.hp === 1000 - 35 && s.b.burn === 0, '直播中普攻 ×1.1（不再带灼烧） ' + JSON.stringify(s.b));
+  ok(s.b.hp === 1000 - Math.round(20 * 1.1) && s.b.burn === 0, '直播中普攻 ×1.1（不再带灼烧） ' + JSON.stringify(s.b));
   // 灼烧持续掉血、叠满后重击爆燃
   await ev(() => { __ND.game.p2.burn = 3; __ND.game.p2.burnT = 300; }); await step(60);
   const hpAfterDot = (await st()).b.hp;
-  ok(hpAfterDot < 1000 - 38, '灼烧持续掉血 ' + hpAfterDot);
+  ok(hpAfterDot < 1000 - Math.round(20 * 1.1), '灼烧持续掉血 ' + hpAfterDot);
   await place({ ax: 500, bx: 590 });
   await ev(() => { __ND.game.p2.burn = 3; __ND.game.p2.burnT = 300; __ND.game.p2.combo = 0; });
-  await ev(() => __ND.P1IN.press('atk')); await step(9); await ev(() => __ND.P1IN.press('atk')); await step(10); await ev(() => __ND.P1IN.press('atk'));
-  for (let i = 0; i < 40; i++) { await step(); if ((await st()).texts.includes('爆燃!!')) break; }
+  await chain(6, async () => (await st()).texts.includes('爆燃!!'));
   s = await st();
   ok(s.texts.includes('爆燃!!') && s.b.burn === 0, '灼烧满层被重击 → 爆燃 ' + JSON.stringify(s.b));
   ok(s.fl >= 30, '爆燃炸出一团火（实时火焰） ' + s.fl);
@@ -365,7 +388,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   const h0 = await jumpH(0), h1 = await jumpH(600);
   ok(h1 > h0 * 1.07 && h1 < h0 * 1.14, '附身后跳得高 10% ' + JSON.stringify([Math.round(h0), Math.round(h1)]));
   // 攻速 +20%：普攻一拳从出手到收招的帧数
-  const atkLen = async (box) => { await place({ ax: 300, bx: 1100 }); await ev(b => { __ND.game.p1.boxT = b; }, box); await press('atk'); let n = 1; while (n < 60 && (await st()).a.a === 'atk1') { await step(); n++; } return n; };
+  const atkLen = async (box) => { await place({ ax: 300, bx: 1100 }); await ev(b => { __ND.game.p1.boxT = b; }, box); await press('atk'); let n = 1; while (n < 60 && (await st()).a.a === 'red_n1') { await step(); n++; } return n; };
   const t0 = await atkLen(0), t1 = await atkLen(600);
   ok(t1 < t0 && Math.abs(t0 / t1 - 1.2) < 0.08, '附身后出拳快 20% ' + JSON.stringify([t0, t1]));
   const boxMove = async (k, down, name, o) => { await place(o || { ax: 500, bx: 600 }); await ev(() => { __ND.game.p1.boxT = 600; }); await refill(); await press(k, down); return (await st()).a.a === name; };

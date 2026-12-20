@@ -545,7 +545,7 @@ function trailOf(F) {
   if (!T) { T = { f: -1, last: [null, null, null], pts: [[], [], []] }; TRAIL.set(F, T); }
   if (T.f === FRAME) return T;
   T.f = FRAME;
-  const on = F.state === 'action' && F.act && !F.hidden && F.hp > 0 && F.actName !== 'dash';
+  const on = F.state === 'action' && F.act && !F.act.arcs && !F.hidden && F.hp > 0 && F.actName !== 'dash';   // 平A 有自己的弧光（03e_swing.js）
   const limbs = [F.sk.hdF, F.sk.ftF, F.sk.hdB];
   for (let i = 0; i < 3; i++) {
     const w = toWorld(F, limbs[i][0], limbs[i][1]), L = T.last[i];
