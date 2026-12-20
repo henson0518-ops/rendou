@@ -35,6 +35,7 @@ else
   echo "index.html 和源文件一致。"
 fi
 
+if ! python3 source/assets/fonts/make_fonts.py --check; then problems+=("字体缺字"); fi
 echo
 echo "== 2. 浏览器测试：$tests"
 for t in $tests; do

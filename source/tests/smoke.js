@@ -13,6 +13,10 @@ const { chromium } = require('playwright');
   await p.waitForTimeout(2500);
   
   await p.screenshot({ path: S + '01_title.png' });
+  // 界面字体（嵌在页面里的宋体和数字字体）要真的加载上，画布上的血条、连击字才会用它
+  const fonts = await p.evaluate(() => [...document.fonts].filter(f => /RD(Serif|Num)/.test(f.family) && f.status === 'loaded').map(f => f.family));
+  console.log('fonts', JSON.stringify(fonts));
+  if (fonts.length < 2) errs.push('FONT 界面字体没加载上：' + JSON.stringify(fonts));
   await p.click('#btnStart'); await p.waitForTimeout(400);
   await p.screenshot({ path: S + '02_select.png' });
   await p.click('#btnGo'); await p.waitForTimeout(900);

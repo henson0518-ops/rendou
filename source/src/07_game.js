@@ -177,9 +177,9 @@ function render() {
   if (g.mode === 'fight') drawMessages(ctx);
   if (g.online && g.mode === 'fight' && NET.stall > 400) {
     ctx.save(); ctx.fillStyle = 'rgba(6,4,12,0.55)'; ctx.fillRect(-VX, H / 2 - 60, VW, 120);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.font = '800 40px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f6efe2'; ctx.font = `900 40px ${FD}`;
     ctx.fillText('等待对手…', W / 2, H / 2 - 12);
-    ctx.font = '600 18px sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.font = '500 18px sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.7)';
     ctx.fillText(NET.stall > 3000 ? '对方网络较慢，或者切到了后台' : '网络有点卡', W / 2, H / 2 + 30);
     ctx.restore();
   }
@@ -187,48 +187,78 @@ function render() {
   if (g.mode === 'finale') drawFinale(ctx);
   PERF.draw(ctx, cv);
 }
-function hpColor(fr) { return fr > 0.5 ? ['#f9f871', '#7be05a'] : fr > 0.25 ? ['#ffd34d', '#ff9a2e'] : ['#ff7b6b', '#e0242a']; }
+// 血条颜色：满血象牙金 → 半血琥珀 → 残血朱红（上、中、下三段渐变）
+function hpColor(fr) { return fr > 0.5 ? ['#fff7df', '#ecd08e', '#b98a3e'] : fr > 0.25 ? ['#ffe2b0', '#f0a24a', '#b4601c'] : ['#ffb39e', '#e0473a', '#8e1c16']; }
+// 带阴影的字（代替粗黑描边，更干净）
+function softText(ctx, t, x, y, fill, blur = 4, a = 0.85) {
+  ctx.shadowColor = `rgba(0,0,0,${a})`; ctx.shadowBlur = blur; ctx.shadowOffsetY = 1;
+  ctx.fillStyle = fill; ctx.fillText(t, x, y);
+  ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+}
 function drawHUD(ctx) {
   const g = game;
   for (const F of [g.p1, g.p2]) hudSide(ctx, F, F.side === 1);
-  // 计时器
-  const sec = Math.ceil(g.timer / 60);
+  // 计时器：深色梯形牌子 + 黄铜细边
+  const sec = Math.ceil(g.timer / 60), cx = W / 2;
   ctx.save();
-  ctx.fillStyle = 'rgba(10,8,20,0.85)'; ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.arc(W / 2, 50, 38, 0, TAU); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = sec <= 10 && g.phase === 'fight' && FRAME % 30 < 15 ? '#ff5a4a' : '#fff';
-  ctx.font = '900 38px "Arial Black",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(String(sec), W / 2, 52);
-  ctx.font = '700 15px sans-serif'; ctx.fillStyle = '#f2c14e'; ctx.fillText(`第${g.round}回合`, W / 2, 104);
-  if (g.online) { ctx.font = '600 12px sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillText(`联机 · 延迟 ${Math.round(NET.rtt)}ms`, W / 2, 172); }
-  // 回合胜点
+  const plate = (o) => { ctx.beginPath(); ctx.moveTo(cx - 46 + o, 10 + o); ctx.lineTo(cx + 46 - o, 10 + o); ctx.lineTo(cx + 34 - o * 0.7, 84 - o); ctx.lineTo(cx - 34 + o * 0.7, 84 - o); ctx.closePath(); };
+  const pg = ctx.createLinearGradient(0, 10, 0, 84); pg.addColorStop(0, 'rgba(26,21,28,0.94)'); pg.addColorStop(1, 'rgba(8,6,10,0.94)');
+  plate(0); ctx.fillStyle = pg; ctx.fill(); ctx.strokeStyle = 'rgba(201,165,102,0.85)'; ctx.lineWidth = 1.5; ctx.stroke();
+  plate(4); ctx.strokeStyle = 'rgba(201,165,102,0.22)'; ctx.lineWidth = 1; ctx.stroke();
+  const hurry = sec <= 10 && g.phase === 'fight';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `600 46px ${FN}`;
+  if (hurry) { ctx.shadowColor = 'rgba(230,60,40,0.8)'; ctx.shadowBlur = FRAME % 30 < 15 ? 14 : 4; }
+  ctx.fillStyle = hurry ? '#ff7a62' : '#f6efe2'; ctx.fillText(String(sec), cx, 46);
+  ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+  ctx.font = `900 13px ${FD}`; softText(ctx, `第 ${g.round} 回 合`, cx, 100, '#d8bd88', 4, 0.9);
+  if (g.online) { ctx.font = '500 12px sans-serif'; softText(ctx, `联机 · 延迟 ${Math.round(NET.rtt)}ms`, cx, 172, 'rgba(243,236,223,0.6)'); }
+  // 回合胜点：小菱形
   for (const F of [g.p1, g.p2]) for (let i = 0; i < 2; i++) {
-    const x = W / 2 + (F.side ? 1 : -1) * (52 + i * 18), y = 52;
-    ctx.beginPath(); ctx.arc(x, y, 7, 0, TAU); ctx.fillStyle = i < F.wins ? '#ffd23a' : 'rgba(255,255,255,0.15)'; ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 2; ctx.stroke();
+    const x = cx + (F.side ? 1 : -1) * (58 + i * 16), y = 28, r = 5.5, won = i < F.wins;
+    ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath();
+    ctx.fillStyle = won ? '#ead2a0' : 'rgba(10,8,12,0.75)'; ctx.fill();
+    ctx.strokeStyle = won ? '#fff6df' : 'rgba(201,165,102,0.6)'; ctx.lineWidth = 1.2; ctx.stroke();
+    if (won) { ctx.save(); ctx.shadowColor = 'rgba(234,210,160,0.9)'; ctx.shadowBlur = 8; ctx.fill(); ctx.restore(); }
   }
   ctx.restore();
-  // 连击
+  // 连击：大号窄体数字 + 宋体「连击」+ 一道斜线
   if (g.comboPop && g.comboPop.n >= 2) {
-    const cp = g.comboPop, k = Math.min(1, (70 - cp.t) / 6), x = cp.side === 0 ? 150 : W - 150;
-    ctx.save(); ctx.translate(x, 210); ctx.scale(1.6 - 0.6 * k, 1.6 - 0.6 * k); ctx.rotate(cp.side === 0 ? -0.08 : 0.08);
-    ctx.globalAlpha = Math.min(1, cp.t / 15); ctx.textAlign = 'center';
-    ctx.font = '900 64px "Arial Black",sans-serif'; ctx.lineWidth = 8; ctx.strokeStyle = '#000'; ctx.strokeText(cp.n, 0, 0);
-    // 连得越多颜色越热：橙 → 红 → 粉紫
-    const c2 = cp.n >= 10 ? '#ff4fa0' : cp.n >= 6 ? '#ff5a3a' : '#ffb02e';
-    const gr = ctx.createLinearGradient(0, -50, 0, 10); gr.addColorStop(0, '#fff'); gr.addColorStop(1, c2); ctx.fillStyle = gr; ctx.fillText(cp.n, 0, 0);
-    ctx.font = '900 26px sans-serif'; ctx.lineWidth = 6; ctx.strokeText('连击!', 0, 34); ctx.fillStyle = '#fff'; ctx.fillText('连击!', 0, 34);
-    if (cp.dmg) { ctx.font = '800 18px sans-serif'; ctx.lineWidth = 5; const t = `伤害 ${cp.dmg}`; ctx.strokeText(t, 0, 60); ctx.fillStyle = '#ffe9a8'; ctx.fillText(t, 0, 60); }
+    const cp = g.comboPop, k = Math.min(1, (70 - cp.t) / 6), left = cp.side === 0, x = left ? 150 : W - 150;
+    const hot = cp.n >= 10 ? '#ff6a5a' : cp.n >= 6 ? '#ff9a4a' : '#ecd08e';
+    ctx.save(); ctx.translate(x, 210); ctx.scale(1.4 - 0.4 * k, 1.4 - 0.4 * k); ctx.transform(1, 0, -0.12, 1, 0, 0);
+    ctx.globalAlpha = Math.min(1, cp.t / 15); ctx.textBaseline = 'alphabetic';
+    ctx.font = `600 78px ${FN}`; const nw = ctx.measureText(String(cp.n)).width;
+    ctx.textAlign = 'right';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(12,8,10,0.7)'; ctx.strokeText(cp.n, 6, 10);
+    const gr = ctx.createLinearGradient(0, -48, 0, 10); gr.addColorStop(0, '#fffaf0'); gr.addColorStop(0.55, '#f4e7c8'); gr.addColorStop(1, hot);
+    ctx.fillStyle = gr; ctx.fillText(cp.n, 6, 10);
+    ctx.textAlign = 'left'; ctx.font = `900 24px ${FD}`;
+    ctx.lineWidth = 4; ctx.strokeText('连击', 12, 6); ctx.fillStyle = '#f6efe2'; ctx.fillText('连击', 12, 6);
+    // 斜线
+    const lg = ctx.createLinearGradient(-nw, 0, 70, 0); lg.addColorStop(0, 'rgba(201,165,102,0)'); lg.addColorStop(0.3, hot); lg.addColorStop(1, 'rgba(201,165,102,0)');
+    ctx.fillStyle = lg; ctx.fillRect(-nw - 6, 18, nw + 84, 2);
+    if (cp.dmg) {
+      ctx.textAlign = 'center'; ctx.font = `600 20px ${FN}`; const dt = String(cp.dmg), dw = ctx.measureText(dt).width;
+      ctx.font = `900 13px ${FD}`; const lw = ctx.measureText('伤害').width, x0 = 3 - (dw + lw + 6) / 2;
+      ctx.textAlign = 'left'; ctx.lineWidth = 3;
+      ctx.strokeText('伤害', x0, 40); ctx.fillStyle = 'rgba(243,236,223,0.75)'; ctx.fillText('伤害', x0, 40);
+      ctx.font = `600 20px ${FN}`; ctx.strokeText(dt, x0 + lw + 6, 41); ctx.fillStyle = '#ead2a0'; ctx.fillText(dt, x0 + lw + 6, 41);
+    }
     ctx.restore();
   }
   if (g.comboRate) {
     const cr = g.comboRate, n = cr.n, k = Math.min(1, (90 - cr.t) / 8), x = cr.side === 0 ? 150 : W - 150;
-    const [txt, c1, c2] = n >= 10 ? ['无敌连段!!', '#fff', '#ff3b6b'] : n >= 7 ? ['精彩绝伦!', '#fff6c2', '#ff8a2a'] : ['漂亮!', '#ffffff', '#7fd8ff'];
-    ctx.save(); ctx.translate(x, 284); ctx.scale(0.6 + 0.4 * easeBack(k), 0.6 + 0.4 * easeBack(k)); ctx.rotate(cr.side === 0 ? -0.06 : 0.06);
+    const [txt, c1, c2] = n >= 10 ? ['无敌连段', '#fff4ea', '#ff5a4a'] : n >= 7 ? ['精彩绝伦', '#fffaf0', '#f0a24a'] : ['漂亮', '#fffaf0', '#d8bd88'];
+    ctx.save(); ctx.translate(x, 290); ctx.scale(0.7 + 0.3 * easeBack(k), 0.7 + 0.3 * easeBack(k));
     ctx.globalAlpha = Math.min(1, cr.t / 18); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = '900 34px sans-serif'; ctx.lineJoin = 'round'; ctx.lineWidth = 7; ctx.strokeStyle = '#120a12'; ctx.strokeText(txt, 0, 0);
-    const gr = ctx.createLinearGradient(0, -18, 0, 18); gr.addColorStop(0, c1); gr.addColorStop(1, c2); ctx.fillStyle = gr; ctx.fillText(txt, 0, 0);
-    ctx.font = '800 15px sans-serif'; ctx.lineWidth = 4; ctx.strokeText(`${n} 连击`, 0, 28); ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillText(`${n} 连击`, 0, 28);
+    // 背后一条淡墨横带
+    const bw = 120 + txt.length * 26, bg = ctx.createLinearGradient(-bw / 2, 0, bw / 2, 0);
+    bg.addColorStop(0, 'rgba(8,6,10,0)'); bg.addColorStop(0.25, 'rgba(8,6,10,0.6)'); bg.addColorStop(0.75, 'rgba(8,6,10,0.6)'); bg.addColorStop(1, 'rgba(8,6,10,0)');
+    ctx.fillStyle = bg; ctx.fillRect(-bw / 2, -26, bw, 66);
+    ctx.font = `900 32px ${FD}`; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(12,8,10,0.75)'; ctx.strokeText(txt, 0, 0);
+    const gr = ctx.createLinearGradient(0, -16, 0, 16); gr.addColorStop(0, c1); gr.addColorStop(1, c2); ctx.fillStyle = gr; ctx.fillText(txt, 0, 0);
+    ctx.font = `600 15px ${FN}`; softText(ctx, `${n} HITS`, 0, 28, 'rgba(243,236,223,0.8)');
     ctx.restore();
   }
   if (!touchOn() && g.mode === 'fight') drawSkillBar(ctx, g.me);
@@ -252,12 +282,19 @@ function hudAvatar(ch, right) {
   if (AVATAR[key]) return AVATAR[key];
   const c = document.createElement('canvas'), x = c.getContext('2d');
   c.width = c.height = Math.ceil(94 * K); x.setTransform(K, 0, 0, K, 47 * K, 47 * K);
-  x.fillStyle = ch.col; x.beginPath(); x.arc(0, 0, 46, 0, TAU); x.fill();
-  x.fillStyle = '#16121f'; x.beginPath(); x.arc(0, 0, 41, 0, TAU); x.fill();
-  x.beginPath(); x.arc(0, 0, 41, 0, TAU); x.clip();
+  // 外圈黄铜细线 + 深色底环 + 角色色细环
+  x.strokeStyle = 'rgba(201,165,102,0.8)'; x.lineWidth = 1.2; x.beginPath(); x.arc(0, 0, 45.5, 0, TAU); x.stroke();
+  x.fillStyle = '#0e0b11'; x.beginPath(); x.arc(0, 0, 44, 0, TAU); x.fill();
+  x.strokeStyle = ch.col; x.lineWidth = 2; x.beginPath(); x.arc(0, 0, 41, 0, TAU); x.stroke();
+  x.fillStyle = '#1a1520'; x.beginPath(); x.arc(0, 0, 39.5, 0, TAU); x.fill();
+  x.save(); x.beginPath(); x.arc(0, 0, 39.5, 0, TAU); x.clip();
   const im = IMG[ch.head];
   if (!im) return c;   // 图还没加载好就先不缓存
-  const h = 92, w = im.width / im.height * h; if (right) x.scale(-1, 1); x.drawImage(im, -w / 2, -h / 2 + 6, w, h);
+  const h = 90, w = im.width / im.height * h; if (right) x.scale(-1, 1); x.drawImage(im, -w / 2, -h / 2 + 6, w, h);
+  x.restore();
+  // 底部一点暗角，让头像和环接得更自然
+  const vg = x.createRadialGradient(0, 0, 26, 0, 0, 40); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.35)');
+  x.fillStyle = vg; x.beginPath(); x.arc(0, 0, 39.5, 0, TAU); x.fill();
   return (AVATAR[key] = c);
 }
 function hudSide(ctx, F, right) {
@@ -267,56 +304,66 @@ function hudSide(ctx, F, right) {
   // 头像
   ctx.save(); ctx.translate(62, 58);
   ctx.drawImage(hudAvatar(ch, right), -47, -47, 94, 94);
-  if (F.hp <= 0) { ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.arc(0, 0, 41, 0, TAU); ctx.fill(); }
+  if (F.hp <= 0) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(0, 0, 40, 0, TAU); ctx.fill(); }
   ctx.restore();
-  // 血条
-  const x = 118, y = 24, w = 440, h = 28, sk = 12;
-  const para = (x0, ww) => { ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + ww, y); ctx.lineTo(x0 + ww - sk, y + h); ctx.lineTo(x0 - sk, y + h); ctx.closePath(); };
-  para(x - 4, w + 8); ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fill();
+  // 血条：斜切的深色底槽 + 三段渐变 + 黄铜细边
+  const x = 118, y = 24, w = 440, h = 26, sk = 12;
+  const para = (x0, ww, yy = y, hh = h) => { ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(x0 + ww, yy); ctx.lineTo(x0 + ww - sk * hh / h, yy + hh); ctx.lineTo(x0 - sk * hh / h, yy + hh); ctx.closePath(); };
+  para(x - 5, w + 10, y - 4, h + 8); ctx.fillStyle = 'rgba(8,6,10,0.82)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(201,165,102,0.35)'; ctx.lineWidth = 1; ctx.stroke();
   const fr = F.hp / F.maxHp, gf = F.hpGhost / F.maxHp;
   // 从靠近中间的一侧开始减少
   ctx.save(); para(x, w); ctx.clip();
-  ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(x - sk, y, w + sk, h);
-  ctx.fillStyle = '#c4203a'; ctx.fillRect(x - sk, y, (w + sk) * gf, h);
-  const [c1, c2] = hpColor(fr); const gr = ctx.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, c1); gr.addColorStop(1, c2);
-  ctx.fillStyle = gr; ctx.fillRect(x - sk, y, (w + sk) * fr, h);
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x - sk, y + 3, (w + sk) * fr, 4);
+  const bg = ctx.createLinearGradient(0, y, 0, y + h); bg.addColorStop(0, 'rgba(255,255,255,0.07)'); bg.addColorStop(1, 'rgba(255,255,255,0.02)');
+  ctx.fillStyle = bg; ctx.fillRect(x - sk, y, w + sk, h);
+  const gg = ctx.createLinearGradient(0, y, 0, y + h); gg.addColorStop(0, '#d8473a'); gg.addColorStop(1, '#7a1612');
+  ctx.fillStyle = gg; ctx.fillRect(x - sk, y, (w + sk) * gf, h);
+  const [c1, c2, c3] = hpColor(fr); const gr = ctx.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, c1); gr.addColorStop(0.45, c2); gr.addColorStop(1, c3);
+  const fw = (w + sk) * fr;
+  ctx.fillStyle = gr; ctx.fillRect(x - sk, y, fw, h);
+  ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(x - sk, y + 2, fw, 1.5);   // 上沿高光
+  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x - sk, y + h - 5, fw, 5);        // 下沿压暗
+  if (fw > 2) { ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillRect(x - sk + fw - 2, y, 2, h); }   // 血量端头一条亮线
+  ctx.fillStyle = 'rgba(8,6,10,0.35)'; for (let i = 1; i < 10; i++) ctx.fillRect(x - sk + (w + sk) * i / 10, y + (i % 5 ? h * 0.55 : 0), 1, i % 5 ? h * 0.45 : h);   // 刻度
   ctx.restore();
-  para(x, w); ctx.strokeStyle = fr < 0.25 && F.hp > 0 && FRAME % 40 < 20 ? '#ff5a4a' : '#f2e6c8'; ctx.lineWidth = fr < 0.25 && F.hp > 0 ? 3.5 : 2.5; ctx.stroke();
-  // 气条
-  const ey = 60, ew = 300, eh = 13;
-  ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(x - 6, ey - 2, ew + 4, eh + 4);
+  const danger = fr < 0.25 && F.hp > 0;
+  para(x, w); ctx.strokeStyle = danger && FRAME % 40 < 20 ? '#ff6a52' : 'rgba(234,210,160,0.9)'; ctx.lineWidth = danger ? 2.5 : 1.5; ctx.stroke();
+  // 气条：细长槽，四格
+  const ey = 60, ew = 300, eh = 10, ex = x - 4;
+  ctx.fillStyle = 'rgba(8,6,10,0.8)'; ctx.fillRect(ex - 2, ey - 2, ew + 4, eh + 4);
+  ctx.strokeStyle = 'rgba(243,236,223,0.14)'; ctx.lineWidth = 1; ctx.strokeRect(ex - 2.5, ey - 2.5, ew + 5, eh + 5);
   const full = F.en >= ULT_COST;
-  ctx.fillStyle = full ? `rgba(${ch.rgb},${0.75 + 0.25 * Math.sin(FRAME * 0.2)})` : ch.col;
-  ctx.fillRect(x - 4, ey, ew * F.en / 100, eh);
-  if (full) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(x - 4 + ((FRAME * 6) % ew), ey, 30, eh); ctx.restore(); }
-  ctx.fillStyle = 'rgba(0,0,0,0.6)'; for (let i = 1; i < 4; i++) ctx.fillRect(x - 4 + ew * i / 4 - 1, ey, 2, eh);
-  ctx.fillStyle = full ? '#fff' : '#ffe27a'; ctx.fillRect(x - 4 + ew * ULT_COST / 100 - 1.5, ey - 3, 3, eh + 6);   // 奥义线
+  const eg = ctx.createLinearGradient(ex, 0, ex + ew, 0); eg.addColorStop(0, `rgba(${ch.rgb},0.7)`); eg.addColorStop(1, full ? '#fff1d0' : ch.col);
+  ctx.globalAlpha = full ? 0.85 + 0.15 * Math.sin(FRAME * 0.2) : 1;
+  ctx.fillStyle = eg; ctx.fillRect(ex, ey, ew * F.en / 100, eh);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(ex, ey + 1, ew * F.en / 100, 1);
+  if (full) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const sx = ex + ((FRAME * 6) % ew), sg = ctx.createLinearGradient(sx, 0, sx + 40, 0); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.35)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = sg; ctx.fillRect(sx, ey, 40, eh); ctx.restore(); }
+  ctx.fillStyle = 'rgba(8,6,10,0.7)'; for (let i = 1; i < 4; i++) ctx.fillRect(ex + ew * i / 4 - 1, ey, 2, eh);
+  ctx.fillStyle = full ? '#fff6df' : '#c9a566'; ctx.fillRect(ex + ew * ULT_COST / 100 - 1, ey - 4, 2, eh + 8);   // 奥义线
   ctx.restore();
   // 文字（不镜像）
   ctx.save(); ctx.textBaseline = 'middle';
   const tx = right ? W - 118 : 118;
   ctx.textAlign = right ? 'right' : 'left';
-  ctx.font = '800 20px sans-serif'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.8)';
   const tag = game.online ? (F === game.me ? '你' : '对手') : (F.isAI ? '电脑' : '玩家');
   const nm = `${F.name}`;
-  ctx.strokeText(nm, tx + (right ? 0 : 0), 95); ctx.fillStyle = '#fff'; ctx.fillText(nm, tx, 95);
+  ctx.font = `900 21px ${FD}`; softText(ctx, nm, tx, 94, '#f6efe2', 5, 0.95);
   const nw = ctx.measureText(nm).width;
-  ctx.font = '700 13px sans-serif'; ctx.fillStyle = (game.online ? F !== game.me : F.isAI) ? '#9ab' : '#ffd23a';
-  ctx.fillText(tag, right ? tx - nw - 10 : tx + nw + 10, 96);
-  ctx.font = '800 13px sans-serif'; ctx.fillStyle = full ? '#fff' : 'rgba(255,255,255,0.75)';
-  ctx.textAlign = right ? 'right' : 'left';
-  const etxt = full ? '奥义就绪!' : `气 ${Math.floor(F.en)}`;
-  ctx.strokeText(etxt, right ? W - 118 - 310 : 118 + 310, 67); ctx.fillText(etxt, right ? W - 118 - 310 : 118 + 310, 67);
-  // 状态标签
+  const mine = !(game.online ? F !== game.me : F.isAI);
+  ctx.font = '600 12px sans-serif'; softText(ctx, tag, right ? tx - nw - 10 : tx + nw + 10, 96, mine ? '#ead2a0' : 'rgba(243,236,223,0.5)');
+  const etx = right ? W - 118 - 312 : 118 + 312;
+  if (full) { ctx.font = `900 14px ${FD}`; ctx.shadowColor = `rgba(${ch.rgb},0.9)`; ctx.shadowBlur = 8 + 4 * Math.sin(FRAME * 0.2); ctx.fillStyle = '#fff6df'; ctx.fillText('奥义就绪', etx, 65); ctx.shadowBlur = 0; ctx.shadowColor = 'transparent'; }
+  else { ctx.font = `600 15px ${FN}`; softText(ctx, String(Math.floor(F.en)), etx, 66, 'rgba(243,236,223,0.75)'); }
+  // 状态标签：深底 + 左边一道色条
   let cx = right ? W - 22 : 22;
-  ctx.font = '800 13px sans-serif';
+  ctx.font = '600 12px sans-serif';
   for (const [t, c] of statusChips(F)) {
-    const w = ctx.measureText(t).width + 14, x0 = right ? cx - w : cx;
-    ctx.fillStyle = 'rgba(10,8,16,0.78)'; roundRect(ctx, x0, 112, w, 20, 5); ctx.fill();
-    ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.fillStyle = c; ctx.textAlign = 'center'; ctx.fillText(t, x0 + w / 2, 123);
-    cx += right ? -(w + 6) : w + 6;
+    const w = ctx.measureText(t).width + 16, x0 = right ? cx - w : cx;
+    ctx.fillStyle = 'rgba(10,8,12,0.8)'; ctx.fillRect(x0, 113, w, 19);
+    ctx.fillStyle = c; ctx.fillRect(right ? x0 + w - 2.5 : x0, 113, 2.5, 19);
+    ctx.fillStyle = c; ctx.textAlign = 'center'; ctx.fillText(t, x0 + w / 2 + (right ? -1 : 1), 123);
+    cx += right ? -(w + 5) : w + 5;
   }
   ctx.restore();
 }
@@ -330,29 +377,41 @@ function slotSkill(F, k) { if (!k) return null; const [, sk] = F.skillOf(k); ret
 function drawSkillBar(ctx, F) {
   const down = KB.down || TOUCH.down, slots = skillSlots(F, down), air = slots[0] === null;
   const keys = [[slots[0], down ? 'S+U' : 'U'], [slots[1], air ? '空中I' : down ? 'S+I' : 'I'], [slots[2], down ? 'S+O' : 'O'], ['ult', '空格']];
-  const bw = 132, gap = 10, total = keys.length * bw + (keys.length - 1) * gap, x0 = W / 2 - total / 2, y = H - 66;
+  const bw = 132, bh = 40, gap = 10, sk = 8, total = keys.length * bw + (keys.length - 1) * gap, x0 = W / 2 - total / 2, y = H - 62;
+  const plate = (x) => { ctx.beginPath(); ctx.moveTo(x + sk, y); ctx.lineTo(x + bw, y); ctx.lineTo(x + bw - sk, y + bh); ctx.lineTo(x, y + bh); ctx.closePath(); };
   ctx.save(); ctx.textBaseline = 'middle';
   keys.forEach(([k, key], i) => {
-    const x = x0 + i * (bw + gap), sk = slotSkill(F, k);
-    if (!sk) { ctx.fillStyle = 'rgba(10,8,20,0.4)'; roundRect(ctx, x, y, bw, 44, 8); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.font = '700 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('空中不可用', x + bw / 2, y + 22); return; }
-    const cd = k === 'ult' ? 0 : F.cd[sk.cdKey || k] / sk.cd, ok = F.en >= sk.cost && cd <= 0;
-    ctx.fillStyle = k[0] === 'd' || k === 'a2' ? 'rgba(40,16,30,0.8)' : 'rgba(10,8,20,0.72)'; roundRect(ctx, x, y, bw, 44, 8); ctx.fill();
-    ctx.strokeStyle = ok ? F.ch.col : 'rgba(255,255,255,0.2)'; ctx.lineWidth = 2; ctx.stroke();
-    if (cd > 0) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x + 2, y + 2, (bw - 4) * cd, 40); }
-    ctx.fillStyle = ok ? '#fff' : 'rgba(255,255,255,0.4)';
-    ctx.font = key.length > 2 ? '900 12px sans-serif' : '900 15px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(key, x + 9, y + 22);
-    ctx.font = '700 15px sans-serif'; ctx.textAlign = 'right'; ctx.fillText(sk.short, x + bw - 9, y + 15);
-    ctx.font = '600 11px sans-serif'; ctx.fillStyle = ok ? '#ffd23a' : 'rgba(255,210,60,0.4)'; ctx.fillText(sk.cost + '气', x + bw - 9, y + 32);
+    const x = x0 + i * (bw + gap), sk2 = slotSkill(F, k);
+    if (!sk2) { plate(x); ctx.fillStyle = 'rgba(8,6,10,0.4)'; ctx.fill(); ctx.fillStyle = 'rgba(243,236,223,0.25)'; ctx.font = '500 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('空中不可用', x + bw / 2, y + bh / 2); return; }
+    const cd = k === 'ult' ? 0 : F.cd[sk2.cdKey || k] / sk2.cd, ok = F.en >= sk2.cost && cd <= 0;
+    plate(x); ctx.fillStyle = k[0] === 'd' || k === 'a2' ? 'rgba(34,16,22,0.82)' : 'rgba(10,8,13,0.76)'; ctx.fill();
+    ctx.strokeStyle = ok ? 'rgba(234,210,160,0.7)' : 'rgba(243,236,223,0.14)'; ctx.lineWidth = 1; ctx.stroke();
+    if (ok) { ctx.fillStyle = F.ch.col; ctx.fillRect(x + sk * 0.5, y + bh - 2, bw - sk * 1.5, 2); }
+    if (cd > 0) { ctx.save(); plate(x); ctx.clip(); ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x, y, bw * cd, bh); ctx.restore(); }
+    ctx.textAlign = 'left';
+    ctx.font = key.length > 2 ? `600 12px ${FN}` : `600 15px ${FN}`; ctx.fillStyle = ok ? '#ead2a0' : 'rgba(234,210,160,0.35)';
+    if (/[^\x00-\x7f]/.test(key)) ctx.font = `900 12px ${FD}`;
+    ctx.fillText(key, x + 14, y + bh / 2 + 1);
+    ctx.font = `900 15px ${FD}`; ctx.textAlign = 'right'; ctx.fillStyle = ok ? '#f6efe2' : 'rgba(243,236,223,0.4)'; ctx.fillText(sk2.short, x + bw - 14, y + 14);
+    ctx.font = `600 11px ${FN}`; ctx.fillStyle = ok ? 'rgba(234,210,160,0.9)' : 'rgba(234,210,160,0.35)'; ctx.fillText(sk2.cost + ' 气', x + bw - 16, y + 30);
   });
-  ctx.font = '600 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  ctx.fillText('A/D 移动 · W/K 跳 · S 防御(刚好挡住=完美防御) · J 普攻 · L 冲刺/替身术 · 按住S+U/I/O 进阶技 · 空中 I 空中技 · P ' + (game.online ? '菜单' : '暂停'), W / 2, H - 12);
+  ctx.font = '500 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(243,236,223,0.45)';
+  ctx.fillText('A/D 移动 · W/K 跳 · S 防御(刚好挡住=完美防御) · J 普攻 · L 冲刺/替身术 · 按住S+U/I/O 进阶技 · 空中 I 空中技 · P ' + (game.online ? '菜单' : '暂停'), W / 2, H - 10);
   ctx.restore();
 }
 function bigText(ctx, text, y, size, c1, c2, scale = 1, alpha = 1) {
   ctx.save(); ctx.globalAlpha = alpha; ctx.translate(W / 2, y); ctx.scale(scale, scale);
-  ctx.font = `900 ${size}px "Arial Black","PingFang SC","Microsoft YaHei",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.16; ctx.strokeStyle = '#120a12'; ctx.strokeText(text, 0, 0);
-  const g = ctx.createLinearGradient(0, -size / 2, 0, size / 2); g.addColorStop(0, c1); g.addColorStop(1, c2);
+  const latin = !/[^\x00-\x7f]/.test(text);
+  ctx.font = latin ? `italic 600 ${size * 1.1}px ${FN}` : `900 ${size}px ${FD}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  // 背后一条淡墨横带，字压在上面
+  const bw = ctx.measureText(text).width + size * 3, bg = ctx.createLinearGradient(-bw / 2, 0, bw / 2, 0);
+  bg.addColorStop(0, 'rgba(6,4,8,0)'); bg.addColorStop(0.3, 'rgba(6,4,8,0.55)'); bg.addColorStop(0.7, 'rgba(6,4,8,0.55)'); bg.addColorStop(1, 'rgba(6,4,8,0)');
+  ctx.fillStyle = bg; ctx.fillRect(-bw / 2, -size * 0.62, bw, size * 1.24);
+  ctx.fillStyle = 'rgba(201,165,102,0.6)'; ctx.fillRect(-bw * 0.3, -size * 0.62, bw * 0.6, 1); ctx.fillRect(-bw * 0.3, size * 0.62 - 1, bw * 0.6, 1);
+  ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.07; ctx.strokeStyle = 'rgba(14,8,8,0.85)';
+  ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = size * 0.25; ctx.shadowOffsetY = size * 0.04;
+  ctx.strokeText(text, 0, 0); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  const g = ctx.createLinearGradient(0, -size / 2, 0, size / 2); g.addColorStop(0, '#fffdf6'); g.addColorStop(0.48, c1); g.addColorStop(0.52, c2); g.addColorStop(1, c2);
   ctx.fillStyle = g; ctx.fillText(text, 0, 0);
   ctx.restore();
 }
@@ -361,13 +420,13 @@ function drawMessages(ctx) {
   if (g.phase === 'intro') {
     if (t < 58) {
       const last = g.p1.wins === 1 && g.p2.wins === 1;
-      bigText(ctx, last ? '决 胜 局' : `第 ${g.round} 回合`, H / 2 - 40, 84, '#ffffff', '#ffc65a', Math.max(1, 1.8 - t * 0.08), Math.min(1, (58 - t) / 8));
-    } else bigText(ctx, '开 战 !', H / 2 - 40, 120, '#fff6c2', '#ff5a2a', Math.max(1, 2 - (t - 58) * 0.15));
+      bigText(ctx, last ? '决 胜 局' : `第 ${g.round} 回合`, H / 2 - 40, 84, '#f4e7c8', '#c99b55', Math.max(1, 1.8 - t * 0.08), Math.min(1, (58 - t) / 8));
+    } else bigText(ctx, '开 战', H / 2 - 40, 120, '#ffe9d6', '#d8432e', Math.max(1, 2 - (t - 58) * 0.15));
   } else if (g.phase === 'ko' || g.phase === 'timeup') {
-    if (t < 120) bigText(ctx, g.phase === 'ko' ? 'K.O.' : '时间到!', H / 2 - 50, 140, '#ffffff', '#ff3b30', Math.max(1, 2.2 - t * 0.12));
+    if (t < 120) bigText(ctx, g.phase === 'ko' ? 'K.O.' : '时间到', H / 2 - 50, 140, '#ffe9d6', '#d23a2a', Math.max(1, 2.2 - t * 0.12));
     else {
       const w = g.koWinner;
-      bigText(ctx, w ? `${w.name} 胜!` : '平 局', H / 2 - 50, 96, '#ffffff', w ? w.ch.col : '#aaa', Math.max(1, 1.6 - (t - 120) * 0.08));
+      bigText(ctx, w ? `${w.name} 胜!` : '平 局', H / 2 - 50, 96, '#f4e7c8', w ? w.ch.col : '#9aa3ad', Math.max(1, 1.6 - (t - 120) * 0.08));
     }
   }
 }
@@ -696,7 +755,13 @@ function bindUI() {
   document.addEventListener('gesturestart', e => e.preventDefault());
 }
 
-loadImages(ASSETS).then(() => {
+// 画布上的字要等字体真的加载好才会用上，最多等 1.5 秒
+function loadFonts() {
+  if (!document.fonts || !document.fonts.load) return Promise.resolve();
+  const all = Promise.all([document.fonts.load(`900 20px ${FD}`, '忍斗双雄连击'), document.fonts.load(`600 20px ${FN}`, '0123456789')]).catch(() => {});
+  return Promise.race([all, new Promise(r => setTimeout(r, 1500))]);
+}
+Promise.all([loadImages(ASSETS), loadFonts()]).then(() => {
   const ld = $('loading'); if (ld) ld.remove();
   $('tHeadA').src = IMG.headA.src; $('tHeadB').src = IMG.headB.src;
   $('tNameA').textContent = SETTINGS.names.red; $('tNameB').textContent = SETTINGS.names.gold;
