@@ -300,8 +300,8 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   const refill = () => ev(() => { const a = __ND.game.p1; a.en = 100; for (const k in a.cd) a.cd[k] = 0; });
   // 记录播了哪些语音（真人录音），并确认 mp3 能解码
   await ev(() => { const A = __ND.AU; A.init(); window.__vlog = []; const v = A.voice.bind(A); A.voice = (n, vol) => { window.__vlog.push(n); v(n, vol); }; });
-  await p.waitForFunction(() => __ND.AU.vbuf.goldBulk && __ND.AU.vbuf.goldWin, null, { timeout: 5000 }).catch(() => {});
-  ok(await ev(() => !!(__ND.AU.vbuf.goldBulk && __ND.AU.vbuf.goldWin && __ND.AU.vbuf.goldBulk.duration > 0.8 && __ND.AU.vbuf.goldWin.duration > 3)), '安皇语音能解码 ' + JSON.stringify(await ev(() => Object.fromEntries(Object.entries(__ND.AU.vbuf).map(([k, b]) => [k, +b.duration.toFixed(2)])))));
+  await p.waitForFunction(() => __ND.AU.vbuf.goldUlt && __ND.AU.vbuf.goldWin && __ND.AU.vbuf.redOi, null, { timeout: 5000 }).catch(() => {});
+  ok(await ev(() => !!(__ND.AU.vbuf.goldUlt && __ND.AU.vbuf.goldWin && __ND.AU.vbuf.goldBox && __ND.AU.vbuf.goldOi && __ND.AU.vbuf.goldUlt.duration > 0.8 && __ND.AU.vbuf.goldWin.duration > 3 && __ND.AU.vbuf.goldBox.duration > 0.8 && __ND.AU.vbuf.goldOi.duration > 0.8)), '安皇语音能解码 ' + JSON.stringify(await ev(() => Object.fromEntries(Object.entries(__ND.AU.vbuf).map(([k, b]) => [k, +b.duration.toFixed(2)])))));
   await place({ ax: 500, bx: 800 });
   await press('s3');
   ok((await st()).a.a === 'gold_s3', '安皇 O 出爆衣变身');
@@ -309,7 +309,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await step(14); s = await st();
   ok(await ev(() => __ND.game.p1.skillOf('s3')[0] === 'm3' && __ND.game.p1.cd.s3 === 0), '变身后 O 的震地踏不吃变身的冷却');
   ok(s.a.bulk > 850 && s.texts.includes('爆衣变身!!'), '衣服炸开，进入变身 ' + s.a.bulk);
-  ok(await ev(() => window.__vlog.join() === 'goldBulk'), '爆衣时喊「妈的你」 ' + await ev(() => window.__vlog.join()));
+  ok(await ev(() => window.__vlog.join() === 'goldBox'), '爆衣时喊变身语音 ' + await ev(() => window.__vlog.join()));
   await shot('bulk_burst');
   await step(30); await shot('bulk_idle');
   // 速度 +10%
@@ -369,9 +369,10 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
 
   // ================= 隆帝·拳王附身 =================
   await setup('red');
-  await place({ ax: 500, bx: 800 });
+  await place({ ax: 500, bx: 800 }); await ev(() => { window.__vlog = []; });
   await press('s3');
   ok((await st()).a.a === 'red_s3', '隆帝 O 出拳王附身');
+  ok(await ev(() => window.__vlog.join() === 'redBox'), '拳王附身时喊「真是的」 ' + await ev(() => window.__vlog.join()));
   await step(10); await shot('box_charge');
   await step(14); s = await st();
   ok(s.a.box > 850 && s.texts.includes('拳王附身!!'), '戴上拳套，进入拳王附身 ' + s.a.box);
@@ -426,7 +427,19 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await setup('red'); await place({ ax: 400, bx: 800 });
   await ev(() => { window.__vlog = []; const g = __ND.game; g.p2.en = 100; g.p2.cd = {}; g.ai2.tick = () => {}; g.ai2.inp.clear(); g.ai2.inp.press('s3'); });
   await step(40);
-  ok(await ev(() => __ND.game.p2.bulkT > 0 && window.__vlog.join() === 'goldBulk'), '对手（电脑）的安皇爆衣也喊 ' + await ev(() => window.__vlog.join()));
+  ok(await ev(() => __ND.game.p2.bulkT > 0 && window.__vlog.join() === 'goldBox'), '对手（电脑）的安皇爆衣也喊 ' + await ev(() => window.__vlog.join()));
+  // 隆帝被连打到第 4 下：喊「oi！」，一套连招只喊一次，8 秒内不再喊
+  ok(await ev(() => !!(__ND.AU.vbuf.redUlt && __ND.AU.vbuf.redBox && __ND.AU.vbuf.redOi && __ND.AU.vbuf.redUlt.duration > 1.5 && __ND.AU.vbuf.redBox.duration > 1.5 && __ND.AU.vbuf.redOi.duration > 0.8)), '隆帝语音能解码');
+  const faceN = () => ev(() => window.__vlog.filter(n => n === 'redOi').length);
+  const combo = (n) => ev(n => { const g = __ND.game; g.p1.hp = g.p1.maxHp; g.p1.combo = 0; for (let i = 0; i < n; i++) { g.p1.inv = 0; g.p1.setState('idle'); g.p1.combo = i; __ND.applyHit(g.p2, g.p1, { dmg: 5 }); } }, n);
+  await place({ ax: 500, bx: 600 }); await ev(() => { window.__vlog = []; __ND.game.p1.vCd = 0; });
+  await combo(3); ok(await faceN() === 0, '挨 3 下还不喊');
+  await combo(6); ok(await faceN() === 1, '连挨到第 4 下喊「oi！」，后面几下不重复 ' + await ev(() => window.__vlog.join()));
+  await combo(6); ok(await faceN() === 1, '刚喊过，8 秒内下一套连招不再喊');
+  await ev(() => { __ND.game.p1.vCd = 0; }); await combo(4); ok(await faceN() === 2, '冷却过了，再被连打又喊');
+  await setup('gold'); await place({ ax: 500, bx: 600 }); await ev(() => { window.__vlog = []; });
+  await ev(() => { const g = __ND.game; for (let i = 0; i < 5; i++) { g.p1.inv = 0; g.p1.setState('idle'); g.p1.combo = i; __ND.applyHit(g.p2, g.p1, { dmg: 5 }); } });
+  ok(await faceN() === 0 && await ev(() => window.__vlog.join() === 'goldOi'), '安皇被连打到第 4 下喊自己的语音，不喊隆帝的 ' + await ev(() => window.__vlog.join()));
   // ================= 新奥义 =================
   const ultRun = async (pc) => {
     await setup(pc); await place({ ax: 350, bx: 750 });
@@ -436,12 +449,14 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     return seen;
   };
   const mg0 = await ev(() => __ND.VFX2.mangaN || 0);
+  await ev(() => { window.__vlog = []; });
   let u = await ultRun('red');
+  ok(await ev(() => window.__vlog[0] === 'redUlt'), '隆帝放奥义先喊「做么一直拍我的脸」 ' + await ev(() => window.__vlog.join()));
   ok((await ev(() => __ND.VFX2.mangaN || 0)) === mg0 + 1, '隆帝奥义最后一击放出漫画分镜');
   ok(u.box && u.hp < 800, '隆帝奥义：戴上拳套百裂拳 ' + JSON.stringify(u));
   await ev(() => { window.__vlog = []; });
   u = await ultRun('gold');
-  ok(await ev(() => window.__vlog.includes('goldBulk')), '安皇奥义里爆衣也喊「妈的你」 ' + await ev(() => window.__vlog.join()));
+  ok(await ev(() => window.__vlog[0] === 'goldUlt' && !window.__vlog.includes('goldBox')), '安皇放奥义先喊「妈的你」，奥义里爆衣不再喊 ' + await ev(() => window.__vlog.join()));
   ok((await ev(() => __ND.VFX2.mangaN || 0)) === mg0 + 2, '安皇奥义最后打桩放出漫画分镜');
   ok(u.bulk && u.held > 60 && u.flip > 3 && u.hp < 850 && u.st !== 'held', '安皇奥义：爆衣 → 擒住 → 前后抡砸 → 倒栽葱，最后放手 ' + JSON.stringify(u));
   // 奥义冲空（对手跳起来）：不会抓到人，很快收招

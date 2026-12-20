@@ -1,7 +1,7 @@
 // ================= 照片演出：开场 VS 画面 / 奥义画面 / 受击画面 / 胜利画面 / 失败画面 =================
 // 帧数都在 tick 里推进（联机时双方同一帧开始、同一帧结束），这里的函数只负责画，不改对战状态。
 const VS_DUR = 170, VS_OUT = 18, VS_SKIP = 30;    // 开场 VS 画面总长 / 最后多少帧是两半分开的退场 / 多少帧后可以点击跳过（只限人机）
-const CUT_DUR = 108, CUT_PHOTO = 40;        // 奥义演出总长；前 40 帧是原来的眼部特写，之后换成照片
+const CUT_DUR = 108, CUT_DUR_RED = 124, CUT_PHOTO = 40;        // 奥义演出总长；前 40 帧是原来的眼部特写，之后换成照片
 const REACT_DUR = 110;                      // 被奥义打中后的受击画面
 const FIN_WIN = 210, FIN_LOSE = 200, FIN_SKIP = 40;   // 胜利画面 / 失败画面 / 播放多少帧后可以点击跳过
 const ULT_SRC = { fist: 1, bulk: 1 };       // 这些伤害来源算“被奥义打中”（普攻和小技能不算）
@@ -396,7 +396,7 @@ function drawCutBand(ctx, c, t) {
 // 第二段：角色照片砸进画面 + 奥义名逐字盖章
 function drawCutPhoto(ctx, c, u) {
   const F = c.f, ch = F.ch, key = ch.pics.ult, im = IMG[key];
-  const dir = F.side === 0 ? 1 : -1, end = CUT_DUR - CUT_PHOTO;
+  const dir = F.side === 0 ? 1 : -1, end = c.dur - CUT_PHOTO;
   const inA = clamp((u + 2) / 6, 0, 1), outA = u > end - 10 ? clamp((end - u) / 10, 0, 1) : 1;
   const imp = u >= 12 ? Math.max(0, 1 - (u - 12) / 16) : 0;          // 落地冲击，屏幕跟着抖
   const cx = W / 2 - dir * 270, cy = 352;

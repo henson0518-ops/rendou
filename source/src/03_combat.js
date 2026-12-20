@@ -131,6 +131,7 @@ function star(ctx, x, y, r, rot) {
 
 // ================= 命中判定 =================
 // 返回 false（没打到）/ 'hit' / 'block'（被防住）/ 'parry'（被安皇看破）
+const COMBO_VOICE = { red: 'redOi', gold: 'goldOi' };   // 被连打第 4 下喊的语音
 function applyHit(att, def, p) {
   if (def.state === 'ko' || def.inv > 0 || def.hp <= 0) return false;
   if ((def.state === 'down' || def.state === 'getup') && !p.otg) return false;
@@ -229,6 +230,8 @@ function applyHit(att, def, p) {
   if (blood >= 1) sfx(blood >= 2 ? 'bloodL' : 'blood');
   if (blood >= 3) sfx('boneL'); else if (blood === 2) sfx('bone');   // 骨头碎裂声：重击一声“咔嚓”，奥义 / KO / 超重击一长串   // 喷血声：中击“噗”，重击“噗嗤”+ 血落地的啪嗒声
   if (def.combo >= 3) AU.play('combo', def.combo);
+  // 被连打到第 4 下喊一声（隆帝「oi！」、安皇本人录音）：每套连招最多一次，两次之间至少隔 8 秒；冷却按帧数算，联机两边一致
+  if (def.combo === 4 && def.hp > 0 && def.vCd <= 0 && COMBO_VOICE[def.id]) { def.vCd = 480; AU.voice(COMBO_VOICE[def.id]); }
   if (counter) sfx('counter');
   // 打击感：停顿和震屏按伤害分级（重击停得更久、震得更狠，反击再多停一点）
   const hs0 = p.hitstop !== undefined ? p.hitstop : (dmg >= 55 ? 10 : 6);
@@ -478,7 +481,7 @@ ACT.red_s2 = {
 };
 ACT.red_s3 = {   // 拳王附身：拳王上身，戴上红拳套
   dur: 44, hitF: 22,
-  start(F) { F.inv = Math.max(F.inv, 28); F.vx = 0; sfx('charge'); },
+  start(F) { F.inv = Math.max(F.inv, 28); F.vx = 0; sfx('charge'); AU.voice('redBox'); },   // 隆帝本人：「真是的」
   run(F, f) {
     F.vx *= 0.6;
     if (f < 22) { const a = f * 0.6; fireAt(F.x + Math.cos(a) * 55, F.y - 120 + Math.sin(a) * 70, 2, 1); }
@@ -621,7 +624,7 @@ ACT.gold_s3 = {   // 爆衣变身：蓄力 → 衣服炸开，进入 15 秒肌�
       part({ x: F.x, y: F.y - 130, type: 'flash', col: '255,200,140', life: 16, size: 260, glow: true });
       for (let i = 0; i < 10; i++) part({ x: F.x, y: F.y - 130, type: 'streak', rot: rnd(TAU), size: rnd(70, 140), life: rnd(9, 14) | 0, col: '#ffe0b0', glow: true, drag: 1 });
       game.shake = Math.max(game.shake, 14); game.flash = Math.max(game.flash, 0.25);
-      sfx('crack'); sfx('heavy'); AU.voice('goldBulk');   // 安皇本人：「妈的你」
+      sfx('crack'); sfx('heavy'); AU.voice('goldBox');   // 安皇本人的变身语音
       popText(F.x, F.y - 300, '爆衣变身!!', '#ffb36b', 36, 60);
       lightRays(F.x, F.y - 130, '255,210,140', 36, 380); lightPillar(F.x, '255,205,130', 26, 60);
       embers(F.x, F.y - 130, 16, '#ffe6a8', 60); impactFrame(F.x, F.y - 130, '255,215,150');
@@ -645,7 +648,7 @@ ACT.gold_ult = {   // 奥义·霸王断骨摔：爆衣冲上去擒住对手 → 
       if (F.bulkT <= 0) {
         const cols = ['#efe2c4', '#f4f1e8', '#6b3519', '#1e1714'];
         for (let i = 0; i < 20; i++) part({ x: F.x + rnd(-24, 24), y: F.y - rnd(80, 190), vx: rnd(-10, 10), vy: rnd(-13, -3), grav: 0.45, drag: 0.98, vr: rnd(-0.35, 0.35), rot: rnd(TAU), life: rnd(50, 80) | 0, size: rnd(7, 13), type: 'leaf', col: cols[i % 4] });
-        sfx('crack'); AU.voice('goldBulk');   // 奥义里的爆衣也喊「妈的你」
+        sfx('crack');   // 「妈的你」已经在奥义演出开头喊过了
       }
       F.bulkT = Math.max(F.bulkT, 600);
       part({ x: F.x, y: F.y - 130, type: 'ring', col: '#ffe2b0', life: 14, size: 30, grow: 10, glow: true });

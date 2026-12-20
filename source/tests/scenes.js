@@ -38,6 +38,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     await p.evaluate(() => { const g = __ND.game; g.ai2.tick = () => {}; g.ai2.inp.clear(); g.p2.x = g.p1.x + 260; g.p1.face = 1; g.p1.en = 100; __ND.P1IN.press('ult'); });
     await step();
     ok(await p.evaluate(() => !!__ND.game.cutin), pc + ': 奥义开始播放');
+    ok(await p.evaluate(pc => __ND.game.cutin.dur === (pc === 'red' ? 124 : 108), pc), pc + ': 隆帝的奥义演出拉长到喊完台词，安皇不变');
     await step(20); await shot(pc + '_cut1_band');
     await step(32); await shot(pc + '_cut2_photo_land');
     await step(30); await shot(pc + '_cut3_name');
