@@ -380,6 +380,7 @@ function renderFighter(ctx, F) {
   if (F.flash > 0) { ctx.globalAlpha = F.flash / 7 * 0.45; drawFighter(ctx, F, '#ffffff'); }
   else if (F.hurtT > 36 && F.hp > 0) { ctx.globalAlpha = (F.hurtT - 36) / 9 * 0.32; drawFighter(ctx, F, '#ff1a2a'); }   // 白闪过后泛一下红：打到肉了
   ctx.globalAlpha = 1;
+  drawGuard(ctx, F);   // 防守特效（纯画面）
   if (F.liveT > 0 && F.hp > 0) drawLiveBadge(ctx, F);
   if (F.state === 'stun' && F.paraT <= 0) {
     const h = headWorld(F);

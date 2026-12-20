@@ -3051,6 +3051,127 @@ function cancelFx(F, n) {
   AU.play('cancel', n);
 }
 
+// =====================================================================
+// 防守特效：一看就知道在防。纯画面，只读 state / blockstun / flash，记忆放在 GUARD（WeakMap）里。
+// 举防时：身前一面青色能量护盾（六角格纹）、脚下一圈光环、身上泛蓝、头顶「防」字盾牌。
+// 被挡住时：护盾按挡下的力道亮起、往后一压、冒出涟漪；完美防御时护盾变成白金色闪一下。
+// =====================================================================
+const GUARD = new WeakMap();
+let GUARD_SP = null;
+function guardSprite() {   // 半月形护盾贴图，只画一次；左边贴身、右边朝外
+  if (GUARD_SP) return GUARD_SP;
+  const w = 130, h = 320, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  const band = () => { g.beginPath(); g.ellipse(-30, h / 2, 150, h / 2 - 4, 0, -Math.PI / 2, Math.PI / 2); g.ellipse(-48, h / 2, 128, h / 2 - 26, 0, Math.PI / 2, -Math.PI / 2, true); g.closePath(); };
+  const lg = g.createLinearGradient(0, 0, w, 0);
+  lg.addColorStop(0, 'rgba(90,200,255,0)'); lg.addColorStop(0.55, 'rgba(110,215,255,0.35)'); lg.addColorStop(1, 'rgba(190,245,255,0.85)');
+  band(); g.fillStyle = lg; g.fill();
+  g.save(); band(); g.clip();   // 六角格纹
+  g.strokeStyle = 'rgba(210,250,255,0.55)'; g.lineWidth = 1.6;
+  const r = 13, dx = r * 1.5, dy = r * Math.sqrt(3);
+  for (let i = 0, x = 0; x < w + r; i++, x += dx) for (let y = (i % 2) * dy / 2; y < h + r; y += dy) {
+    g.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; g[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); g.stroke();
+  }
+  g.restore();
+  g.beginPath(); g.ellipse(-30, h / 2, 150, h / 2 - 4, 0, -Math.PI / 2, Math.PI / 2);   // 外沿亮边
+  g.strokeStyle = 'rgba(235,253,255,0.95)'; g.lineWidth = 4; g.stroke();
+  return (GUARD_SP = c);
+}
+const easeOutBack = t => { const c = 1.9; t -= 1; return 1 + (c + 1) * t * t * t + c * t * t; };
+function drawGuard(ctx, F) {
+  let m = GUARD.get(F);
+  if (!m) { m = { a: 0, f: FRAME, last: 0, hitT: 0, hitK: 0, perfT: 0, flashLast: 0, upT: 0 }; GUARD.set(F, m); }
+  const on = F.state === 'guard' && F.hp > 0;
+  // 按对战帧推进（命中停顿时也照走、回滚倒退时不动），和电脑刷新率无关
+  const dt = Math.max(0, Math.min(3, FRAME - m.f)); m.f = FRAME;
+  // 看 blockstun 有没有往上跳：跳了就是刚挡下一下（不改任何对战状态）
+  if (on && F.blockstun > m.last + 1) { m.hitT = 14; m.hitK = Math.min(1, (F.blockstun - 8) / 18 + 0.35); }
+  if (on && F.flash > m.flashLast && F.blockstun <= 3) m.perfT = 20;   // 完美防御
+  m.last = F.blockstun; m.flashLast = F.flash;
+  // 举盾约 6 帧展开（带一点回弹），松开约 11 帧收起；中途反悔从当前进度接着走，不会跳
+  if (on && m.a < 0.05) m.upT = 10;
+  m.a = on ? Math.min(1, m.a + dt / 6) : Math.max(0, m.a - dt / 11);
+  for (let i = 0; i < dt; i++) { if (m.hitT > 0) m.hitT--; if (m.perfT > 0) m.perfT--; if (m.upT > 0) m.upT--; }
+  if (m.a <= 0) return;
+  const sc = F.bulkT > 0 ? 1.2 : 1, f = F.face, SW = 0.62;   // SW：护盾往前伸的宽度比例（别挡住贴身的对手）
+  const a = on ? Math.min(1, m.a * 1.6) : m.a;                       // 透明度：举起来很快亮，收起时匀速淡出
+  const open = on ? Math.max(0.05, easeOutBack(m.a)) : 0.35 + 0.65 * m.a;   // 护盾张开程度
+  const hk = m.hitT / 14 * m.hitK, pk = m.perfT / 20, gold = pk > 0;
+  const pulse = 0.5 + 0.5 * Math.sin(FRAME * 0.18);
+  // 1. 身上泛蓝（完美防御时泛金）
+  ctx.globalAlpha = a * (0.16 + 0.06 * pulse + hk * 0.3 + pk * 0.1); drawFighter(ctx, F, gold ? '#fff2b0' : '#7fdcff');
+  ctx.globalAlpha = 1;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  // 2. 脚下光环：举盾时从脚下扩开
+  const ring = 0.4 + 0.6 * open;
+  ctx.globalAlpha = a * (0.45 + 0.2 * pulse);
+  ctx.strokeStyle = gold ? '#fff0b0' : '#8fe6ff'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(F.x, F.y - 3, 64 * sc * ring, 13 * sc * ring, 0, 0, TAU); ctx.stroke();
+  ctx.globalAlpha = a * 0.25; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.ellipse(F.x, F.y - 3, 80 * sc * ring, 17 * sc * ring, 0, FRAME * 0.05, FRAME * 0.05 + 4.2); ctx.stroke();
+  ctx.globalAlpha = a * 0.35; drawGlow(ctx, flashSprite(gold ? '255,230,150' : '110,210,255'), F.x + f * 30, F.y - 8, 60 * sc);
+  // 3. 身前护盾：从身体中线往外推出、上下展开；被打时往后压、变亮
+  const push = hk * 10, out = 22 * open - push - 10 * (1 - open);
+  const sx = F.x + f * out * sc, cy = F.y - 140 * sc, hh = 300 * sc;
+  ctx.save(); ctx.translate(sx, cy); ctx.scale(f * sc * SW * (1 - hk * 0.15) * (0.6 + 0.4 * open), sc * open);
+  ctx.globalAlpha = Math.min(1, a * (0.6 + 0.15 * pulse + hk * 0.9 + pk * 0.4));
+  ctx.drawImage(guardSprite(), 0, -150, 130, 300);
+  if (pk > 0 || hk > 0) { ctx.globalAlpha = Math.min(1, hk * 0.8 + pk * 0.4); ctx.drawImage(guardSprite(), 0, -150, 130, 300); }
+  // 外沿电弧：沿着护盾边缘乱窜的细电光（只是画面抖动）
+  if (!VFX2.lite) {
+    ctx.strokeStyle = gold ? '#fff6c8' : '#e6fdff'; ctx.lineWidth = 1.8; ctx.globalAlpha = a * (0.5 + hk);
+    for (let n = 0; n < 2 + (hk > 0.1 ? 3 : 0); n++) {
+      const t0 = rnd(-1.4, 1.2), len = rnd(0.25, 0.5);
+      ctx.beginPath();
+      for (let k = 0; k <= 6; k++) { const t = t0 + len * k / 6, j = k && k < 6 ? rnd(-6, 6) : 0; ctx[k ? 'lineTo' : 'moveTo'](-30 + Math.cos(t) * (150 + j), Math.sin(t) * 146); }
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  // 扫光：一道亮光沿护盾从下往上走
+  const sw = ((FRAME * 0.025) % 1), st = 1.35 - sw * 2.7;
+  ctx.globalAlpha = a * 0.55 * Math.sin(sw * Math.PI);
+  drawGlow(ctx, flashSprite('200,250,255'), sx + f * (-30 + Math.cos(st) * 150) * sc * SW * (0.6 + 0.4 * open), cy + Math.sin(st) * 146 * sc * open, 28 * sc);
+  // 护盾前飘起的六角光点
+  if (!VFX2.lite) for (let i = 0; i < 6; i++) {
+    const ph = (FRAME * 0.018 + i / 6) % 1, px = sx + f * (48 + Math.sin(i * 2.1 + FRAME * 0.05) * 12) * sc, py = F.y - (20 + ph * 260) * sc;
+    ctx.globalAlpha = a * Math.sin(ph * Math.PI) * 0.7; ctx.strokeStyle = gold ? '#fff0b0' : '#bff2ff'; ctx.lineWidth = 1.5;
+    const r = (4 + (i % 3) * 2) * sc;
+    ctx.beginPath(); for (let k = 0; k < 6; k++) { const an = k * Math.PI / 3 + ph * 2; ctx[k ? 'lineTo' : 'moveTo'](px + Math.cos(an) * r, py + Math.sin(an) * r); } ctx.closePath(); ctx.stroke();
+  }
+  // 举盾瞬间：一圈展开的光
+  if (m.upT > 0 && on) {
+    const k = 1 - m.upT / 10;
+    ctx.globalAlpha = (1 - k) * 0.8; ctx.strokeStyle = '#cff6ff'; ctx.lineWidth = 3 * (1 - k) + 1;
+    ctx.beginPath(); ctx.ellipse(sx + f * 28 * sc, cy, (20 + k * 40) * sc, (60 + k * 120) * sc, 0, 0, TAU); ctx.stroke();
+  }
+  // 4. 挡下时的涟漪和闪光
+  if (hk > 0.02) {
+    const k = 1 - m.hitT / 14;
+    ctx.globalAlpha = hk; drawGlow(ctx, flashSprite(gold ? '255,240,180' : '150,230,255'), sx + f * 62 * sc, cy, (70 + 60 * m.hitK) * sc);
+    ctx.strokeStyle = '#dffaff'; ctx.lineWidth = 4 * (1 - k) + 1;
+    for (let i = 0; i < 2; i++) { const rr = (20 + k * 90 + i * 22) * sc; ctx.globalAlpha = hk * (1 - i * 0.4); ctx.beginPath(); ctx.ellipse(sx + f * 66 * sc, cy, rr * 0.3, rr, 0, 0, TAU); ctx.stroke(); }
+  }
+  if (pk > 0) {   // 完美防御：白金色光环外扩
+    const k = 1 - pk;
+    ctx.globalAlpha = pk; ctx.strokeStyle = '#fff3b0'; ctx.lineWidth = 6 * pk + 1;
+    ctx.beginPath(); ctx.arc(F.x + f * 40 * sc, cy, (60 + k * 160) * sc, 0, TAU); ctx.stroke();
+  }
+  ctx.restore();
+  // 5. 头顶「防」字小盾牌：举盾时弹出来，松开时缩回去
+  const h = headWorld(F), bx = h[0], by = h[1] - 78 * sc + Math.sin(FRAME * 0.12) * 2 - hk * 6;
+  const bs = (1 + hk * 0.35 + pk * 0.4) * (on ? easeOutBack(m.a) : m.a);
+  if (bs > 0.05) {
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(bx, by); ctx.scale(bs, bs);
+    ctx.beginPath(); ctx.moveTo(0, -17); ctx.quadraticCurveTo(14, -14, 15, -11); ctx.quadraticCurveTo(15, 8, 0, 18); ctx.quadraticCurveTo(-15, 8, -15, -11); ctx.quadraticCurveTo(-14, -14, 0, -17); ctx.closePath();
+    ctx.fillStyle = gold ? 'rgba(255,236,150,0.92)' : 'rgba(30,120,190,0.88)'; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = gold ? '#fff' : '#bff2ff'; ctx.stroke();
+    ctx.fillStyle = gold ? '#6a3a00' : '#fff'; ctx.font = '900 17px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('防', 0, 1);
+    ctx.restore();
+  }
+}
+
 // ================= 战斗角色 =================
 const NEUTRAL = new Set(['idle', 'walk', 'guard', 'land']);
 // 技能取消：技能打中后最早第几帧能取消、每段连击最多取消几次、对手处在哪些状态才算连上
@@ -3433,6 +3554,7 @@ function renderFighter(ctx, F) {
   if (F.flash > 0) { ctx.globalAlpha = F.flash / 7 * 0.45; drawFighter(ctx, F, '#ffffff'); }
   else if (F.hurtT > 36 && F.hp > 0) { ctx.globalAlpha = (F.hurtT - 36) / 9 * 0.32; drawFighter(ctx, F, '#ff1a2a'); }   // 白闪过后泛一下红：打到肉了
   ctx.globalAlpha = 1;
+  drawGuard(ctx, F);   // 防守特效（纯画面）
   if (F.liveT > 0 && F.hp > 0) drawLiveBadge(ctx, F);
   if (F.state === 'stun' && F.paraT <= 0) {
     const h = headWorld(F);

@@ -49,6 +49,9 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => __ND.game.ai2.inp.press('atk')); await step(10);
   s = await st();
   ok(s.a.hp < 1000 && s.a.hp > 990 && !s.texts.includes('完美防御!'), '普通防御：只掉一点血 ' + s.a.hp);
+  // 防守特效只是画面：举着防的时候连画几帧，对战状态（存档）一点不变
+  const gfx = await ev(() => { const g = __ND.game; const k = () => { const seen = new WeakSet(); return JSON.stringify(__ND.rbSave(), (kk, v) => { if (v && typeof v === 'object') { if (seen.has(v)) return '~'; seen.add(v); } return v; }); }; const before = k(); for (let i = 0; i < 5; i++) __ND.render(); return { same: before === k(), st: g.p1.state }; });
+  ok(gfx.st === 'guard' && gfx.same, '防守特效只画画面，不改对战状态 ' + JSON.stringify(gfx));
   // 乱按防御不算完美防御
   await place({ ax: 500, bx: 590 });
   for (let i = 0; i < 3; i++) { await ev(() => { __ND.KB.down = true; }); await step(4); await ev(() => { __ND.KB.down = false; }); await step(4); }
