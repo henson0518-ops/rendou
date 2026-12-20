@@ -124,7 +124,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await place({ ax: 400, bx: 800 });
   await ev(() => { __ND.KB.down = true; __ND.P1IN.press('s1'); }); await step(1); await ev(() => { __ND.KB.down = false; });
   s = await st(); ok(s.a.a === 'red_d1', '隆帝 ↓U 出火焰地雷 ' + s.a.a);
-  await step(60); s = await st();
+  await step(85); s = await st();
   ok(s.ents.includes('FireMine'), '地上有火焰地雷');
   const tx = await ev(() => __ND.game.ents.find(e => e.constructor.name === 'FireMine').x);
   await ev(tx => { __ND.game.p2.x = tx + 3; }, tx); await step(2); s = await st();
@@ -414,7 +414,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   u = await ultRun('gold');
   ok(await ev(() => window.__vlog.includes('goldBulk')), '安皇奥义里爆衣也喊「妈的你」 ' + await ev(() => window.__vlog.join()));
   ok((await ev(() => __ND.VFX2.mangaN || 0)) === mg0 + 2, '安皇奥义最后一压放出漫画分镜');
-  ok(u.bulk && u.giant && u.hp < 800, '安皇奥义：爆衣 + 巨型分身连压 ' + JSON.stringify(u));
+  ok(u.bulk && u.giant && u.hp < 880, '安皇奥义：爆衣 + 巨型分身连压 ' + JSON.stringify(u));
   // 奥义门槛 60 气、伤害八折、血量 1500
   await setup('red'); await place({ ax: 350, bx: 750 });
   await ev(() => { __ND.game.p1.en = 74; __ND.P1IN.press('ult'); }); await step(3);

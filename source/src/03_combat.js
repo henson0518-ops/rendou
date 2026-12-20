@@ -169,7 +169,7 @@ function applyHit(att, def, p) {
   let dmg = Math.max(1, Math.round(p.dmg * scale * (att.ch.dmgMul || 1) * (counter ? 1.2 : 1) * (live ? 1.1 : 1) * (att.bulkT > 0 ? BULK_DMG : 1) * (def.bulkT > 0 ? BULK_DEF : 1) * (ULT_SRC[p.src] ? ULT_DMG : 1)));
   const burn = p.burn || 0;
   const boom = burn > 0 && def.burn >= 3 && (p.heavy || dmg >= 55);
-  if (boom) dmg += 30;
+  if (boom) dmg += 20;
   def.comboDmg = (def.combo ? def.comboDmg : 0) + dmg;
   def.hp -= dmg; def.combo++; def.hurtT = 45;   // 换成受击脸（纯画面用）
   if (game.dmgLog) { const kk = att.id + ':' + (p.src || att.actName || '?'); game.dmgLog[kk] = (game.dmgLog[kk] || 0) + dmg; }
@@ -253,7 +253,7 @@ function addShock(def) {
   if (def.shockImm > 0) return;
   def.shock = Math.min(3, def.shock + 1); def.shockT = 360;
   if (def.shock >= 3 && def.state === 'hit') {
-    def.setState('stun'); def.stunT = 55; def.paraT = 55; def.vx = 0; def.shock = 0; def.shockImm = 420; def.hp = Math.max(1, def.hp - 45);
+    def.setState('stun'); def.stunT = 55; def.paraT = 55; def.vx = 0; def.shock = 0; def.shockImm = 420; def.hp = Math.max(1, def.hp - 75);
     popText(def.x, def.y - 300, '麻痹!!', '#bfefff', 40, 60); sfx('para'); sfx('thunder');
     game.hitstop = Math.max(game.hitstop, 12); game.shake = Math.max(game.shake, 12); game.flash = Math.max(game.flash, 0.18);
     lightPillar(def.x, '150,220,255', 22, 50); impactFrame(def.x, def.y - 120, '160,225,255');
@@ -434,7 +434,7 @@ ACT.gold_s1 = {   // 雷电连掌：带电冲到面前（冲刺距离和隆帝�
     if (k < 24) {
       F.vx = (rel > 76 || rel < 0) ? F.face * 4 : F.face * 0.5;
       if (k % 5 === 0) sfx('zap');
-      if (k % 5 < 2) { const i = Math.floor(k / 5); F.strike('p' + i, { x0: 15, x1: 105, y0: -180, y1: -70 }, { dmg: 11, stun: 18, kb: 1.2, fx: 'gold', hitstop: 3, shock: i === 0 || i === 2 ? 1 : 0 }); }
+      if (k % 5 < 2) { const i = Math.floor(k / 5); F.strike('p' + i, { x0: 15, x1: 105, y0: -180, y1: -70 }, { dmg: 8, stun: 18, kb: 1.2, fx: 'gold', hitstop: 3, shock: i === 0 || i === 2 ? 1 : 0 }); }
       if (k % 3 === 0) { const h = hand(); boltFx(h[0], h[1], h[0] + F.face * rnd(30, 70), h[1] + rnd(-30, 30), '#cff6ff', 6, 2); }
       if (k % 2 === 0) F.addGhost();
     } else {
@@ -545,7 +545,7 @@ ACT.red_d2 = {   // 升龙炎拳：起手无敌的对空技，打空了落地有
     if (f === 2) { F.vy = -15.5; F.vx = F.face * 2.6; F.y = Math.min(F.y, GROUND - 1); sfx('swing'); }
     if (f >= 2 && f <= 13) {
       const air = !F.opp.grounded;
-      const r = F.strike('dp', { x0: -5, x1: 84, y0: -260, y1: -40 }, { dmg: 60, kb: 3.2, kbY: -15.5, type: 'launch', fx: 'red', heavy: true, burn: 1, hitstop: 11, sfx: 'heavy' });
+      const r = F.strike('dp', { x0: -5, x1: 84, y0: -260, y1: -40 }, { dmg: 45, kb: 3.2, kbY: -15.5, type: 'launch', fx: 'red', heavy: true, burn: 1, hitstop: 11, sfx: 'heavy' });
       if (r === 'hit' && air) popText(F.opp.x, F.opp.y - 330, '对空!', '#ffcf5a', 30, 46);
     }
     if (f >= 2 && f <= 24 && F.landF < 0) {
@@ -974,7 +974,7 @@ function drawHeatBeams(ctx, eyes, dx, dy, len, k, t) {
   ctx.restore();
 }
 // 安皇奥义：巨型油光脂包肌分身，跳过去连压四下（伤害还会乘安皇的伤害倍率和爆衣加成，实际约 ×1.4）
-const GIANT_LAND = [36, 58, 80, 108], GIANT_HOP = [0, 160, 160, 300], GIANT_DMG = [30, 30, 30, 90];
+const GIANT_LAND = [36, 58, 80, 108], GIANT_HOP = [0, 160, 160, 300], GIANT_DMG = [20, 20, 20, 65];
 class GiantSlam extends Ent {
   constructor(F) {
     super(F); this.x = F.x; this.x0 = F.x; this.y = GROUND; this.face = F.face; this.n = 0; this.squashT = 0;
@@ -1036,7 +1036,7 @@ class GiantSlam extends Ent {
 // 火焰地雷：埋在地上的一块烧红铁片，对手踩到会被火柱掀上天
 class FireMine extends Ent {
   constructor(F) { super(F); this.x = clamp(F.x + F.face * 130, ARENA_L + 20, ARENA_R - 20); this.y = GROUND; this.life = 480; this.under = true; this.threat = { range: 0, kind: 'trap' }; }
-  get armed() { return this.t >= 40; }
+  get armed() { return this.t >= 70; }
   update() {
     if (this.dead) return;
     this.t++;
