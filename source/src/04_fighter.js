@@ -378,6 +378,7 @@ function renderFighter(ctx, F) {
   if (F.paraT > 0) { ctx.globalAlpha = 0.3 + 0.2 * Math.sin(FRAME * 1.3); drawFighter(ctx, F, '#bfefff'); }
   if (F.state === 'action' && F.act && F.act.parry && F.actF <= F.act.parry) { ctx.globalAlpha = 0.16 + 0.1 * Math.sin(FRAME * 0.6); drawFighter(ctx, F, '#ffe680'); }
   if (F.flash > 0) { ctx.globalAlpha = F.flash / 7 * 0.45; drawFighter(ctx, F, '#ffffff'); }
+  else if (F.hurtT > 36 && F.hp > 0) { ctx.globalAlpha = (F.hurtT - 36) / 9 * 0.32; drawFighter(ctx, F, '#ff1a2a'); }   // 白闪过后泛一下红：打到肉了
   ctx.globalAlpha = 1;
   if (F.liveT > 0 && F.hp > 0) drawLiveBadge(ctx, F);
   if (F.state === 'stun' && F.paraT <= 0) {

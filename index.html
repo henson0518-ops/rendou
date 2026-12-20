@@ -579,6 +579,12 @@ const SOUNDS = {
   hitM: a => { const p = rnd(0.9, 1.1); a.n(0.03, 0.6, 'highpass', 2200, 2200, 0, 0.7); a.n(0.14, 0.7, 'lowpass', 2200 * p, 300); a.o('sine', 160 * p, 45, 0.16, 0.5); a.o('square', 230 * p, 70, 0.07, 0.16); },
   heavy: a => { const p = rnd(0.92, 1.08); a.n(0.03, 0.7, 'highpass', 1800, 1800, 0, 0.7); a.n(0.25, 0.8, 'lowpass', 1800 * p, 200); a.o('sine', 140 * p, 38, 0.3, 0.6); a.o('square', 90 * p, 40, 0.15, 0.14); a.o('sine', 60, 32, 0.4, 0.45, 0.01); },
   crush: a => { SOUNDS.heavy(a); a.n(0.35, 0.55, 'bandpass', 900, 160, 0.02, 1.4); a.o('sawtooth', 70, 28, 0.5, 0.22); a.n(0.12, 0.5, 'highpass', 4200, 1500, 0.04, 0.8); },
+  // 肉响：低频闷击 + 皮肉拍击的“啪”
+  flesh: a => { const p = rnd(0.85, 1.15); a.o('sine', 115 * p, 42, 0.11, 0.5); a.n(0.08, 0.55, 'lowpass', 900 * p, 150, 0, 1); a.n(0.03, 0.4, 'bandpass', 1500 * p, 900, 0, 1.4); },
+  // 喷血：带共鸣的“噗”（滤波器往上扫，听起来湿）+ 一股喷出去的嘶声 + 几滴落下
+  blood: a => { const p = rnd(0.9, 1.1); a.n(0.1, 0.5, 'lowpass', 300 * p, 1800 * p, 0, 9); a.n(0.18, 0.32, 'bandpass', 2800 * p, 700, 0.015, 2.2); for (let i = 0; i < 3; i++) a.o('sine', rnd(700, 1300), rnd(180, 320), 0.035, 0.06, 0.07 + i * rnd(0.04, 0.07)); },
+  bloodL: a => { SOUNDS.blood(a); a.n(0.14, 0.5, 'lowpass', 220, 1300, 0.04, 11); a.n(0.42, 0.34, 'bandpass', 2000, 380, 0.03, 1.8);
+    for (let i = 0; i < 6; i++) { const t = 0.28 + i * rnd(0.035, 0.07); a.n(0.05, 0.28, 'lowpass', rnd(700, 1200), 250, t, 3); a.o('sine', rnd(450, 900), rnd(140, 260), 0.04, 0.05, t); } },
   thump: a => { a.o('sine', 130 * rnd(0.9, 1.1), 50, 0.1, 0.35); a.n(0.07, 0.35, 'lowpass', 1200, 300); },
   // 连击递进：连得越多这一声越高越亮（3 连起，到 12 连封顶）
   combo: (a, n) => { const k = Math.min(12, n || 3) - 3, f = 660 * Math.pow(2, k / 12 * 1.5); a.o('triangle', f, f * 1.02, 0.09, 0.07 + k * 0.006); a.o('sine', f * 2, f * 2, 0.06, 0.035, 0.015); },
@@ -689,7 +695,7 @@ const CHARS = {
   gold: {
     id: 'gold', defName: '安皇', tag: '金发眼镜 · 灵活控制型',
     desc: '金发眼镜青年，眼镜会发激光，皮带能当鞭子，奶牛纹衬衫暗藏玄机。',
-    head: 'headB', hitHead: 'hitHeadB', hitChinX: 0.4, cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, eyesX: [0.31, 0.7], headH: 112,
+    head: 'headB', hitHead: 'hitHeadB', hitChinX: 0.4, hitSide: true, cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, eyesX: [0.31, 0.7], headH: 112,
     col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 1.18,
     pal: { skin: '#f2cdb0', skinD: '#d9b093', shirt: '#f4f1e8', shirtD: '#d8d4c9', over: '#efe2c4', overD: '#d3c3a1', spot: '#6b3519', spot2: '#1e1714', pants: '#22325e', pantsD: '#17234a', shoe: '#f1f1f1', sole: '#b9b9b9', belt: '#111', buckle: '#d5d9de', out: '#151318' },
     // 爆衣后：光膀子 + 深蓝短裤 + 拖鞋
@@ -1023,9 +1029,49 @@ function drawHead(ctx, F, tint) {
   const dh = ch.headH, dw = im.width / im.height * dh;
   ctx.save();
   ctx.translate(s.neck[0], s.neck[1]);
-  ctx.rotate(p.lean * 0.4 + p.hd);
+  // 挨打的一瞬间头往后一甩，再慢慢回来（只是画法，读 hurtT）
+  const snap = F.hurtT > 33 ? Math.min(1, (F.hurtT - 33) / 6) : 0;
+  ctx.rotate(p.lean * 0.4 + p.hd - snap * 0.32);
   if (F.squash > 0) ctx.scale(1 + F.squash * 0.02, 1 - F.squash * 0.02);
   ctx.drawImage(im, -cx * dw, -dh + 8, dw, dh);
+  if (!tint && !(hurt && ch.hitSide)) drawWounds(ctx, F, dw, dh);   // 侧脸受击图位置对不上，不画
+  ctx.restore();
+}
+// 挂彩：血掉得越多脸上伤越重（鼻血 → 嘴角血 + 颧骨淤青 → 额头破口）。只读 hp，纯画面。
+// 写实做法：血先用“正片叠底”画上去（皮肤纹理能透出来），再描一条细高光让它看起来是湿的
+function drawWounds(ctx, F, dw, dh) {
+  const w = 1 - F.hp / F.maxHp; if (w < 0.25) return;
+  const X = f => f * dw, Y = f => -dh + 8 + f * dh;   // 相对下巴锚点（头像宽高的比例）
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // 一道往下流的血：路径带一点弯，上粗下细，末端挂一颗
+  const rivulet = (x, y, len, lw, seed) => {
+    const pts = []; for (let i = 0; i <= 5; i++) { const t = i / 5; pts.push([x + Math.sin(seed + t * 4.2) * lw * 0.5 + t * lw * 0.3, y + len * t]); }
+    for (let i = 0; i < 5; i++) {
+      ctx.lineWidth = lw * (1 - i * 0.12); ctx.beginPath(); ctx.moveTo(pts[i][0], pts[i][1]); ctx.lineTo(pts[i + 1][0], pts[i + 1][1]); ctx.stroke();
+    }
+    const e = pts[5]; ctx.beginPath(); ctx.ellipse(e[0], e[1] + lw * 0.2, lw * 0.5, lw * 0.62, 0, 0, TAU); ctx.fill();
+    return pts;
+  };
+  const gloss = (pts, lw) => {
+    ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = 'rgba(255,215,215,0.45)'; ctx.lineWidth = Math.max(0.8, lw * 0.22);
+    ctx.beginPath(); for (let i = 0; i < 4; i++) { const q = pts[i]; i ? ctx.lineTo(q[0] - lw * 0.18, q[1]) : ctx.moveTo(q[0] - lw * 0.18, q[1]); } ctx.stroke();
+  };
+  const blood = (a) => { ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = a; ctx.strokeStyle = '#8a000c'; ctx.fillStyle = '#8a000c'; };
+  // 颧骨淤青（嘴角血一起出现）
+  if (w >= 0.5) {
+    ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = Math.min(0.5, (w - 0.5) * 2.5);
+    const bx = X(0.2), by = Y(0.52), g = ctx.createRadialGradient(bx, by, 1, bx, by, dw * 0.13);
+    g.addColorStop(0, 'rgba(120,60,110,1)'); g.addColorStop(1, 'rgba(120,60,110,0)'); ctx.fillStyle = g; ctx.fillRect(bx - dw * 0.14, by - dw * 0.14, dw * 0.28, dw * 0.28);
+  }
+  let a = Math.min(0.95, (w - 0.25) * 4), lw = 3.4;
+  blood(a); let pts = rivulet(X(0.035), Y(0.665), dh * (0.07 + w * 0.09), lw, 1); ctx.globalAlpha = a; gloss(pts, lw);   // 鼻血
+  if (w >= 0.5) { a = Math.min(0.95, (w - 0.5) * 4); lw = 2.6; blood(a); pts = rivulet(X(0.1), Y(0.8), dh * (0.07 + w * 0.08), lw, 2.5); ctx.globalAlpha = a; gloss(pts, lw); }   // 嘴角
+  if (w >= 0.7) {   // 额头破口：暗红的口子，旁边糊开一点，血往下流
+    a = Math.min(0.9, (w - 0.7) * 4); const fx = X(-0.07), fy = Y(0.24);
+    blood(a * 0.35); ctx.beginPath(); ctx.ellipse(fx + 1, fy + 2, 11, 6, -0.3, 0, TAU); ctx.fill();
+    blood(a); ctx.fillStyle = '#4a0006'; ctx.beginPath(); ctx.ellipse(fx, fy, 6.5, 1.8, -0.35, 0, TAU); ctx.fill(); ctx.fillStyle = '#8a000c';
+    lw = 2.8; pts = rivulet(fx + 3, fy + 1, dh * 0.18, lw, 4); ctx.globalAlpha = a; gloss(pts, lw);
+  }
   ctx.restore();
 }
 const HURT_STATES = { hit: 1, launched: 1, down: 1, stun: 1, ko: 1 };
@@ -1167,6 +1213,7 @@ function updateParts() {
   for (let i = ps.length - 1; i >= 0; i--) {
     const p = ps[i];
     p.x += p.vx; p.y += p.vy; p.vy += p.grav; p.vx *= p.drag; p.vy *= p.drag; p.rot += p.vr; p.life--;
+    if (p.type === 'blood' && p.vy > 0 && p.y >= GROUND - 2) bloodLand(p);   // 血滴落地变成地上的血（纯画面）
     if (p.life <= 0) ps.splice(i, 1);
   }
   if (ps.length > 700) ps.splice(0, ps.length - 700);
@@ -1316,11 +1363,15 @@ function applyHit(att, def, p) {
   if (live) { att.liveHits++; heartAt(att.x, att.y - 270, 3); }
   const big = p.heavy || dmg >= 55;
   hitFx(hx, hy, p.fx || att.id, big);
-  vfxHit(att, def, hx, hy, dmg, big, !!ULT_SRC[p.src], dirX);   // 特效 2.0（纯画面）
+  // 喷血分级：轻 / 中 / 重 / 爆（奥义、KO、超重击）
+  const blood = def.hp <= 0 || dmg >= 90 || (ULT_SRC[p.src] && big) ? 3 : dmg >= 55 ? 2 : dmg >= 30 ? 1 : 0;
+  vfxHit(att, def, hx, hy, dmg, big, !!ULT_SRC[p.src], dirX, blood);   // 特效 2.0 + 喷血（纯画面）
   if (ULT_SRC[p.src] && p.type === 'launch') vfxUltFinish(att, hx, hy);
   // 打击音效分级：轻 / 中 / 重 / 爆；招式自带音效时再垫一层肉感；连击越多越亮；反击加一声重音
   const tier = dmg >= 90 || (ULT_SRC[p.src] && big) ? 'crush' : dmg >= 55 ? 'heavy' : dmg >= 30 ? 'hitM' : 'hit';
   sfx(p.sfx || tier); if (p.sfx && p.sfx !== tier) sfx(tier === 'hit' ? 'thump' : tier);
+  sfx('flesh');   // 拳拳到肉：每一下都垫一声闷肉响
+  if (blood >= 1) sfx(blood >= 2 ? 'bloodL' : 'blood');   // 喷血声：中击“噗”，重击“噗嗤”+ 血落地的啪嗒声
   if (def.combo >= 3) AU.play('combo', def.combo);
   if (counter) sfx('counter');
   // 打击感：停顿和震屏按伤害分级（重击停得更久、震得更狠，反击再多停一点）
@@ -2494,8 +2545,8 @@ const PERF = {
 };
 
 // ---------- 命中时触发（applyHit 里调用；只改画面层的状态和粒子） ----------
-function vfxHit(att, def, x, y, dmg, big, ult, dirX) {
-  if (FXQ.on) { FXQ.fx.push(() => vfxHit(att, def, x, y, dmg, big, ult, dirX)); return; }
+function vfxHit(att, def, x, y, dmg, big, ult, dirX, blood) {
+  if (FXQ.on) { FXQ.fx.push(() => vfxHit(att, def, x, y, dmg, big, ult, dirX, blood)); return; }
   const S = moveStyle(att);
   // 镜头：往打击点推一下，重击带一点倾斜
   const z = ult && big ? 0.13 : big ? 0.075 : 0.025;
@@ -2528,6 +2579,8 @@ function vfxHit(att, def, x, y, dmg, big, ult, dirX) {
   }
   // 通用：沿速度方向拉长的高速火星（多层粒子的最外层）
   for (let i = 0; i < (big ? 14 : 6); i++) { const a = rnd(TAU), sp = rnd(8, 18); part({ x, y, vx: Math.cos(a) * sp + (dirX || 0) * 4, vy: Math.sin(a) * sp, grav: 0.3, type: 'spk', col: `rgb(${S.edge})`, size: rnd(1.5, 3), life: rnd(10, 20) | 0, drag: 0.9, glow: true }); }
+  // 喷血最后发，画在火光上面，不会被爆炸的亮光盖掉
+  if (blood !== undefined) bloodFx(x, y, dirX, blood);
 }
 // 爆炸：白热核心 → 彩色火球 → 外圈火团 → 往上翻的烟 → 飞溅碎片 → 地面冲击波
 const BOOM_COL = { fire: ['255,170,60', '#ff7a1a', '#ffd25a'], box: ['255,60,70', '#ff2a3a', '#ffb0a0'], volt: ['150,220,255', '#8fdcff', '#fff6a0'], bulk: ['255,190,90', '#ffb347', '#fff0c0'] };
@@ -2538,6 +2591,144 @@ function explodeFx(x, y, S, sc, dir) {
   for (let i = 0; i < 6 * sc; i++) { const a = rnd(TAU); part({ x: x + Math.cos(a) * 20 * sc, y: y + Math.sin(a) * 14 * sc, vx: Math.cos(a) * rnd(0.5, 2) + dir * 0.6, vy: rnd(-2.2, -0.8), type: 'smk', col: S.kind === 'volt' ? '70,80,110' : '60,40,45', size: rnd(22, 36) * sc, grow: rnd(1.2, 2), life: rnd(36, 56) | 0, drag: 0.97 }); }
   shards(x, y, Math.round(8 * sc), S.kind === 'bulk' ? '#c9a06a' : '#6a5050');
   if (y > GROUND - 260) { part({ x, y: GROUND, type: 'gring', col: C[2], size: 40, grow: 16 * sc, life: 20, drag: 1 }); dust(x - 60, GROUND, Math.round(6 * sc), -1); dust(x + 60, GROUND, Math.round(6 * sc), 1); }
+}
+// ---------- 喷血（纯画面）：顺着挨打方向喷出血珠、细雾，落地成一摊血，重击还会溅到屏幕上 ----------
+// 写实的关键：血是深红不是大红、有光泽（高光 + 边缘更暗）、大小差别大（少量大滴 + 大量细沫）、飞的时候是拖尾的水滴形。
+// 所有形状都预先画成贴图（第一次用时生成），每帧只 drawImage，手机也扛得住。
+const BS = { ok: false };
+function bsMk(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; }
+// 一块不规则的血：几个圆叠出主体 + 往外甩的尖刺 + 散落的小点；先画暗边，再缩一圈画亮一点的血面，最后点高光
+function bsSplat(S, spikes, dirBias) {
+  return bsMk(S, S, (x, w) => {
+    const c = w / 2, R = w * 0.14, shapes = [];
+    // 主体用很多大小不一的圆拼，边缘坑坑洼洼，不会像个气球
+    for (let i = 0; i < 16; i++) { const a = Math.random() * TAU, q = Math.pow(Math.random(), 0.6) * R * 1.05; shapes.push(['c', c + Math.cos(a) * q, c + Math.sin(a) * q * 0.85, R * (0.18 + Math.random() * 0.42)]); }
+    for (let i = 0; i < spikes; i++) {
+      const a = dirBias === undefined ? Math.random() * TAU : dirBias + (Math.random() - 0.5) * 1.6, L = R * (1.3 + Math.random() * 2.2), wd = R * (0.1 + Math.random() * 0.16);
+      shapes.push(['s', c, c, a, L, wd]);
+      shapes.push(['c', c + Math.cos(a) * L, c + Math.sin(a) * L, wd * (1 + Math.random())]);
+    }
+    for (let i = 0; i < spikes * 2; i++) { const a = dirBias === undefined ? Math.random() * TAU : dirBias + (Math.random() - 0.5) * 2, q = R * (1.4 + Math.random() * 3); shapes.push(['c', c + Math.cos(a) * q, c + Math.sin(a) * q, R * (0.04 + Math.random() * 0.1)]); }
+    const paint = (k, col) => {
+      x.fillStyle = col;
+      for (const s of shapes) {
+        x.beginPath();
+        if (s[0] === 'c') x.arc(c + (s[1] - c) * 1, s[2], s[3] * k, 0, TAU);
+        else { const [, cx, cy, a, L, wd] = s, ux = Math.cos(a), uy = Math.sin(a); x.moveTo(cx - uy * wd * 2 * k, cy + ux * wd * 2 * k); x.lineTo(cx + ux * L, cy + uy * L); x.lineTo(cx + uy * wd * 2 * k, cy - ux * wd * 2 * k); }
+        x.fill();
+      }
+    };
+    paint(1, '#3e0005');            // 边：最暗
+    paint(0.8, '#6c0009');          // 血面
+    const g = x.createRadialGradient(c - R * 0.25, c - R * 0.3, 1, c, c, R * 1.1);   // 中间厚的地方更红更亮
+    g.addColorStop(0, 'rgba(190,10,30,0.85)'); g.addColorStop(1, 'rgba(150,0,20,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(c, c, R * 1.1, 0, TAU); x.fill();
+    x.globalCompositeOperation = 'source-atop';   // 光泽只落在血上
+    // 湿的光泽：几条细碎的反光，而不是一大块高光
+    x.strokeStyle = 'rgba(255,220,220,0.4)'; x.lineCap = 'round';
+    for (let i = 0; i < 4; i++) { const sx = shapes[i]; if (sx[0] !== 'c') continue; x.lineWidth = Math.max(1, sx[3] * 0.12); x.beginPath(); x.arc(sx[1], sx[2], sx[3] * 0.7, Math.PI * 1.1, Math.PI * 1.45); x.stroke(); }
+  });
+}
+function bloodSprites() {
+  if (BS.ok) return BS; BS.ok = true;
+  // 飞行的血滴：圆头 + 细尾巴（朝 +x 飞），径向渐变 + 一点高光
+  BS.drop = bsMk(64, 24, (x) => {
+    const g = x.createRadialGradient(47, 9, 1, 46, 12, 11); g.addColorStop(0, '#d01a2c'); g.addColorStop(0.55, '#8e000f'); g.addColorStop(1, '#3a0004');
+    x.fillStyle = g; x.beginPath(); x.moveTo(2, 12); x.quadraticCurveTo(30, 8.5, 46, 3); x.arc(46, 12, 9, -Math.PI / 2, Math.PI / 2); x.quadraticCurveTo(30, 15.5, 2, 12); x.fill();
+    x.fillStyle = 'rgba(255,230,230,0.9)'; x.beginPath(); x.ellipse(49, 8, 3, 1.5, -0.2, 0, TAU); x.fill();
+  });
+  BS.dot = bsMk(16, 16, (x) => {
+    const g = x.createRadialGradient(6, 6, 0.5, 8, 8, 8); g.addColorStop(0, '#c81628'); g.addColorStop(0.6, '#86000e'); g.addColorStop(1, '#3a0004');
+    x.fillStyle = g; x.beginPath(); x.arc(8, 8, 7.5, 0, TAU); x.fill();
+    x.fillStyle = 'rgba(255,230,230,0.8)'; x.beginPath(); x.arc(5.5, 5.5, 1.6, 0, TAU); x.fill();
+  });
+  // 血雾：很淡的暗红一团，边缘散开
+  BS.mist = bsMk(64, 64, (x) => {
+    const g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(130,0,14,0.55)'); g.addColorStop(0.5, 'rgba(110,0,12,0.22)'); g.addColorStop(1, 'rgba(90,0,10,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  });
+  BS.floor = []; for (let i = 0; i < 6; i++) BS.floor.push(bsSplat(128, 4 + (i % 3) * 2));
+  BS.burst = []; for (let i = 0; i < 3; i++) BS.burst.push(bsSplat(160, 12, 0));   // 打击点炸开的血（朝 +x 甩）
+  BS.screen = []; for (let i = 0; i < 4; i++) BS.screen.push(bsSplat(256, 10, Math.random() * TAU));
+  return BS;
+}
+function bloodFx(x, y, dirX, lv) {
+  const d = dirX || 1, m = VFX2.lite ? 0.6 : 1;
+  // 大血滴：主要往被打飞的方向喷、偏上，少量往回溅；大小差别拉开
+  const n = Math.round([5, 9, 15, 24][lv] * m);
+  for (let i = 0; i < n; i++) {
+    const back = i % 7 === 6, sp = rnd(3, 8 + lv * 3), big = Math.random() < 0.3;
+    part({ x: x + rnd(-6, 6), y: y + rnd(-6, 6), vx: (back ? -0.5 : 1) * d * sp, vy: rnd(-5 - lv * 2.2, 1.5), grav: 0.45, drag: 0.985,
+      type: 'blood', size: (big ? rnd(3.2, 4.6) : rnd(1.6, 3)) + lv * 0.45, life: 90 });
+  }
+  // 细沫：一大把很小、很快的血点，几帧就散，真实喷溅里最多的就是这个
+  const fine = Math.round([8, 16, 28, 44][lv] * m);
+  for (let i = 0; i < fine; i++) {
+    const a = Math.atan2(rnd(-0.9, 0.35), d) + rnd(-0.45, 0.45), sp = rnd(6, 15 + lv * 3);
+    part({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, grav: 0.35, drag: 0.93, type: 'bspray', size: rnd(0.7, 1.7), life: rnd(10, 22) | 0 });
+  }
+  // 中击以上：一股血柱，前粗后细、速度逐渐变化，看起来像一道拉开的弧
+  if (lv >= 1) {
+    const a = -rnd(0.25, 0.7), k = 5 + lv * 3;
+    for (let i = 0; i < k; i++) { const sp = 5 + i * (0.9 + lv * 0.35); part({ x, y, vx: Math.cos(a) * sp * d, vy: Math.sin(a) * sp, grav: 0.45, drag: 0.985, type: 'blood', size: Math.max(1.4, 2.4 + lv * 0.7 - i * 0.12), life: 90 }); }
+  }
+  // 血雾：顺着喷的方向飘开的淡淡一团
+  if (lv >= 1) for (let i = 0; i < 1 + lv; i++) part({ x: x + d * rnd(10, 30), y: y + rnd(-12, 6), vx: d * rnd(1.5, 3.5), vy: rnd(-1.2, 0.3), type: 'bmist', size: rnd(16, 26) * (1 + lv * 0.3), grow: rnd(1, 1.8), life: rnd(18, 28) | 0, drag: 0.92 });
+  // 重击：打击点“炸开”的一下血（贴图，几帧内放大淡出）
+  if (lv >= 2) part({ x, y, type: 'bcrown', rot: d > 0 ? rnd(-0.3, 0.2) : Math.PI + rnd(-0.2, 0.3), size: 40 + lv * 18, life: 9, drag: 1, tex: (Math.random() * 3) | 0 });
+  if (lv >= 3) screenBlood(d);
+}
+// 血滴落地：大滴变成地上一摊（慢慢摊开），还会溅起两三颗小点；小滴直接没了（纯画面，在 updateParts 里调用）
+function bloodLand(p) {
+  if (p.size < 2) { p.life = 0; return; }
+  p.type = 'bsplat'; p.y = GROUND + rnd(-2, 8); p.vx = p.vy = p.grav = 0; p.vr = 0;
+  p.tex = (Math.random() * 6) | 0; p.flip = Math.random() < 0.5 ? -1 : 1;
+  p.size *= rnd(4.8, 7); p.life = p.max = rnd(240, 360) | 0;
+  for (let i = 0; i < 2; i++) part({ x: p.x, y: GROUND - 2, vx: rnd(-2.5, 2.5), vy: rnd(-3, -1.2), grav: 0.4, drag: 0.97, type: 'bspray', size: rnd(0.8, 1.4), life: rnd(10, 16) | 0 });
+}
+// 溅到屏幕上的血（屏幕坐标，慢慢往下流、淡掉）
+function screenBlood(d) {
+  if (VFX2.lite) return;
+  bloodSprites();
+  const L = VFX2.sb || (VFX2.sb = []);
+  for (let i = 0; i < 2; i++) {
+    const side = i === 0 ? d : (Math.random() < 0.5 ? d : -d), x = side > 0 ? rnd(W * 0.68, W - 70) : rnd(70, W * 0.32), y = rnd(H * 0.16, H * 0.6), r = rnd(80, 125);
+    const drips = []; for (let j = 0; j < 3; j++) drips.push([rnd(-0.12, 0.12) * r, rnd(2.5, 4.5), rnd(0.6, 1.6)]);
+    L.push({ x, y, r, t: 0, life: 130, tex: (Math.random() * 4) | 0, rot: rnd(TAU), drips });
+  }
+  while (L.length > 6) L.shift();
+}
+function drawScreenBlood(ctx) {
+  const L = VFX2.sb; if (!L || !L.length) return;
+  ctx.save();
+  for (let i = L.length - 1; i >= 0; i--) {
+    const b = L[i]; b.t++; if (b.t > b.life) { L.splice(i, 1); continue; }
+    const a = Math.min(1, (b.life - b.t) / 50) * 0.8, flow = Math.min(1, b.t / 110), pop = Math.min(1, 0.55 + b.t / 6);
+    ctx.globalAlpha = a;
+    // 往下流的几道：暗红线 + 一条细高光，末端挂一颗
+    for (const q of b.drips) {
+      const x0 = b.x + q[0], y0 = b.y + b.r * 0.02, y1 = y0 + flow * b.r * 1.4 * q[2];
+      ctx.lineCap = 'round'; ctx.strokeStyle = '#4a0006'; ctx.lineWidth = q[1]; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); ctx.stroke();
+      ctx.strokeStyle = '#7e000c'; ctx.lineWidth = q[1] * 0.55; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,210,210,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0 - q[1] * 0.2, y0); ctx.lineTo(x0 - q[1] * 0.2, y1 - 2); ctx.stroke();
+      ctx.drawImage(BS.dot, x0 - q[1] * 0.85, y1 - q[1] * 0.6, q[1] * 1.7, q[1] * 1.9);
+    }
+    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot); const s = b.r * pop;
+    ctx.drawImage(BS.screen[b.tex], -s, -s, s * 2, s * 2); ctx.restore();
+  }
+  ctx.restore();
+}
+// 地上的血：画在人物脚下（比人物先画），压扁成透视；刚落下时几帧内摊开
+function drawBloodFloor(ctx) {
+  let any = false;
+  for (const p of game.parts) {
+    if (p.type !== 'bsplat') continue;
+    if (!any) { any = true; bloodSprites(); ctx.save(); }
+    const age = p.max - p.life, sc = Math.min(1, 0.3 + age / 14), w = p.size * 2 * sc, h = w * 0.3;
+    ctx.globalAlpha = Math.min(1, p.life / 70) * 0.95;
+    ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.flip, 1); ctx.drawImage(BS.floor[p.tex], -w / 2, -h / 2, w, h); ctx.restore();
+  }
+  if (any) ctx.restore();
 }
 let VIB_T = 0;
 function vibrateHit(ms) {
@@ -2560,6 +2751,25 @@ function onoText(x, y, text, S, sc = 1) {
 // ---------- 新粒子的画法 ----------
 function drawPartV2(ctx, p, k) {
   switch (p.type) {
+    case 'blood': {   // 血滴：水滴形贴图，飞得越快拉得越长
+      const B = bloodSprites(), sp = Math.hypot(p.vx, p.vy), h = p.size * 2.1, L = h * (1.2 + Math.min(2.6, sp * 0.22));
+      ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, k * 4); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.vy, p.vx));
+      ctx.drawImage(B.drop, -L * 0.75, -h / 2, L, h); ctx.restore(); return true;
+    }
+    case 'bspray': {   // 细沫
+      const B = bloodSprites(), z = p.size * 2;
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, k * 2.5); ctx.drawImage(B.dot, p.x - z / 2, p.y - z / 2, z, z); return true;
+    }
+    case 'bmist': {
+      const B = bloodSprites(), r = p.size + (p.max - p.life) * p.grow;
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.8 * k; ctx.drawImage(B.mist, p.x - r, p.y - r, r * 2, r * 2); return true;
+    }
+    case 'bcrown': {   // 打击点炸开的一下血：贴图从小放大、很快淡掉
+      const B = bloodSprites(), t = 1 - k, R = p.size * (0.45 + Math.min(1, t * 2.2) * 0.75);
+      ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, k * 1.8); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.drawImage(B.burst[p.tex || 0], -R * 0.7, -R, R * 2, R * 2); ctx.restore(); return true;
+    }
+    case 'bsplat': return true;   // 地上血迹在 drawBloodFloor 里画
     case 'petal': {   // 火焰花瓣：沿运动方向的尖水滴
       const a = Math.atan2(p.vy, p.vx), L = p.size * (0.6 + k * 0.6);
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, k * 1.6);
@@ -3221,6 +3431,7 @@ function renderFighter(ctx, F) {
   if (F.paraT > 0) { ctx.globalAlpha = 0.3 + 0.2 * Math.sin(FRAME * 1.3); drawFighter(ctx, F, '#bfefff'); }
   if (F.state === 'action' && F.act && F.act.parry && F.actF <= F.act.parry) { ctx.globalAlpha = 0.16 + 0.1 * Math.sin(FRAME * 0.6); drawFighter(ctx, F, '#ffe680'); }
   if (F.flash > 0) { ctx.globalAlpha = F.flash / 7 * 0.45; drawFighter(ctx, F, '#ffffff'); }
+  else if (F.hurtT > 36 && F.hp > 0) { ctx.globalAlpha = (F.hurtT - 36) / 9 * 0.32; drawFighter(ctx, F, '#ff1a2a'); }   // 白闪过后泛一下红：打到肉了
   ctx.globalAlpha = 1;
   if (F.liveT > 0 && F.hp > 0) drawLiveBadge(ctx, F);
   if (F.state === 'stun' && F.paraT <= 0) {
@@ -4038,6 +4249,7 @@ function render() {
   drawStageBg(ctx, g.stage, K);
   drawStageAnim(ctx, g.stage);
   drawStageDim(ctx);
+  drawBloodFloor(ctx);
   drawShadow(ctx, g.p1); drawShadow(ctx, g.p2);
   for (const e of g.ents) if (e.under) e.draw(ctx);
   const order = (g.p2.state === 'action' || g.p1.state === 'hit' || g.p1.state === 'launched') ? [g.p1, g.p2] : [g.p2, g.p1];
@@ -4048,6 +4260,7 @@ function render() {
   ctx.restore();
   vfxPerf(); postFx(ctx, cv);
   drawImpact(ctx);
+  drawScreenBlood(ctx);
   if (g.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${g.flash})`; ctx.fillRect(0, 0, W, H); }
   drawManga(ctx);
   if (g.mode !== 'demo') drawHUD(ctx);
@@ -4583,7 +4796,7 @@ loadImages(ASSETS).then(() => {
   show('scrTitle');
   requestAnimationFrame(loop);
   netInit();
-  window.__ND = { game, tick, render, startMatch, startDemo, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, rbSave, rbLoad, NIN };
+  window.__ND = { game, tick, render, startMatch, startDemo, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, rbSave, rbLoad, NIN, FXQ };
 });
 
 // ================= 照片演出：开场 VS 画面 / 奥义画面 / 受击画面 / 胜利画面 / 失败画面 =================

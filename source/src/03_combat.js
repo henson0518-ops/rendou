@@ -65,6 +65,7 @@ function updateParts() {
   for (let i = ps.length - 1; i >= 0; i--) {
     const p = ps[i];
     p.x += p.vx; p.y += p.vy; p.vy += p.grav; p.vx *= p.drag; p.vy *= p.drag; p.rot += p.vr; p.life--;
+    if (p.type === 'blood' && p.vy > 0 && p.y >= GROUND - 2) bloodLand(p);   // 血滴落地变成地上的血（纯画面）
     if (p.life <= 0) ps.splice(i, 1);
   }
   if (ps.length > 700) ps.splice(0, ps.length - 700);
@@ -214,11 +215,15 @@ function applyHit(att, def, p) {
   if (live) { att.liveHits++; heartAt(att.x, att.y - 270, 3); }
   const big = p.heavy || dmg >= 55;
   hitFx(hx, hy, p.fx || att.id, big);
-  vfxHit(att, def, hx, hy, dmg, big, !!ULT_SRC[p.src], dirX);   // 特效 2.0（纯画面）
+  // 喷血分级：轻 / 中 / 重 / 爆（奥义、KO、超重击）
+  const blood = def.hp <= 0 || dmg >= 90 || (ULT_SRC[p.src] && big) ? 3 : dmg >= 55 ? 2 : dmg >= 30 ? 1 : 0;
+  vfxHit(att, def, hx, hy, dmg, big, !!ULT_SRC[p.src], dirX, blood);   // 特效 2.0 + 喷血（纯画面）
   if (ULT_SRC[p.src] && p.type === 'launch') vfxUltFinish(att, hx, hy);
   // 打击音效分级：轻 / 中 / 重 / 爆；招式自带音效时再垫一层肉感；连击越多越亮；反击加一声重音
   const tier = dmg >= 90 || (ULT_SRC[p.src] && big) ? 'crush' : dmg >= 55 ? 'heavy' : dmg >= 30 ? 'hitM' : 'hit';
   sfx(p.sfx || tier); if (p.sfx && p.sfx !== tier) sfx(tier === 'hit' ? 'thump' : tier);
+  sfx('flesh');   // 拳拳到肉：每一下都垫一声闷肉响
+  if (blood >= 1) sfx(blood >= 2 ? 'bloodL' : 'blood');   // 喷血声：中击“噗”，重击“噗嗤”+ 血落地的啪嗒声
   if (def.combo >= 3) AU.play('combo', def.combo);
   if (counter) sfx('counter');
   // 打击感：停顿和震屏按伤害分级（重击停得更久、震得更狠，反击再多停一点）

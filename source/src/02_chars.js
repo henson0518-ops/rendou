@@ -27,7 +27,7 @@ const CHARS = {
   gold: {
     id: 'gold', defName: '安皇', tag: '金发眼镜 · 灵活控制型',
     desc: '金发眼镜青年，眼镜会发激光，皮带能当鞭子，奶牛纹衬衫暗藏玄机。',
-    head: 'headB', hitHead: 'hitHeadB', hitChinX: 0.4, cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, eyesX: [0.31, 0.7], headH: 112,
+    head: 'headB', hitHead: 'hitHeadB', hitChinX: 0.4, hitSide: true, cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, eyesX: [0.31, 0.7], headH: 112,
     col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 1.18,
     pal: { skin: '#f2cdb0', skinD: '#d9b093', shirt: '#f4f1e8', shirtD: '#d8d4c9', over: '#efe2c4', overD: '#d3c3a1', spot: '#6b3519', spot2: '#1e1714', pants: '#22325e', pantsD: '#17234a', shoe: '#f1f1f1', sole: '#b9b9b9', belt: '#111', buckle: '#d5d9de', out: '#151318' },
     // 爆衣后：光膀子 + 深蓝短裤 + 拖鞋
@@ -361,9 +361,49 @@ function drawHead(ctx, F, tint) {
   const dh = ch.headH, dw = im.width / im.height * dh;
   ctx.save();
   ctx.translate(s.neck[0], s.neck[1]);
-  ctx.rotate(p.lean * 0.4 + p.hd);
+  // 挨打的一瞬间头往后一甩，再慢慢回来（只是画法，读 hurtT）
+  const snap = F.hurtT > 33 ? Math.min(1, (F.hurtT - 33) / 6) : 0;
+  ctx.rotate(p.lean * 0.4 + p.hd - snap * 0.32);
   if (F.squash > 0) ctx.scale(1 + F.squash * 0.02, 1 - F.squash * 0.02);
   ctx.drawImage(im, -cx * dw, -dh + 8, dw, dh);
+  if (!tint && !(hurt && ch.hitSide)) drawWounds(ctx, F, dw, dh);   // 侧脸受击图位置对不上，不画
+  ctx.restore();
+}
+// 挂彩：血掉得越多脸上伤越重（鼻血 → 嘴角血 + 颧骨淤青 → 额头破口）。只读 hp，纯画面。
+// 写实做法：血先用“正片叠底”画上去（皮肤纹理能透出来），再描一条细高光让它看起来是湿的
+function drawWounds(ctx, F, dw, dh) {
+  const w = 1 - F.hp / F.maxHp; if (w < 0.25) return;
+  const X = f => f * dw, Y = f => -dh + 8 + f * dh;   // 相对下巴锚点（头像宽高的比例）
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // 一道往下流的血：路径带一点弯，上粗下细，末端挂一颗
+  const rivulet = (x, y, len, lw, seed) => {
+    const pts = []; for (let i = 0; i <= 5; i++) { const t = i / 5; pts.push([x + Math.sin(seed + t * 4.2) * lw * 0.5 + t * lw * 0.3, y + len * t]); }
+    for (let i = 0; i < 5; i++) {
+      ctx.lineWidth = lw * (1 - i * 0.12); ctx.beginPath(); ctx.moveTo(pts[i][0], pts[i][1]); ctx.lineTo(pts[i + 1][0], pts[i + 1][1]); ctx.stroke();
+    }
+    const e = pts[5]; ctx.beginPath(); ctx.ellipse(e[0], e[1] + lw * 0.2, lw * 0.5, lw * 0.62, 0, 0, TAU); ctx.fill();
+    return pts;
+  };
+  const gloss = (pts, lw) => {
+    ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = 'rgba(255,215,215,0.45)'; ctx.lineWidth = Math.max(0.8, lw * 0.22);
+    ctx.beginPath(); for (let i = 0; i < 4; i++) { const q = pts[i]; i ? ctx.lineTo(q[0] - lw * 0.18, q[1]) : ctx.moveTo(q[0] - lw * 0.18, q[1]); } ctx.stroke();
+  };
+  const blood = (a) => { ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = a; ctx.strokeStyle = '#8a000c'; ctx.fillStyle = '#8a000c'; };
+  // 颧骨淤青（嘴角血一起出现）
+  if (w >= 0.5) {
+    ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = Math.min(0.5, (w - 0.5) * 2.5);
+    const bx = X(0.2), by = Y(0.52), g = ctx.createRadialGradient(bx, by, 1, bx, by, dw * 0.13);
+    g.addColorStop(0, 'rgba(120,60,110,1)'); g.addColorStop(1, 'rgba(120,60,110,0)'); ctx.fillStyle = g; ctx.fillRect(bx - dw * 0.14, by - dw * 0.14, dw * 0.28, dw * 0.28);
+  }
+  let a = Math.min(0.95, (w - 0.25) * 4), lw = 3.4;
+  blood(a); let pts = rivulet(X(0.035), Y(0.665), dh * (0.07 + w * 0.09), lw, 1); ctx.globalAlpha = a; gloss(pts, lw);   // 鼻血
+  if (w >= 0.5) { a = Math.min(0.95, (w - 0.5) * 4); lw = 2.6; blood(a); pts = rivulet(X(0.1), Y(0.8), dh * (0.07 + w * 0.08), lw, 2.5); ctx.globalAlpha = a; gloss(pts, lw); }   // 嘴角
+  if (w >= 0.7) {   // 额头破口：暗红的口子，旁边糊开一点，血往下流
+    a = Math.min(0.9, (w - 0.7) * 4); const fx = X(-0.07), fy = Y(0.24);
+    blood(a * 0.35); ctx.beginPath(); ctx.ellipse(fx + 1, fy + 2, 11, 6, -0.3, 0, TAU); ctx.fill();
+    blood(a); ctx.fillStyle = '#4a0006'; ctx.beginPath(); ctx.ellipse(fx, fy, 6.5, 1.8, -0.35, 0, TAU); ctx.fill(); ctx.fillStyle = '#8a000c';
+    lw = 2.8; pts = rivulet(fx + 3, fy + 1, dh * 0.18, lw, 4); ctx.globalAlpha = a; gloss(pts, lw);
+  }
   ctx.restore();
 }
 const HURT_STATES = { hit: 1, launched: 1, down: 1, stun: 1, ko: 1 };
