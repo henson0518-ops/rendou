@@ -90,6 +90,16 @@ function liveBoom(x, y, sc, ground) {
   groundLight(x, '255,120,40', 300 * sc, 40);
   if (ground) scorch(x, 70 * sc, '255,120,40');
 }
+// 安皇奥义砸地：一圈焦黑的坑 + 冲起来的尘土 + 地缝里窜出的电光
+function liveCrater(x, sc) {
+  if (FXQ.on) { FXQ.fx.push(() => liveCrater(x, sc)); return; }
+  const k = lite() ? 0.5 : 1;
+  for (let i = 0; i < 12 * sc * k; i++) smoke(x + rnd(-60, 60) * sc, GROUND - rnd(0, 30), rnd(-3, 3) * sc, -rnd(0.5, 2.5), rnd(26, 48) * sc);
+  for (let i = 0; i < 14 * sc * k; i++) vspark(x + rnd(-40, 40), GROUND - 4, Math.PI + rnd(0.1, Math.PI - 0.1), rnd(4, 12));
+  for (let i = 0; i < 3 * sc; i++) { const L = rnd(90, 200) * sc, d = i % 2 ? 1 : -1; bolt(() => [x, GROUND - 3, x + d * L, GROUND - 3 + rnd(-6, 6)], rnd(10, 18) | 0, 2); }
+  groundLight(x, '255,210,150', 260 * sc, 30);
+  scorch(x, 80 * sc, '255,200,120');
+}
 // 麻痹：天上劈下一道雷，打在头顶，再顺着身体往脚下的地面散开
 function liveSky(def) {
   if (FXQ.on) { FXQ.fx.push(() => liveSky(def)); return; }

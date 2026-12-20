@@ -45,8 +45,8 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     ok(waited >= 0, pc + ': 奥义画面播完');
     // 受击画面要等奥义整段放完
     const r1 = await until(() => __ND.game.react && __ND.game.react.t >= 0, 900);
-    // 还能打中人的奥义（还没压完的巨型分身 / 还在打的百裂拳）
-    const busyLeft = await p.evaluate(() => { const g = __ND.game; return g.ents.filter(e => e.owner === g.p1 && !e.dead && (e.constructor.name === 'GiantSlam' && e.t <= 108)).map(e => e.constructor.name); });
+    // 还能打中人的奥义（还在摔的人 / 还在打的百裂拳）
+    const busyLeft = await p.evaluate(() => { const g = __ND.game; return g.p2.state === 'held' ? ['held'] : []; });
     ok(r1 >= 0, pc + `: 受击画面出现（奥义结束后第 ${r1} 帧）`);
     ok(!busyLeft.length && await p.evaluate(() => { const a = __ND.game.p1; return !(a.actName === a.id + '_ult' && a.actF <= a.act.lastSpawn); }), pc + ': 出受击画面时奥义已经打完 ' + JSON.stringify(busyLeft));
     await step(6); await shot(pc + '_react1');

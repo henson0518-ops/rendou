@@ -66,7 +66,7 @@ function endMatch() {
 }
 function separate() {
   const a = game.p1, b = game.p2;
-  if (a.state === 'down' || a.state === 'ko' || b.state === 'down' || b.state === 'ko') return;
+  if (a.state === 'down' || a.state === 'ko' || b.state === 'down' || b.state === 'ko' || a.state === 'held' || b.state === 'held') return;
   if (Math.abs(a.y - b.y) > 150) return;
   const minD = 64, d = b.x - a.x;
   if (Math.abs(d) < minD) {
@@ -158,7 +158,7 @@ function render() {
   drawLiveFloor(ctx);   // 雷、火雷留下的焦痕
   drawShadow(ctx, g.p1); drawShadow(ctx, g.p2);
   for (const e of g.ents) if (e.under) e.draw(ctx);
-  const order = (g.p2.state === 'action' || g.p1.state === 'hit' || g.p1.state === 'launched') ? [g.p1, g.p2] : [g.p2, g.p1];
+  const order = g.p2.state === 'held' ? [g.p1, g.p2] : g.p1.state === 'held' ? [g.p2, g.p1] : (g.p2.state === 'action' || g.p1.state === 'hit' || g.p1.state === 'launched') ? [g.p1, g.p2] : [g.p2, g.p1];   // 被抓着抡的人画在前面
   for (const f of order) renderFighter(ctx, f);
   for (const f of order) drawTrails(ctx, f);
   drawSwings(ctx, order);   // 平A 拳风 / 腿风弧光
