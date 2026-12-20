@@ -260,11 +260,12 @@ function vfxHit(att, def, x, y, dmg, big, ult, dirX, blood) {
     if (big) part({ x, y, type: 'ring2', col: '#ffe0d0', size: 6, grow: 15, life: 10, drag: 1 });
   } else if (S.kind === 'volt') {
     for (let i = 0; i < 6 * n + 2; i++) { const a = rnd(TAU), sp = rnd(6, 14); part({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, type: 'spk', col: Math.random() < 0.5 ? '#bff0ff' : '#fff27a', size: rnd(2, 3.5), life: rnd(10, 18) | 0, drag: 0.88, glow: true }); }
-    part({ x, y, type: 'hex', col: '#a8ecff', life: 12, size: big ? 40 : 26, grow: 4, glow: true, drag: 1 });
   } else {
     for (let i = 0; i < 12 * n; i++) { const a = -Math.PI / 2 + rnd(-1.4, 1.4), sp = rnd(5, 13); part({ x, y, vx: Math.cos(a) * sp + (dirX || 0) * 3, vy: Math.sin(a) * sp, grav: 0.55, type: 'drop', col: Math.random() < 0.6 ? '#ffe7a8' : '#fff8e6', size: rnd(4, 8), life: rnd(22, 34) | 0, drag: 0.98 }); }
     if (big) part({ x: def.x, y: GROUND, type: 'gring', col: '#ffd08a', size: 30, grow: 12, life: 18, drag: 1 });
   }
+  // 实时火焰 / 电弧（03d_live.js）：顺着受击方向喷出
+  liveHit(S, x, y, dmg, big, dirX);
   // 通用：沿速度方向拉长的高速火星（多层粒子的最外层）
   for (let i = 0; i < (big ? 14 : 6); i++) { const a = rnd(TAU), sp = rnd(8, 18); part({ x, y, vx: Math.cos(a) * sp + (dirX || 0) * 4, vy: Math.sin(a) * sp, grav: 0.3, type: 'spk', col: `rgb(${S.edge})`, size: rnd(1.5, 3), life: rnd(10, 20) | 0, drag: 0.9, glow: true }); }
   // 喷血最后发，画在火光上面，不会被爆炸的亮光盖掉

@@ -31,7 +31,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     g.ents = []; g.parts = []; g.hitstop = 0; g.slow = 0; g.cutin = null; g.react = null; g.timer = 99 * 60;
     a.x = o.ax; b.x = o.bx; a.face = Math.sign(b.x - a.x); b.face = -a.face;
   }, o);
-  const st = () => ev(() => { const g = __ND.game, f = F => ({ s: F.state, a: F.actName, hp: F.hp, x: Math.round(F.x), burn: F.burn, shock: F.shock, para: F.paraT, live: F.liveT, bulk: F.bulkT, box: F.boxT, combo: F.combo, wall: F.wallUsed, en: Math.round(F.en) }); return { a: f(g.p1), b: f(g.p2), ents: g.ents.map(e => e.constructor.name), texts: g.parts.filter(q => q.type === 'text').map(q => q.text) }; });
+  const st = () => ev(() => { const g = __ND.game, f = F => ({ s: F.state, a: F.actName, hp: F.hp, x: Math.round(F.x), burn: F.burn, shock: F.shock, para: F.paraT, live: F.liveT, bulk: F.bulkT, box: F.boxT, combo: F.combo, wall: F.wallUsed, en: Math.round(F.en) }); return { a: f(g.p1), b: f(g.p2), ents: g.ents.map(e => e.constructor.name), texts: g.parts.filter(q => q.type === 'text').map(q => q.text), fl: __ND.LIVE.ps.filter(q => q.k === 'fl').length, bolts: __ND.LIVE.bolts.length }; });
 
   // ================= 通用技巧（隆帝视角） =================
   await setup('red');
@@ -132,6 +132,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   const tx = await ev(() => __ND.game.ents.find(e => e.constructor.name === 'FireMine').x);
   await ev(tx => { __ND.game.p2.x = tx + 3; }, tx); await step(2); s = await st();
   ok(s.b.s === 'launched' && !s.ents.includes('FireMine') && s.texts.includes('踩到火雷了!'), '踩到火焰地雷会被掀上天 ' + s.b.s);
+  ok(s.fl >= 30, '火雷炸开喷出火柱（实时火焰） ' + s.fl);
   await step(4); await shot('trap');
   // ↓I 升龙炎拳 对空
   await place({ ax: 500, bx: 640 });
@@ -167,6 +168,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   for (let i = 0; i < 40; i++) { await step(); if ((await st()).texts.includes('爆燃!!')) break; }
   s = await st();
   ok(s.texts.includes('爆燃!!') && s.b.burn === 0, '灼烧满层被重击 → 爆燃 ' + JSON.stringify(s.b));
+  ok(s.fl >= 30, '爆燃炸出一团火（实时火焰） ' + s.fl);
   await step(2); await shot('boom');
   // 空中 I 流星火踵
   await place({ ax: 420, bx: 600 });
@@ -235,6 +237,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   for (let i = 0; i < 20; i++) { await step(); if ((await st()).b.para > 0) break; }
   s = await st();
   ok(s.b.s === 'stun' && s.b.para > 0 && s.texts.includes('麻痹!!'), '感电叠满被打 → 麻痹 ' + JSON.stringify(s.b));
+  ok(s.bolts >= 8, '麻痹有天雷和身上的电流（实时电弧） ' + s.bolts);
   await step(6); await shot('para');
   // U 雷电连掌：冲上去连拍五掌 + 雷掌震飞，打完叠满 3 层感电；射程和隆帝连拳差不多，不能隔着全场打
   await place({ ax: 400, bx: 700 });

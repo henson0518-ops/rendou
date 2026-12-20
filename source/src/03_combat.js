@@ -200,6 +200,7 @@ function applyHit(att, def, p) {
   if (def.hp > 0) {
     if (boom) {
       def.burn = 0; def.burnT = 0;
+      liveBoom(def.x, def.y - 120, 1.3, false);   // 火焰炸开
       for (let i = 0; i < 26; i++) fireAt(def.x + rnd(-60, 60), def.y - rnd(0, 220), 1, 2);
       part({ x: def.x, y: def.y - 120, type: 'ring', col: '#ffb347', life: 18, size: 30, grow: 10, glow: true });
       part({ x: def.x, y: def.y - 120, type: 'flash', col: '255,150,60', life: 16, size: 260, glow: true });
@@ -257,6 +258,7 @@ function addShock(def) {
     def.setState('stun'); def.stunT = 55; def.paraT = 55; def.vx = 0; def.shock = 0; def.shockImm = 420; def.hp = Math.max(1, def.hp - 75);
     popText(def.x, def.y - 300, '麻痹!!', '#bfefff', 40, 60); sfx('para'); sfx('thunder');
     game.hitstop = Math.max(game.hitstop, 12); game.shake = Math.max(game.shake, 12); game.flash = Math.max(game.flash, 0.18);
+    liveSky(def);   // 天雷劈下来（实时生成的电弧）
     lightPillar(def.x, '150,220,255', 22, 50); impactFrame(def.x, def.y - 120, '160,225,255');
     for (let i = 0; i < 7; i++) { const a = rnd(TAU); boltFx(def.x, def.y - 120, def.x + Math.cos(a) * 110, def.y - 120 + Math.sin(a) * 140, '#cff6ff', 14, 3); }
     part({ x: def.x, y: def.y - 120, type: 'flash', col: '150,220,255', life: 14, size: 200, glow: true });
@@ -1047,7 +1049,7 @@ class FireMine extends Ent {
       if (r) {
         this.dead = true;
         for (let i = 0; i < 12; i++) fireAt(this.x + rnd(-20, 20), GROUND - i * 16, 1, 1.5);
-        lightPillar(this.x, '255,120,40', 18, 60);
+        lightPillar(this.x, '255,120,40', 18, 60); liveBoom(this.x, GROUND - 10, 1.1, true);
         if (r === 'hit') popText(o.x, o.y - 300, '踩到火雷了!', '#ff8a3a', 28, 50);
       }
     }
