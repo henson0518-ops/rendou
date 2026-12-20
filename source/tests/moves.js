@@ -135,7 +135,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   const tx = await ev(() => __ND.game.ents.find(e => e.constructor.name === 'FireMine').x);
   await ev(tx => { __ND.game.p2.x = tx + 3; }, tx); await step(2); s = await st();
   ok(s.b.s === 'launched' && !s.ents.includes('FireMine') && s.texts.includes('踩到火雷了!'), '踩到火焰地雷会被掀上天 ' + s.b.s);
-  ok(s.pix.includes('fire_boom'), '火雷炸开有像素火焰爆炸 ' + s.pix);
+  ok(s.pix.includes('burn_boom'), '火雷炸开有火焰爆炸 ' + s.pix);
   await step(4); await shot('trap');
   // ↓I 升龙炎拳 对空
   await place({ ax: 500, bx: 640 });

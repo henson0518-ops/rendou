@@ -1,12 +1,11 @@
 // ================= 像素招式特效（纯画面，不碰对战状态） =================
 // 序列帧精灵图由 Anormal VFX Pix 引擎（MIT，github.com/AlanUncommon/anormal-vfx-pix）离线渲染：
-// 配方在 source/assets/pixfx/*.vfx.json，用 bake.py 渲染后拼成网格图写进 assets.json（键名 pix_<名字>）。
+// 配方在 source/assets/pixfx/*.vfx.json，用 bake.py 渲染、柔化成光效（不要马赛克颗粒，和高清画风不搭）后拼成网格图写进 assets.json（键名 pix_<名字>）。
 // 每帧 8 列排开；n 帧数、fps 播放帧率（游戏 60 帧 / 秒，按真实比例换算）。改了配方重新烘焙后，这张表要跟着 bake.py 打印的更新。
 const PIX_SHEETS = {
   box_hit: { w: 128, h: 128, n: 11, fps: 24 },
   bulk_hit: { w: 128, h: 128, n: 11, fps: 24 },
   burn_boom: { w: 128, h: 128, n: 11, fps: 24 },
-  fire_boom: { w: 128, h: 128, n: 39, fps: 24 },
   fire_hit: { w: 128, h: 128, n: 11, fps: 24 },
   flame_slash: { w: 128, h: 128, n: 10, fps: 24 },
   para: { w: 128, h: 128, n: 36, fps: 24 },
@@ -25,7 +24,7 @@ function drawPix(ctx, p) {
   const i = Math.min(S.n - 1, Math.floor((p.max - p.life) * S.fps / 60));
   const sx = (i % PIX_COLS) * S.w, sy = Math.floor(i / PIX_COLS) * S.h, z = p.size;
   ctx.save(); ctx.globalAlpha = p.a; ctx.translate(p.x, p.y); if (p.ang) ctx.rotate(p.ang); ctx.scale(p.rot, 1);
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
   ctx.drawImage(im, sx, sy, S.w, S.h, -z / 2, -z * p.ay, z, z * S.h / S.w);
   ctx.restore();
 }

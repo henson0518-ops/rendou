@@ -1049,7 +1049,7 @@ class FireMine extends Ent {
       if (r) {
         this.dead = true;
         for (let i = 0; i < 12; i++) fireAt(this.x + rnd(-20, 20), GROUND - i * 16, 1, 1.5);
-        lightPillar(this.x, '255,120,40', 18, 60); pixFx('fire_boom', this.x, GROUND + 6, 300, { ay: 0.82 });
+        lightPillar(this.x, '255,120,40', 18, 60); pixFx('burn_boom', this.x, GROUND - 70, 300);
         if (r === 'hit') popText(o.x, o.y - 300, '踩到火雷了!', '#ff8a3a', 28, 50);
       }
     }
