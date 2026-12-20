@@ -114,29 +114,8 @@ const AU = {
     this.timer = setInterval(() => this.sched(), 25);
   },
   stopMusic() { this.playing = false; clearInterval(this.timer); },
-  sched() {
-    const c = this.ctx, spb = 60 / 150 / 4;
-    while (this.nextT < c.currentTime + 0.12) {
-      if (this.musOn && !game.paused) this.musStep(this.step, this.nextT);
-      this.nextT += spb; this.step = (this.step + 1) % 64;
-    }
-  },
-  musStep(s, t) {
-    const d = t - this.ctx.currentTime, M = this.mus, k = s % 16;
-    if (k === 0 || k === 6 || k === 10) this.o('sine', 150, 40, 0.18, 0.7, d, M);
-    if (k === 4 || k === 12) this.n(0.12, 0.3, 'bandpass', 1800, 1200, d, 0.7, M);
-    if (k % 2 === 1) this.n(0.03, 0.1, 'highpass', 7000, 7000, d, 0.5, M);
-    if (s % 32 === 30) this.o('sine', 110, 60, 0.25, 0.5, d, M);
-    const shift = [0, 0, -2, -4][Math.floor(s / 16)];
-    const bn = BASS[k]; if (bn) this.o('square', midi(bn + shift), 0, 0.11, 0.11, d, M);
-    const ln = LEAD[s]; if (ln) this.o('triangle', midi(ln), 0, 0.2, 0.08, d, M);
-  }
+  // sched / musStep（背景音乐）在 01b_music.js
 };
-const BASS = [45, 0, 45, 0, 48, 0, 45, 0, 43, 0, 43, 0, 40, 0, 43, 0];
-const LEAD = [69, 0, 72, 74, 0, 76, 74, 72, 69, 0, 67, 69, 0, 0, 0, 0,
-  69, 0, 72, 74, 0, 76, 79, 76, 74, 0, 72, 74, 0, 0, 0, 0,
-  67, 0, 69, 72, 0, 74, 72, 69, 67, 0, 64, 67, 0, 0, 0, 0,
-  65, 0, 69, 72, 0, 74, 76, 74, 72, 0, 69, 67, 69, 0, 0, 0];
 const SOUNDS = {
   swing: a => a.n(0.11, 0.22, 'bandpass', 900, 3200, 0, 1.2),
   // 打击音效（每次音高随机偏一点，连着打不会像复读机）：轻击清脆、中击带肉感、重击有低频轰、爆击再加碎裂声
