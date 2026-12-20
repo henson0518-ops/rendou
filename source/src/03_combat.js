@@ -223,7 +223,8 @@ function applyHit(att, def, p) {
   const tier = dmg >= 90 || (ULT_SRC[p.src] && big) ? 'crush' : dmg >= 55 ? 'heavy' : dmg >= 30 ? 'hitM' : 'hit';
   sfx(p.sfx || tier); if (p.sfx && p.sfx !== tier) sfx(tier === 'hit' ? 'thump' : tier);
   sfx('flesh');   // 拳拳到肉：每一下都垫一声闷肉响
-  if (blood >= 1) sfx(blood >= 2 ? 'bloodL' : 'blood');   // 喷血声：中击“噗”，重击“噗嗤”+ 血落地的啪嗒声
+  if (blood >= 1) sfx(blood >= 2 ? 'bloodL' : 'blood');
+  if (blood >= 3) sfx('boneL'); else if (blood === 2) sfx('bone');   // 骨头碎裂声：重击一声“咔嚓”，奥义 / KO / 超重击一长串   // 喷血声：中击“噗”，重击“噗嗤”+ 血落地的啪嗒声
   if (def.combo >= 3) AU.play('combo', def.combo);
   if (counter) sfx('counter');
   // 打击感：停顿和震屏按伤害分级（重击停得更久、震得更狠，反击再多停一点）

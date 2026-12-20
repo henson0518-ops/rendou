@@ -75,7 +75,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   let bl = await ev(() => { const g = __ND.game; __ND.FXQ.sig = []; __ND.applyHit(g.p1, g.p2, { dmg: 70, kb: 9, kbY: -8, type: 'knock', fx: 'red', heavy: true });
     const r = { snd: __ND.FXQ.sig.slice(), drops: g.parts.filter(q => q.type === 'blood').length }; __ND.FXQ.sig = null;
     for (let i = 0; i < 70; i++) __ND.tick(); r.splat = g.parts.filter(q => q.type === 'bsplat').length; return r; });
-  ok(bl.drops >= 15 && bl.splat > 0 && bl.snd.includes('flesh') && bl.snd.includes('bloodL'), '喷血：重击喷血、落地成血迹、有肉响和喷血声 ' + JSON.stringify(bl));
+  ok(bl.drops >= 15 && bl.splat > 0 && bl.snd.includes('flesh') && bl.snd.includes('bloodL') && bl.snd.includes('bone'), '喷血：重击喷血、落地成血迹、有肉响、喷血声和骨裂声 ' + JSON.stringify(bl));
   await place({ ax: 500, bx: 600 });
   bl = await ev(() => { const g = __ND.game; g.p2.setState('guard'); __ND.FXQ.sig = []; __ND.applyHit(g.p1, g.p2, { dmg: 40, type: 'hit', fx: 'red' });
     const r = { snd: __ND.FXQ.sig.slice(), drops: g.parts.filter(q => q.type === 'blood').length }; __ND.FXQ.sig = null; return r; });
