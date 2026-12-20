@@ -1,0 +1,96 @@
+{
+ "format": "vfx-file/1",
+ "id": "rendou_fire_boom",
+ "name": "fire_boom",
+ "category": "impact",
+ "pipeline": "pixel",
+ "playback": {
+  "mode": "oneshot",
+  "frames": 28,
+  "fps": 24
+ },
+ "anchor": {
+  "type": "target",
+  "offset": [
+   0,
+   0
+  ],
+  "scale": 1
+ },
+ "graph": {
+  "nodes": [
+   {
+    "id": "n_body",
+    "type": "body",
+    "x": 350,
+    "y": 120,
+    "data": {
+     "assetId": "nuclear_plume",
+     "frameStart": 0,
+     "offsetX": 0,
+     "offsetY": 0,
+     "scale": 1.0,
+     "seed": 7
+    }
+   },
+   {
+    "id": "n_pal",
+    "type": "palette",
+    "x": 60,
+    "y": 40,
+    "data": {
+     "assetId": "elem_fire"
+    }
+   },
+   {
+    "id": "n_el",
+    "type": "element",
+    "x": 60,
+    "y": 90,
+    "data": {
+     "assetId": "fire"
+    }
+   },
+   {
+    "id": "n_tr0",
+    "type": "trait",
+    "x": 60,
+    "y": 230,
+    "data": {
+     "assetId": "shock_rings"
+    }
+   }
+  ],
+  "wires": [
+   {
+    "id": "w_p",
+    "from": "n_pal",
+    "to": "n_body",
+    "port": "palette"
+   },
+   {
+    "id": "w_e",
+    "from": "n_el",
+    "to": "n_body",
+    "port": "element"
+   },
+   {
+    "id": "w_t0",
+    "from": "n_tr0",
+    "to": "n_body",
+    "port": "trait"
+   }
+  ]
+ },
+ "stage": {
+  "scene": "dark",
+  "zoom": 2,
+  "triggerFrame": 0
+ },
+ "meta": {
+  "source": "user",
+  "prompt": null,
+  "createdAt": "2026-12-20T00:00:00Z",
+  "updatedAt": "2026-12-20T00:00:00Z"
+ }
+}
