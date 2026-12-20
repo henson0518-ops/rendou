@@ -89,13 +89,13 @@ class AI {
     } else if (this.can('d1') && dist > 50 && dist < 270 && h > 60 && front) { inp.down = true; inp.press('s1'); return true; }
     return false;
   }
-  // 走路时前面有荷包蛋地雷：大概率跳过去
+  // 走路时前面有火焰地雷：大概率跳过去
   avoidTrap(neutral) {
     const me = this.me, inp = this.inp;
     if (!neutral || !me.grounded || !(inp.left || inp.right)) return;
     const dir = inp.right ? 1 : -1;
     for (const e of game.ents) {
-      if (!(e instanceof EggTrap) || e.owner !== me.opp || e.dead || !e.armed) continue;
+      if (!(e instanceof FireMine) || e.owner !== me.opp || e.dead || !e.armed) continue;
       const d = (e.x - me.x) * dir;
       if (d > 30 && d < 100) {
         if (this.trapSeen[e.id] === undefined) this.trapSeen[e.id] = Math.random() < this.L.dodge + 0.3;
@@ -167,7 +167,7 @@ class AI {
       else this.plan = { k: 'backdash' };
     }
   }
-  myTrap() { for (const e of game.ents) if (e instanceof EggTrap && e.owner === this.me && !e.dead) return e; return null; }
+  myTrap() { for (const e of game.ents) if (e instanceof FireMine && e.owner === this.me && !e.dead) return e; return null; }
   pickSkill(dist) {
     const me = this.me, op = me.opp, opts = [], L = this.L, adv = () => Math.random() < L.adv;
     const can = k => this.can(k);

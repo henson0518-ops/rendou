@@ -2,16 +2,16 @@
 const CHARS = {
   red: {
     id: 'red', defName: '隆帝', tag: '红衣 · 近身爆发型',
-    desc: '红衣少年，荷包蛋饭爱好者，手机从不离手。拳脚带火，贴身连段凶猛。',
+    desc: '红衣少年，拳击迷，手机从不离手。拳脚带火，贴身连段凶猛。',
     head: 'headA', hitHead: 'hitHeadA', hitChinX: 0.445, cut: 'cutA', pics: { vs: 'vsA', ult: 'ultA', hit: 'hitA', win: 'winA', lose: 'loseA' }, chinX: 0.445, eyeY: 0.5, headH: 118,
     col: '#ff4b3e', col2: '#ffb03a', rgb: '255,80,50', dmgMul: 1.0,
     pal: { skin: '#efc19f', skinD: '#d6a383', shirt: '#7d1c2b', shirtD: '#5c1220', pants: '#26262e', pantsD: '#18181e', shoe: '#151515', sole: '#e9e9e9', strap: '#0c0c0e', out: '#1b1013' },
     skills: {
-      s1: { name: '荷包蛋手里剑', short: '荷包蛋', cost: 15, cd: 150, desc: '甩出旋转荷包蛋，命中后蛋黄黏身减速' },
+      s1: { name: '烈焰拳风', short: '拳风', cost: 15, cd: 150, desc: '蓄火一记直拳，打出月牙形的火焰拳风，打中叠灼烧' },
       s2: { name: '隆帝连拳', short: '连拳', cost: 25, cd: 300, desc: '火焰拳突进连打，最后一记升龙上勾可破防' },
-      s3: { name: '拳王附身', short: '附身', cost: 30, cd: 1500, cdKey: 'tf', desc: '拳王上身戴上红拳套、踩起拳击步，15 秒内攻速 +20%、速度 +10%、跳跃 +10%，技能换成拳击招式' },
+      s3: { name: '拳王附身', short: '附身', cost: 45, cd: 1500, cdKey: 'tf', desc: '拳王上身戴上红拳套、踩起拳击步，15 秒内攻速 +20%、速度 +10%、跳跃 +10%，技能换成拳击招式' },
       ult: { name: '奥义·炎拳王百裂拳', short: '奥义', cost: ULT_COST, desc: '戴上拳套冲到面前打出百裂火拳，最后一记冠军上勾' },
-      d1: { name: '荷包蛋地雷', short: '蛋地雷', cost: 10, cd: 300, desc: '在身前放一个荷包蛋，对手踩到会滑倒浮空（无法防御，可跳过）' },
+      d1: { name: '火焰地雷', short: '火雷', cost: 10, cd: 300, desc: '在身前埋一块烧红的铁片，对手踩到会被火柱掀上天（无法防御，可跳过）' },
       d2: { name: '升龙炎拳', short: '升龙', cost: 20, cd: 300, desc: '起手无敌的火焰上勾拳，专打跳过来的人；打空了落地有破绽' },
       d3: { name: '直播开麦', short: '开播', cost: 30, cd: 900, desc: '开直播 8 秒：普攻伤害提升，打中涨粉回气；被重击会断播' },
       a2: { name: '流星火踵', short: '火踵', cost: 15, cd: 200, desc: '空中斜向俯冲火焰踢，踢中会弹起可以继续追打' },
@@ -35,9 +35,9 @@ const CHARS = {
     skills: {
       s1: { name: '雷电连掌', short: '连掌', cost: 20, cd: 300, desc: '带电冲上去连拍五掌，最后一记雷掌把人震飞；一路叠感电，追上去再打就麻痹' },
       s2: { name: '皮带锁链鞭', short: '皮带鞭', cost: 20, cd: 360, desc: '抽皮带远距离鞭打并把对手拽到身前（无法防御），拽过来能接着打' },
-      s3: { name: '爆衣变身', short: '变身', cost: 30, cd: 1500, cdKey: 'tf', desc: '肌肉充血撑爆衣服，15 秒内力量 +20%、速度 +10%，技能全部换成肌肉招式' },
+      s3: { name: '爆衣变身', short: '变身', cost: 45, cd: 1500, cdKey: 'tf', desc: '肌肉充血撑爆衣服，15 秒内力量 +20%、速度 +10%，技能全部换成肌肉招式' },
       ult: { name: '奥义·油光肉山崩', short: '奥义', cost: ULT_COST, desc: '爆衣召唤巨型油光肉身从天而降，连压四下' },
-      d1: { name: '对空激光', short: '对空', cost: 15, cd: 200, desc: '抬头双眼朝斜上方射红色热视线，专打空中的对手，还能烧掉荷包蛋' },
+      d1: { name: '对空激光', short: '对空', cost: 15, cd: 200, desc: '抬头双眼朝斜上方射红色热视线，专打空中的对手，还能打掉火焰拳风' },
       d2: { name: '皮带看破', short: '看破', cost: 15, cd: 300, desc: '拉紧皮带摆架势，这时被打会化解并自动甩鞭反击；看错了就有破绽' },
       d3: { name: '奶牛铃铛', short: '插铃', cost: 10, cd: 45, desc: '在脚下插一个奶牛铃铛；再按一次瞬移回铃铛，路上留下雷电伤人' },
       d3w: { name: '铃铛瞬雷', short: '瞬雷', cost: 15, cd: 480, desc: '瞬移回铃铛位置，途经的对手被雷击' },
@@ -411,9 +411,7 @@ function drawProp(ctx, F) {
   const s = F.sk, prop = F.pose.prop;
   if (!prop) return;
   const hd = s.hdF;
-  if (prop === 'egg') {
-    ctx.save(); ctx.translate(hd[0], hd[1] - 4); drawEggShape(ctx, 0.55, FRAME * 0.2); ctx.restore();
-  } else if (prop === 'phone') {
+  if (prop === 'phone') {
     ctx.save(); ctx.translate(hd[0] + 2, hd[1] - 10); ctx.rotate(-0.15);
     ctx.fillStyle = '#0b0b0d'; roundRect(ctx, -8, -15, 16, 28, 3); ctx.fill();
     ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5; ctx.stroke();
@@ -462,18 +460,4 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
   ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h); ctx.lineTo(x + r, y + h);
   ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
-}
-function drawEggShape(ctx, sc, rot) {
-  ctx.save(); ctx.scale(sc, sc); ctx.rotate(rot);
-  ctx.fillStyle = '#fffdf5'; ctx.strokeStyle = '#d9cfb8'; ctx.lineWidth = 2;
-  ctx.beginPath();
-  const R = [26, 30, 24, 29, 23, 28, 25, 30];
-  for (let i = 0; i <= 8; i++) { const a = i / 8 * TAU, r = R[i % 8]; const x = Math.cos(a) * r, y = Math.sin(a) * r * 0.8; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-  ctx.closePath(); ctx.fill(); ctx.stroke();
-  // 焦边
-  ctx.strokeStyle = 'rgba(190,130,60,0.6)'; ctx.lineWidth = 3; ctx.stroke();
-  const g = ctx.createRadialGradient(-3, -3, 2, 0, 0, 13); g.addColorStop(0, '#fff3a0'); g.addColorStop(0.5, '#ffb81c'); g.addColorStop(1, '#f08a00');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(2, 0, 12, 0, TAU); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.arc(-2, -4, 3, 0, TAU); ctx.fill();
-  ctx.restore();
 }

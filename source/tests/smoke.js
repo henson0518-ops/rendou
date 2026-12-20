@@ -26,7 +26,7 @@ const { chromium } = require('playwright');
   await p.screenshot({ path: S + '04_combo.png' });
   await p.evaluate(() => { __ND.game.p1.en = 100; });
   await p.keyboard.press('KeyU'); await p.waitForTimeout(350);
-  await p.screenshot({ path: S + '05_egg.png' });
+  await p.screenshot({ path: S + '05_flame.png' });
   await p.waitForTimeout(800);
   await p.keyboard.press('Space'); await p.waitForTimeout(600);
   await p.screenshot({ path: S + '06_cutin.png' });
