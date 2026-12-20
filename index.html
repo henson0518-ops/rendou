@@ -1289,6 +1289,8 @@ function poofAt(x, y, n = 18) {
   for (let i = 0; i < n; i++) { const a = rnd(TAU), s = rnd(1, 5); part({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1, life: rnd(22, 40) | 0, size: rnd(12, 24), type: 'smoke', col: 'rgba(240,240,245,', grow: 0.8, drag: 0.9 }); }
 }
 function hitFx(x, y, kind, heavy) {
+  // 被防住：只留几点白火星，其余（光弧、冲击波、回弹火花）由防守特效 drawGuard 画，避免卡通爆星显得廉价
+  if (kind === 'block') { sparkAt(x, y, heavy ? 8 : 5, '#eaf6ff'); part({ x, y, type: 'flash', col: '200,225,255', life: 6, size: heavy ? 70 : 45, glow: true }); return; }
   part({ x, y, type: 'ring', col: kind === 'block' ? '#8fd8ff' : '#fff', life: heavy ? 16 : 11, size: heavy ? 18 : 12, grow: heavy ? 6 : 4.5, glow: true });
   part({ x, y, type: 'flash', col: kind === 'red' ? '255,140,60' : kind === 'gold' ? '255,230,120' : kind === 'block' ? '120,200,255' : '255,255,255', life: 8, size: heavy ? 110 : 70, glow: true });
   sparkAt(x, y, heavy ? 14 : 8, kind === 'block' ? '#bfeaff' : '#fff2a8');
@@ -1305,10 +1307,8 @@ function hitFx(x, y, kind, heavy) {
 }
 // 完美防御的护盾光
 function shieldFx(x, y) {
-  part({ x, y, type: 'hex', col: '#9ff0ff', life: 18, size: 46, grow: 3, glow: true, drag: 1 });
-  part({ x, y, type: 'ring', col: '#e8fdff', life: 14, size: 20, grow: 9, glow: true });
-  part({ x, y, type: 'flash', col: '140,230,255', life: 12, size: 150, glow: true });
-  sparkAt(x, y, 16, '#cff6ff');
+  part({ x, y, type: 'flash', col: '255,240,210', life: 8, size: 60, glow: true });
+  sparkAt(x, y, 12, '#fff6e0');
 }
 // 撞墙：裂纹 + 碎屑
 function wallFx(x, y, side) {
@@ -3196,6 +3196,176 @@ function cancelFx(F, n) {
   AU.play('cancel', n);
 }
 
+// =====================================================================
+// 防守特效（有质感、多层次）：纯画面，只读 state / blockstun / flash，记忆和光尘、火花都放在 GUARD（WeakMap）里，
+// 用 rnd 只做视觉抖动，不碰任何对战状态。
+//   举防：一道光沿着弧线从中间划向上下两端，往前推出一圈透明气浪；身体朝前一侧亮起冷白边缘光。
+//   举着：前后两层细光弧（慢慢呼吸）、高光游走、细光尘往上飘、地面一抹倒影。
+//   挡下：光弧压弯，光脉冲从接触点沿弧线跑向两端；横向镜头光晕、扁平冲击波、带拖尾往回弹的火花；
+//         重击时光弧上闪出几道裂纹，脚下擦出火星。
+//   完美防御：光弧变金并向外一扩，细金环 + 一圈细光芒。
+//   松开：光弧收拢，化成光尘往前散掉。
+// =====================================================================
+const GUARD = new WeakMap();
+const easeOutCubic = t => 1 - (1 - t) * (1 - t) * (1 - t);
+function guardMem(F) {
+  let m = GUARD.get(F);
+  if (!m) { m = { a: 0, f: FRAME, last: 0, hitT: 0, hitK: 0, perfT: 0, flashLast: 0, upT: 0, on: false, sparks: [], motes: [], cracks: [] }; GUARD.set(F, m); }
+  return m;
+}
+// 光弧的几何：贴着前臂，t∈[-1,1] 从上到下
+function guardGeo(F, m) {
+  const sc = F.bulkT > 0 ? 1.2 : 1, f = F.face;
+  const open = m.on ? easeOutCubic(m.a) : 0.6 + 0.4 * m.a;
+  const hk = m.hitT / 16 * m.hitK, pk = m.perfT / 22;
+  const hand = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]);
+  const cx = F.x + f * (46 + pk * 14 * (1 - pk)) * sc, cy = Math.min(F.y - 110 * sc, hand[1]), H = 125 * sc * open;
+  const bow = (16 - hk * 26 + pk * 10) * sc;
+  return { sc, f, open, hk, pk, cx, cy, H, bow, pt: (t, off = 0, b = bow) => [cx + f * (b * (1 - t * t) + off), cy + t * H] };
+}
+function guardStep(F, m, dt) {
+  const on = F.state === 'guard' && F.hp > 0;
+  if (on && F.blockstun > m.last + 1) {   // blockstun 往上跳 = 刚挡下一下
+    m.hitT = 16; m.hitK = Math.min(1, (F.blockstun - 8) / 18 + 0.35);
+    m.hitSpawn = true;
+  }
+  if (on && F.flash > m.flashLast && F.blockstun <= 3) { m.perfT = 22; m.perfSpawn = true; }   // 完美防御
+  m.last = F.blockstun; m.flashLast = F.flash;
+  if (on && !m.on && m.a < 0.3) m.upT = 12;          // 刚举起来：划光 + 气浪
+  if (!on && m.on && m.a > 0.4) m.dropSpawn = true;  // 刚松开：化成光尘
+  m.on = on;
+  // 举防约 7 帧展开，松开约 12 帧淡出；中途反悔从当前进度接着走
+  m.a = on ? Math.min(1, m.a + dt / 7) : Math.max(0, m.a - dt / 12);
+  for (let i = 0; i < dt; i++) { if (m.hitT > 0) m.hitT--; if (m.perfT > 0) m.perfT--; if (m.upT > 0) m.upT--; }
+  // 光尘、火花按帧走
+  for (let i = 0; i < dt; i++) {
+    for (const q of m.motes) { q.x += q.vx; q.y += q.vy; q.vx *= 0.97; q.vy = q.vy * 0.97 - 0.02; q.life--; }
+    for (const q of m.sparks) { q.px = q.x; q.py = q.y; q.x += q.vx; q.y += q.vy; q.vx *= 0.9; q.vy = q.vy * 0.9 + 0.55; q.life--; }
+    for (const c of m.cracks) c.life--;
+  }
+  m.motes = m.motes.filter(q => q.life > 0); m.sparks = m.sparks.filter(q => q.life > 0); m.cracks = m.cracks.filter(c => c.life > 0);
+}
+// 画在人物身后：边缘光、地面倒影
+function drawGuardBack(ctx, F) {
+  const m = guardMem(F);
+  const dt = Math.max(0, Math.min(3, FRAME - m.f)); m.f = FRAME;   // 按对战帧推进，和刷新率无关；回滚倒退时不动
+  guardStep(F, m, dt);
+  if (m.a <= 0) return;
+  const G = guardGeo(F, m), a = m.on ? easeOutCubic(m.a) : m.a * m.a, f = G.f;
+  const col = G.pk > 0 ? '#fff4d6' : '#d8eeff', breathe = 0.5 + 0.5 * Math.sin(FRAME * 0.09);
+  ctx.save();
+  ctx.globalAlpha = a * (0.5 + 0.12 * breathe + G.hk * 0.4); ctx.translate(f * 3, -1); drawFighter(ctx, F, col);
+  ctx.globalAlpha = a * (0.2 + 0.08 * breathe + G.hk * 0.3); ctx.translate(f * 3, 0); drawFighter(ctx, F, col);
+  ctx.restore();
+  // 地面一抹冷光倒影
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = a * (0.3 + G.hk * 0.4); ctx.translate(G.cx + f * G.bow * 0.6, F.y - 2); ctx.scale(1, 0.16);
+  drawGlow(ctx, flashSprite(G.pk > 0 ? '255,225,160' : '140,200,255'), 0, 0, 70 * G.sc);
+  ctx.restore();
+}
+// 画在人物前面
+function drawGuard(ctx, F) {
+  const m = guardMem(F);
+  const busy = m.motes.length || m.sparks.length;
+  if (m.a <= 0 && !busy) return;
+  const G = guardGeo(F, m), { sc, f, hk, pk, cx, cy, H, bow, pt } = G;
+  const a = m.on ? easeOutCubic(m.a) : m.a * m.a, gold = pk > 0, lite = VFX2.lite;
+  const c3 = gold ? '255,228,160' : '190,228,255';
+  // ---- 生成（只在画面层）----
+  if (m.on && m.a >= 1 && !lite && Math.random() < 0.35) { const t = rnd(-0.9, 0.9), q = pt(t); m.motes.push({ x: q[0] + rnd(-6, 6), y: q[1], vx: f * rnd(0.1, 0.5), vy: rnd(-0.9, -0.3), life: rnd(30, 55) | 0, max: 55, r: rnd(1.2, 2.6) }); }
+  if (m.dropSpawn) { m.dropSpawn = false; for (let i = 0; i < (lite ? 8 : 22); i++) { const t = rnd(-1, 1), q = pt(t); m.motes.push({ x: q[0], y: q[1], vx: f * rnd(0.8, 2.6), vy: rnd(-1.2, 0.2), life: rnd(18, 34) | 0, max: 34, r: rnd(1.4, 3) }); } }
+  if (m.hitSpawn) {
+    m.hitSpawn = false;
+    const hx = cx + f * bow * 0.9, n = (lite ? 4 : 8) + Math.round(m.hitK * 8);
+    for (let i = 0; i < n; i++) { const an = rnd(-1.1, 0.7), sp = rnd(5, 13) * (0.6 + m.hitK * 0.6); m.sparks.push({ x: hx, y: cy + rnd(-20, 20), px: hx, py: cy, vx: f * Math.cos(an) * sp, vy: Math.sin(an) * sp, life: rnd(10, 20) | 0, max: 20, w: rnd(1, 2.2) }); }
+    if (m.hitK > 0.55) {   // 重击：光弧上闪几道裂纹，脚下擦出火星
+      for (let i = 0; i < 3; i++) { const t0 = rnd(-0.5, 0.5), segs = []; let t = t0, o = 0; for (let k = 0; k < 4; k++) { segs.push([t, o]); t += rnd(-0.12, 0.12); o += f * rnd(4, 12); } m.cracks.push({ segs, life: 14 }); }
+      for (let i = 0; i < 6; i++) m.sparks.push({ x: F.x - f * 10, y: F.y - 2, px: F.x, py: F.y, vx: -f * rnd(2, 6), vy: rnd(-4, -1), life: rnd(10, 16) | 0, max: 16, w: 1.2 });
+    }
+    for (let i = 0; i < (lite ? 3 : 8); i++) { const q = pt(rnd(-0.5, 0.5)); m.motes.push({ x: q[0], y: q[1], vx: f * rnd(1, 3), vy: rnd(-1.5, 0.5), life: rnd(16, 28) | 0, max: 28, r: rnd(1.4, 2.6) }); }
+  }
+  if (m.perfSpawn) { m.perfSpawn = false; for (let i = 0; i < (lite ? 6 : 16); i++) { const an = rnd(TAU), sp = rnd(1.5, 4); m.motes.push({ x: cx, y: cy, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, life: rnd(20, 36) | 0, max: 36, r: rnd(1.5, 3), gold: true }); } }
+
+  if (m.a > 0) {
+    // 1. 身上一层很淡的冷色（受挡瞬间稍亮）
+    ctx.globalAlpha = a * (0.07 + hk * 0.18) * (1 - pk); drawFighter(ctx, F, '#a9d4ff'); ctx.globalAlpha = 1;
+  }
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (m.a > 0) {
+    const g = ctx.createLinearGradient(0, cy - H, 0, cy + H);
+    g.addColorStop(0, `rgba(${c3},0)`); g.addColorStop(0.5, `rgba(${c3},1)`); g.addColorStop(1, `rgba(${c3},0)`);
+    const path = (off, b, t0 = -1, t1 = 1) => { ctx.beginPath(); for (let k = 0; k <= 24; k++) { const q = pt(t0 + (t1 - t0) * k / 24, off, b); ctx[k ? 'lineTo' : 'moveTo'](q[0], q[1]); } };
+    const breathe = 0.5 + 0.5 * Math.sin(FRAME * 0.09);
+    // 举起时：光弧从中间划向两端（用 upT 控制可见长度）
+    const reach = m.upT > 0 ? easeOutCubic(1 - m.upT / 12) : 1;
+    ctx.strokeStyle = g;
+    // 后层：更靠前、更淡、慢慢呼吸
+    ctx.globalAlpha = a * (0.16 + 0.1 * breathe + hk * 0.2); ctx.lineWidth = 1.2 * sc; path(14 * sc + breathe * 4, bow * 1.15, -reach, reach); ctx.stroke();
+    // 主层：柔光 + 中光 + 细亮芯
+    ctx.globalAlpha = a * (0.10 + hk * 0.25); ctx.lineWidth = (16 + hk * 14) * sc; path(0, bow, -reach, reach); ctx.stroke();
+    ctx.globalAlpha = a * (0.30 + hk * 0.4); ctx.lineWidth = 6 * sc; path(0, bow, -reach, reach); ctx.stroke();
+    ctx.globalAlpha = a * (0.75 + hk * 0.25); ctx.lineWidth = 1.6 * sc; path(0, bow, -reach, reach); ctx.stroke();
+    // 举起时两端的亮头
+    if (m.upT > 0) for (const s of [-1, 1]) { const q = pt(s * reach); ctx.globalAlpha = m.upT / 12; drawGlow(ctx, flashSprite('230,245,255'), q[0], q[1], 22 * sc); }
+    // 举起时往前推的一圈透明气浪
+    if (m.upT > 0 && !lite) {
+      const k = 1 - m.upT / 12;
+      ctx.globalAlpha = (1 - k) * 0.45; ctx.strokeStyle = '#dff1ff'; ctx.lineWidth = 2 * (1 - k) + 0.5;
+      ctx.beginPath(); ctx.ellipse(cx + f * k * 40 * sc, cy, (6 + k * 20) * sc, H * (0.7 + k * 0.4), 0, f > 0 ? -1.2 : Math.PI - 1.2, f > 0 ? 1.2 : Math.PI + 1.2); ctx.stroke();
+      ctx.strokeStyle = g;
+    }
+    // 高光沿光弧缓慢游走（两颗，一上一下）
+    for (const s of [1, -1]) { const ph = Math.sin(FRAME * 0.045 + (s > 0 ? 0 : 2.2)), q = pt(ph * 0.85 * reach); ctx.globalAlpha = a * 0.45 * (1 - Math.abs(ph) * 0.6); drawGlow(ctx, flashSprite(c3), q[0], q[1], (s > 0 ? 16 : 11) * sc); }
+    // 2. 挡下：沿弧线跑向两端的光脉冲、横向光晕、扁平冲击波
+    if (m.hitT > 0) {
+      const k = 1 - m.hitT / 16, hx = cx + f * bow * 0.9;
+      for (const s of [-1, 1]) {
+        const t = s * easeOutCubic(k) * 0.95, q = pt(t);
+        ctx.globalAlpha = hk * 1.2; drawGlow(ctx, flashSprite('235,248,255'), q[0], q[1], (14 + m.hitK * 10) * sc);
+        ctx.globalAlpha = hk; ctx.lineWidth = 3 * sc; ctx.strokeStyle = '#f2fbff'; path(0, bow, Math.min(0, t) * (s < 0 ? 1 : 0) + (s < 0 ? 0 : t * 0.6), s < 0 ? t * 0.6 : t); ctx.stroke();
+      }
+      ctx.globalAlpha = hk * 0.9; drawGlow(ctx, flashSprite(gold ? '255,235,180' : '200,232,255'), hx, cy, (40 + 50 * m.hitK) * sc * (1 - k * 0.5));
+      if (!lite) {   // 横向镜头光晕：一道细长亮线
+        ctx.save(); ctx.translate(hx, cy); ctx.scale(1, 0.06); ctx.globalAlpha = hk * 0.9;
+        drawGlow(ctx, flashSprite('220,240,255'), 0, 0, (120 + 120 * m.hitK) * sc); ctx.restore();
+      }
+      ctx.globalAlpha = (1 - k) * 0.8 * m.hitK + 0.1; ctx.strokeStyle = '#eef8ff'; ctx.lineWidth = 2.2 * (1 - k) + 0.6;
+      ctx.beginPath(); ctx.ellipse(hx, cy, (8 + k * 26) * sc, (24 + k * 90) * sc, 0, 0, TAU); ctx.stroke();
+      if (m.hitK > 0.55) { ctx.globalAlpha = (1 - k) * 0.5; ctx.beginPath(); ctx.ellipse(hx + f * k * 20, cy, (4 + k * 40) * sc, (14 + k * 130) * sc, 0, 0, TAU); ctx.stroke(); }
+    }
+    // 重击裂纹
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.3;
+    for (const c of m.cracks) {
+      ctx.globalAlpha = c.life / 14 * a; ctx.beginPath();
+      c.segs.forEach(([t, o], k) => { const q = pt(t, o); ctx[k ? 'lineTo' : 'moveTo'](q[0], q[1]); }); ctx.stroke();
+    }
+    // 3. 完美防御：细金环 + 一圈细光芒
+    if (pk > 0) {
+      const k = 1 - pk;
+      ctx.globalAlpha = pk * 0.9; ctx.strokeStyle = '#ffe9a8'; ctx.lineWidth = 2.5 * pk + 0.5;
+      ctx.beginPath(); ctx.arc(cx, cy, (30 + easeOutCubic(k) * 150) * sc, 0, TAU); ctx.stroke();
+      if (!lite) {
+        ctx.lineWidth = 1.2; ctx.strokeStyle = '#fff3cf';
+        for (let i = 0; i < 14; i++) {
+          const an = i / 14 * TAU + 0.2, r0 = (20 + easeOutCubic(k) * 60) * sc, r1 = r0 + (30 + (i % 3) * 18) * sc * pk;
+          ctx.globalAlpha = pk * 0.7; ctx.beginPath(); ctx.moveTo(cx + Math.cos(an) * r0, cy + Math.sin(an) * r0); ctx.lineTo(cx + Math.cos(an) * r1, cy + Math.sin(an) * r1); ctx.stroke();
+        }
+      }
+    }
+  }
+  // 4. 火花（带拖尾）和光尘
+  for (const q of m.sparks) {
+    const k = q.life / q.max;
+    ctx.globalAlpha = k; ctx.strokeStyle = gold ? '#fff1c0' : '#ffffff'; ctx.lineWidth = q.w * (0.5 + k);
+    ctx.beginPath(); ctx.moveTo(q.px - (q.x - q.px) * 1.5, q.py - (q.y - q.py) * 1.5); ctx.lineTo(q.x, q.y); ctx.stroke();
+  }
+  for (const q of m.motes) {
+    const k = q.life / q.max;
+    ctx.globalAlpha = Math.min(1, k * 1.5) * 0.85; drawGlow(ctx, flashSprite(q.gold || gold ? '255,230,170' : '200,232,255'), q.x, q.y, q.r * 3.2);
+  }
+  ctx.restore();
+}
+
 // ================= 战斗角色 =================
 const NEUTRAL = new Set(['idle', 'walk', 'guard', 'land']);
 // 技能取消：技能打中后最早第几帧能取消、每段连击最多取消几次、对手处在哪些状态才算连上
@@ -3571,6 +3741,7 @@ function renderFighter(ctx, F) {
   // 命中停顿里，挨打的人原地哆嗦（格斗游戏的“受击震动”），只是画的位置偏一下
   const shiver = game.hitstop > 0 && (F.state === 'hit' || F.state === 'launched' || F.state === 'stun') ? Math.min(6, 2 + game.hitstop * 0.35) : 0;
   if (shiver) { ctx.save(); ctx.translate(rnd(-shiver, shiver), rnd(-shiver, shiver) * 0.4); }
+  drawGuardBack(ctx, F);   // 防守时的边缘光（画在身后）
   drawFighter(ctx, F, null);
   if (shiver) ctx.restore();
   if (F.slow > 0) { ctx.globalAlpha = 0.18; drawFighter(ctx, F, '#ffc21a'); }
@@ -3580,6 +3751,7 @@ function renderFighter(ctx, F) {
   if (F.flash > 0) { ctx.globalAlpha = F.flash / 7 * 0.45; drawFighter(ctx, F, '#ffffff'); }
   else if (F.hurtT > 36 && F.hp > 0) { ctx.globalAlpha = (F.hurtT - 36) / 9 * 0.32; drawFighter(ctx, F, '#ff1a2a'); }   // 白闪过后泛一下红：打到肉了
   ctx.globalAlpha = 1;
+  drawGuard(ctx, F);   // 防守特效（纯画面）
   if (F.liveT > 0 && F.hp > 0) drawLiveBadge(ctx, F);
   if (F.state === 'stun' && F.paraT <= 0) {
     const h = headWorld(F);

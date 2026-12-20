@@ -373,6 +373,7 @@ function renderFighter(ctx, F) {
   // 命中停顿里，挨打的人原地哆嗦（格斗游戏的“受击震动”），只是画的位置偏一下
   const shiver = game.hitstop > 0 && (F.state === 'hit' || F.state === 'launched' || F.state === 'stun') ? Math.min(6, 2 + game.hitstop * 0.35) : 0;
   if (shiver) { ctx.save(); ctx.translate(rnd(-shiver, shiver), rnd(-shiver, shiver) * 0.4); }
+  drawGuardBack(ctx, F);   // 防守时的边缘光（画在身后）
   drawFighter(ctx, F, null);
   if (shiver) ctx.restore();
   if (F.slow > 0) { ctx.globalAlpha = 0.18; drawFighter(ctx, F, '#ffc21a'); }
@@ -382,6 +383,7 @@ function renderFighter(ctx, F) {
   if (F.flash > 0) { ctx.globalAlpha = F.flash / 7 * 0.45; drawFighter(ctx, F, '#ffffff'); }
   else if (F.hurtT > 36 && F.hp > 0) { ctx.globalAlpha = (F.hurtT - 36) / 9 * 0.32; drawFighter(ctx, F, '#ff1a2a'); }   // 白闪过后泛一下红：打到肉了
   ctx.globalAlpha = 1;
+  drawGuard(ctx, F);   // 防守特效（纯画面）
   if (F.liveT > 0 && F.hp > 0) drawLiveBadge(ctx, F);
   if (F.state === 'stun' && F.paraT <= 0) {
     const h = headWorld(F);
