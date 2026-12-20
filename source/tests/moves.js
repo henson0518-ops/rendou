@@ -456,6 +456,9 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await setup('gold'); await place({ ax: 500, bx: 600 }); await ev(() => { window.__vlog = []; });
   await hitBy('red_n6', 'knock');
   ok(await ev(() => window.__vlog.join() === 'goldOi'), '安皇被平A第 6 下打倒喊自己的语音，不喊隆帝的 ' + await ev(() => window.__vlog.join()));
+  // 第 6 下没够着、飞出去的远程月牙打中也喊
+  await ev(() => { window.__vlog = []; const g = __ND.game, A = g.p2, B = g.p1; B.vCd = 0; B.hp = B.maxHp; B.inv = 0; B.setState('idle'); A.actName = null; __ND.applyHit(A, B, { src: 'n6far', dmg: 30, type: 'knock' }); });
+  ok(await ev(() => window.__vlog.join() === 'goldOi'), '第 6 下的远程月牙打倒也喊 ' + await ev(() => window.__vlog.join()));
   // ================= 新奥义 =================
   const ultRun = async (pc) => {
     await setup(pc); await place({ ax: 350, bx: 750 });
