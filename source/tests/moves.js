@@ -31,6 +31,8 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     g.ents = []; g.parts = []; g.hitstop = 0; g.slow = 0; g.cutin = null; g.react = null; g.timer = 99 * 60;
     a.x = o.ax; b.x = o.bx; a.face = Math.sign(b.x - a.x); b.face = -a.face;
   }, o);
+  // 按平A 五段的节奏按键（按模拟帧算，打中停顿不算）；n 按几下
+  const chain = async (n = 5) => { for (let f = 0; f < 60; f++) { if ([0, 9, 20, 32, 45].slice(0, n).includes(f)) await ev(() => __ND.P1IN.press('atk')); await ev(() => { const f0 = __ND.FRAME; for (let i = 0; i < 40 && __ND.FRAME === f0; i++) __ND.tick(); __ND.render(); }); } };
   const st = () => ev(() => { const g = __ND.game, f = F => ({ s: F.state, a: F.actName, hp: F.hp, x: Math.round(F.x), burn: F.burn, shock: F.shock, para: F.paraT, live: F.liveT, bulk: F.bulkT, box: F.boxT, combo: F.combo, wall: F.wallUsed, en: Math.round(F.en) }); return { a: f(g.p1), b: f(g.p2), ents: g.ents.map(e => e.constructor.name), texts: g.parts.filter(q => q.type === 'text').map(q => q.text) }; });
 
   // ================= 通用技巧（隆帝视角） =================
@@ -52,6 +54,26 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   // 防守特效只是画面：举着防的时候连画几帧，对战状态（存档）一点不变
   const gfx = await ev(() => { const g = __ND.game; const k = () => { const seen = new WeakSet(); return JSON.stringify(__ND.rbSave(), (kk, v) => { if (v && typeof v === 'object') { if (seen.has(v)) return '~'; seen.add(v); } return v; }); }; const before = k(); for (let i = 0; i < 5; i++) __ND.render(); return { same: before === k(), st: g.p1.state }; });
   ok(gfx.st === 'guard' && gfx.same, '防守特效只画画面，不改对战状态 ' + JSON.stringify(gfx));
+  // 平A 五段：两个角色都是 刺拳 → 直拳/反手掌 → 回旋踢 → 下劈 → 交叉 X + 贴地横扫，全中最后一下把人打倒；弧光只画画面
+  for (const pc of ['red', 'gold']) {
+    if (pc === 'gold') await setup('gold');
+    await place({ ax: 500, bx: 590 });
+    const seen = [];
+    for (let f = 0; f < 140; f++) {
+      if ([0, 9, 20, 32, 45].includes(f)) await ev(() => __ND.P1IN.press('atk'));
+      const r = await ev(() => { const g = __ND.game, f0 = __ND.FRAME; for (let i = 0; i < 40 && __ND.FRAME === f0; i++) __ND.tick(); __ND.render(); return { a: g.p1.actName, b: g.p2.state, arcs: window.__SWING.list.length }; });
+      if (r.a && seen[seen.length - 1] !== r.a) seen.push(r.a);
+      if (r.b === 'launched' || r.b === 'down') seen.down = true;
+      if (r.a === 'atk5' && r.arcs) seen.arcs = Math.max(seen.arcs || 0, r.arcs);
+      if (f === 50) await shot('combo5_' + pc);
+    }
+    s = await st();
+    ok(seen.join() === 'atk1,atk2,atk3,atk4,atk5' && seen.down && s.b.hp < 900, `平A 五段连上并把人打倒（${pc}）` + JSON.stringify({ seen, b: s.b }));
+    ok(seen.arcs >= 2, `平A 有拳风 / 腿风弧光（${pc}）` + seen.arcs);
+    const sw = await ev(() => { const k = () => { const seen = new WeakSet(); return JSON.stringify(__ND.rbSave(), (kk, v) => { if (v && typeof v === 'object') { if (seen.has(v)) return '~'; seen.add(v); } return v; }); }; __ND.game.p1.beginAct('atk3'); for (let i = 0; i < 5; i++) __ND.tick(); const before = k(); for (let i = 0; i < 4; i++) __ND.render(); return before === k(); });
+    ok(sw, `弧光只画画面，不改对战状态（${pc}）`);
+  }
+  await setup('red');
   // 乱按防御不算完美防御
   await place({ ax: 500, bx: 590 });
   for (let i = 0; i < 3; i++) { await ev(() => { __ND.KB.down = true; }); await step(4); await ev(() => { __ND.KB.down = false; }); await step(4); }
@@ -63,10 +85,10 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => __ND.game.ai2.inp.press('s1')); await step(2);   // 对手是安皇：连掌蓄电时打中他
   await ev(() => __ND.P1IN.press('atk')); await step(8);
   s = await st();
-  ok(s.b.hp === 1000 - 38 && s.texts.includes('反击!'), '反击：伤害 ×1.2 ' + s.b.hp);
-  // 撞墙：在场边打出三段普攻
+  ok(s.b.hp === 1000 - Math.round(24 * 1.2) && s.texts.includes('反击!'), '反击：伤害 ×1.2 ' + s.b.hp);
+  // 撞墙：在场边打出平A 五段
   await place({ ax: 1080, bx: 1170 });
-  for (const t of [0, 9, 10]) { await step(t); await ev(() => __ND.P1IN.press('atk')); }
+  await chain(5);
   for (let i = 0; i < 40; i++) { await step(); if ((await st()).b.wall) break; }
   s = await st();
   ok(s.b.wall && s.texts.includes('撞墙!'), '撞墙：重击打到场边会弹回 ' + JSON.stringify(s.b));
@@ -156,15 +178,14 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   ok(s.a.live > 400 && s.texts.includes('直播开麦!'), '隆帝 ↓O 开播 ' + s.a.live);
   await shot('live');
   await ev(() => __ND.P1IN.press('atk')); await step(10); s = await st();
-  ok(s.b.hp === 1000 - 35 && s.b.burn === 0, '直播中普攻 ×1.1（不再带灼烧） ' + JSON.stringify(s.b));
+  ok(s.b.hp === 1000 - Math.round(24 * 1.1) && s.b.burn === 0, '直播中普攻 ×1.1（不再带灼烧） ' + JSON.stringify(s.b));
   // 灼烧持续掉血、叠满后重击爆燃
   await ev(() => { __ND.game.p2.burn = 3; __ND.game.p2.burnT = 300; }); await step(60);
   const hpAfterDot = (await st()).b.hp;
-  ok(hpAfterDot < 1000 - 38, '灼烧持续掉血 ' + hpAfterDot);
+  ok(hpAfterDot < 1000 - 30, '灼烧持续掉血 ' + hpAfterDot);
   await place({ ax: 500, bx: 590 });
   await ev(() => { __ND.game.p2.burn = 3; __ND.game.p2.burnT = 300; __ND.game.p2.combo = 0; });
-  await ev(() => __ND.P1IN.press('atk')); await step(9); await ev(() => __ND.P1IN.press('atk')); await step(10); await ev(() => __ND.P1IN.press('atk'));
-  for (let i = 0; i < 40; i++) { await step(); if ((await st()).texts.includes('爆燃!!')) break; }
+  await chain(5);
   s = await st();
   ok(s.texts.includes('爆燃!!') && s.b.burn === 0, '灼烧满层被重击 → 爆燃 ' + JSON.stringify(s.b));
   await step(2); await shot('boom');

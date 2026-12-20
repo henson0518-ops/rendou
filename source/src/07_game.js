@@ -27,7 +27,7 @@ function startMatch(o) {
     g.stage = mt.st;
     g.p1 = new Fighter(mt.hc, 0, mt.hn); g.p2 = new Fighter(mt.gc, 1, mt.gn);
     g.ai1 = g.ai2 = null; g.me = NET.side === 0 ? g.p1 : g.p2;
-    FRAME = 0; UID = 1; SRND.seed(mt.seed);
+    FRAME = 0; UID = 1; SRND.seed(mt.seed); swingReset();
   } else {
     g.stage = o.stage === 'random' ? (Math.random() < 0.5 ? 'roof' : 'mall') : o.stage;
     const other = o.pc === 'red' ? 'gold' : 'red';
@@ -160,6 +160,7 @@ function render() {
   const order = (g.p2.state === 'action' || g.p1.state === 'hit' || g.p1.state === 'launched') ? [g.p1, g.p2] : [g.p2, g.p1];
   for (const f of order) renderFighter(ctx, f);
   for (const f of order) drawTrails(ctx, f);
+  drawSwings(ctx, order);   // 平A 拳风 / 腿风弧光
   for (const e of g.ents) if (!e.under) e.draw(ctx);
   drawParts(ctx);
   ctx.restore();

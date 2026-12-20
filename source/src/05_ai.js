@@ -143,7 +143,7 @@ class AI {
     }
     if (op.state === 'stun' || (op.state === 'hit' && op.hitstun > 14)) {
       if (me.en >= ULT_COST && R() < L.ult) { this.plan = { k: 'press', a: 'ult' }; return; }
-      this.plan = { k: 'combo', n: R() < L.combo ? 3 : 2 }; return;
+      this.plan = { k: 'combo', n: R() < L.combo ? (R() < 0.6 ? 5 : 3) : 2 }; return;
     }
     if (me.en >= ULT_COST && R() < L.ult * 0.3) { this.plan = { k: 'press', a: 'ult' }; return; }
     const saving = me.en >= ULT_COST - 30 && me.en < ULT_COST && R() < 0.7;
@@ -156,12 +156,12 @@ class AI {
       else this.plan = { k: 'idle', t: 18 };
     } else if (dist > 105) {
       if (r < L.aggr * 0.45) this.plan = { k: 'dashin' };
-      else if (r < L.aggr) this.plan = { k: 'combo', n: R() < L.combo ? 3 : 2 };
+      else if (r < L.aggr) this.plan = { k: 'combo', n: R() < L.combo ? (R() < 0.6 ? 5 : 3) : 2 };
       else if (r < L.aggr + 0.12) this.plan = { k: 'jumpin' };
       else if (r < 0.9) this.plan = { k: 'walk', dir: away, t: 14 };
       else this.plan = { k: 'guard', t: 20 };
     } else {
-      if (r < L.aggr) this.plan = { k: 'combo', n: R() < L.combo ? 3 : 2 };
+      if (r < L.aggr) this.plan = { k: 'combo', n: R() < L.combo ? (R() < 0.6 ? 5 : 3) : 2 };
       else if (r < L.aggr + 0.12) this.plan = { k: 'guard', t: 18 };
       else if (r < L.aggr + 0.22) this.plan = { k: 'jumpback' };
       else this.plan = { k: 'backdash' };
@@ -207,7 +207,7 @@ class AI {
       case 'idle': if (p.f >= p.t) this.plan = null; break;
       case 'guard': inp.down = true; if (p.f >= p.t) this.plan = null; break;
       case 'press': if (p.down) inp.down = true; inp.press(p.a); this.plan = null; this.wait = 8; break;
-      case 'dashin': inp[toward] = true; if (p.f === 1) inp.press('dash'); if (p.f > 14) this.plan = { k: 'combo', n: Math.random() < this.L.combo ? 3 : 2 }; break;
+      case 'dashin': inp[toward] = true; if (p.f === 1) inp.press('dash'); if (p.f > 14) this.plan = { k: 'combo', n: Math.random() < this.L.combo ? (Math.random() < 0.6 ? 5 : 3) : 2 }; break;
       case 'backdash': inp[away] = true; if (p.f === 1) inp.press('dash'); if (p.f > 16) this.plan = null; break;
       case 'jumpin':
         inp[toward] = true; if (p.f === 1) inp.press('jump');
@@ -226,7 +226,7 @@ class AI {
           if (dist > 92) { inp[toward] = true; if (p.f > 50) this.plan = null; return; }
           p.started = FRAME; p.i = 0;
         }
-        const el = FRAME - p.started, times = [0, 9, 20];
+        const el = FRAME - p.started, times = [0, 9, 20, 32, 45];   // 平A 五段：按住节奏一下一下按
         if (p.i < p.n && el >= times[p.i]) { inp.press('atk'); p.i++; }
         if (p.i >= p.n && !p.fin) {
           p.fin = true;
@@ -238,7 +238,7 @@ class AI {
           }
         }
         if (p.fin && p.ender && el >= times[p.n - 1] + 8) { if (p.ender[0] === 'd') inp.down = true; inp.press('s' + p.ender[1]); p.ender = null; }
-        if (el > 46) this.plan = null;
+        if (el > Math.max(46, times[p.n - 1] + 26)) this.plan = null;
         break;
       }
     }

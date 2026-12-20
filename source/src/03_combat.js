@@ -265,31 +265,80 @@ function addShock(def) {
 
 // ================= 动作表 =================
 const ACT = {};
-ACT.atk1 = {
+// 平A 五段（借鉴刀光连段的节奏：前两下快、中间转起来、最后交叉 X + 贴地月牙横扫最重）
+// arcs：纯画面用的拳风 / 腿风弧光（03e_swing.js 按出招帧画），只是数据，不影响对战。
+//   f 第几帧开始划，len 划几帧；cx/cy 椭圆中心（相对脚下，朝右为正），rx/ry 半径，tilt 倾斜，a0 起始角，sw 划过的角度，w 粗细
+// 平A 伤害按角色微调（安皇本身伤害 ×1.18，五段打满差距会放大，所以平A 单独压一点）
+const nDmg = (F, d) => Math.round(d * (F.ch.normMul || 1));
+ACT.atk1 = {   // 刺拳：起手一闪
   dur: 16, chain: 7, next: 'atk2', normal: true, hitF: 4, threat: { range: 135, kind: 'melee' },
-  run(F, f) { if (f === 1) { F.vx = F.face * 2.5; sfx('swing'); } if (f >= 4 && f <= 6) F.strike('a1', { x0: 18, x1: 96, y0: -170, y1: -95 }, { dmg: 32, stun: 18, kb: 3.2 }); },
+  arcs: [{ f: 2, len: 3, cx: 40, cy: -150, rx: 80, ry: 22, tilt: -0.12, a0: -2.5, sw: 2.6, w: 13 }],
+  run(F, f) { if (f === 1) { F.vx = F.face * 2.5; sfx('swing'); } if (f >= 4 && f <= 6) F.strike('a1', { x0: 18, x1: 96, y0: -170, y1: -95 }, { dmg: nDmg(F, 24), stun: 18, kb: 2.6 }); },
   pose(F, f) { return f < 3 ? P({ lean: 0.18, aF: [0.55, 1.9], aB: [0.5, 1.8] }) : f < 10 ? P({ lean: 0.3, aF: [1.57, 0.05], aB: [0.25, 1.9], lF: [0.62, -0.45], lB: [-0.5, 0] }) : P({}); }
 };
-ACT.atk2 = {
+ACT.atk2 = {   // 直拳（安皇：反手掌），弧光从下往前兜
   dur: 18, chain: 8, next: 'atk3', normal: true, hitF: 5, threat: { range: 135, kind: 'melee' },
-  run(F, f) { if (f === 1) { F.vx = F.face * 3; sfx('swing'); } if (f >= 5 && f <= 7) F.strike('a2', { x0: 18, x1: 100, y0: -170, y1: -95 }, { dmg: 38, stun: 20, kb: 3.6 }); },
+  arcs: [{ f: 3, len: 3, cx: 40, cy: -128, rx: 86, ry: 28, tilt: 0.22, a0: 2.5, sw: -2.7, w: 15 }],
+  run(F, f) { if (f === 1) { F.vx = F.face * 3; sfx('swing'); } if (f >= 5 && f <= 7) F.strike('a2', { x0: 18, x1: 100, y0: -170, y1: -95 }, { dmg: nDmg(F, 26), stun: 20, kb: 2.8 }); },
   pose(F, f) { return f < 4 ? P({ lean: 0.05, aB: [0.2, 1.2], aF: [0.9, 1.7] }) : f < 12 ? P({ lean: 0.36, aB: [1.6, 0.05], aF: [0.35, 1.9], lF: [0.7, -0.5], lB: [-0.55, 0] }) : P({}); }
 };
-ACT.atk3 = {
-  dur: 28, normal: true, hitF: 6, threat: { range: 160, kind: 'melee' },
+ACT.atk3 = {   // 回旋踢 / 回旋鞭腿：转一整圈，腿风拉出一个圈
+  dur: 22, chain: 10, next: 'atk4', normal: true, hitF: 6, threat: { range: 145, kind: 'melee' },
+  arcs: [{ f: 2, len: 6, cx: 12, cy: -120, rx: 125, ry: 46, tilt: -0.16, a0: -3.0, sw: 6.5, w: 22, gold: { tilt: -0.42, ry: 60, cy: -135 } }],
   run(F, f) {
-    if (F.id === 'red') {
-      if (f === 5) sfx('fire');
-      if (f >= 6 && f <= 13) { const q = toWorld(F, F.sk.ftF[0], F.sk.ftF[1]); fireAt(q[0], q[1], 2, 0.9); }
-      if (f >= 7 && f <= 10) F.strike('a3', { x0: 20, x1: 130, y0: -165, y1: -55 }, { dmg: 58, kb: 9, kbY: -8, type: 'knock', fx: 'red', heavy: true, burn: 1 });
-    } else {
-      if (f === 3) { F.vy = -7; F.vx = F.face * 5; sfx('swing'); sfx('zap'); }
-      if (f >= 6 && f <= 12) { F.strike('a3', { x0: 5, x1: 88, y0: -180, y1: -80 }, { dmg: 53, kb: 8, kbY: -9, type: 'knock', fx: 'gold', heavy: true, shock: 1 }); if (f % 2 === 0) { const q = toWorld(F, F.sk.knF[0], F.sk.knF[1]); sparkAt(q[0], q[1], 3); } }
+    if (f === 1) { F.vx = F.face * 3.6; sfx('swing'); }
+    if (f === 4) sfx('swing');
+    if (f >= 6 && f <= 8) F.strike('a3', { x0: 8, x1: 122, y0: -180, y1: -78 }, { dmg: nDmg(F, 28), stun: 22, kb: 3.4, fx: F.id });
+  },
+  pose(F, f) {
+    if (f < 3) return P({ lean: -0.1, bob: 4, lF: [0.3, -0.3], lB: [-0.6, -0.4], aF: [-0.3, 1.2], aB: [1.2, 1.2] });     // 背过身蓄转
+    if (f < 6) return P({ lean: -0.25, bob: 2, lF: [1.1, -1.2], lB: [-0.2, -0.1], aF: [-0.9, 0.6], aB: [0.9, 0.8] });
+    if (f < 14) return P({ lean: -0.4, lF: [1.72, -0.08], lB: [-0.15, -0.05], aF: [-0.8, 0.5], aB: [1.4, 0.6], hd: -0.08 });
+    return P({});
+  }
+};
+ACT.atk4 = {   // 隆帝：斜劈踢；安皇：跳起来竖着下劈腿
+  dur: 24, chain: 11, next: 'atk5', normal: true, hitF: 7, threat: { range: 140, kind: 'melee' },
+  arcs: [{ f: 4, len: 5, cx: 34, cy: -125, rx: 112, ry: 92, tilt: -0.65, a0: -2.7, sw: 3.3, w: 22, gold: { f: 5, cx: 48, cy: -128, rx: 62, ry: 125, tilt: 0.1, a0: -2.9, sw: 4.2 } }],
+  run(F, f) {
+    if (F.id === 'gold' && f === 2) { F.vy = -6.5; F.vx = F.face * 3.2; }
+    if (f === 2) { if (F.id === 'red') F.vx = F.face * 3; sfx('swing'); }
+    if (f >= 7 && f <= 9) F.strike('a4', { x0: 12, x1: 112, y0: -205, y1: -50 }, { dmg: nDmg(F, 30), stun: 24, kb: 3.6, fx: F.id });
+    if (F.id === 'gold' && f === 9 && F.grounded) sparkAt(F.x + F.face * 70, F.y - 6, 4, '#cff6ff');
+  },
+  pose(F, f) {
+    if (F.id === 'red') return f < 4 ? P({ lean: -0.15, lF: [2.3, -0.4], lB: [-0.2, -0.1], aF: [0.6, 1.4], aB: [0.2, 1.6] })
+      : f < 15 ? P({ lean: 0.25, bob: 6, lF: [1.15, -0.05], lB: [-0.4, -0.2], aF: [-0.4, 0.8], aB: [1.0, 1.3] }) : P({});
+    return f < 5 ? P({ lean: -0.2, lF: [2.7, -0.15], lB: [-0.3, -0.7], aF: [-1.4, 0.4], aB: [-1.0, 0.5] })
+      : f < 15 ? P({ lean: 0.3, bob: 8, lF: [1.0, -0.05], lB: [-0.4, -0.5], aF: [0.4, 0.6], aB: [0.1, 0.9] }) : P({});
+  }
+};
+ACT.atk5 = {   // 收尾：双手交叉打出 X，再压低身子一记贴地横扫，月牙拉满（隆帝火、安皇雷）
+  dur: 36, chain: 17, normal: true, hitF: 6, threat: { range: 170, kind: 'melee' },
+  arcs: [
+    { f: 3, len: 3, cx: 62, cy: -135, rx: 26, ry: 135, tilt: 0.72, a0: -1.45, sw: 2.7, w: 17 },
+    { f: 6, len: 3, cx: 62, cy: -135, rx: 26, ry: 135, tilt: -0.72, a0: -1.25, sw: 2.7, w: 17 },
+    { f: 10, len: 5, cx: 40, cy: -22, rx: 235, ry: 44, tilt: 0, a0: 2.95, sw: -3.35, w: 30, big: true },
+  ],
+  run(F, f) {
+    if (f === 1) { F.vx = F.face * 2.2; sfx('swing'); }
+    if (f === 5) sfx('swing');
+    if (f >= 6 && f <= 7) F.strike('a5x', { x0: 15, x1: 112, y0: -205, y1: -70 }, { dmg: nDmg(F, 18), stun: 20, kb: 1.2, fx: F.id });
+    if (f === 10) { F.vx = F.face * 4.5; sfx(F.id === 'red' ? 'fire' : 'zap'); dust(F.x, F.y, 4, F.face); }
+    if (f >= 12 && f <= 15) {
+      const r = F.id === 'red' ? F.strike('a5', { x0: 10, x1: 155, y0: -125, y1: 0 }, { dmg: nDmg(F, 44), kb: 9, kbY: -8, type: 'knock', fx: 'red', heavy: true, burn: 1, hitstop: 10 })
+        : F.strike('a5', { x0: 10, x1: 150, y0: -125, y1: 0 }, { dmg: nDmg(F, 42), kb: 8.5, kbY: -9, type: 'knock', fx: 'gold', heavy: true, shock: 1, hitstop: 10 });
+      if (r === 'hit') game.shake = Math.max(game.shake, 12);   // 收尾这一下要沉
+      const q = toWorld(F, F.sk.ftF[0], F.sk.ftF[1]);
+      if (F.id === 'red') fireAt(q[0], q[1], 2, 0.9); else sparkAt(q[0], q[1], 2, '#cff6ff');
     }
   },
   pose(F, f) {
-    if (F.id === 'red') return f < 6 ? P({ lean: -0.05, lF: [1.0, -1.7], lB: [-0.2, -0.1], aF: [0.9, 1.5] }) : f < 17 ? P({ lean: -0.42, lF: [1.8, -0.05], lB: [-0.12, -0.05], aF: [-0.5, 0.8], aB: [0.9, 1.4], hd: -0.1 }) : P({});
-    return f < 3 ? P({ lean: 0.1, bob: 6, lF: [0.7, -1.2], lB: [-0.4, -0.6] }) : f < 17 ? P({ lean: 0.2, lF: [1.65, -2.5], lB: [-0.3, -0.4], aF: [-0.6, 0.5], aB: [-0.9, 0.4] }) : P({});
+    if (f < 3) return P({ lean: 0.05, aF: [-0.6, 1.9], aB: [-0.4, 1.9] });                                     // 双手举起
+    if (f < 9) return P({ lean: 0.3, aF: [1.6, 0.1], aB: [1.25, 0.15], lF: [0.6, -0.5], lB: [-0.5, 0] });      // 交叉劈下
+    if (f < 11) return P({ lean: 0.1, bob: 22, lF: [0.9, -1.6], lB: [-0.6, -1.3], aF: [0.3, 1.5], aB: [0.6, 1.5] });
+    if (f < 24) return P({ lean: 0.35, bob: 30, lF: [1.5, -0.04], lB: [-0.7, -1.6], aF: [-1.1, 0.6], aB: [1.6, 0.3], hd: 0.05 });   // 压低贴地横扫
+    return P({ lean: 0.05, bob: 6, aF: [0.9, 1.6], aB: [0.6, 1.8] });   // 收势
   }
 };
 ACT.airk = {

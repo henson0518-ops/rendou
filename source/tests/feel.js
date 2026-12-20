@@ -13,7 +13,7 @@ const jsonOut = arg('--json'), cmpIn = arg('--compare');
 // 要测的招式。key：按的键；down：按住↓（进阶技）；air：先跳起来；act：直接开始某个动作（连段第二、三下）
 // pre：出招前的准备；opp：对手在第几帧做什么（测看破、对空用）；place：只放东西、不直接打人
 const MOVES = [
-  { name: '普攻 1', key: 'atk' }, { name: '普攻 2', act: 'atk2' }, { name: '普攻 3', act: 'atk3' },
+  { name: '普攻 1', key: 'atk' }, { name: '普攻 2', act: 'atk2' }, { name: '普攻 3', act: 'atk3' }, { name: '普攻 4', act: 'atk4' }, { name: '普攻 5', act: 'atk5' },
   { name: '空中踢', key: 'atk', air: true }, { name: '冲刺', key: 'dash', noHit: true },
   { name: 's1', key: 's1' }, { name: 's2', key: 's2' }, { name: 's3', key: 's3' },
   { name: 'd1', key: 's1', down: true }, { name: 'd2', key: 's2', down: true }, { name: 'd3', key: 's3', down: true },
