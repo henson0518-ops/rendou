@@ -46,7 +46,7 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
   border:1px solid rgba(201,165,102,.16);
   -webkit-mask:linear-gradient(90deg,#000 0,#000 6%,transparent 18%,transparent 82%,#000 94%);mask:linear-gradient(90deg,#000 0,#000 6%,transparent 18%,transparent 82%,#000 94%)}
 .title-wrap{position:relative;text-align:center;display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*1.1)}
-.heads{display:flex;align-items:flex-end;gap:calc(var(--u)*2.2)}
+.heads{display:flex;align-items:flex-end;gap:calc(var(--u)*2.2);position:relative}
 .hero{display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*.3);position:relative}
 .hero:before{content:"";position:absolute;left:50%;top:44%;width:calc(var(--u)*15);height:calc(var(--u)*15);transform:translate(-50%,-50%);border-radius:50%;
   background:radial-gradient(circle,var(--c) 0%,transparent 64%);opacity:.32;animation:glow 3.2s ease-in-out infinite;pointer-events:none}
@@ -141,7 +141,7 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 .card.on{box-shadow:inset 0 0 0 1px var(--c),0 calc(var(--u)*1) calc(var(--u)*3) rgba(0,0,0,.6);background:linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.02) 60%)}
 .card.on:before{opacity:.26}
 .pic{width:32%;flex:none;display:flex;align-items:center;justify-content:center;position:relative}
-.pic img{width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 0 calc(var(--u)*.6) rgba(0,0,0,.8))}
+.pic img{position:relative;width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 calc(var(--u)*.6) calc(var(--u)*.8) rgba(0,0,0,.85))}
 .badge{position:absolute;top:0;left:0;font-family:var(--fd);font-size:calc(var(--u)*1);font-weight:900;letter-spacing:.15em;background:var(--c);color:#120e0a;padding:calc(var(--u)*.2) calc(var(--u)*.7);border-radius:0;display:none}
 .card.on .badge{display:block}
 .info{flex:1;min-width:0;display:flex;flex-direction:column;gap:calc(var(--u)*.35);position:relative}
@@ -322,6 +322,17 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
 @keyframes sealIn{from{opacity:0;transform:rotate(4deg) scale(1.8)}}
 .panel h3:before,.panel h3:after{content:"";width:calc(var(--u)*6);height:1px;background:linear-gradient(90deg,transparent,var(--brass))}
 .panel h3:after{transform:scaleX(-1)}
+.heads:before{content:"";position:absolute;left:calc(var(--u)*-18);right:calc(var(--u)*-18);top:30%;height:34%;z-index:-1;pointer-events:none;transform:skewY(-5deg);
+  background:linear-gradient(90deg,rgba(200,57,43,0) 0,rgba(200,57,43,.5) 22%,rgba(110,22,18,.45) 47%,rgba(8,6,10,.7) 50%,rgba(110,80,26,.45) 53%,rgba(201,165,102,.45) 78%,rgba(201,165,102,0) 100%);
+  border-top:1px solid rgba(243,236,223,.35);border-bottom:1px solid rgba(243,236,223,.18);
+  -webkit-mask:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent);mask:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent);animation:slabIn .6s .1s cubic-bezier(.2,1,.3,1) both}
+.heads:after{content:"";position:absolute;left:50%;top:-6%;width:2px;height:96%;transform:translateX(-50%) rotate(16deg);z-index:-1;pointer-events:none;
+  background:linear-gradient(180deg,transparent,#f3ecdf 40%,#f3ecdf 60%,transparent);box-shadow:0 0 calc(var(--u)*1) rgba(255,240,210,.7);opacity:.8;animation:slabIn .5s .35s both}
+@keyframes slabIn{from{opacity:0;transform:scaleX(.2) skewY(-5deg)}}
+.pic:before{content:"";position:absolute;left:-12%;right:-12%;top:14%;bottom:14%;transform:skewX(-14deg);pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.03),transparent 40%),linear-gradient(90deg,var(--c),transparent 90%);opacity:.35;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.18)}
+.card.on .pic:before{opacity:.6}
 </style>
 </head>
 <body>
@@ -5528,6 +5539,11 @@ function drawHUD(ctx) {
     ctx.save(); ctx.translate(x, 210); ctx.scale(1.4 - 0.4 * k, 1.4 - 0.4 * k); ctx.transform(1, 0, -0.12, 1, 0, 0);
     ctx.globalAlpha = Math.min(1, cp.t / 15); ctx.textBaseline = 'alphabetic';
     ctx.font = `600 78px ${FN}`; const nw = ctx.measureText(String(cp.n)).width;
+    // 背后一块斜底牌：出招方的角色色，从数字往外淡出
+    const att = g.p1.side === cp.side ? g.p1 : g.p2, pw = nw + 130 * Math.min(1, (70 - cp.t) / 8);
+    const pg = ctx.createLinearGradient(-nw - 20, 0, -nw - 20 + pw, 0); pg.addColorStop(0, `rgba(${att.ch.rgb},0.75)`); pg.addColorStop(0.55, `rgba(${att.ch.rgb},0.28)`); pg.addColorStop(1, `rgba(${att.ch.rgb},0)`);
+    ctx.fillStyle = pg; ctx.fillRect(-nw - 20, -50, pw, 74);
+    ctx.fillStyle = 'rgba(8,6,10,0.55)'; ctx.fillRect(-nw - 20, -50, 4, 74);
     ctx.textAlign = 'right';
     ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(12,8,10,0.7)'; ctx.strokeText(cp.n, 6, 10);
     const gr = ctx.createLinearGradient(0, -48, 0, 10); gr.addColorStop(0, '#fffaf0'); gr.addColorStop(0.55, '#f4e7c8'); gr.addColorStop(1, hot);
@@ -5574,26 +5590,35 @@ function statusChips(F) {
   if (F.bulkT > 0) out.push(['爆衣 ' + Math.ceil(F.bulkT / 60) + 's', '#ffb36b']);
   return out;
 }
-// 血条旁的圆形头像：圆形裁剪每帧做很费，画一次存成贴图
+// 血条旁的头像：斜切的方框（格斗游戏常见的头像牌），画一次存成贴图
 const AVATAR = {};
+// 斜切头像框的形状：左上、右下切角，整体往右斜
+function avatarPath(x, o = 0) {
+  const L = -44 + o, R = 44 - o, T = -42 + o, B = 42 - o, c = 12 - o * 0.5, s = 8;
+  x.beginPath(); x.moveTo(L + c + s, T); x.lineTo(R + s, T); x.lineTo(R - s * 0.2, B - c); x.lineTo(R - c - s, B); x.lineTo(L - s, B); x.lineTo(L + s * 0.2, T + c); x.closePath();
+}
 function hudAvatar(ch, right) {
   const key = ch.head + (right ? 'R' : 'L') + K;
   if (AVATAR[key]) return AVATAR[key];
   const c = document.createElement('canvas'), x = c.getContext('2d');
-  c.width = c.height = Math.ceil(94 * K); x.setTransform(K, 0, 0, K, 47 * K, 47 * K);
-  // 外圈黄铜细线 + 深色底环 + 角色色细环
-  x.strokeStyle = 'rgba(201,165,102,0.8)'; x.lineWidth = 1.2; x.beginPath(); x.arc(0, 0, 45.5, 0, TAU); x.stroke();
-  x.fillStyle = '#0e0b11'; x.beginPath(); x.arc(0, 0, 44, 0, TAU); x.fill();
-  x.strokeStyle = ch.col; x.lineWidth = 2; x.beginPath(); x.arc(0, 0, 41, 0, TAU); x.stroke();
-  x.fillStyle = '#1a1520'; x.beginPath(); x.arc(0, 0, 39.5, 0, TAU); x.fill();
-  x.save(); x.beginPath(); x.arc(0, 0, 39.5, 0, TAU); x.clip();
+  c.width = c.height = Math.ceil(104 * K); x.setTransform(K, 0, 0, K, 52 * K, 52 * K);
+  // 底：角色色从下往上淡出 + 深色
+  avatarPath(x); x.fillStyle = '#0e0b11'; x.fill();
+  const bg = x.createLinearGradient(0, 42, 0, -42); bg.addColorStop(0, `rgba(${ch.rgb},0.75)`); bg.addColorStop(0.6, `rgba(${ch.rgb},0.12)`); bg.addColorStop(1, 'rgba(0,0,0,0)');
+  avatarPath(x); x.fillStyle = bg; x.fill();
+  // 斜向细纹
+  x.save(); avatarPath(x); x.clip(); x.strokeStyle = 'rgba(255,255,255,0.05)'; x.lineWidth = 1;
+  for (let i = -100; i < 100; i += 7) { x.beginPath(); x.moveTo(i, 50); x.lineTo(i + 60, -50); x.stroke(); }
   const im = IMG[ch.head];
-  if (!im) return c;   // 图还没加载好就先不缓存
-  const h = 90, w = im.width / im.height * h; if (right) x.scale(-1, 1); x.drawImage(im, -w / 2, -h / 2 + 6, w, h);
+  if (!im) { x.restore(); return c; }   // 图还没加载好就先不缓存
+  const h = 92, w = im.width / im.height * h; x.save(); if (right) x.scale(-1, 1); x.drawImage(im, -w / 2 + (right ? -2 : 2), -h / 2 + 8, w, h); x.restore();
+  const vg = x.createLinearGradient(0, 20, 0, 44); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.45)'); x.fillStyle = vg; x.fillRect(-60, 20, 120, 30);
   x.restore();
-  // 底部一点暗角，让头像和环接得更自然
-  const vg = x.createRadialGradient(0, 0, 26, 0, 0, 40); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.35)');
-  x.fillStyle = vg; x.beginPath(); x.arc(0, 0, 39.5, 0, TAU); x.fill();
+  // 边框：外黄铜细线、内角色色
+  avatarPath(x); x.strokeStyle = 'rgba(234,210,160,0.9)'; x.lineWidth = 1.5; x.stroke();
+  avatarPath(x, 3.5); x.strokeStyle = ch.col; x.lineWidth = 1.5; x.stroke();
+  // 左下角色色小三角
+  x.fillStyle = ch.col; x.beginPath(); x.moveTo(-52, 42); x.lineTo(-30, 42); x.lineTo(-48, 26); x.closePath(); x.fill();
   return (AVATAR[key] = c);
 }
 function hudSide(ctx, F, right) {
@@ -5601,14 +5626,17 @@ function hudSide(ctx, F, right) {
   if (right) { ctx.translate(W, 0); ctx.scale(-1, 1); }
   const ch = F.ch;
   // 头像
-  ctx.save(); ctx.translate(62, 58);
-  ctx.drawImage(hudAvatar(ch, right), -47, -47, 94, 94);
-  if (F.hp <= 0) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(0, 0, 40, 0, TAU); ctx.fill(); }
+  ctx.save(); ctx.translate(60, 56);
+  ctx.drawImage(hudAvatar(ch, right), -52, -52, 104, 104);
+  if (F.hp <= 0) { ctx.globalAlpha = 0.6; avatarPath(ctx); ctx.fillStyle = '#000'; ctx.fill(); }
   ctx.restore();
   // 血条：斜切的深色底槽 + 三段渐变 + 黄铜细边
-  const x = 118, y = 24, w = 440, h = 26, sk = 12;
+  const x = 122, y = 22, w = 436, h = 26, sk = 12;
   const para = (x0, ww, yy = y, hh = h) => { ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(x0 + ww, yy); ctx.lineTo(x0 + ww - sk * hh / h, yy + hh); ctx.lineTo(x0 - sk * hh / h, yy + hh); ctx.closePath(); };
-  para(x - 5, w + 10, y - 4, h + 8); ctx.fillStyle = 'rgba(8,6,10,0.82)'; ctx.fill();
+  // 底槽后面一条角色色的斜带，从头像那边伸出来
+  const ag = ctx.createLinearGradient(x - 20, 0, x + w * 0.7, 0); ag.addColorStop(0, `rgba(${ch.rgb},0.85)`); ag.addColorStop(1, `rgba(${ch.rgb},0)`);
+  ctx.fillStyle = ag; para(x - 14, w * 0.7, y + h + 4, 4); ctx.fill();
+  para(x - 5, w + 10, y - 4, h + 8); ctx.fillStyle = 'rgba(8,6,10,0.84)'; ctx.fill();
   ctx.strokeStyle = 'rgba(201,165,102,0.35)'; ctx.lineWidth = 1; ctx.stroke();
   const fr = F.hp / F.maxHp, gf = F.hpGhost / F.maxHp;
   // 从靠近中间的一侧开始减少
@@ -5617,9 +5645,15 @@ function hudSide(ctx, F, right) {
   ctx.fillStyle = bg; ctx.fillRect(x - sk, y, w + sk, h);
   const gg = ctx.createLinearGradient(0, y, 0, y + h); gg.addColorStop(0, '#d8473a'); gg.addColorStop(1, '#7a1612');
   ctx.fillStyle = gg; ctx.fillRect(x - sk, y, (w + sk) * gf, h);
+  // 刚挨打：掉血那一截先闪白再变红
+  const fl = F.hurtT > 37 ? (F.hurtT - 37) / 8 : 0;
+  if (fl > 0 && gf > fr) { ctx.fillStyle = `rgba(255,250,240,${0.85 * fl})`; ctx.fillRect(x - sk + (w + sk) * fr, y, (w + sk) * (gf - fr), h); }
   const [c1, c2, c3] = hpColor(fr); const gr = ctx.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, c1); gr.addColorStop(0.45, c2); gr.addColorStop(1, c3);
   const fw = (w + sk) * fr;
   ctx.fillStyle = gr; ctx.fillRect(x - sk, y, fw, h);
+  // 慢慢扫过的一道斜光
+  const sx = x - sk + ((FRAME * 3) % (w + 300)) - 150;
+  if (sx < x - sk + fw) { const sg = ctx.createLinearGradient(sx, 0, sx + 60, 0); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.28)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = sg; ctx.save(); ctx.beginPath(); ctx.rect(x - sk, y, fw, h); ctx.clip(); ctx.transform(1, 0, -0.5, 1, 0, 0); ctx.fillRect(sx + 18, y, 60, h); ctx.restore(); }
   ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(x - sk, y + 2, fw, 1.5);   // 上沿高光
   ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x - sk, y + h - 5, fw, 5);        // 下沿压暗
   if (fw > 2) { ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillRect(x - sk + fw - 2, y, 2, h); }   // 血量端头一条亮线
@@ -5627,41 +5661,54 @@ function hudSide(ctx, F, right) {
   ctx.restore();
   const danger = fr < 0.25 && F.hp > 0;
   para(x, w); ctx.strokeStyle = danger && FRAME % 40 < 20 ? '#ff6a52' : 'rgba(234,210,160,0.9)'; ctx.lineWidth = danger ? 2.5 : 1.5; ctx.stroke();
-  // 气条：细长槽，四格
-  const ey = 60, ew = 300, eh = 10, ex = x - 4;
-  ctx.fillStyle = 'rgba(8,6,10,0.8)'; ctx.fillRect(ex - 2, ey - 2, ew + 4, eh + 4);
-  ctx.strokeStyle = 'rgba(243,236,223,0.14)'; ctx.lineWidth = 1; ctx.strokeRect(ex - 2.5, ey - 2.5, ew + 5, eh + 5);
+  // 名字铭牌：斜切深底 + 角色色竖条
+  const ny = 60, nh = 24, nwid = 150;
+  ctx.beginPath(); ctx.moveTo(x - 10, ny); ctx.lineTo(x + nwid, ny); ctx.lineTo(x + nwid - 8, ny + nh); ctx.lineTo(x - 18, ny + nh); ctx.closePath();
+  const pg = ctx.createLinearGradient(x, 0, x + nwid, 0); pg.addColorStop(0, 'rgba(8,6,10,0.85)'); pg.addColorStop(1, 'rgba(8,6,10,0.35)'); ctx.fillStyle = pg; ctx.fill();
+  ctx.fillStyle = ch.col; ctx.beginPath(); ctx.moveTo(x - 10, ny); ctx.lineTo(x - 5, ny); ctx.lineTo(x - 13, ny + nh); ctx.lineTo(x - 18, ny + nh); ctx.closePath(); ctx.fill();
+  // 气条：细长槽，四格，放在铭牌右边
+  const ey = 66, ew = 220, eh = 10, ex = x + nwid + 6;
+  const ep = (x0, ww, yy, hh) => { ctx.beginPath(); ctx.moveTo(x0 + 4, yy); ctx.lineTo(x0 + ww + 4, yy); ctx.lineTo(x0 + ww, yy + hh); ctx.lineTo(x0, yy + hh); ctx.closePath(); };
+  ep(ex - 3, ew + 6, ey - 3, eh + 6); ctx.fillStyle = 'rgba(8,6,10,0.84)'; ctx.fill(); ctx.strokeStyle = 'rgba(243,236,223,0.16)'; ctx.lineWidth = 1; ctx.stroke();
   const full = F.en >= ULT_COST;
   const eg = ctx.createLinearGradient(ex, 0, ex + ew, 0); eg.addColorStop(0, `rgba(${ch.rgb},0.7)`); eg.addColorStop(1, full ? '#fff1d0' : ch.col);
+  ctx.save(); ep(ex, ew, ey, eh); ctx.clip();
   ctx.globalAlpha = full ? 0.85 + 0.15 * Math.sin(FRAME * 0.2) : 1;
-  ctx.fillStyle = eg; ctx.fillRect(ex, ey, ew * F.en / 100, eh);
+  ctx.fillStyle = eg; ctx.fillRect(ex, ey, (ew + 4) * F.en / 100, eh);
   ctx.globalAlpha = 1;
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(ex, ey + 1, ew * F.en / 100, 1);
-  if (full) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const sx = ex + ((FRAME * 6) % ew), sg = ctx.createLinearGradient(sx, 0, sx + 40, 0); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.35)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = sg; ctx.fillRect(sx, ey, 40, eh); ctx.restore(); }
-  ctx.fillStyle = 'rgba(8,6,10,0.7)'; for (let i = 1; i < 4; i++) ctx.fillRect(ex + ew * i / 4 - 1, ey, 2, eh);
+  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(ex, ey + 1, (ew + 4) * F.en / 100, 1);
+  if (full) { ctx.globalCompositeOperation = 'lighter'; const sx2 = ex + ((FRAME * 6) % ew), sg = ctx.createLinearGradient(sx2, 0, sx2 + 40, 0); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.35)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = sg; ctx.fillRect(sx2, ey, 40, eh); ctx.globalCompositeOperation = 'source-over'; }
+  ctx.fillStyle = 'rgba(8,6,10,0.75)'; for (let i = 1; i < 4; i++) ctx.fillRect(ex + ew * i / 4 - 1, ey, 2, eh);
+  ctx.restore();
   ctx.fillStyle = full ? '#fff6df' : '#c9a566'; ctx.fillRect(ex + ew * ULT_COST / 100 - 1, ey - 4, 2, eh + 8);   // 奥义线
+  // 奥义就绪：气条尾巴上一块斜牌
+  if (full) {
+    const bx = ex + ew + 12, bw2 = 62;
+    ctx.save(); ctx.shadowColor = `rgba(${ch.rgb},0.9)`; ctx.shadowBlur = 10 + 5 * Math.sin(FRAME * 0.2);
+    ctx.beginPath(); ctx.moveTo(bx + 6, ey - 5); ctx.lineTo(bx + bw2 + 6, ey - 5); ctx.lineTo(bx + bw2, ey + eh + 5); ctx.lineTo(bx, ey + eh + 5); ctx.closePath();
+    const bg2 = ctx.createLinearGradient(0, ey - 5, 0, ey + eh + 5); bg2.addColorStop(0, '#fff1d0'); bg2.addColorStop(1, ch.col); ctx.fillStyle = bg2; ctx.fill(); ctx.restore();
+  }
   ctx.restore();
   // 文字（不镜像）
   ctx.save(); ctx.textBaseline = 'middle';
-  const tx = right ? W - 118 : 118;
+  const tx = right ? W - x + 2 : x - 2;
   ctx.textAlign = right ? 'right' : 'left';
   const tag = game.online ? (F === game.me ? '你' : '对手') : (F.isAI ? '电脑' : '玩家');
   const nm = `${F.name}`;
-  ctx.font = `900 21px ${FD}`; softText(ctx, nm, tx, 94, '#f6efe2', 5, 0.95);
+  ctx.font = `900 18px ${FD}`; softText(ctx, nm, tx, ny + nh / 2 + 1, '#f6efe2', 4, 0.9);
   const nw = ctx.measureText(nm).width;
   const mine = !(game.online ? F !== game.me : F.isAI);
-  ctx.font = '600 12px sans-serif'; softText(ctx, tag, right ? tx - nw - 10 : tx + nw + 10, 96, mine ? '#ead2a0' : 'rgba(243,236,223,0.5)');
-  const etx = right ? W - 118 - 312 : 118 + 312;
-  if (full) { ctx.font = `900 14px ${FD}`; ctx.shadowColor = `rgba(${ch.rgb},0.9)`; ctx.shadowBlur = 8 + 4 * Math.sin(FRAME * 0.2); ctx.fillStyle = '#fff6df'; ctx.fillText('奥义就绪', etx, 65); ctx.shadowBlur = 0; ctx.shadowColor = 'transparent'; }
-  else { ctx.font = `600 15px ${FN}`; softText(ctx, String(Math.floor(F.en)), etx, 66, 'rgba(243,236,223,0.75)'); }
+  ctx.font = '600 11px sans-serif'; softText(ctx, tag, right ? tx - nw - 8 : tx + nw + 8, ny + nh / 2 + 2, mine ? '#ead2a0' : 'rgba(243,236,223,0.5)');
+  if (full) { ctx.font = `900 13px ${FD}`; ctx.textAlign = 'center'; ctx.fillStyle = '#2a1208'; ctx.fillText('奥义', right ? W - (ex + ew + 12 + 34) : ex + ew + 12 + 34, ey + eh / 2 + 1); }
+  else { ctx.font = `600 14px ${FN}`; ctx.textAlign = right ? 'right' : 'left'; softText(ctx, String(Math.floor(F.en)), right ? W - (ex + ew + 12) : ex + ew + 12, ey + eh / 2 + 1, 'rgba(243,236,223,0.7)'); }
   // 状态标签：深底 + 左边一道色条
-  let cx = right ? W - 22 : 22;
+  let cx = right ? W - x + 10 : x - 10;
   ctx.font = '600 12px sans-serif';
   for (const [t, c] of statusChips(F)) {
     const w = ctx.measureText(t).width + 16, x0 = right ? cx - w : cx;
-    ctx.fillStyle = 'rgba(10,8,12,0.8)'; ctx.fillRect(x0, 113, w, 19);
-    ctx.fillStyle = c; ctx.fillRect(right ? x0 + w - 2.5 : x0, 113, 2.5, 19);
-    ctx.fillStyle = c; ctx.textAlign = 'center'; ctx.fillText(t, x0 + w / 2 + (right ? -1 : 1), 123);
+    ctx.fillStyle = 'rgba(10,8,12,0.8)'; ctx.fillRect(x0, 92, w, 19);
+    ctx.fillStyle = c; ctx.fillRect(right ? x0 + w - 2.5 : x0, 92, 2.5, 19);
+    ctx.fillStyle = c; ctx.textAlign = 'center'; ctx.fillText(t, x0 + w / 2 + (right ? -1 : 1), 102);
     cx += right ? -(w + 5) : w + 5;
   }
   ctx.restore();
@@ -5698,8 +5745,20 @@ function drawSkillBar(ctx, F) {
   ctx.fillText('A/D 移动 · W/K 跳 · S 防御(刚好挡住=完美防御) · J 普攻 · L 冲刺/替身术 · 按住S+U/I/O 进阶技 · 空中 I 空中技 · P ' + (game.online ? '菜单' : '暂停'), W / 2, H - 10);
   ctx.restore();
 }
-function bigText(ctx, text, y, size, c1, c2, scale = 1, alpha = 1) {
-  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(W / 2, y); ctx.scale(scale, scale);
+function bigText(ctx, text, y, size, c1, c2, scale = 1, alpha = 1, t = 99, slash = '#c9a566') {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(W / 2, y);
+  // 刀光：两道斜线从两边扫进来，横穿字幕（不随字缩放，铺满视野）
+  const sk = Math.min(1, t / 10), sw = VW * 0.62;
+  if (sk > 0) {
+    ctx.save(); ctx.rotate(-0.06);
+    for (const [dir, dy, th, col] of [[1, -size * 0.7, 3, slash], [-1, size * 0.72, 2, 'rgba(243,236,223,0.8)']]) {
+      const x1 = dir * (sw * (1 - easeOut(sk)) * 1.6) - sw, lg = ctx.createLinearGradient(x1, 0, x1 + sw * 2, 0);
+      lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.5, col); lg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = lg; ctx.fillRect(x1, dy - th / 2, sw * 2, th);
+    }
+    ctx.restore();
+  }
+  ctx.scale(scale, scale);
   const latin = !/[^\x00-\x7f]/.test(text);
   ctx.font = latin ? `italic 600 ${size * 1.1}px ${FN}` : `900 ${size}px ${FD}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   // 背后一条淡墨横带，字压在上面
@@ -5712,6 +5771,12 @@ function bigText(ctx, text, y, size, c1, c2, scale = 1, alpha = 1) {
   ctx.strokeText(text, 0, 0); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
   const g = ctx.createLinearGradient(0, -size / 2, 0, size / 2); g.addColorStop(0, '#fffdf6'); g.addColorStop(0.48, c1); g.addColorStop(0.52, c2); g.addColorStop(1, c2);
   ctx.fillStyle = g; ctx.fillText(text, 0, 0);
+  // 一道光从左扫到右（只在字上）
+  if (t < 40) {
+    const lx = -bw / 2 + bw * (t / 40), lg = ctx.createLinearGradient(lx - 50, 0, lx + 50, 0);
+    lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.5, 'rgba(255,255,255,0.65)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = lg; ctx.fillText(text, 0, 0);
+  }
   ctx.restore();
 }
 function drawMessages(ctx) {
@@ -5719,13 +5784,13 @@ function drawMessages(ctx) {
   if (g.phase === 'intro') {
     if (t < 58) {
       const last = g.p1.wins === 1 && g.p2.wins === 1;
-      bigText(ctx, last ? '决 胜 局' : `第 ${g.round} 回合`, H / 2 - 40, 84, '#f4e7c8', '#c99b55', Math.max(1, 1.8 - t * 0.08), Math.min(1, (58 - t) / 8));
-    } else bigText(ctx, '开 战', H / 2 - 40, 120, '#ffe9d6', '#d8432e', Math.max(1, 2 - (t - 58) * 0.15));
+      bigText(ctx, last ? '决 胜 局' : `第 ${g.round} 回合`, H / 2 - 40, 84, '#f4e7c8', '#c99b55', Math.max(1, 1.8 - t * 0.08), Math.min(1, (58 - t) / 8), t);
+    } else bigText(ctx, '开 战', H / 2 - 40, 120, '#ffe9d6', '#d8432e', Math.max(1, 2 - (t - 58) * 0.15), 1, t - 58, '#d8432e');
   } else if (g.phase === 'ko' || g.phase === 'timeup') {
-    if (t < 120) bigText(ctx, g.phase === 'ko' ? 'K.O.' : '时间到', H / 2 - 50, 140, '#ffe9d6', '#d23a2a', Math.max(1, 2.2 - t * 0.12));
+    if (t < 120) bigText(ctx, g.phase === 'ko' ? 'K.O.' : '时间到', H / 2 - 50, 140, '#ffe9d6', '#d23a2a', Math.max(1, 2.2 - t * 0.12), 1, t, '#d23a2a');
     else {
       const w = g.koWinner;
-      bigText(ctx, w ? `${w.name} 胜!` : '平 局', H / 2 - 50, 96, '#f4e7c8', w ? w.ch.col : '#9aa3ad', Math.max(1, 1.6 - (t - 120) * 0.08));
+      bigText(ctx, w ? `${w.name} 胜!` : '平 局', H / 2 - 50, 96, '#f4e7c8', w ? w.ch.col : '#9aa3ad', Math.max(1, 1.6 - (t - 120) * 0.08), 1, t - 120, w ? w.ch.col : '#c9a566');
     }
   }
 }
