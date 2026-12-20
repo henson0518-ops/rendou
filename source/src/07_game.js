@@ -2,7 +2,7 @@
 const game = {
   mode: 'boot', phase: 'none', p1: null, p2: null, ai1: null, ai2: null, ents: [], parts: [],
   hitstop: 0, shake: 0, slow: 0, flash: 0, cutin: null, react: null, reactKey: null, fin: null, vs: null, round: 1, timer: 99 * 60, phaseT: 0,
-  stage: 'roof', paused: false, demo: false, online: false, me: null, comboPop: null, comboRate: null, koWinner: null, winSet: false, last: null,
+  stage: 'roof', paused: false, demo: false, train: null, online: false, me: null, comboPop: null, comboRate: null, koWinner: null, winSet: false, last: null,
   zoom: 0, zx: 0, zy: 0,
   onKO(def, att) {
     if (this.phase !== 'fight') return;
@@ -10,8 +10,8 @@ const game = {
     this.slow = 60; this.hitstop = 18; this.flash = 0.7; sfx('ko');
   }
 };
-const SETTINGS = { pc: 'red', diff: 'normal', stage: 'roof', names: { red: CHARS.red.defName, gold: CHARS.gold.defName }, touch: null, res: 'high' };
-try { const s = JSON.parse(localStorage.getItem('ninja_duel') || '{}'); Object.assign(SETTINGS, s, { names: Object.assign(SETTINGS.names, s.names || {}) }); } catch (e) { /* ignore */ }
+const SETTINGS = { pc: 'red', diff: 'normal', stage: 'roof', names: { red: CHARS.red.defName, gold: CHARS.gold.defName }, touch: null, res: 'high', train: { dummy: 'stand', meter: 'inf', cd: 'off', hp: 'auto' } };
+try { const s = JSON.parse(localStorage.getItem('ninja_duel') || '{}'); Object.assign(SETTINGS, s, { names: Object.assign(SETTINGS.names, s.names || {}), train: Object.assign(SETTINGS.train, s.train || {}) }); } catch (e) { /* ignore */ }
 // 旧版默认名（赤龙 / 金雷）存在本地设置里的，换成现在的默认名；玩家自己改过的名字不动
 { const OLD = { red: '赤龙', gold: '金雷' }; for (const id in OLD) if (SETTINGS.names[id] === OLD[id]) SETTINGS.names[id] = CHARS[id].defName; }
 const saveSettings = () => { try { localStorage.setItem('ninja_duel', JSON.stringify(SETTINGS)); } catch (e) { /* ignore */ } };
@@ -33,13 +33,15 @@ function startMatch(o) {
     const other = o.pc === 'red' ? 'gold' : 'red';
     g.p1 = new Fighter(o.pc, 0, SETTINGS.names[o.pc] || CHARS[o.pc].defName);
     g.p2 = new Fighter(other, 1, SETTINGS.names[other] || CHARS[other].defName);
-    g.ai2 = new AI(g.p2, o.diff); g.ai1 = o.demo ? new AI(g.p1, 'normal') : null;
+    g.ai2 = o.train ? new Dummy(g.p2, SETTINGS.train.dummy) : new AI(g.p2, o.diff); g.ai1 = o.demo ? new AI(g.p1, 'normal') : null;
     g.me = g.p1; SRND.seed((Math.random() * 2147483647) | 0);
   }
   g.p1.opp = g.p2; g.p2.opp = g.p1;
+  // 训练场：不计时、不分回合、打不死，选项（假人动作 / 气 / 冷却 / 回血）从 SETTINGS.train 拷一份到对局上
+  g.train = o.train && !o.online ? Object.assign({ last: 0, hits: 0, dmg: 0, best: 0, calm: 0 }, SETTINGS.train) : null;
   g.round = 1; g.parts = []; g.fin = null; g.reactKey = null; g.mode = o.demo ? 'demo' : 'fight';
   g.paused = false; g.last = o;
-  g.vs = o.demo ? null : { t: 0 };   // 开场 VS 画面
+  g.vs = o.demo || g.train ? null : { t: 0 };   // 开场 VS 画面（训练场不播）
   startRound(); updateTouch();
 }
 function startDemo() {
@@ -50,6 +52,26 @@ function startRound() {
   g.p1.reset(); g.p2.reset(); g.ents = []; g.phase = 'intro'; g.phaseT = 0; g.timer = 99 * 60;
   g.cutin = null; g.react = null; g.hitstop = 0; g.slow = 0; g.flash = 0; g.koWinner = null; g.winSet = false; g.comboPop = null; g.comboRate = null; g.zoom = 0;
   P1IN.clear(); NIN[0].clear(); NIN[1].clear();
+  if (g.train) { g.phase = 'fight'; for (const f of [g.p1, g.p2]) { f.setState('idle'); f.en = 100; } }   // 训练场直接开打
+}
+// 训练场每帧：记连击伤害、按选项补气 / 清冷却 / 停手后回满血（只在单机里，状态都放在 game.train 和角色身上）
+function trainTick() {
+  const g = game, t = g.train, me = g.p1, d = g.p2;
+  if (d.combo > 0) { t.hits = d.combo; t.dmg = d.comboDmg; if (t.dmg > t.best) t.best = t.dmg; }
+  if (t.meter === 'inf') me.en = 100;
+  if (t.cd === 'off') for (const k in me.cd) me.cd[k] = 0;
+  const calm = d.combo === 0 && me.combo === 0 && (NEUTRAL.has(d.state) || d.state === 'air') && (NEUTRAL.has(me.state) || me.state === 'air' || me.state === 'action');
+  t.calm = calm ? t.calm + 1 : 0;
+  if (t.hp === 'auto' && t.calm >= 60) for (const f of [me, d]) f.hp = f.maxHp;
+}
+// 训练场选项改了：存起来，正在练的话马上生效
+function setTrain(k, v) {
+  SETTINGS.train[k] = v; saveSettings();
+  if (game.train) { game.train[k] = v; if (k === 'dummy' && game.ai2 && game.ai2.setMode) game.ai2.setMode(v); }
+  refreshTrain();
+}
+function refreshTrain() {
+  for (const b of document.querySelectorAll('.segTrain button')) b.classList.toggle('on', SETTINGS.train[b.parentNode.dataset.k] === b.dataset.v);
 }
 function endRound() {
   const w = game.koWinner; if (w) w.wins++;
@@ -86,7 +108,7 @@ function phaseLogic() {
     if (g.phaseT === 60) sfx('fight');
     if (g.phaseT >= 78) { g.phase = 'fight'; g.phaseT = 0; for (const f of [g.p1, g.p2]) if (f.state === 'intro') f.setState('idle'); }
   } else if (g.phase === 'fight') {
-    if (g.timer > 0) g.timer--;
+    if (g.timer > 0 && !g.train) g.timer--;
     if (g.timer <= 0) { g.phase = 'timeup'; g.phaseT = 0; sfx('round'); g.koWinner = g.p1.hp === g.p2.hp ? null : (g.p1.hp > g.p2.hp ? g.p1 : g.p2); g.winSet = false; }
   } else if (g.phase === 'ko' || g.phase === 'timeup') {
     if (g.phaseT >= 100 && !g.winSet) {
@@ -129,6 +151,7 @@ function tick() {
   separate();
   for (const e of g.ents) e.update();
   g.ents = g.ents.filter(e => !e.dead);
+  if (g.train) trainTick();
   stageTick(g.stage);
   updateParts();
   if (g.flash > 0) g.flash = Math.max(0, g.flash - 0.04);
@@ -205,16 +228,17 @@ function drawHUD(ctx) {
   const pg = ctx.createLinearGradient(0, 10, 0, 84); pg.addColorStop(0, 'rgba(26,21,28,0.94)'); pg.addColorStop(1, 'rgba(8,6,10,0.94)');
   plate(0); ctx.fillStyle = pg; ctx.fill(); ctx.strokeStyle = 'rgba(201,165,102,0.85)'; ctx.lineWidth = 1.5; ctx.stroke();
   plate(4); ctx.strokeStyle = 'rgba(201,165,102,0.22)'; ctx.lineWidth = 1; ctx.stroke();
-  const hurry = sec <= 10 && g.phase === 'fight';
+  const hurry = sec <= 10 && g.phase === 'fight' && !g.train;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = `600 46px ${FN}`;
   if (hurry) { ctx.shadowColor = 'rgba(230,60,40,0.8)'; ctx.shadowBlur = FRAME % 30 < 15 ? 14 : 4; }
-  ctx.fillStyle = hurry ? '#ff7a62' : '#f6efe2'; ctx.fillText(String(sec), cx, 46);
+  ctx.fillStyle = hurry ? '#ff7a62' : '#f6efe2'; ctx.fillText(g.train ? '∞' : String(sec), cx, 46);
   ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
-  ctx.font = `900 13px ${FD}`; softText(ctx, `第 ${g.round} 回 合`, cx, 100, '#d8bd88', 4, 0.9);
+  ctx.font = `900 13px ${FD}`; softText(ctx, g.train ? '训 练 场' : `第 ${g.round} 回 合`, cx, 100, '#d8bd88', 4, 0.9);
+  if (g.train) drawTrainPanel(ctx, cx);
   if (g.online) { ctx.font = '500 12px sans-serif'; softText(ctx, `联机 · 延迟 ${Math.round(NET.rtt)}ms`, cx, 172, 'rgba(243,236,223,0.6)'); }
   // 回合胜点：小菱形
-  for (const F of [g.p1, g.p2]) for (let i = 0; i < 2; i++) {
+  if (!g.train) for (const F of [g.p1, g.p2]) for (let i = 0; i < 2; i++) {
     const x = cx + (F.side ? 1 : -1) * (58 + i * 16), y = 28, r = 5.5, won = i < F.wins;
     ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath();
     ctx.fillStyle = won ? '#ead2a0' : 'rgba(10,8,12,0.75)'; ctx.fill();
@@ -311,6 +335,24 @@ function hudAvatar(ch, right) {
   x.fillStyle = ch.col; x.beginPath(); x.moveTo(-52, 42); x.lineTo(-30, 42); x.lineTo(-48, 26); x.closePath(); x.fill();
   return (AVATAR[key] = c);
 }
+// 训练场数据牌：这一套连击几下、打了多少、上一下多少、最高一套多少
+function drawTrainPanel(ctx, cx) {
+  const t = game.train, y = 166, w = 372, h = 46;   // 放在暂停键下面
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(cx - w / 2 + 10, y); ctx.lineTo(cx + w / 2, y); ctx.lineTo(cx + w / 2 - 10, y + h); ctx.lineTo(cx - w / 2, y + h); ctx.closePath();
+  ctx.fillStyle = 'rgba(10,8,12,0.72)'; ctx.fill(); ctx.strokeStyle = 'rgba(201,165,102,0.45)'; ctx.lineWidth = 1; ctx.stroke();
+  const cols = [['连击', t.hits], ['本套伤害', t.dmg], ['上一下', t.last], ['最高一套', t.best]], cw = w / cols.length;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  cols.forEach(([k, v], i) => {
+    const x = cx - w / 2 + cw * (i + 0.5);
+    if (i) { ctx.fillStyle = 'rgba(201,165,102,0.25)'; ctx.fillRect(cx - w / 2 + cw * i, y + 9, 1, h - 18); }
+    ctx.font = `600 21px ${FN}`; ctx.fillStyle = i === 3 ? '#ecd08e' : '#f6efe2'; ctx.fillText(String(v), x, y + 17);
+    ctx.font = `900 10px ${FD}`; ctx.fillStyle = 'rgba(216,189,136,0.8)'; ctx.fillText(k, x, y + 36);
+  });
+  ctx.font = '500 11px sans-serif'; ctx.fillStyle = 'rgba(243,236,223,0.55)';
+  ctx.fillText(touchOn() ? '点暂停键改假人和训练设置' : 'R 重置位置 · P 训练设置', cx, y + h + 14);
+  ctx.restore();
+}
 function hudSide(ctx, F, right) {
   ctx.save();
   if (right) { ctx.translate(W, 0); ctx.scale(-1, 1); }
@@ -383,7 +425,7 @@ function hudSide(ctx, F, right) {
   ctx.save(); ctx.textBaseline = 'middle';
   const tx = right ? W - x + 2 : x - 2;
   ctx.textAlign = right ? 'right' : 'left';
-  const tag = game.online ? (F === game.me ? '你' : '对手') : (F.isAI ? '电脑' : '玩家');
+  const tag = game.online ? (F === game.me ? '你' : '对手') : (F.isAI ? (game.train ? '假人' : '电脑') : '玩家');
   const nm = `${F.name}`;
   ctx.font = `900 18px ${FD}`; softText(ctx, nm, tx, ny + nh / 2 + 1, '#f6efe2', 4, 0.9);
   const nw = ctx.measureText(nm).width;
@@ -653,16 +695,27 @@ function refreshSelect() {
   for (const b of document.querySelectorAll('#segDiff button')) b.classList.toggle('on', b.dataset.v === SETTINGS.diff);
   for (const b of document.querySelectorAll('#segStage button, #onStage button')) b.classList.toggle('on', b.dataset.v === SETTINGS.stage);
 }
+// 选人页有两种用法：人机对战、训练场（训练场把「电脑难度」换成「假人」选项）
+let SEL_TRAIN = false;
+function openSelect(train) {
+  SEL_TRAIN = !!train;
+  document.querySelector('.sel').classList.toggle('train', SEL_TRAIN);
+  $('selTitle').textContent = SEL_TRAIN ? '训练场 · 选择角色' : '选择你的角色';
+  $('selSub').textContent = SEL_TRAIN ? '假人打不死、不计时 · 气和冷却可以在暂停里改' : '点击卡片选择，另一位由电脑操控 · 名字可以直接改';
+  $('btnGo').textContent = SEL_TRAIN ? '进入训练' : '开 战 !';
+  refreshTrain(); show('scrSelect');
+}
 function go() {
   AU.init(); AU.startMusic(); sfx('select');
   hideAll();
-  startMatch({ pc: SETTINGS.pc, diff: SETTINGS.diff, stage: SETTINGS.stage });
+  startMatch({ pc: SETTINGS.pc, diff: SETTINGS.diff, stage: SETTINGS.stage, train: SEL_TRAIN });
   updateTouch();
 }
 function togglePause(force) {
   if (game.mode !== 'fight') return;
   $('scrPause').classList.toggle('online', game.online);
   $('btnQuit').textContent = game.online ? '退出联机' : '返回选人';
+  $('scrPause').classList.toggle('train', !!game.train); $('btnRestart').textContent = game.train ? '重置位置' : '重新开始'; refreshTrain();
   if (game.online) {
     // 联机时不能真的暂停（对手那边还在打），只弹出菜单
     const open = force !== undefined ? force : !$('scrPause').classList.contains('show');
@@ -724,7 +777,9 @@ function tryLandscape() {
 }
 
 function bindUI() {
-  $('btnStart').onclick = () => { AU.init(); AU.startMusic(); sfx('select'); tryLandscape(); show('scrSelect'); };
+  $('btnStart').onclick = () => { AU.init(); AU.startMusic(); sfx('select'); tryLandscape(); openSelect(false); };
+  $('btnTrain').onclick = () => { AU.init(); AU.startMusic(); sfx('select'); tryLandscape(); openSelect(true); };
+  for (const b of document.querySelectorAll('.segTrain button')) b.onclick = () => { sfx('select'); setTrain(b.parentNode.dataset.k, b.dataset.v); };
   $('btnOnline').onclick = () => { AU.init(); AU.startMusic(); sfx('select'); tryLandscape(); NET.note = ''; showOnline(); };
   $('btnOnBack').onclick = () => { sfx('select'); netLeave(); show('scrTitle'); };
   $('btnHost').onclick = () => { AU.init(); sfx('select'); NET.note = ''; netHost(); };
@@ -794,6 +849,7 @@ function bindUI() {
     if (game.vs && !e.repeat) skipVs();
     const a = KEYMAP[e.code];
     if (game.mode === 'fight' && a) e.preventDefault();
+    if (!a && e.code === 'KeyR' && game.train && game.mode === 'fight' && !game.paused && !e.repeat) { startMatch(game.last); return; }   // 训练场：R 重置位置
     if (!a) { if (e.code === 'Enter') { if ($('scrTitle').classList.contains('show')) { if ($('titleHelp').classList.contains('show')) $('btnTHelpOk').click(); else $('btnStart').click(); } else if ($('scrSelect').classList.contains('show')) go(); } return; }
     AU.init();
     if (a === 'pause') { if (e.code === 'Escape' && $('scrSelect').classList.contains('show')) { $('btnSelBack').click(); return; } togglePause(); return; }
@@ -825,5 +881,5 @@ Promise.all([loadImages(ASSETS), loadFonts()]).then(() => {
   show('scrTitle');
   requestAnimationFrame(loop);
   netInit();
-  window.__ND = { game, tick, render, startMatch, startDemo, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, rbSave, rbLoad, NIN, FXQ, LIVE };
+  window.__ND = { game, tick, render, startMatch, startDemo, openSelect, setTrain, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, rbSave, rbLoad, NIN, FXQ, LIVE };
 });
