@@ -25,6 +25,8 @@ function poofAt(x, y, n = 18) {
   for (let i = 0; i < n; i++) { const a = rnd(TAU), s = rnd(1, 5); part({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1, life: rnd(22, 40) | 0, size: rnd(12, 24), type: 'smoke', col: 'rgba(240,240,245,', grow: 0.8, drag: 0.9 }); }
 }
 function hitFx(x, y, kind, heavy) {
+  // 被防住：只留几点白火星，其余（光弧、冲击波、回弹火花）由防守特效 drawGuard 画，避免卡通爆星显得廉价
+  if (kind === 'block') { sparkAt(x, y, heavy ? 8 : 5, '#eaf6ff'); part({ x, y, type: 'flash', col: '200,225,255', life: 6, size: heavy ? 70 : 45, glow: true }); return; }
   part({ x, y, type: 'ring', col: kind === 'block' ? '#8fd8ff' : '#fff', life: heavy ? 16 : 11, size: heavy ? 18 : 12, grow: heavy ? 6 : 4.5, glow: true });
   part({ x, y, type: 'flash', col: kind === 'red' ? '255,140,60' : kind === 'gold' ? '255,230,120' : kind === 'block' ? '120,200,255' : '255,255,255', life: 8, size: heavy ? 110 : 70, glow: true });
   sparkAt(x, y, heavy ? 14 : 8, kind === 'block' ? '#bfeaff' : '#fff2a8');
@@ -41,10 +43,8 @@ function hitFx(x, y, kind, heavy) {
 }
 // 完美防御的护盾光
 function shieldFx(x, y) {
-  part({ x, y, type: 'hex', col: '#9ff0ff', life: 18, size: 46, grow: 3, glow: true, drag: 1 });
-  part({ x, y, type: 'ring', col: '#e8fdff', life: 14, size: 20, grow: 9, glow: true });
-  part({ x, y, type: 'flash', col: '140,230,255', life: 12, size: 150, glow: true });
-  sparkAt(x, y, 16, '#cff6ff');
+  part({ x, y, type: 'flash', col: '255,240,210', life: 8, size: 60, glow: true });
+  sparkAt(x, y, 12, '#fff6e0');
 }
 // 撞墙：裂纹 + 碎屑
 function wallFx(x, y, side) {

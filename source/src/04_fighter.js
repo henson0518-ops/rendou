@@ -371,6 +371,7 @@ function renderFighter(ctx, F) {
   // 命中停顿里，挨打的人原地哆嗦（格斗游戏的“受击震动”），只是画的位置偏一下
   const shiver = game.hitstop > 0 && (F.state === 'hit' || F.state === 'launched' || F.state === 'stun') ? Math.min(6, 2 + game.hitstop * 0.35) : 0;
   if (shiver) { ctx.save(); ctx.translate(rnd(-shiver, shiver), rnd(-shiver, shiver) * 0.4); }
+  drawGuardBack(ctx, F);   // 防守时的边缘光（画在身后）
   drawFighter(ctx, F, null);
   if (shiver) ctx.restore();
   if (F.slow > 0) { ctx.globalAlpha = 0.18; drawFighter(ctx, F, '#ffc21a'); }
