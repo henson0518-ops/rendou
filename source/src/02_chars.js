@@ -26,15 +26,15 @@ const CHARS = {
   },
   gold: {
     id: 'gold', defName: '安皇', tag: '金发眼镜 · 灵活控制型',
-    desc: '金发眼镜青年，眼镜会发激光，皮带能当鞭子，奶牛纹衬衫暗藏玄机。',
+    desc: '金发眼镜青年，眼镜会发激光，掌心带电，皮带能当鞭子，奶牛纹衬衫暗藏玄机。',
     head: 'headB', hitHead: 'hitHeadB', hitChinX: 0.4, hitSide: true, cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, eyesX: [0.31, 0.7], headH: 112,
     col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 1.18,
     pal: { skin: '#f2cdb0', skinD: '#d9b093', shirt: '#f4f1e8', shirtD: '#d8d4c9', over: '#efe2c4', overD: '#d3c3a1', spot: '#6b3519', spot2: '#1e1714', pants: '#22325e', pantsD: '#17234a', shoe: '#f1f1f1', sole: '#b9b9b9', belt: '#111', buckle: '#d5d9de', out: '#151318' },
     // 爆衣后：光膀子 + 深蓝短裤 + 拖鞋
     bulkPal: { skin: '#f3c39a', skinD: '#d49c76', shine: '#fff0dc', nip: '#c98a6c', shade: 'rgba(150,80,50,0.34)', hl: 'rgba(255,245,230,0.5)', pants: '#1d2436', pantsD: '#141a29', shoe: '#2b2522', sole: '#1a1614', out: '#151318' },
     skills: {
-      s1: { name: '眼镜激光', short: '激光', cost: 15, cd: 180, desc: '推眼镜蓄力，双眼射出贯穿全场的红色热视线' },
-      s2: { name: '皮带锁链鞭', short: '皮带鞭', cost: 20, cd: 360, desc: '抽皮带远距离鞭打并把对手拽到身前（无法防御）' },
+      s1: { name: '雷电连掌', short: '连掌', cost: 20, cd: 300, desc: '带电冲上去连拍五掌，最后一记雷掌把人震飞；一路叠感电，追上去再打就麻痹' },
+      s2: { name: '皮带锁链鞭', short: '皮带鞭', cost: 20, cd: 360, desc: '抽皮带远距离鞭打并把对手拽到身前（无法防御），拽过来能接着打' },
       s3: { name: '爆衣变身', short: '变身', cost: 30, cd: 1500, cdKey: 'tf', desc: '肌肉充血撑爆衣服，15 秒内力量 +20%、速度 +10%，技能全部换成肌肉招式' },
       ult: { name: '奥义·油光肉山崩', short: '奥义', cost: ULT_COST, desc: '爆衣召唤巨型油光肉身从天而降，连压四下' },
       d1: { name: '对空激光', short: '对空', cost: 15, cd: 200, desc: '抬头双眼朝斜上方射红色热视线，专打空中的对手，还能烧掉荷包蛋' },

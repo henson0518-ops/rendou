@@ -694,15 +694,15 @@ const CHARS = {
   },
   gold: {
     id: 'gold', defName: '安皇', tag: '金发眼镜 · 灵活控制型',
-    desc: '金发眼镜青年，眼镜会发激光，皮带能当鞭子，奶牛纹衬衫暗藏玄机。',
+    desc: '金发眼镜青年，眼镜会发激光，掌心带电，皮带能当鞭子，奶牛纹衬衫暗藏玄机。',
     head: 'headB', hitHead: 'hitHeadB', hitChinX: 0.4, hitSide: true, cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, eyesX: [0.31, 0.7], headH: 112,
     col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 1.18,
     pal: { skin: '#f2cdb0', skinD: '#d9b093', shirt: '#f4f1e8', shirtD: '#d8d4c9', over: '#efe2c4', overD: '#d3c3a1', spot: '#6b3519', spot2: '#1e1714', pants: '#22325e', pantsD: '#17234a', shoe: '#f1f1f1', sole: '#b9b9b9', belt: '#111', buckle: '#d5d9de', out: '#151318' },
     // 爆衣后：光膀子 + 深蓝短裤 + 拖鞋
     bulkPal: { skin: '#f3c39a', skinD: '#d49c76', shine: '#fff0dc', nip: '#c98a6c', shade: 'rgba(150,80,50,0.34)', hl: 'rgba(255,245,230,0.5)', pants: '#1d2436', pantsD: '#141a29', shoe: '#2b2522', sole: '#1a1614', out: '#151318' },
     skills: {
-      s1: { name: '眼镜激光', short: '激光', cost: 15, cd: 180, desc: '推眼镜蓄力，双眼射出贯穿全场的红色热视线' },
-      s2: { name: '皮带锁链鞭', short: '皮带鞭', cost: 20, cd: 360, desc: '抽皮带远距离鞭打并把对手拽到身前（无法防御）' },
+      s1: { name: '雷电连掌', short: '连掌', cost: 20, cd: 300, desc: '带电冲上去连拍五掌，最后一记雷掌把人震飞；一路叠感电，追上去再打就麻痹' },
+      s2: { name: '皮带锁链鞭', short: '皮带鞭', cost: 20, cd: 360, desc: '抽皮带远距离鞭打并把对手拽到身前（无法防御），拽过来能接着打' },
       s3: { name: '爆衣变身', short: '变身', cost: 30, cd: 1500, cdKey: 'tf', desc: '肌肉充血撑爆衣服，15 秒内力量 +20%、速度 +10%，技能全部换成肌肉招式' },
       ult: { name: '奥义·油光肉山崩', short: '奥义', cost: ULT_COST, desc: '爆衣召唤巨型油光肉身从天而降，连压四下' },
       d1: { name: '对空激光', short: '对空', cost: 15, cd: 200, desc: '抬头双眼朝斜上方射红色热视线，专打空中的对手，还能烧掉荷包蛋' },
@@ -1402,7 +1402,9 @@ function addShock(def) {
   def.shock = Math.min(3, def.shock + 1); def.shockT = 360;
   if (def.shock >= 3 && def.state === 'hit') {
     def.setState('stun'); def.stunT = 55; def.paraT = 55; def.vx = 0; def.shock = 0; def.shockImm = 420;
-    popText(def.x, def.y - 300, '麻痹!', '#bfefff', 34, 52); sfx('para');
+    popText(def.x, def.y - 300, '麻痹!!', '#bfefff', 40, 60); sfx('para'); sfx('thunder');
+    game.hitstop = Math.max(game.hitstop, 12); game.shake = Math.max(game.shake, 12); game.flash = Math.max(game.flash, 0.18);
+    lightPillar(def.x, '150,220,255', 22, 50); impactFrame(def.x, def.y - 120, '160,225,255');
     for (let i = 0; i < 7; i++) { const a = rnd(TAU); boltFx(def.x, def.y - 120, def.x + Math.cos(a) * 110, def.y - 120 + Math.sin(a) * 140, '#cff6ff', 14, 3); }
     part({ x: def.x, y: def.y - 120, type: 'flash', col: '150,220,255', life: 14, size: 200, glow: true });
   }
@@ -1557,15 +1559,41 @@ ACT.red_ult = {   // 奥义·炎拳王百裂拳：冲到面前百裂拳，最后
 };
 
 // ---------- 安皇（gold） ----------
-ACT.gold_s1 = {
-  dur: 44, threat: { range: 1400, kind: 'beam' },
+ACT.gold_s1 = {   // 雷电连掌：带电冲到面前（冲刺距离和隆帝连拳差不多），贴身连拍五掌（第 1、3 掌叠感电），最后一记雷掌把人震飞（也叠感电）
+  dur: 72, hitF: 12, cancelF: F => F.palmS < 0 ? 99 : F.palmS + 32, threat: { range: 420, kind: 'melee' },
+  start(F) { F.palmS = -1; },
   run(F, f) {
-    if (f === 6) sfx('ting');
-    if (f >= 6 && f < 15) eyeGlow(F, (f - 6) / 9);
-    if (f === 15) { sfx('laser'); game.ents.push(new Beam(F)); }
-    if (f >= 15 && f < 32) F.vx = -F.face * 0.6;
+    const o = F.opp, rel = (o.x - F.x) * F.face;
+    const hand = () => toWorld(F, F.sk.hdF[0], F.sk.hdF[1]);
+    if (f === 0) { sfx('charge'); sfx('zap'); }
+    if (f < 6) { F.vx = 0; if (f % 2 === 0) { const h = hand(); sparkAt(h[0], h[1], 2, '#cff6ff'); } return; }
+    if (F.palmS < 0) {   // 冲刺：贴上去或冲满 18 帧就开拍
+      F.vx = F.face * 12; if (f % 2 === 0) F.addGhost();
+      if (f % 3 === 0) { const h = hand(); sparkAt(h[0], h[1], 1, '#cff6ff'); }
+      if ((rel > 0 && rel <= 90) || f >= 24) F.palmS = f; else return;
+    }
+    const k = f - F.palmS;
+    if (k < 24) {
+      F.vx = (rel > 76 || rel < 0) ? F.face * 4 : F.face * 0.5;
+      if (k % 5 === 0) sfx('zap');
+      if (k % 5 < 2) { const i = Math.floor(k / 5); F.strike('p' + i, { x0: 15, x1: 105, y0: -180, y1: -70 }, { dmg: 18, stun: 18, kb: 1.2, fx: 'gold', hitstop: 3, shock: i === 0 || i === 2 ? 1 : 0 }); }
+      if (k % 3 === 0) { const h = hand(); boltFx(h[0], h[1], h[0] + F.face * rnd(30, 70), h[1] + rnd(-30, 30), '#cff6ff', 6, 2); }
+      if (k % 2 === 0) F.addGhost();
+    } else {
+      F.vx *= 0.7;
+      if (k === 26) { sfx('thunder'); const h = hand(); for (let i = 0; i < 5; i++) boltFx(h[0] + rnd(-20, 20), h[1] - 200, h[0], h[1], '#e8fbff', 10, 3); }
+      if (k >= 26 && k <= 29) F.strike('fin', { x0: 10, x1: 110, y0: -200, y1: -60 }, { dmg: 52, kb: 9, kbY: -8, type: 'knock', fx: 'gold', heavy: true, shock: 1, hitstop: 9, sfx: 'thunder' });
+      if (k >= 42) F.endAct();
+    }
   },
-  pose(F, f) { return f < 15 ? P({ lean: 0.0, aF: [2.3, 1.35], aB: [0.4, 1.7], hd: -0.05 }) : f < 34 ? P({ lean: -0.12, aF: [2.0, 1.2], aB: [-0.2, 1.2], lF: [0.6, -0.4], lB: [-0.5, -0.1] }) : P({}); }
+  pose(F, f) {
+    const k = F.palmS < 0 ? -1 : f - F.palmS;
+    if (f < 6) return P({ lean: -0.12, aF: [0.4, 1.8], aB: [0.2, 1.6], lF: [0.6, -0.3], lB: [-0.5, 0], hd: 0.05 });
+    if (k < 0) return P({ lean: 0.55, bob: 6, lF: [1.0, -1.1], lB: [-0.9, -0.7], aF: [0.6, 1.6], aB: [-1.1, 0.3] });
+    if (k < 24) return Math.floor(k / 3) % 2 ? JAB2 : JAB;
+    if (k < 36) return P({ lean: 0.45, aF: [1.5, 0.0], aB: [-0.6, 0.9], lF: [0.85, -0.6], lB: [-0.7, 0] });
+    return P({});
+  }
 };
 ACT.gold_s2 = {
   dur: 44, threat: { range: 390, kind: 'grab', unblock: true },
@@ -1576,7 +1604,7 @@ ACT.gold_s2 = {
     if (f >= 10 && f <= 16) {
       F.beltLen = Math.min(360, (f - 9) * 58); F.beltAmp = 10;
       if (f === 10) sfx('whip'); if (f === 15) sfx('crack');
-      F.strike('wh', { x0: 20, x1: 30 + F.beltLen, y0: -145, y1: -60 }, { dmg: 40, stun: 42, kb: 0, unblock: true, pull: true, fx: 'gold', sfx: 'crack', hitstop: 7, shock: 1 });
+      F.strike('wh', { x0: 20, x1: 30 + F.beltLen, y0: -145, y1: -60 }, { dmg: 40, stun: 54, kb: 0, unblock: true, pull: true, fx: 'gold', sfx: 'crack', hitstop: 7, shock: 1 });
     } else if (f > 16 && f <= 30) { F.beltLen = Math.max(0, F.beltLen - 26); F.beltAmp = 22; }
     else if (f > 30) F.beltLen = 0;
   },
@@ -2076,25 +2104,6 @@ function drawHeatBeams(ctx, eyes, dx, dy, len, k, t) {
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(e[0], e[1], 34 * k, 0, TAU); ctx.fill();
   }
   ctx.restore();
-}
-class Beam extends Ent {
-  constructor(F) { super(F); this.life = 18; this.dir = F.face; this.calc(); }
-  calc() { const F = this.owner; this.dir = F.face; this.eyes = eyesWorld(F); this.x = (this.eyes[0][0] + this.eyes[1][0]) / 2; this.y = (this.eyes[0][1] + this.eyes[1][1]) / 2; this.x2 = this.dir > 0 ? W + 30 : -30; }
-  update() {
-    const F = this.owner; this.t++;
-    if (F.state !== 'action' || F.actName !== 'gold_s1' || this.t > this.life) { this.dead = true; return; }
-    this.calc();
-    const box = { x: Math.min(this.x, this.x2), y: this.y - 24, w: Math.abs(this.x2 - this.x), h: 48 };
-    for (const en of game.ents) if (en instanceof Egg && en.owner !== F && !en.dead && overlap(box, { x: en.x - 20, y: en.y - 15, w: 40, h: 30 })) { en.dead = true; hitFx(en.x, en.y, 'egg', false); }
-    if (this.t === 1 || this.t === 7 || this.t === 13) { const o = F.opp; if (overlap(box, o.hurt()) && applyHit(F, o, { dmg: 28, stun: 18, kb: 2.8, fx: 'red', dirX: this.dir, hy: this.y, shock: this.shocked ? 0 : 1 }) === 'hit') this.shocked = true; }
-    if (this.t % 2 === 0) sparkAt(this.x + this.dir * rnd(40, 900), this.y + rnd(-10, 10), 1, '#ff6a5a');
-  }
-  draw(ctx) {
-    const k = this.t < 3 ? this.t / 3 : this.t > this.life - 3 ? Math.max(0, (this.life - this.t) / 3) : 1;
-    // 侧面看两只眼睛几乎重合，上下错开一点，看得出是两道
-    const [e0, e1] = this.eyes, eyes = [[e0[0], e0[1] - 5], [e1[0], e1[1] + 5]];
-    drawHeatBeams(ctx, eyes, this.dir, 0, Math.abs(this.x2 - this.x) + 20, k, this.t);
-  }
 }
 // 安皇奥义：巨型油光脂包肌分身，跳过去连压四下（伤害还会乘安皇的伤害倍率和爆衣加成，实际约 ×1.4）
 const GIANT_LAND = [36, 58, 80, 108], GIANT_HOP = [0, 160, 160, 300], GIANT_DMG = [30, 30, 30, 90];
@@ -3054,6 +3063,8 @@ function cancelFx(F, n) {
 // ================= 战斗角色 =================
 const NEUTRAL = new Set(['idle', 'walk', 'guard', 'land']);
 // 技能取消：技能打中后最早第几帧能取消、每段连击最多取消几次、对手处在哪些状态才算连上
+// 招式最早能取消的帧：cancelF 可以是数字，也可以按角色当前状态算（比如雷电连掌要等最后一掌）
+const cancelAt = (A, F) => typeof A.cancelF === 'function' ? A.cancelF(F) : (A.cancelF || 0);
 const CANCEL_GAP = 3, CANCEL_MAX = 2, COMBO_ST = new Set(['hit', 'launched', 'stun']);
 // 安皇爆衣变身：持续帧数、力量 / 速度倍率、变身期间技能键对应的肌肉招式
 const BULK_DUR = 900, BULK_DMG = 1.2, BULK_SPD = 1.1, BULK_DEF = 0.8;   // BULK_DEF：变身期间受到的伤害倍率（脂包肌抗揍）
@@ -3073,7 +3084,7 @@ class Fighter {
     this.state = 'intro'; this.st = 0; this.act = null; this.actName = null; this.actF = 0; this.actSerial = 0;
     this.hitstun = 0; this.inv = 0; this.blockstun = 0; this.stunT = 0; this.slow = 0; this.downT = 0;
     this.cd = { s1: 0, s2: 0, s3: 0, d1: 0, d2: 0, d3: 0, a2: 0, tf: 0 };   // tf：变身单独冷却，变身期间 O 键的招式不受影响 this.dashCd = 0; this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
-    this.combo = 0; this.comboDmg = 0; this.cancelN = 0; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0;
+    this.combo = 0; this.comboDmg = 0; this.cancelN = 0; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.palmS = -1; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0;
     this.ghosts = []; this.hitIds = new Set(); this.hitConfirm = false;
     this.noBelt = false; this.beltLen = 0; this.beltAmp = 0; this.flipT = -1; this.dashBack = false; this.walkDir = 1;
     this.denyT = 0;
@@ -3278,7 +3289,7 @@ class Fighter {
         if (!A.air && inp.take('ult') && this.en >= ULT_COST) { this.startUlt(); return; }
       }
       // 技能打中后取消：对手还在硬直 / 被打飞 / 晕眩时，可以马上接另一个技能或奥义（被防住不行）
-      if (!A.normal && !A.ult && A !== ACT.dash && this.hitSer === this.actSerial && f >= Math.max(this.hitAt + CANCEL_GAP, A.cancelF || 0) && COMBO_ST.has(this.opp.state)) {
+      if (!A.normal && !A.ult && A !== ACT.dash && this.hitSer === this.actSerial && f >= Math.max(this.hitAt + CANCEL_GAP, cancelAt(A, this)) && COMBO_ST.has(this.opp.state)) {
         const low = GROUND - this.y < 60;   // 只是小跳一下（连拳上勾）也算在地面，能接地面技能和奥义；跳高了只能接空中技
         if (this.cancelN < CANCEL_MAX) for (const k of ['s1', 's2', 's3']) {
           const key = !low ? (k === 's2' ? 'a2' : null) : (inp.down ? 'd' + k[1] : k);
@@ -3542,7 +3553,7 @@ class AI {
         }
       }
     }
-    if (!this.cx || me.actF < Math.max(me.hitAt + CANCEL_GAP, A.cancelF || 0)) return false;
+    if (!this.cx || me.actF < Math.max(me.hitAt + CANCEL_GAP, cancelAt(A, me))) return false;
     if (this.cx === 'ult') inp.press('ult');
     else { if (this.cx[0] === 'd') inp.down = true; inp.press(this.cx === 'a2' ? 's2' : 's' + this.cx[1]); }
     this.cx = null; return true;
@@ -3656,7 +3667,7 @@ class AI {
       if (can('s2') && dist < 150 && op.grounded) opts.push('s2', 's2');
       if (can('s3') && dist > 200 && op.grounded) opts.push('s3');
     } else {
-      if (can('s1') && dist > 180 && op.grounded) opts.push('s1');
+      if (can('s1') && dist < 380 && dist > 60) opts.push('s1');   // 雷电连掌
       if (can('s2') && dist > 110 && dist < 350 && op.grounded) opts.push('s2');
       if (can('s3') && (dist > 220 || me.hp < op.hp)) opts.push('s3', 's3');   // 爆衣变身
       const b = me.bell();
@@ -3699,7 +3710,7 @@ class AI {
         if (p.i >= p.n && !p.fin) {
           p.fin = true;
           if (Math.random() < this.L.cancel && (me.en < ULT_COST - 30 || me.en >= ULT_COST)) {
-            // 连段收尾：隆帝连拳 / 升龙炎拳，安皇激光 / 皮带鞭
+            // 连段收尾：隆帝连拳 / 升龙炎拳，安皇雷电连掌 / 皮带鞭
             const list = me.id === 'red' ? ['s2', 'd2'] : ['s2', 's1'];
             const s = list[(Math.random() * list.length) | 0];
             if (this.can(s)) p.ender = s;

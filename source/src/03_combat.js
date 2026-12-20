@@ -254,7 +254,9 @@ function addShock(def) {
   def.shock = Math.min(3, def.shock + 1); def.shockT = 360;
   if (def.shock >= 3 && def.state === 'hit') {
     def.setState('stun'); def.stunT = 55; def.paraT = 55; def.vx = 0; def.shock = 0; def.shockImm = 420;
-    popText(def.x, def.y - 300, '麻痹!', '#bfefff', 34, 52); sfx('para');
+    popText(def.x, def.y - 300, '麻痹!!', '#bfefff', 40, 60); sfx('para'); sfx('thunder');
+    game.hitstop = Math.max(game.hitstop, 12); game.shake = Math.max(game.shake, 12); game.flash = Math.max(game.flash, 0.18);
+    lightPillar(def.x, '150,220,255', 22, 50); impactFrame(def.x, def.y - 120, '160,225,255');
     for (let i = 0; i < 7; i++) { const a = rnd(TAU); boltFx(def.x, def.y - 120, def.x + Math.cos(a) * 110, def.y - 120 + Math.sin(a) * 140, '#cff6ff', 14, 3); }
     part({ x: def.x, y: def.y - 120, type: 'flash', col: '150,220,255', life: 14, size: 200, glow: true });
   }
@@ -409,15 +411,41 @@ ACT.red_ult = {   // 奥义·炎拳王百裂拳：冲到面前百裂拳，最后
 };
 
 // ---------- 安皇（gold） ----------
-ACT.gold_s1 = {
-  dur: 44, threat: { range: 1400, kind: 'beam' },
+ACT.gold_s1 = {   // 雷电连掌：带电冲到面前（冲刺距离和隆帝连拳差不多），贴身连拍五掌（第 1、3 掌叠感电），最后一记雷掌把人震飞（也叠感电）
+  dur: 72, hitF: 12, cancelF: F => F.palmS < 0 ? 99 : F.palmS + 32, threat: { range: 420, kind: 'melee' },
+  start(F) { F.palmS = -1; },
   run(F, f) {
-    if (f === 6) sfx('ting');
-    if (f >= 6 && f < 15) eyeGlow(F, (f - 6) / 9);
-    if (f === 15) { sfx('laser'); game.ents.push(new Beam(F)); }
-    if (f >= 15 && f < 32) F.vx = -F.face * 0.6;
+    const o = F.opp, rel = (o.x - F.x) * F.face;
+    const hand = () => toWorld(F, F.sk.hdF[0], F.sk.hdF[1]);
+    if (f === 0) { sfx('charge'); sfx('zap'); }
+    if (f < 6) { F.vx = 0; if (f % 2 === 0) { const h = hand(); sparkAt(h[0], h[1], 2, '#cff6ff'); } return; }
+    if (F.palmS < 0) {   // 冲刺：贴上去或冲满 18 帧就开拍
+      F.vx = F.face * 12; if (f % 2 === 0) F.addGhost();
+      if (f % 3 === 0) { const h = hand(); sparkAt(h[0], h[1], 1, '#cff6ff'); }
+      if ((rel > 0 && rel <= 90) || f >= 24) F.palmS = f; else return;
+    }
+    const k = f - F.palmS;
+    if (k < 24) {
+      F.vx = (rel > 76 || rel < 0) ? F.face * 4 : F.face * 0.5;
+      if (k % 5 === 0) sfx('zap');
+      if (k % 5 < 2) { const i = Math.floor(k / 5); F.strike('p' + i, { x0: 15, x1: 105, y0: -180, y1: -70 }, { dmg: 18, stun: 18, kb: 1.2, fx: 'gold', hitstop: 3, shock: i === 0 || i === 2 ? 1 : 0 }); }
+      if (k % 3 === 0) { const h = hand(); boltFx(h[0], h[1], h[0] + F.face * rnd(30, 70), h[1] + rnd(-30, 30), '#cff6ff', 6, 2); }
+      if (k % 2 === 0) F.addGhost();
+    } else {
+      F.vx *= 0.7;
+      if (k === 26) { sfx('thunder'); const h = hand(); for (let i = 0; i < 5; i++) boltFx(h[0] + rnd(-20, 20), h[1] - 200, h[0], h[1], '#e8fbff', 10, 3); }
+      if (k >= 26 && k <= 29) F.strike('fin', { x0: 10, x1: 110, y0: -200, y1: -60 }, { dmg: 52, kb: 9, kbY: -8, type: 'knock', fx: 'gold', heavy: true, shock: 1, hitstop: 9, sfx: 'thunder' });
+      if (k >= 42) F.endAct();
+    }
   },
-  pose(F, f) { return f < 15 ? P({ lean: 0.0, aF: [2.3, 1.35], aB: [0.4, 1.7], hd: -0.05 }) : f < 34 ? P({ lean: -0.12, aF: [2.0, 1.2], aB: [-0.2, 1.2], lF: [0.6, -0.4], lB: [-0.5, -0.1] }) : P({}); }
+  pose(F, f) {
+    const k = F.palmS < 0 ? -1 : f - F.palmS;
+    if (f < 6) return P({ lean: -0.12, aF: [0.4, 1.8], aB: [0.2, 1.6], lF: [0.6, -0.3], lB: [-0.5, 0], hd: 0.05 });
+    if (k < 0) return P({ lean: 0.55, bob: 6, lF: [1.0, -1.1], lB: [-0.9, -0.7], aF: [0.6, 1.6], aB: [-1.1, 0.3] });
+    if (k < 24) return Math.floor(k / 3) % 2 ? JAB2 : JAB;
+    if (k < 36) return P({ lean: 0.45, aF: [1.5, 0.0], aB: [-0.6, 0.9], lF: [0.85, -0.6], lB: [-0.7, 0] });
+    return P({});
+  }
 };
 ACT.gold_s2 = {
   dur: 44, threat: { range: 390, kind: 'grab', unblock: true },
@@ -428,7 +456,7 @@ ACT.gold_s2 = {
     if (f >= 10 && f <= 16) {
       F.beltLen = Math.min(360, (f - 9) * 58); F.beltAmp = 10;
       if (f === 10) sfx('whip'); if (f === 15) sfx('crack');
-      F.strike('wh', { x0: 20, x1: 30 + F.beltLen, y0: -145, y1: -60 }, { dmg: 40, stun: 42, kb: 0, unblock: true, pull: true, fx: 'gold', sfx: 'crack', hitstop: 7, shock: 1 });
+      F.strike('wh', { x0: 20, x1: 30 + F.beltLen, y0: -145, y1: -60 }, { dmg: 40, stun: 54, kb: 0, unblock: true, pull: true, fx: 'gold', sfx: 'crack', hitstop: 7, shock: 1 });
     } else if (f > 16 && f <= 30) { F.beltLen = Math.max(0, F.beltLen - 26); F.beltAmp = 22; }
     else if (f > 30) F.beltLen = 0;
   },
@@ -928,25 +956,6 @@ function drawHeatBeams(ctx, eyes, dx, dy, len, k, t) {
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(e[0], e[1], 34 * k, 0, TAU); ctx.fill();
   }
   ctx.restore();
-}
-class Beam extends Ent {
-  constructor(F) { super(F); this.life = 18; this.dir = F.face; this.calc(); }
-  calc() { const F = this.owner; this.dir = F.face; this.eyes = eyesWorld(F); this.x = (this.eyes[0][0] + this.eyes[1][0]) / 2; this.y = (this.eyes[0][1] + this.eyes[1][1]) / 2; this.x2 = this.dir > 0 ? W + 30 : -30; }
-  update() {
-    const F = this.owner; this.t++;
-    if (F.state !== 'action' || F.actName !== 'gold_s1' || this.t > this.life) { this.dead = true; return; }
-    this.calc();
-    const box = { x: Math.min(this.x, this.x2), y: this.y - 24, w: Math.abs(this.x2 - this.x), h: 48 };
-    for (const en of game.ents) if (en instanceof Egg && en.owner !== F && !en.dead && overlap(box, { x: en.x - 20, y: en.y - 15, w: 40, h: 30 })) { en.dead = true; hitFx(en.x, en.y, 'egg', false); }
-    if (this.t === 1 || this.t === 7 || this.t === 13) { const o = F.opp; if (overlap(box, o.hurt()) && applyHit(F, o, { dmg: 28, stun: 18, kb: 2.8, fx: 'red', dirX: this.dir, hy: this.y, shock: this.shocked ? 0 : 1 }) === 'hit') this.shocked = true; }
-    if (this.t % 2 === 0) sparkAt(this.x + this.dir * rnd(40, 900), this.y + rnd(-10, 10), 1, '#ff6a5a');
-  }
-  draw(ctx) {
-    const k = this.t < 3 ? this.t / 3 : this.t > this.life - 3 ? Math.max(0, (this.life - this.t) / 3) : 1;
-    // 侧面看两只眼睛几乎重合，上下错开一点，看得出是两道
-    const [e0, e1] = this.eyes, eyes = [[e0[0], e0[1] - 5], [e1[0], e1[1] + 5]];
-    drawHeatBeams(ctx, eyes, this.dir, 0, Math.abs(this.x2 - this.x) + 20, k, this.t);
-  }
 }
 // 安皇奥义：巨型油光脂包肌分身，跳过去连压四下（伤害还会乘安皇的伤害倍率和爆衣加成，实际约 ×1.4）
 const GIANT_LAND = [36, 58, 80, 108], GIANT_HOP = [0, 160, 160, 300], GIANT_DMG = [30, 30, 30, 90];

@@ -57,7 +57,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   ok(!s.texts.includes('完美防御!'), '连续乱按防御不触发完美防御');
   // 反击：对手出招（扔蛋起手）时打中他
   await place({ ax: 500, bx: 590 });
-  await ev(() => __ND.game.ai2.inp.press('s1')); await step(2);   // 对手是安皇：激光起手很慢
+  await ev(() => __ND.game.ai2.inp.press('s1')); await step(2);   // 对手是安皇：连掌蓄电时打中他
   await ev(() => __ND.P1IN.press('atk')); await step(8);
   s = await st();
   ok(s.b.hp === 1000 - 38 && s.texts.includes('反击!'), '反击：伤害 ×1.2 ' + s.b.hp);
@@ -225,8 +225,38 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => { __ND.game.p2.shock = 2; __ND.game.p2.shockT = 300; __ND.P1IN.press('s2'); });
   for (let i = 0; i < 20; i++) { await step(); if ((await st()).b.para > 0) break; }
   s = await st();
-  ok(s.b.s === 'stun' && s.b.para > 0 && s.texts.includes('麻痹!'), '感电叠满被打 → 麻痹 ' + JSON.stringify(s.b));
+  ok(s.b.s === 'stun' && s.b.para > 0 && s.texts.includes('麻痹!!'), '感电叠满被打 → 麻痹 ' + JSON.stringify(s.b));
   await step(6); await shot('para');
+  // U 雷电连掌：冲上去连拍五掌 + 雷掌震飞，打完叠满 3 层感电；射程和隆帝连拳差不多，不能隔着全场打
+  await place({ ax: 400, bx: 700 });
+  await ev(() => __ND.P1IN.press('s1')); await step(2);
+  ok((await st()).a.a === 'gold_s1', '安皇 U 出雷电连掌');
+  let hits = 0, last = 1000;
+  for (let i = 0; i < 70; i++) { await step(); s = await st(); if (s.b.hp < last) { hits++; last = s.b.hp; } if (s.a.s !== 'action') break; }
+  ok(hits >= 5 && s.b.shock === 3 && 1000 - s.b.hp > 100, '雷电连掌：连拍多掌 + 雷掌，叠满感电 ' + JSON.stringify({ hits, b: s.b }));
+  await place({ ax: 200, bx: 1000 });
+  await ev(() => __ND.P1IN.press('s1'));
+  for (let i = 0; i < 70; i++) { await step(); if ((await st()).a.s !== 'action') break; }
+  ok((await st()).b.hp === 1000, '雷电连掌打不到全场那么远 ' + JSON.stringify((await st()).b));
+  // 被挡住：最后一掌可以防，安皇要吃亏
+  await place({ ax: 400, bx: 600 });
+  await ev(() => { __ND.game.ai2.inp.down = true; __ND.P1IN.press('s1'); });
+  for (let i = 0; i < 70; i++) { await step(); if ((await st()).a.s !== 'action') break; }
+  await ev(() => { __ND.game.ai2.inp.down = false; });
+  s = await st();
+  ok(s.b.hp > 960 && s.b.shock === 0, '雷电连掌被防住：只掉一点血、不叠感电 ' + JSON.stringify(s.b));
+  // 皮带鞭拽过来能接普攻：鞭子 → 普攻 → 雷电连掌，叠满感电打出麻痹
+  await place({ ax: 400, bx: 700 });
+  await ev(() => __ND.P1IN.press('s2'));
+  for (let i = 0; i < 60; i++) { await step(); s = await st(); if (s.a.s !== 'action' && s.b.hp < 1000) break; }
+  const pulled = s.b.s === 'hit';
+  await ev(() => __ND.P1IN.press('atk')); await step(10); s = await st();
+  ok(pulled && s.b.hp < 1000 - 40 && s.b.combo >= 2, '皮带鞭拽过来后普攻能接上 ' + JSON.stringify(s.b));
+  await ev(() => __ND.P1IN.press('s1'));
+  for (let i = 0; i < 60; i++) { await step(); if ((await st()).b.para > 0) break; }
+  s = await st();
+  ok(s.b.para > 0, '皮带鞭 → 普攻 → 雷电连掌：叠满感电麻痹 ' + JSON.stringify(s.b));
+  await shot('specs_para');
   // 进阶技状态栏 / 技能条（按住 S 时换成进阶技）
   await ev(() => { __ND.KB.down = true; }); await step(1); await shot('skillbar_down'); await ev(() => { __ND.KB.down = false; });
 
