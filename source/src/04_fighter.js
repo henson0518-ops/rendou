@@ -184,8 +184,10 @@ class Fighter {
     if (!A || !A.normal || A.air || (A.lockMove && A.lockMove(this))) return;
     const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), o = this.opp, rel = (o.x - this.x) * this.face;
     let v = d === this.face ? NORM_WALK : d ? -NORM_WALK * NORM_BACK : 0;   // 按住后退：边打边慢慢往后退
-    // 打中了：对手还在硬直里（被打退了）就自己往前跟上去，贴到身前就停；按住后退时不跟
-    if (d !== -this.face && COMBO_ST.has(o.state) && o.combo > 0 && rel > NORM_GAP && rel < 300) v = Math.max(v, NORM_FOLLOW);
+    // 打中了：对手还在硬直里（被打退了）就自己往前跟上去，贴到身前就停；按住后退时不跟、也不退
+    const hitting = COMBO_ST.has(o.state) && o.combo > 0 && rel > 0 && rel < 300;
+    if (hitting && d !== -this.face && rel > NORM_GAP) v = Math.max(v, NORM_FOLLOW);
+    else if (hitting && d === -this.face) v = 0;   // 正在连上：按住后退也先站住不退，连段不会因为自己退远了断掉
     this.vx = this.face * v * (this.slow > 0 ? 0.55 : 1) * this.spd;
   }
   // k：s1-s3 普通技能，d1-d3 按住↓的进阶技能，a2 空中技

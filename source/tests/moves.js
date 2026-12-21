@@ -86,6 +86,8 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
       const ch = await ev(() => __ND.ACT[__ND.game.p1.actName].chain); await step(ch - 5); await ev(() => __ND.P1IN.press('atk')); await step(3);
       s = await st(); await ev(() => { __ND.KB.left = false; });
       ok(s.a.a === pc + '_n2', `按住后退也能接下一下平A（${pc}）` + JSON.stringify(s.a)); }
+    { await place({ ax: 500, bx: 590 }); await ev(() => { __ND.KB.left = true; }); let mc = 0; await chain(3, async () => { mc = Math.max(mc, await ev(() => __ND.game.p2.combo)); return false; }); await ev(() => { __ND.KB.left = false; });
+      ok(mc >= 3, `按住后退平A，打中后先站住不退，三下都连上（${pc}）` + mc); }
     const sw = await ev(() => { const k = () => { const seen = new WeakSet(); return JSON.stringify(__ND.rbSave(), (kk, v) => { if (v && typeof v === 'object') { if (seen.has(v)) return '~'; seen.add(v); } return v; }); }; __ND.game.p1.beginAct(__ND.game.p1.id + '_n3'); for (let i = 0; i < 5; i++) __ND.tick(); const before = k(); for (let i = 0; i < 4; i++) __ND.render(); return before === k(); });
     ok(sw, `弧光只画画面，不改对战状态（${pc}）`);
     // 第六下：对手站在远处也能打中（隆帝火焰月牙脱手飞出、安皇没抓到就跺出贴地电光月牙）；近身打中时不再多放一发
