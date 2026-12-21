@@ -294,9 +294,10 @@ function netCapture() {
 function netFrames(dt, now) {
   if (dt > 1000) NET.lastProg = now;
   // 1. 有猜错的帧：读档重算到现在
-  if (NET.rbFrom < NET.nf) rbRedo(NET.rbFrom);
+  const redo = NET.rbFrom < NET.nf;
+  if (redo) rbRedo(NET.rbFrom);
   NET.rbFrom = Infinity;
-  if (game.mode !== 'fight' || !game.online) return;
+  if (game.mode !== 'fight' || !game.online) return true;
   // 2. 两边对齐：估计对手现在跑到第几帧，自己领先 1 帧以上就每 10 帧少走一帧，让两边一样“超前”
   NET.lead = NET.nf - (NET.rf + ((now - NET.rfAt) + NET.rtt / 2) / STEP);
   acc += dt; if (acc > STEP * 8) acc = STEP * 8;
@@ -317,6 +318,7 @@ function netFrames(dt, now) {
   const old = NET.nf - RB_MAX - 6;
   for (const M of [NET.snaps, NET.used, NET.sigs]) for (const k of M.keys()) { if (k < old) M.delete(k); else break; }
   if (NET.stall > 30000) netDrop('对手长时间没有响应，联机已断开');
+  return redo || n > 0 || NET.stall > 400 || game.mode !== 'fight';   // 画面有变化才需要重画（等对手时要画“等待对手…”）
 }
 function netConfirm() {
   const top = Math.min(NET.nf, NET.ack + 1);

@@ -2803,9 +2803,12 @@ function glowSprite(key, stops) {
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   return (GLOW[key] = c);
 }
-const FIRE_HOT = () => glowSprite('fireHot', [[0, 'rgba(255,250,200,1)'], [0.45, 'rgba(255,110,30,0.8)'], [1, 'rgba(200,20,10,0)']]);
-const FIRE_WARM = () => glowSprite('fireWarm', [[0, 'rgba(255,200,80,1)'], [0.45, 'rgba(255,110,30,0.8)'], [1, 'rgba(200,20,10,0)']]);
-function flashSprite(rgb) { return glowSprite('f' + rgb, [[0, `rgba(${rgb},0.9)`], [1, `rgba(${rgb},0)`]]); }
+// 每帧要叫几百次：先查缓存再拼颜色字符串，省得每次都新建一堆临时数组和字符串（手机上垃圾回收会卡一下）
+const glowOnce = (key, stops) => { let c = null; return () => c || (c = glowSprite(key, stops)); };
+const FIRE_HOT = glowOnce('fireHot', [[0, 'rgba(255,250,200,1)'], [0.45, 'rgba(255,110,30,0.8)'], [1, 'rgba(200,20,10,0)']]);
+const FIRE_WARM = glowOnce('fireWarm', [[0, 'rgba(255,200,80,1)'], [0.45, 'rgba(255,110,30,0.8)'], [1, 'rgba(200,20,10,0)']]);
+const FLASH = new Map();
+function flashSprite(rgb) { return FLASH.get(rgb) || (FLASH.set(rgb, glowSprite('f' + rgb, [[0, `rgba(${rgb},0.9)`], [1, `rgba(${rgb},0)`]])), FLASH.get(rgb)); }
 // 烟团：高光偏左上的渐变圆（和以前每帧现做的渐变一样）
 function smokeSprite(rgb) {
   const key = 'smk' + rgb;
@@ -3711,8 +3714,8 @@ function drawGuard(ctx, F) {
 // tick 里触发的（爆燃、火雷、麻痹）走 FXQ，联机回滚重算时不会重复放。
 const LIVE = { ps: [], bolts: [], scorch: [], f: -1, mem: new WeakMap() };
 const LIVE_MAX = 520, BOLT_MAX = 40;
-const FIRE_DEEP = () => glowSprite('fireDeep', [[0, 'rgba(255,96,30,0.85)'], [0.5, 'rgba(170,30,8,0.45)'], [1, 'rgba(70,0,0,0)']]);
-const VOLT_GLOW = () => glowSprite('voltGlow', [[0, 'rgba(230,250,255,0.95)'], [0.35, 'rgba(120,200,255,0.45)'], [1, 'rgba(40,90,255,0)']]);
+const FIRE_DEEP = glowOnce('fireDeep', [[0, 'rgba(255,96,30,0.85)'], [0.5, 'rgba(170,30,8,0.45)'], [1, 'rgba(70,0,0,0)']]);
+const VOLT_GLOW = glowOnce('voltGlow', [[0, 'rgba(230,250,255,0.95)'], [0.35, 'rgba(120,200,255,0.45)'], [1, 'rgba(40,90,255,0)']]);
 // 火舌贴图：底部圆、顶上尖、两边有起伏的水滴形，三种温度 × 三种形状，第一次用时画好
 const TONGUE = { hot: [], warm: [], deep: [] };
 const TONGUE_COL = {
@@ -5881,22 +5884,36 @@ function drawMessages(ctx) {
   }
 }
 // ================= 主循环 =================
-let lastT = performance.now(), acc = 0;
+let lastT = performance.now(), acc = 0, needDraw = true;
+const LOOPN = { steps: 0, draws: 0 };   // 测试用：主循环一共走了几步、画了几次
 const STEP = 1000 / 60;
+// 屏幕刷新间隔和 1/60 秒（或它的一半、两倍…）只差不到 1 毫秒时，就当正好是。
+// 不这样的话，每帧时间 16.6 / 16.8 毫秒来回抖，会时不时一帧走 0 步、下一帧走 2 步，看起来就是“顿一下”。
+// 只影响本机什么时候推进下一帧，每一帧算的东西不变，联机两边照样一致。
+function snapDt(dt) {
+  for (let m = 1; m <= 8; m++) { const t = STEP * m / 2; if (Math.abs(dt - t) < 1) return t; }
+  return dt;
+}
 function loop(now) {
   requestAnimationFrame(loop);
   if (game.manual) { lastT = now; render(); return; }
-  let dt = now - lastT; lastT = now;
-  if (game.online && game.mode === 'fight') netFrames(dt, now);
+  let dt = snapDt(now - lastT); lastT = now;
+  let stepped;
+  if (game.online && game.mode === 'fight') stepped = netFrames(dt, now);
   else {
     if (dt > 250) dt = 250;
     acc += dt; let n = 0;
     while (acc >= STEP && n < 5) { tick(); acc -= STEP; n++; }
     if (n >= 5) acc = 0;
+    stepped = n > 0; LOOPN.steps += n;
   }
   netPump(now);
-  updateTouchCd();
   if (RES.pending) { RES.pending = false; fit(); VFX2.lastT = performance.now(); }
+  // 90 / 120 Hz 的手机一秒会叫 90 / 120 次，但对战一秒只走 60 帧：没走新的一帧就不重画（画出来也一模一样），
+  // 省一半的活，手机不容易过热降频，也不会因为多画一遍挤掉下一帧
+  if (!stepped && !needDraw) return;
+  needDraw = false; LOOPN.draws++;
+  updateTouchCd();
   render();
 }
 
@@ -5922,6 +5939,7 @@ function fit() {
   const K0 = Math.min(cw * dpr, 2560) / W;
   K = Math.max(Math.min(K0, 0.5), K0 * resScale());   // 卡的时候 resScale 会降一档（见 vfxPerf），最低不小于 640 像素宽
   cv.width = Math.round(VW * K); cv.height = Math.round(H * K);
+  needDraw = true;   // 改了画布大小，画面被清空了，下一帧一定要画
 }
 function show(id) {
   for (const s of document.querySelectorAll('.scr')) s.classList.toggle('show', s.id === id);
@@ -6235,7 +6253,7 @@ Promise.all([loadImages(ASSETS), loadFonts()]).then(() => {
   show('scrTitle');
   requestAnimationFrame(loop);
   netInit();
-  window.__ND = { game, tick, render, startMatch, startDemo, openSelect, setTrain, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, rbSave, rbLoad, NIN, FXQ, LIVE };
+  window.__ND = { game, tick, render, startMatch, startDemo, openSelect, setTrain, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, rbSave, rbLoad, NIN, FXQ, LIVE, LOOPN };
 });
 
 // ================= 照片演出：开场 VS 画面 / 奥义画面 / 受击画面 / 胜利画面 / 失败画面 =================
@@ -7240,9 +7258,10 @@ function netCapture() {
 function netFrames(dt, now) {
   if (dt > 1000) NET.lastProg = now;
   // 1. 有猜错的帧：读档重算到现在
-  if (NET.rbFrom < NET.nf) rbRedo(NET.rbFrom);
+  const redo = NET.rbFrom < NET.nf;
+  if (redo) rbRedo(NET.rbFrom);
   NET.rbFrom = Infinity;
-  if (game.mode !== 'fight' || !game.online) return;
+  if (game.mode !== 'fight' || !game.online) return true;
   // 2. 两边对齐：估计对手现在跑到第几帧，自己领先 1 帧以上就每 10 帧少走一帧，让两边一样“超前”
   NET.lead = NET.nf - (NET.rf + ((now - NET.rfAt) + NET.rtt / 2) / STEP);
   acc += dt; if (acc > STEP * 8) acc = STEP * 8;
@@ -7263,6 +7282,7 @@ function netFrames(dt, now) {
   const old = NET.nf - RB_MAX - 6;
   for (const M of [NET.snaps, NET.used, NET.sigs]) for (const k of M.keys()) { if (k < old) M.delete(k); else break; }
   if (NET.stall > 30000) netDrop('对手长时间没有响应，联机已断开');
+  return redo || n > 0 || NET.stall > 400 || game.mode !== 'fight';   // 画面有变化才需要重画（等对手时要画“等待对手…”）
 }
 function netConfirm() {
   const top = Math.min(NET.nf, NET.ack + 1);
