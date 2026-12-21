@@ -285,10 +285,20 @@ const ACT = {};
 //   隆帝：快拳连打的拳击风格（火）——刺拳、刺拳、直拳、勾拳、上勾、交叉双拳 + 炎·重拳，出手快、单下轻
 //   安皇：慢而重、带抓摔的蛮力风格（电）——重掌、反手掌、回旋鞭腿、跳劈、交叉锁抱、过肩摔，出手慢、单下重
 // arcs：纯画面用的拳风 / 腿风弧光（03e_swing.js 按出招帧画），只是数据，不影响对战。
-// 平A 自己不往前冲：按住前进就边打边往前走（NORM_WALK），不按就站在原地打；按住后退时不能平A（见 04_fighter.js）。
+// 平A 自己不往前冲：按住前进就边打边往前走（NORM_WALK），不按就站在原地打，按住后退边打边退（见 04_fighter.js）。
 //   f 第几帧开始划，len 划几帧；cx/cy 椭圆中心（相对脚下，朝右为正），rx/ry 半径，tilt 倾斜，a0 起始角，sw 划过的角度，w 粗细，big 大月牙
-const N6_LOOP = 18, N6_POP_STUN = 30;
-// N6_LOOP：安皇过肩摔摔中后再按过平A，从抓住算第几帧转身接第一下；N6_POP_STUN：对手弹起后站着的硬直帧数
+const N6_LOOP = 18, N6_POP_STUN = 30, RED_POP = 5, RED_LOOP = 9;
+// 第六下打中时再按过平A：对手弹起来站着踉跄（N6_POP_STUN 帧硬直，每段连招只弹一次），然后自动转身从第一下接着打。
+// N6_LOOP：安皇从抓住算第几帧接第一下；RED_POP / RED_LOOP：隆帝炎·重拳打中后第几帧弹起 / 接第一下
+function n6PopOpp(F, pullX) {
+  const o = F.opp;
+  if (!(o.hp > 0 && !o.n6Pop && (o.state === 'launched' || o.state === 'down'))) return;
+  o.n6Pop = true; o.setState('hit'); o.hitstun = N6_POP_STUN; o.y = GROUND; o.vy = 0; o.vx = 0; o.pullX = pullX;
+  popText(o.x, o.y - 260, '弹起!', F.id === 'red' ? '#ffb36b' : '#ffe680', 24, 36);
+}
+function n6Loop(F, next) { if (Math.abs(F.opp.x - F.x) > 20) F.face = sgn(F.opp.x - F.x); F.beginAct(next); }
+// 第六下远程月牙（N6Flame / N6Bolt）还在飞：平A途中按的技能先等它打中（或飞完）再出，打中了就带 link 接得上
+function n6ProjAlive(F) { for (const e of game.ents) if ((e instanceof N6Flame || e instanceof N6Bolt) && e.owner === F && !e.dead) return true; return false; }
 const N_TIMES = { red: [0, 7, 14, 22, 31, 41], gold: [0, 10, 21, 34, 48, 62] };   // 连按节奏（电脑和测试用）
 window.__N_TIMES = N_TIMES;   // 测试用
 
@@ -324,15 +334,22 @@ ACT.red_n5 = {   // 上勾拳：从下往上竖着掀
   pose(F, f) { return f < 3 ? P({ lean: 0.25, bob: 16, aF: [0.2, 2.3], aB: [0.6, 1.9], lF: [0.8, -1.1], lB: [-0.5, -0.9] }) : f < 12 ? P({ lean: -0.12, bob: -4, aF: [2.6, 0.5], aB: [0.6, 1.9], lF: [0.45, -0.2], lB: [-0.35, -0.1], hd: -0.15 }) : P({}); }
 };
 ACT.red_n6 = {   // 收尾：双拳交叉打出 X，再一记炎·重拳，火焰月牙横着推出去
-  dur: 34, chain: 17, cancelF: 14, normal: true, hitF: 4, threat: { range: 420, kind: 'melee' },   // cancelF：重拳打中后才能接技能，交叉双拳那下不行
+  dur: 34, chain: 17, normal: true, n6: true, hitF: 4, threat: { range: 420, kind: 'melee' },
+  cancelF: F => !F.hitIds.has('n6') && n6ProjAlive(F) ? 999 : 14,   // 重拳打中后才能接技能（交叉双拳那下不行）；火焰月牙脱手飞出去了就等它打中
+  start(F) { F.n6Again = false; },
   arcs: [
     { f: 2, len: 2, cx: 85, cy: -145, rx: 40, ry: 105, tilt: 0.7, a0: -1.5, sw: 3.0, w: 22 },    // 交叉双拳：两道短而直的斜线
     { f: 4, len: 2, cx: 85, cy: -145, rx: 40, ry: 105, tilt: -0.7, a0: -1.5, sw: 3.0, w: 22 },
     { f: 10, len: 4, cx: 120, cy: -142, rx: 220, ry: 60, tilt: 0, a0: -2.9, sw: 3.0, w: 34, big: true },   // 炎·重拳：一道又长又宽的火焰月牙推出去
   ],
-  run(F, f) {
+  run(F, f, inp) {
     if (f === 1) sfx('swing');
     if (f === 4) sfx('swing');
+    if (f >= 6 && !F.n6Again && !F.qSk && inp && inp.take('atk')) F.n6Again = true;   // 再按平A = 要接着连
+    if (F.n6Again && F.hitIds.has('n6') && !F.qSk) {   // 炎·重拳近身打中：对手弹起、拉回身前，再从第一下接着打
+      if (f === F.hitAt + RED_POP) n6PopOpp(F, F.x + F.face * 85);
+      if (f === F.hitAt + RED_LOOP && F.opp.state === 'hit' && F.opp.n6Pop) { n6Loop(F, 'red_n1'); return; }
+    }
     if (f >= 5 && f <= 6) F.strike('n6x', { x0: 15, x1: 112, y0: -205, y1: -80 }, { dmg: 18, stun: 20, kb: 1.2, fx: 'red', hitstop: 7, shake: 8 });
     if (f === 9) { sfx('fire'); dust(F.x, F.y, 4, F.face); }
     if (f >= 11 && f <= 14) {
@@ -412,8 +429,8 @@ ACT.gold_n5 = {   // 交叉锁抱：双手交叉打出 X，打中就一把揪过
   }
 };
 ACT.gold_n6 = {   // 收尾：过肩摔！把人从头顶抡到身后砸在地上，落点炸开一道贴地的电光月牙
-  dur: 46, chain: 24, normal: true, hitF: 6, threat: { range: 120, kind: 'grab' },
-  cancelF: F => F.hugF < 0 ? 0 : F.hugF + 16,   // 摔中了要等砸到地上才能接技能
+  dur: 46, chain: 24, normal: true, n6: true, hitF: 6, threat: { range: 120, kind: 'grab' },
+  cancelF: F => F.hugF >= 0 ? F.hugF + 16 : n6ProjAlive(F) ? 999 : 0,   // 摔中了要等砸到地上才能接技能；跺出去的电光月牙还在飞就等它打中
   arcs: [
     { f: 5, len: 12, cx: -5, cy: -120, rx: 100, ry: 140, tilt: 0, a0: -0.2, sw: -2.9, w: 22 },
     { f: 18, len: 6, cx: -70, cy: -22, rx: 235, ry: 44, tilt: 0, a0: 0.2, sw: 3.3, w: 30, big: true },
@@ -424,7 +441,7 @@ ACT.gold_n6 = {   // 收尾：过肩摔！把人从头顶抡到身后砸在地�
     if (f === 1) sfx('swing');
     // 摔中后再按平A = 要接着连：砸地时对手弹起来，到 N6_LOOP 帧自动转身从第一下接着打（不按就照旧把人摔倒）
     if (F.hugF >= 0 && !F.n6Again && !F.qSk && inp && f < F.hugF + N6_LOOP && inp.take('atk')) F.n6Again = true;
-    if (F.n6Again && f === F.hugF + N6_LOOP && F.opp.state === 'hit' && !F.qSk) { if (Math.abs(F.opp.x - F.x) > 20) F.face = sgn(F.opp.x - F.x); F.beginAct('gold_n1'); return; }
+    if (F.n6Again && f === F.hugF + N6_LOOP && F.opp.state === 'hit' && !F.qSk) { n6Loop(F, 'gold_n1'); return; }
     // 对手被锁抱住（还在硬直里）才摔得起来，防不住；没抓住就只是往前扑一下
     if (f >= 4 && f <= 7 && F.hugF < 0) {
       const held = F.opp.state === 'hit';
@@ -444,11 +461,7 @@ ACT.gold_n6 = {   // 收尾：过肩摔！把人从头顶抡到身后砸在地�
       for (let i = 0; i < 4; i++) boltFx(bx, GROUND - 4, bx + rnd(-140, 140), GROUND - rnd(10, 60), '#e8f8ff', 10, 2.5);
       n6SlamFx(bx, -F.face);
       // 继续连招：被砸的人弹起来踉跄一下（站着的硬直），可以转身接回平A第一下或技能；每段连招只弹一次，防止无限连
-      const o = F.opp;
-      if (F.n6Again && o.hp > 0 && !o.n6Pop && (o.state === 'launched' || o.state === 'down')) {
-        o.n6Pop = true; o.setState('hit'); o.hitstun = N6_POP_STUN; o.y = GROUND; o.vy = 0; o.vx = -F.face * 1.5; o.pullX = null;
-        popText(o.x, o.y - 260, '弹起!', '#ffe680', 24, 36);
-      }
+      if (F.n6Again) n6PopOpp(F, null);
     }
     if (F.hugF >= 0 && f > F.hugF + 16 && f <= F.hugF + 32 && f % 3 === 0) n6ResidueFx(F.x - F.face * 90);   // 地上残留的电
   },

@@ -88,20 +88,27 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
       ok(s.a.a === pc + '_n2', `按住后退也能接下一下平A（${pc}）` + JSON.stringify(s.a)); }
     { await place({ ax: 500, bx: 590 }); await ev(() => { __ND.KB.left = true; }); let mc = 0; await chain(3, async () => { mc = Math.max(mc, await ev(() => __ND.game.p2.combo)); return false; }); await ev(() => { __ND.KB.left = false; });
       ok(mc >= 3, `按住后退平A，打中后先站住不退，三下都连上（${pc}）` + mc); }
-    if (pc === 'gold') {   // 安皇过肩摔砸地后对手弹起来，再按平A能从第一下接着连；每段连招只弹一次
+    {   // 第六下的远程月牙打中远处的人：途中按的技能等它打中再出，瞬步追过去，技能打得中
+      await place({ ax: 400, bx: 720 });
+      const r = await ev(() => { const g = __ND.game, a = g.p1, o = g.p2, I = __ND.P1IN; a.beginAct(a.id + '_n6'); let fired = null, hp0 = 0, d0 = 0;
+        for (let f = 0; f < 200; f++) { if (f === 6) I.press('s2'); __ND.tick(); if (!fired && a.actName && !a.actName.endsWith('_n6')) { fired = a.actName; hp0 = o.hp; d0 = Math.round(Math.abs(o.x - a.x)); } }
+        return { fired, skillDmg: hp0 - o.hp, d0 }; });
+      ok(r.fired === pc + '_s2' && r.skillDmg > 20 && r.d0 < 120, `第六下远程月牙打中后接技能，瞬步追上去打得中（${pc}）` + JSON.stringify(r));
+    }
+    {   // 第六下打中时再按平A：对手弹起来，从第一下接着连；每段连招只弹一次（安皇过肩摔 / 隆帝炎·重拳）
       await place({ ax: 600, bx: 690 });
-      const r = await ev(() => { const g = __ND.game, a = g.p1, o = g.p2, I = __ND.P1IN, T = window.__N_TIMES.gold; let f = 0, t6 = -1, r0 = -1, mc = 0, pops = 0; const acts = [];
+      const r = await ev(() => { const g = __ND.game, a = g.p1, o = g.p2, I = __ND.P1IN, T = window.__N_TIMES[a.id], P = a.id + '_'; let f = 0, t6 = -1, r0 = -1, mc = 0, pops = 0; const acts = [];
         for (let s = 0; s < 900 && f < 260; s++) {
-          if (g.hitstop <= 0) { if (T.includes(f)) I.press('atk'); if (t6 < 0 && a.actName === 'gold_n6' && a.hugF >= 0) t6 = f; if (t6 >= 0 && f === t6 + 5) I.press('atk'); if (r0 < 0 && t6 >= 0 && a.actName === 'gold_n1') r0 = f; if (r0 >= 0 && T.slice(1).map(x => x + r0).includes(f)) I.press('atk'); f++; }
+          if (g.hitstop <= 0) { if (T.includes(f)) I.press('atk'); if (t6 < 0 && a.actName === P + 'n6' && (a.id === 'red' || a.hugF >= 0)) t6 = f; if (t6 >= 0 && f === t6 + 7) I.press('atk'); if (r0 < 0 && t6 >= 0 && a.actName === P + 'n1') r0 = f; if (r0 >= 0 && T.slice(1).map(x => x + r0).includes(f)) I.press('atk'); f++; }
           __ND.tick(); if (a.actName && acts[acts.length - 1] !== a.actName) acts.push(a.actName); mc = Math.max(mc, o.combo);
           for (const q of g.parts) if (q.text === '弹起!' && !q.__c) { q.__c = 1; pops++; } }
         return { acts: acts.join(), mc, pops }; });
       await place({ ax: 600, bx: 690 });
-      const r2 = await ev(() => { const g = __ND.game, a = g.p1, o = g.p2, I = __ND.P1IN, T = window.__N_TIMES.gold; let f = 0, pop = false;
+      const r2 = await ev(() => { const g = __ND.game, a = g.p1, o = g.p2, I = __ND.P1IN, T = window.__N_TIMES[a.id]; let f = 0, pop = false;
         for (let s = 0; s < 400 && f < 120; s++) { if (g.hitstop <= 0) { if (T.includes(f)) I.press('atk'); f++; } __ND.tick(); if (o.n6Pop) pop = true; }
         return { pop, b: o.state }; });
-      ok(!r2.pop, '安皇过肩摔时不再按平A：照旧把人摔倒，不弹起' + JSON.stringify(r2));
-      ok(r.acts.startsWith('gold_n1,gold_n2,gold_n3,gold_n4,gold_n5,gold_n6,gold_n1,gold_n2') && r.mc >= 10 && r.pops === 1, '安皇过肩摔时再按平A：砸地后对手弹起，转身从第一下接着连（只弹一次）' + JSON.stringify(r));
+      ok(!r2.pop, `第六下时不再按平A：照旧把人打倒，不弹起（${pc}）` + JSON.stringify(r2));
+      ok(r.acts.startsWith([1, 2, 3, 4, 5, 6, 1, 2].map(i => pc + '_n' + i).join()) && r.mc >= 10 && r.pops === 1, `第六下打中时再按平A：对手弹起，从第一下接着连（只弹一次）（${pc}）` + JSON.stringify(r));
     }
     const sw = await ev(() => { const k = () => { const seen = new WeakSet(); return JSON.stringify(__ND.rbSave(), (kk, v) => { if (v && typeof v === 'object') { if (seen.has(v)) return '~'; seen.add(v); } return v; }); }; __ND.game.p1.beginAct(__ND.game.p1.id + '_n3'); for (let i = 0; i < 5; i++) __ND.tick(); const before = k(); for (let i = 0; i < 4; i++) __ND.render(); return before === k(); });
     ok(sw, `弧光只画画面，不改对战状态（${pc}）`);
