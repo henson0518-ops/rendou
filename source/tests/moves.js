@@ -694,8 +694,10 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   console.log('出现过的提示:', Object.keys(used).filter(k => k.startsWith('txt:') && !/^txt:-\d/.test(k)).map(k => k.slice(4)).join(' '));
   ok(adv.length >= 4, '极限电脑会用进阶技（' + adv.length + ' 种）');
   // 噩梦难度：选人页有这个按钮，电脑带 smart（会接第二轮、抓破绽）。胜率用 versus.js 测
-  q = await ev(() => { const b = document.querySelector('#segDiff [data-v="nightmare"]'); return { btn: b && b.textContent, smart: !!new __ND.AI({}, 'nightmare').L.smart }; });
+  await ev(() => __ND.show('scrSelect'));
+  q = await ev(() => { const b = document.querySelector('#segDiff [data-v="nightmare"]'), h = document.querySelector('#segDiff [data-v="hell"]'); return { btn: b && b.textContent, smart: !!new __ND.AI({}, 'nightmare').L.smart, w: b.offsetWidth, hw: h.offsetWidth, hh: h.offsetHeight, bh: b.offsetHeight }; });
   ok(q.btn === '噩梦' && q.smart, '电脑难度有「噩梦」 ' + JSON.stringify(q));
+  ok(q.w < q.hw * 1.5 && q.hh === q.bh, '「噩梦」按钮和别的难度按钮一样宽、别的按钮没被挤成竖排 ' + JSON.stringify(q));
   console.log(errs.join('\n') || 'no errors');
   if (errs.length) process.exitCode = 1;
   await b.close();
