@@ -227,6 +227,7 @@ class AI {
           p.started = FRAME; p.i = 0;
         }
         const el = FRAME - p.started, times = N_TIMES[me.id];   // 平A 六段：按各自的节奏一下一下按
+        if (dist > 80 && me.grounded) inp[toward] = true;   // 平A 不会自己往前冲：对手被打退了就按住前进跟上去
         if (p.i < p.n && el >= times[p.i]) { inp.press('atk'); p.i++; }
         if (p.i >= p.n && !p.fin) {
           p.fin = true;
