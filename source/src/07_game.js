@@ -596,20 +596,16 @@ function hideAll() { for (const s of document.querySelectorAll('.scr')) s.classL
 const TB = [
   { id: 'left', lab: '◀', held: 'left', side: 'L', x: 7, y: 9, d: 11 },
   { id: 'right', lab: '▶', held: 'right', side: 'L', x: 20.5, y: 9, d: 11 },
-  { id: 'down', lab: '防', held: 'down', side: 'L', x: 13.75, y: 20.5, d: 9 },
-  { id: 'atk', lab: '攻', act: 'atk', side: 'R', x: 9, y: 9, d: 11.5 },
-  { id: 'jump', lab: '跳', act: 'jump', side: 'R', x: 22.5, y: 5.8, d: 8.5 },
-  { id: 'dash', lab: '冲', act: 'dash', side: 'R', x: 5.8, y: 22.5, d: 8.5 },
+  { id: 'down', lab: '防御', held: 'down', side: 'L', x: 13.75, y: 20.5, d: 9 },
+  { id: 'atk', lab: '攻击', act: 'atk', side: 'R', x: 9, y: 9, d: 11.5 },
+  { id: 'jump', lab: '跳跃', act: 'jump', side: 'R', x: 22.5, y: 5.8, d: 8.5 },
+  { id: 'dash', lab: '替身', act: 'dash', side: 'R', x: 5.8, y: 22.5, d: 8.5 },   // 平时是冲刺，被连打时是替身术
   { id: 's1', lab: '', act: 's1', side: 'R', x: 21, y: 16.8, d: 8 },
   { id: 's2', lab: '', act: 's2', side: 'R', x: 15.8, y: 25.5, d: 8 },
   { id: 's3', lab: '', act: 's3', side: 'R', x: 31, y: 12, d: 8 },
   { id: 'ult', lab: '奥义', act: 'ult', side: 'R', x: 27, y: 25, d: 9 }
 ];
 const TBEL = {};
-const TB_ICON = {
-  left: '<svg viewBox="0 0 24 24"><path fill="#fff" d="M15.5 4.5 7 12l8.5 7.5z"/></svg>',
-  right: '<svg viewBox="0 0 24 24"><path fill="#fff" d="M8.5 4.5 17 12l-8.5 7.5z"/></svg>'
-};
 function buildTouch() {
   // 左手 ◀ ▶ 下面垫一条胶囊底座，像手柄的方向键
   const pad = document.createElement('div'); pad.className = 'tpad';
@@ -621,7 +617,10 @@ function buildTouch() {
     el.className = 'tb tb-' + b.id; el.style.setProperty('--d', b.d);
     el.style[b.side === 'L' ? 'left' : 'right'] = `calc(var(--u) * ${b.x - b.d / 2})`;
     el.style.bottom = `calc(var(--u) * ${b.y - b.d / 2})`;
-    el.innerHTML = `<span class="cdv"></span>${b.id === 'ult' ? '<span class="ring"></span>' : ''}${TB_ICON[b.id] || `<b>${b.lab}</b>`}<i></i>`;
+    // 图案在上、一行小字在下（技能键是招式名 + 气量）；左右键只有箭头。技能键 / 奥义键的图案按角色和当前招式在 updateTouchCd 里换
+    const arrow = b.id === 'left' || b.id === 'right';
+    el.innerHTML = `<span class="cdv"></span>${b.id === 'ult' ? '<span class="ring"></span>' : ''}<span class="ic">${icoSvg(b.id)}</span>`
+      + (arrow ? '' : `<span class="lb"><b>${b.lab}</b><i></i></span>`);
     const down = e => {
       e.preventDefault(); AU.init();
       try { el.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
@@ -665,9 +664,11 @@ function updateTouchCd() {
   ['s1', 's2', 's3', 'ult'].forEach((b, i) => {
     const k = b === 'ult' ? 'ult' : slots[i], sk = slotSkill(F, k);
     const cd = !sk || k === 'ult' ? 0 : F.cd[sk.cdKey || k] / sk.cd, lo = !sk || F.en < sk.cost;
-    const key = (sk ? sk.short : '-') + Math.round(cd * 100) + (lo ? 'l' : 'h');
+    const key = F.id + (sk ? sk.short : '-') + Math.round(cd * 100) + (lo ? 'l' : 'h');
     if (lastCd[b] === key) return; lastCd[b] = key;
     const el = TBEL[b];
+    const ic = b === 'ult' ? 'ult' + F.id : sk ? F.id + '_' + F.skillOf(k)[0] : '';
+    el.querySelector('.ic').innerHTML = icoSvg(ic);
     if (b !== 'ult') { el.querySelector('b').textContent = sk ? sk.short : '—'; el.querySelector('i').textContent = sk ? sk.cost : ''; el.classList.toggle('adv', !!k && k !== b); }
     el.style.setProperty('--p', (cd * 100).toFixed(0));
     el.classList.toggle('lo', lo);
