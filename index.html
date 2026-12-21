@@ -612,9 +612,8 @@ function synthJump(id, mode, sr, R = Math.random) {
   const sub = arr(), midL = arr(), midR = arr(), bodyL = arr(), bodyR = arr(), detL = arr(), detR = arr(), tailL = arr(), tailR = arr();
   // ① 低频闷响：落地最重最长，二段跳没有（脚下没东西可蹬）
   if (!air) {
-    let ph = 0; const d = land ? 0.16 : 0.09, f0 = land ? 38 : 46;
-    if (!red) for (let i = 0; i < n; i++) { const t = i / sr; ph += TW * (f0 + (land ? 95 : 80) * Math.exp(-t / 0.025)) / sr; sub[i] = Math.sin(ph) * env(t, 0, 0.003, 0.01, d); }   // 火不用正弦（会有音高），只用下面的低通噪声“噗”
-    const thud = biq(noise(), 'lp', () => land ? 220 : 280, 0.8); shape(thud, t => env(t, 0, 0.002, 0.004, red ? (land ? 0.11 : 0.07) : (land ? 0.06 : 0.035))); norm(thud, red ? 1 : 0.6);
+    // 不用正弦（会有音高的“嗡”），只用下面的低通噪声“噗”
+    const thud = biq(noise(), 'lp', () => land ? 220 : 280, 0.8); shape(thud, t => env(t, 0, 0.002, 0.004, land ? 0.11 : 0.07)); norm(thud, 1);
     for (let i = 0; i < n; i++) sub[i] += thud[i];
     norm(sub);
   }
@@ -652,33 +651,50 @@ function synthJump(id, mode, sr, R = Math.random) {
     const zL = biq(noise(), 'hp', () => 5000, 0.7), zR = biq(noise(), 'hp', () => 5000, 0.7);
     for (let i = 0; i < n; i++) { const t = i / sr, e = env(t, 0.12, 0.2, 0.1, 0.25) * (0.3 + 0.7 * Math.abs(gust[i])); tailL[i] = zL[i] * e; tailR[i] = zR[i] * e; }
   } else {
-    // ② 放电“啪嚓”（每一下左右位置不同）+ 时断时续的电弧滋滋声
-    const cr = [[0, 1, 0]]; cr.push([0.012 + R() * 0.014, 0.7, -0.5 + R()]); if (!land) cr.push([0.05 + R() * 0.04, 0.5, -0.6 + R() * 1.2]);
-    for (const [t0, a, pan] of cr) {
-      const s = Math.floor(t0 * sr), m = Math.floor(sr * 0.008), gl = Math.cos((pan + 1) * Math.PI / 4), gr = Math.sin((pan + 1) * Math.PI / 4); let prev = 0;
-      for (let j = 0; j < m && s + j < n; j++) { const v = (R() * 2 - 1) * Math.exp(-j / (sr * 0.0012)), y = (v - prev * 0.75) * a * 0.9; prev = v; midL[s + j] += y * gl; midR[s + j] += y * gr; }
+    // 电也照真实放电的声音结构来（全部是脉冲和噪声，没有稳定的音调）：
+    //   放电“啪嚓”：一簇几毫秒内连续的 N 形冲击波（先正后负的极短脉冲），宽频、很尖
+    //   电弧“滋滋”：不是振荡器，而是一串间隔随机抖动的小 N 脉冲（每秒一两百下到几百下），时断时续地打火
+    //   嘶声：高通噪声，被很快的随机起伏调着，“嘶嘶”地抖
+    //   偶尔一下很响的“啪”，左右位置随机；最后一点很短的低沉余隆（像远处的雷，压得很短）
+    const nPulse = (Lc, Rc, at, a, wid, pan) => {   // 一个 N 形脉冲：wid 毫秒宽
+      const s0 = Math.floor(at * sr), w = Math.max(2, Math.floor(sr * wid / 1000)), gl = Math.cos((pan + 1) * Math.PI / 4), gr = Math.sin((pan + 1) * Math.PI / 4);
+      for (let j = 0; j < w * 2 && s0 + j < n; j++) { const u = j / w, v = (u < 1 ? Math.sin(u * Math.PI) : -0.8 * Math.sin((u - 1) * Math.PI)) * a; Lc[s0 + j] += v * gl; Rc[s0 + j] += v * gr; }
+    };
+    // ② 放电“啪嚓”：起跳 / 落地两三簇，二段跳一簇；每簇 4～9 个间隔 0.4～3 毫秒的冲击
+    const bursts = land ? [[0, 1]] : air ? [[0, 0.9]] : [[0, 1], [0.035 + R() * 0.03, 0.7]];
+    if (land) bursts.push([0.02 + R() * 0.02, 0.55]);
+    for (const [t0, A] of bursts) { let t = t0; const pan = R() * 1.2 - 0.6, k = 4 + ((R() * 6) | 0); for (let q = 0; q < k; q++) { nPulse(midL, midR, t, A * (0.4 + 0.6 * R()) * (1 - q / k * 0.5), 0.08 + R() * 0.25, pan + R() * 0.3 - 0.15); t += 0.0004 + R() * 0.0026; } }
+    // 电弧“滋滋”：随机间隔的小脉冲串，左右各一串（不同步），时断时续；二段跳脉冲越来越稀（听起来音高往下扫）
+    const arcEnv = t => env(t, 0.012, 0.01, land ? 0.07 : air ? 0.13 : 0.24, land ? 0.08 : 0.15);
+    for (const side of [-0.55, 0.55]) {
+      const aL = arr(), aR = arr(); let t = 0.01 + R() * 0.01, on = true, flip = t + 0.01 + R() * 0.03;
+      while (t < L * 0.85) {
+        const rate = air ? 520 * Math.exp(-t / 0.09) + 150 : 170 + 90 * R(), e = arcEnv(t);
+        if (t > flip) { on = R() < 0.72; flip = t + 0.004 + R() * (on ? 0.04 : 0.015); }
+        if (on && e > 0.01) nPulse(aL, aR, t, e * (0.45 + 0.55 * R()), 0.15 + R() * 0.45, side + R() * 0.4 - 0.2);
+        t += (1 / rate) * (0.55 + R() * 0.9);
+      }
+      biq(aL, 'hp', () => 350, 0.7); biq(aR, 'hp', () => 350, 0.7); norm(aL, 0.7); norm(aR, 0.7);
+      for (let i = 0; i < n; i++) { midL[i] += aL[i]; midR[i] += aR[i]; }
     }
-    const f0 = 112 + R() * 30, hiL = arr(), hiR = arr(), lo = arr(); let p1 = 0, p2 = 0, gate = 1, gc = 0;
-    const gEnv = t => env(t, 0.02, 0.01, land ? 0.06 : air ? 0.12 : 0.22, land ? 0.08 : 0.16);
-    for (let i = 0; i < n; i++) {
-      const t = i / sr, swp = air ? 1 + 2.4 * Math.exp(-t / 0.08) : 1 + 0.3 * Math.exp(-t / 0.04);
-      p1 += f0 * swp * (1 + 0.04 * (R() * 2 - 1)) / sr; p2 += f0 * 1.013 * swp * (1 + 0.04 * (R() * 2 - 1)) / sr;   // 左右稍微失谐，声音更宽
-      if (--gc <= 0) { gate = R() < 0.75 ? 0.7 + R() * 0.3 : 0.04; gc = Math.floor(sr * (0.004 + R() * 0.028)); }
-      const fa = p1 % 1, fb = p2 % 1, pa = fa < 0.16 ? 1 : -0.2, pb = fb < 0.16 ? 1 : -0.2, e = gEnv(t) * gate;
-      hiL[i] = (pa * 0.5 + (R() * 2 - 1) * (fa < 0.24 ? 0.6 : 0.15)) * e; hiR[i] = (pb * 0.5 + (R() * 2 - 1) * (fb < 0.24 ? 0.6 : 0.15)) * e; lo[i] = (pa + pb) * 0.5 * e;
+    // ③ 嘶声：高通噪声 × 很快的随机抖动，跟着电弧一起起落
+    const jit = flick(70, 0.9, 0.15), sL = biq(noise(), 'hp', () => 3500, 0.7), sR = biq(noise(), 'hp', () => 3800, 0.7);
+    for (let i = 0; i < n; i++) { const e = arcEnv(i / sr) * jit[i]; bodyL[i] = sL[i] * e; bodyR[i] = sR[i] * e; }
+    // ④ 偶尔几下很响的“啪”，左右随机，越往后越少
+    const snaps = land ? 3 : air ? 4 : 6;
+    for (let q = 0; q < snaps; q++) { const t = 0.04 + Math.pow(R(), 1.6) * L * 0.7, pan = R() * 2 - 1; let tt = t; for (let z = 0; z < 2 + ((R() * 3) | 0); z++) { nPulse(detL, detR, tt, 0.5 + 0.5 * R(), 0.06 + R() * 0.15, pan); tt += 0.0005 + R() * 0.002; } }
+    clicks(detL, detR, land ? 14 : air ? 18 : 26, 0.02, L * 0.9, 3500, 10000, L * 0.25);   // 细小的电火花
+    // ⑤ 很短的低沉余隆（像远处的雷），只在起跳 / 落地
+    if (!air) {
+      const rb = biq(noise(), 'lp', () => 140, 0.7), rf = flick(9, 0.8, 0.004);
+      for (let i = 0; i < n; i++) { const t = i / sr, e = env(t, 0.03, 0.05, 0.03, land ? 0.12 : 0.18) * rf[i]; tailL[i] = rb[i] * e; tailR[i] = rb[i] * e; }
     }
-    biq(hiL, 'bp', t => 1600 + 1300 * Math.exp(-t / 0.1), 0.5); biq(hiR, 'bp', t => 1700 + 1300 * Math.exp(-t / 0.1), 0.5); norm(hiL, 0.8); norm(hiR, 0.8);
-    for (let i = 0; i < n; i++) { midL[i] += hiL[i]; midR[i] += hiR[i]; }
-    // ③ 电弧底下的嗡嗡声：脉冲的低频部分
-    biq(lo, 'lp', () => 380, 0.9); for (let i = 0; i < n; i++) { bodyL[i] = lo[i]; bodyR[i] = lo[i]; }
-    // ④ 电火花噼啪：越来越稀
-    clicks(detL, detR, land ? 18 : air ? 24 : 34, 0.02, L * 0.95, 3000, 10000, L * 0.2);
-    // ⑤ 高频嘶声
-    const zL = biq(noise(), 'hp', () => 6800, 0.7), zR = biq(noise(), 'hp', () => 6800, 0.7), zf = flick(40, 0.95, 0.05);
-    for (let i = 0; i < n; i++) { const t = i / sr, e = env(t, 0.03, 0.02, 0.1, 0.22) * zf[i]; tailL[i] = zL[i] * e; tailR[i] = zR[i] * e; }
+    const zL = biq(noise(), 'hp', () => 7000, 0.7), zR = biq(noise(), 'hp', () => 7000, 0.7), zf = flick(40, 0.95, 0.05);   // 最后一点电嘶
+    let zp = 0; for (let i = 0; i < n; i++) zp = Math.max(zp, Math.abs(tailL[i]));
+    for (let i = 0; i < n; i++) { const t = i / sr, e = env(t, 0.06, 0.02, 0.08, 0.2) * zf[i] * 0.35 * (zp || 1); tailL[i] += zL[i] * e; tailR[i] += zR[i] * e; }
   }
   // 各层先各自归一，再按比例混：低频 / 中频主体 / 持续层 / 噼啪 / 尾巴
-  const G = red ? [land ? 0.75 : 0.5, 0.7, 0.55, 0.45, 0.1] : [land ? 0.75 : 0.5, 0.62, 0.32, 0.4, 0.14];
+  const G = red ? [land ? 0.75 : 0.5, 0.7, 0.55, 0.45, 0.1] : [land ? 0.7 : 0.5, 0.7, 0.3, 0.5, 0.35];
   const m2 = (a, b) => { let p = 0; for (let i = 0; i < n; i++) p = Math.max(p, Math.abs(a[i]), Math.abs(b[i])); return p || 1; };
   const gM = G[1] / m2(midL, midR), gB = G[2] / m2(bodyL, bodyR), gD = G[3] / m2(detL, detR), gT = G[4] / m2(tailL, tailR);
   const dryL = arr(), dryR = arr();
