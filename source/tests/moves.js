@@ -570,6 +570,25 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   ok(!q.sel && !q.tr && q.ai === 'AI' && q.vs, '从人机对战进去是正常对局，不是训练场 ' + JSON.stringify(q));
   await ev(() => { __ND.game.mode = 'boot'; __ND.game.vs = null; });
 
+  // ================= 局内表情嘲讽 =================
+  await setup('red');
+  await place({ ax: 500, bx: 800 });
+  await ev(() => __ND.show(null));   // 测试里手动跳过了开场 VS，刷新一下按钮
+  await p.click('#btnEmo'); await p.waitForTimeout(100);
+  q = await ev(() => ({ show: document.getElementById('emoPanel').classList.contains('show'), n: document.querySelectorAll('#emoPanel .emo').length }));
+  ok(q.show && q.n === 6, '表情：点表情键弹出 6 个照片表情 ' + JSON.stringify(q));
+  const emoHp = await ev(() => [__ND.game.p1.hp, __ND.game.p2.hp, __ND.game.p1.state]);
+  await p.click('#emoPanel .emo:nth-child(3)'); await step(2);
+  q = await ev(() => ({ emo: __ND.game.p1.emo, t: __ND.game.p1.emoT, panel: document.getElementById('emoPanel').classList.contains('show'), hp: [__ND.game.p1.hp, __ND.game.p2.hp, __ND.game.p1.state] }));
+  ok(q.emo === 3 && q.t > 140 && !q.panel && JSON.stringify(q.hp) === JSON.stringify(emoHp), '表情：选中后头上冒出表情、面板收起、不影响对战 ' + JSON.stringify(q));
+  await step(10); await p.screenshot({ path: S + 'mv_emote.png' });
+  await p.keyboard.press('Digit5'); await step(2);
+  ok((await ev(() => __ND.game.p1.emo)) === 3, '表情：冷却中再发不生效');
+  await step(130); await p.keyboard.press('Digit5'); await step(2);
+  q = await ev(() => ({ emo: __ND.game.p1.emo, t: __ND.game.p1.emoT }));
+  ok(q.emo === 5 && q.t > 140, '表情：冷却过后数字键 5 直接发 ' + JSON.stringify(q));
+  await ev(() => { __ND.game.mode = 'boot'; __ND.game.vs = null; });
+
   // ================= 两个极限电脑对打 =================
   const used = {};
   for (const pc of ['red', 'gold']) {

@@ -345,6 +345,7 @@ const SOUNDS = {
   dragon: a => { a.n(1.2, 0.6, 'lowpass', 400, 1800, 0, 0.8); a.o('sawtooth', 80, 40, 1.2, 0.25); a.o('sawtooth', 120, 60, 1.0, 0.15, 0.1); },
   parry: a => { a.o('triangle', 2400, 1800, 0.25, 0.14); a.o('sine', 3600, 3000, 0.3, 0.08, 0.02); a.n(0.08, 0.5, 'highpass', 4000, 4000); a.o('square', 600, 300, 0.06, 0.08); },
   bell: a => { a.o('square', 540, 540, 0.5, 0.06); a.o('triangle', 810, 790, 0.6, 0.1); a.o('sine', 1350, 1300, 0.4, 0.05, 0.01); a.n(0.04, 0.4, 'bandpass', 2500, 2500); },
+  emote: a => { a.o('triangle', 660, 990, 0.1, 0.09); a.o('sine', 990, 1320, 0.14, 0.07, 0.07); },   // 发表情：轻轻两声上扬
   live: a => { [880, 1175, 1568].forEach((f, i) => a.o('sine', f, f, 0.18, 0.12, i * 0.07)); },
   para: a => { a.o('sawtooth', 70, 60, 0.5, 0.16); for (let i = 0; i < 6; i++) a.o('square', rnd(800, 2400), rnd(300, 900), 0.03, 0.06, i * 0.06); },
   win: a => { [523, 659, 784, 1046].forEach((f, i) => a.o('square', f, f, 0.16, 0.08, i * 0.12)); },
@@ -354,11 +355,11 @@ const sfx = n => AU.play(n);
 
 // ================= 输入 =================
 class Input {
-  constructor() { this.left = false; this.right = false; this.down = false; this.buf = []; }
+  constructor() { this.left = false; this.right = false; this.down = false; this.buf = []; this.emo = 0; }   // emo：这一方刚发的表情编号（0 = 没发）
   press(a) { this.buf.push({ a, t: FRAME }); if (this.buf.length > 12) this.buf.shift(); }
   take(a) { const i = this.buf.findIndex(b => b.a === a); if (i < 0) return false; this.buf.splice(i, 1); return true; }
   prune() { if (this.buf.length) this.buf = this.buf.filter(b => FRAME - b.t <= 8); }
-  clear() { this.left = this.right = this.down = false; this.buf.length = 0; }
+  clear() { this.left = this.right = this.down = false; this.buf.length = 0; this.emo = 0; }
 }
 const KB = { left: false, right: false, down: false };
 const TOUCH = { left: false, right: false, down: false };
@@ -370,10 +371,12 @@ const ULT_COST = 75;   // 放奥义要多少气（气条上限还是 100，多�
 const ULT_DMG = 0.92;   // 奥义伤害倍率（原来八折，用户要求再提高 15%：0.8 × 1.15）
 const ULT_EN_DEF = 0.5;   // 被奥义打中时，挨打方涨的气 ×0.5（防止对面接着放奥义）
 const IBITS = { left: 1, right: 2, down: 4, jump: 8, atk: 16, dash: 32, s1: 64, s2: 128, s3: 256, ult: 512 };
+const EMO_SHIFT = 10;   // 按键码第 10～12 位是表情编号（见 07c_emote.js）
 const PRESS_KEYS = ['jump', 'atk', 'dash', 's1', 's2', 's3', 'ult'];
 function applyCode(inp, c) {
   inp.left = !!(c & 1); inp.right = !!(c & 2); inp.down = !!(c & 4);
   for (const k of PRESS_KEYS) if (c & IBITS[k]) inp.press(k);
+  const e = (c >> EMO_SHIFT) & 7; if (e) inp.emo = e;   // 表情编号：攒着，等 tick 真正往前走时再用掉（打击停顿时不丢）
 }
 const KEYMAP = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyS: 'down', ArrowDown: 'down',

@@ -14,6 +14,7 @@ class Fighter {
   constructor(id, side, name) {
     this.id = id; this.ch = CHARS[id]; this.side = side; this.name = name;
     this.wins = 0; this.stats = { dmg: 0, maxCombo: 0 }; this.opp = null; this.isAI = false;
+    this.emo = 0; this.emoT = 0; this.emoCd = 0;   // 头顶表情（跨回合保留，不在 reset 里清）
     this.reset();
   }
   reset() {

@@ -201,6 +201,24 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 #btnFullF{position:absolute;top:calc(var(--u)*9.4);left:calc(50% + var(--u)*3);z-index:6;display:none;
   width:calc(var(--u)*2.5);height:calc(var(--u)*2.5);border-radius:0;padding:0;
   background:rgba(12,10,15,.72);box-shadow:inset 0 0 0 1px rgba(201,165,102,.45),0 2px 6px rgba(0,0,0,.5)}
+/* 表情：暂停键左边一个小方键，点开下面一排照片表情 */
+#btnEmo{position:absolute;top:calc(var(--u)*9.4);right:calc(50% + var(--u)*3);z-index:6;display:none;
+  width:calc(var(--u)*2.5);height:calc(var(--u)*2.5);border-radius:0;padding:0;
+  background:rgba(12,10,15,.72);box-shadow:inset 0 0 0 1px rgba(201,165,102,.45),0 2px 6px rgba(0,0,0,.5)}
+#btnEmo svg{width:64%;height:64%;display:block;margin:auto}
+#btnEmo.show{display:block}
+#btnEmo.on{background:rgba(200,57,43,.85);box-shadow:inset 0 0 0 1px rgba(226,195,138,.8),0 2px 6px rgba(0,0,0,.5)}
+#emoPanel{position:absolute;top:calc(var(--u)*12.4);left:50%;transform:translateX(-50%);z-index:7;display:none;gap:calc(var(--u)*.6);
+  padding:calc(var(--u)*.7);background:rgba(12,10,15,.86);box-shadow:inset 0 0 0 1px rgba(201,165,102,.5),0 calc(var(--u)*.5) calc(var(--u)*1.6) rgba(0,0,0,.6);
+  clip-path:polygon(calc(var(--u)*.9) 0,100% 0,100% calc(100% - var(--u)*.9),calc(100% - var(--u)*.9) 100%,0 100%,0 calc(var(--u)*.9))}
+#emoPanel.show{display:flex}
+#emoPanel.cd .emo{opacity:.4;filter:grayscale(.6)}
+.emo{position:relative;display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*.25);padding:calc(var(--u)*.3);border-radius:0;
+  background:rgba(243,236,223,.04);box-shadow:inset 0 0 0 1px rgba(201,165,102,.3);color:var(--paper);touch-action:none}
+.emo:hover,.emo:active{background:rgba(200,57,43,.3);box-shadow:inset 0 0 0 1px rgba(226,195,138,.8)}
+.emo img{width:calc(var(--u)*5.6);height:calc(var(--u)*5.6);display:block}
+.emo span{font-family:var(--fd);font-weight:900;font-size:calc(var(--u)*1.05);letter-spacing:.08em}
+.emo i{position:absolute;top:calc(var(--u)*.35);left:calc(var(--u)*.5);font-style:normal;font-family:var(--fn);font-size:calc(var(--u)*.95);color:var(--brass2);text-shadow:0 1px 2px #000}
 #btnFullF svg{width:56%;height:56%;display:block;margin:auto}
 #btnFullF.show{display:block}
 .btn.fullsel{position:absolute;right:0;top:0;z-index:1;font-size:calc(var(--u)*1.15);padding:calc(var(--u)*.4) calc(var(--u)*1.1);letter-spacing:.05em}
@@ -455,6 +473,8 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
   </section>
 
   <button id="btnPause" aria-label="暂停">❚❚</button>
+  <button id="btnEmo" aria-label="表情"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4z" fill="none" stroke="#e2c38a" stroke-width="1.8" stroke-linejoin="miter"/><circle cx="9.5" cy="10" r="1.1" fill="#f3ecdf"/><circle cx="14.5" cy="10" r="1.1" fill="#f3ecdf"/><path d="M9 12.6q3 2.2 6 0" fill="none" stroke="#f3ecdf" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+  <div id="emoPanel" role="menu" aria-label="选择表情"></div>
   <button id="btnFullF" aria-label="全屏"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </div>
 <div id="touch"></div>
