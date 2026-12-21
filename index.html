@@ -111,6 +111,7 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 .hero.r .say{left:58%}.hero.g .say{right:58%}
 .say.show{opacity:1;transform:none}
 .menu{position:relative}
+.menu .mgrp{position:relative;display:flex}   /* 联机按钮 + 旁边的小字，小字跟着联机按钮，不跟整排 */
 .menu .note{position:absolute;left:calc(100% - var(--u)*1);top:calc(var(--u)*-2.4);display:flex;align-items:flex-end;gap:calc(var(--u)*.2);transform:rotate(-6deg);
   font-family:"KaiTi","STKaiti","Kaiti SC","楷体",serif;font-size:calc(var(--u)*1.15);font-weight:700;color:#ffd98a;white-space:nowrap;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.8)}
 .menu .note svg{width:calc(var(--u)*2.2);height:calc(var(--u)*2.2);filter:none}
@@ -357,8 +358,8 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
       <div class="subt">2D 忍者格斗对决</div>
       <div class="menu">
         <button class="mbtn solo" id="btnStart"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"><path d="M4 4l12.5 12.5M20 4 7.5 16.5"/><path d="M13.5 19l5.5-5.5M5 13.5l5.5 5.5"/><path d="M17 17l3 3M7 17l-3 3"/></g></svg><span class="t"><b>人机对战</b><small>先拿电脑练练手</small></span></button>
+        <span class="mgrp"><button class="mbtn on2" id="btnOnline"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M8 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8 0a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM8 13c-3.3 0-6 1.8-6 4v2h12v-2c0-2.2-2.7-4-6-4zm8 0c-.6 0-1.2.1-1.7.2 1.1.9 1.7 2.1 1.7 3.8v2h6v-2c0-2.2-2.7-4-6-4z"/></svg><span class="t"><b>联机对战</b><small>拉个朋友来过招</small></span></button><span class="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5c-5 1-10 5-13 11" fill="none" stroke="#ffd98a" stroke-width="1.6" stroke-linecap="round"/><path d="M5 12l3 4.5 4-2.5" fill="none" stroke="#ffd98a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>输了不许删好友</span></span>
         <button class="mbtn train" id="btnTrain"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.6"/><path d="M12 7.6V21M5 11h14M8 21h8"/><path d="M9 15.5h6"/></g></svg><span class="t"><b>训练场</b><small>打假人试招</small></span></button>
-        <button class="mbtn on2" id="btnOnline"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M8 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8 0a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM8 13c-3.3 0-6 1.8-6 4v2h12v-2c0-2.2-2.7-4-6-4zm8 0c-.6 0-1.2.1-1.7.2 1.1.9 1.7 2.1 1.7 3.8v2h6v-2c0-2.2-2.7-4-6-4z"/></svg><span class="t"><b>联机对战</b><small>拉个朋友来过招</small></span></button><span class="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5c-5 1-10 5-13 11" fill="none" stroke="#ffd98a" stroke-width="1.6" stroke-linecap="round"/><path d="M5 12l3 4.5 4-2.5" fill="none" stroke="#ffd98a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>输了不许删好友</span>
       </div>
       <div class="tools"><button class="chip" id="btnTHelp">操作说明</button><button class="chip" id="tgMusic2"></button><button class="chip full" id="btnFull"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>全屏玩</span></button></div>
     </div>
@@ -524,8 +525,129 @@ const AU = {
     this.nb = c.createBuffer(1, len, c.sampleRate);
     const d = this.nb.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.impS = {}; for (const k in this.IMPACT) this.impS[k] = [0, 1, 2, 3].map(() => this.makeImpact(k));
+    this.bloodS = {}; for (const k in this.BLOOD) this.bloodS[k] = [0, 1, 2].map(() => this.makeBlood(k));
     this.boneS = [0, 1, 2].map(() => this.makeBone(false)); this.boneL = [0, 1, 2].map(() => this.makeBone(true));
     this.resume(); this.loadVoice();
+  },
+  // 喷血声：三层合成，全部用噪声做，不带任何有音高的“啵”“滴”声（那样会很卡通）。开声音时生成几种，每次随机挑一个（只是声音，不碰对战状态）
+  // 比打击声晚 25 毫秒出来，音量比打击声略小：听得出见血，爽感还是靠打击声
+  //   第一层 湿击“噗嗤”：皮肉破开时一团闷而湿的噪声，里面夹着很密的细小水声颗粒
+  //   第二层 喷射“嘶——”：有压力的液体喷出去的嘶声，一阵一阵地涌（像跟着脉搏），表面带细碎的气泡破裂声
+  //   第三层 溅落“啪嗒”：血洒到地上的一片湿拍声，一簇一簇的，越重的档越多、越散
+  BLOOD: {
+    //      长度  湿击衰减 喷射长度 喷射涌动次数 溅落簇数 溅落起始
+    blood:  [0.5, 0.045, 0.22, 1, 2, 0.2],
+    bloodL: [0.8, 0.06, 0.4, 2, 4, 0.26],
+    bloodX: [1.15, 0.08, 0.62, 3, 7, 0.3]
+  },
+  makeBlood(lv) {
+    const [L, wetT, sprL, nPulse, nSplat, splT] = this.BLOOD[lv];
+    const c = this.ctx, sr = c.sampleRate, len = Math.floor(sr * L), R = Math.random;
+    const wet = new Float32Array(len), spr = new Float32Array(len), spl = new Float32Array(len);
+    // 二阶带通（RBJ），系数一次算好
+    const bp = (f, q) => { const w = 2 * Math.PI * f / sr, al = Math.sin(w) / (2 * q), a0 = 1 + al; return [al / a0, -al / a0, -2 * Math.cos(w) / a0, (1 - al) / a0]; };
+    const run = (x, co, s, e) => { const [b0, b2, a1, a2] = co; let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = s; i < e; i++) { const y = b0 * x[i] + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = y; x[i] = y; } };
+    // 细小水声颗粒：很多极短的噪声点，密度随 dens(t) 变化
+    const grains = (out, s0, s1, dens, amp) => {
+      for (let i = s0; i < s1; i++) if (R() < dens(i / sr) / sr) {
+        const n = Math.floor(sr * (0.0003 + R() * 0.0012)), a = amp(i / sr) * (0.3 + R() * 0.7);
+        for (let j = 0; j < n && i + j < len; j++) out[i + j] += a * (R() * 2 - 1) * (1 - j / n);
+      }
+    };
+    // —— 第一层：湿击“噗嗤” ——
+    for (let i = 0; i < len; i++) { const t = i / sr; wet[i] = (R() * 2 - 1) * Math.min(1, t / 0.003) * Math.exp(-t / wetT); }
+    run(wet, bp(700 + R() * 300, 0.6), 0, len);
+    grains(wet, 0, Math.floor(sr * wetT * 4), t => 2500 * Math.exp(-t / wetT), t => 0.35 * Math.exp(-t / (wetT * 1.5)));
+    let lp = 0; for (let i = 0; i < len; i++) { lp += (wet[i] - lp) * 0.25; wet[i] = lp * 1.6; }
+    // —— 第二层：喷射“嘶——” ——
+    const s0 = Math.floor(sr * 0.015), pulses = [];
+    for (let k = 0; k < nPulse; k++) pulses.push([k === 0 ? 0 : k * sprL / nPulse * (0.85 + R() * 0.3), k === 0 ? 1 : 0.55 + R() * 0.3]);
+    const pulseEnv = u => { let v = 0; for (const [p0, a] of pulses) { const d = u - p0; if (d >= 0) v = Math.max(v, a * Math.min(1, d / 0.012) * Math.exp(-d / (sprL / nPulse * 0.9))); } return v; };
+    let flut = 1, fT = 0, fs = 1;
+    for (let i = s0; i < len; i++) {
+      const u = (i - s0) / sr; if (--fT <= 0) { flut = 0.45 + R() * 0.55; fT = Math.floor(sr * (0.004 + R() * 0.012)); }
+      fs += (flut - fs) * 0.01; spr[i] = (R() * 2 - 1) * pulseEnv(u) * fs;
+    }
+    grains(spr, s0, len, t => 900 * pulseEnv(t - 0.015), t => 1.2 * pulseEnv(t - 0.015));   // 气泡破裂的细碎声
+    run(spr, bp(3200 + R() * 800, 0.55), 0, len); run(spr, bp(2600 + R() * 600, 0.7), 0, len);
+    // —— 第三层：溅落“啪嗒” ——
+    for (let k = 0; k < nSplat; k++) {
+      const t0 = splT * (0.8 + R() * 0.4) + R() * (L - splT - 0.12), a = 0.45 + R() * 0.55, st = Math.floor(t0 * sr), n = Math.min(len - st, Math.floor(sr * (0.03 + R() * 0.04)));
+      const tmp = new Float32Array(n); for (let j = 0; j < n; j++) tmp[j] = (R() * 2 - 1) * Math.exp(-j / (sr * 0.008));
+      grains(tmp, 0, n, t => 6000 * Math.exp(-t / 0.01), () => 0.7);   // 一簇里有好几下细小的湿拍
+      run(tmp, bp(900 + R() * 900, 0.8), 0, n);
+      for (let j = 0; j < n; j++) spl[st + j] += a * tmp[j];
+    }
+    const norm = x => { let p = 0; for (let i = 0; i < len; i++) p = Math.max(p, Math.abs(x[i])); return p || 1; };
+    const gW = 0.9 / norm(wet), gS = 0.8 / norm(spr), gP = 0.4 / norm(spl);
+    const buf = c.createBuffer(1, len, sr), o = buf.getChannelData(0), fade = Math.floor(sr * 0.02);
+    for (let i = 0; i < len; i++) o[i] = Math.tanh((wet[i] * gW + spr[i] * gS + spl[i] * gP) * 1.15);
+    const pk = norm(o); for (let i = 0; i < len; i++) o[i] *= (0.95 / pk) * (i > len - fade ? (len - i) / fade : 1);
+    return buf;
+  },
+  // 打击音效：三层合成，开声音时逐个采样生成几种，每次随机挑一个（只是声音，不碰对战状态）
+  //   第一层 低频重击：音高快速往下掉的低音“咚”，加一点失真让手机小喇叭也听得出分量，前面带一下短促的“啪”做起音
+  //   第二层 中频碎裂：一串由密到疏的碎响颗粒，敲响几个中频共鸣，像骨肉被砸实、东西被压碎的“咔啦”
+  //   第三层 高频风声：拳风 / 气流被打散的“唰”，滤波器从高往低扫，尾巴比前两层略长
+  // 四档（轻 / 中 / 重 / 爆）用同一套做法，越重越低、越长、碎响越多，风声越宽
+  IMPACT: {
+    //        长度  低音起→落(Hz)  低音衰减 失真 低层  碎响数 碎裂衰减 中层  风声衰减 风声起→落(Hz) 高层
+    hit:   [0.26, 180, 65, 0.05, 1.6, 0.9, 4, 0.028, 0.6, 0.055, 8000, 3400, 0.6],
+    hitM:  [0.34, 160, 56, 0.08, 2.0, 1.0, 7, 0.04, 0.7, 0.075, 7500, 2800, 0.7],
+    heavy: [0.55, 140, 48, 0.13, 2.6, 1.0, 12, 0.065, 0.8, 0.11, 7000, 2400, 0.8],
+    crush: [0.9, 120, 40, 0.22, 3.2, 1.0, 22, 0.11, 0.9, 0.17, 6500, 1800, 0.85]
+  },
+  makeImpact(tier) {
+    const [L, f0, f1, lowT, drive, lowA, nG, midT, midA, airT, a0, a1, airA] = this.IMPACT[tier];
+    const c = this.ctx, sr = c.sampleRate, len = Math.floor(sr * L), R = Math.random, TWO = Math.PI * 2;
+    const low = new Float32Array(len), mid = new Float32Array(len), air = new Float32Array(len), d = new Float32Array(len);
+    // —— 第一层：低频重击 ——
+    let ph = 0; const fa = f0 * (0.94 + R() * 0.12), fb = f1 * (0.94 + R() * 0.12);
+    for (let i = 0; i < len; i++) {
+      const t = i / sr, f = fb + (fa - fb) * Math.exp(-t / 0.03); ph += TWO * f / sr;
+      const env = Math.min(1, t / 0.0015) * Math.exp(-t / lowT);
+      const body = Math.sin(ph) + 0.35 * Math.sin(ph * 2.02) * Math.exp(-t / 0.02);   // 二次谐波只在开头，像皮肉被砸的“嘭”
+      low[i] = Math.tanh(drive * body * env) / Math.tanh(drive);
+    }
+    // 起音：2 毫秒的低通噪声“啪”
+    let lp = 0; const cl = Math.floor(sr * 0.006);
+    for (let i = 0; i < cl; i++) { lp += ((R() * 2 - 1) - lp) * 0.35; low[i] += lp * 1.6 * Math.exp(-i / (sr * 0.0018)); }
+    // —— 第二层：中频碎裂 ——
+    const ex = new Float32Array(len); let t = 0;
+    for (let k = 0; k < nG; k++) {
+      const a = (k === 0 ? 1 : (0.85 - k / nG * 0.6) * (0.4 + R() * 0.6)), tau = (k === 0 ? 0.004 : 0.0006 + R() * 0.0018) * sr;
+      const s0 = Math.floor(t * sr), n = Math.min(len - s0, Math.floor(tau * 6));
+      for (let j = 0; j < n; j++) ex[s0 + j] += a * (R() * 2 - 1) * Math.exp(-j / tau);
+      t += 0.002 + R() * R() * midT * 0.9;   // 越往后越稀
+    }
+    // 底下一层持续的碎渣声（带通噪声），跟着碎裂衰减
+    for (let i = 0; i < len; i++) ex[i] += (R() * 2 - 1) * 0.22 * Math.min(1, i / (sr * 0.002)) * Math.exp(-i / (sr * midT));
+    // 几个中频共鸣（二阶谐振器）：骨肉 / 硬物被压碎的“咔啦”
+    const modes = [[520, 0.018, 0.9], [880, 0.014, 1], [1350, 0.011, 0.8], [2100, 0.008, 0.55], [3000, 0.006, 0.35]];
+    for (const [m, mt, mg] of modes) {
+      const f = m * (0.85 + R() * 0.3), tau = mt * (0.8 + R() * 0.5), r = Math.exp(-1 / (tau * sr)), w = TWO * f / sr, b1 = 2 * r * Math.cos(w), b2 = -r * r, g = (1 - r) * 4 * mg;
+      let y1 = 0, y2 = 0; for (let i = 0; i < len; i++) { const y = b1 * y1 + b2 * y2 + g * ex[i]; y2 = y1; y1 = y; mid[i] += y; }
+    }
+    let hp = 0; for (let i = 0; i < len; i++) { const x = ex[i] - hp; hp += x * 0.06; mid[i] += x * 0.35; }   // 留一点直达的噼啪，碎得更清楚
+    for (let i = 0; i < len; i++) mid[i] = Math.tanh(mid[i] * 1.8);
+    // —— 第三层：高频风声 ——
+    // 白噪声过一个状态变量带通，中心频率从高往低扫；起音 4 毫秒，尾巴最长
+    let lo = 0, bp = 0, sm = 0; const q = 0.45;
+    for (let i = 0; i < len; i++) {
+      const tt = i / sr, fc = a1 + (a0 - a1) * Math.exp(-tt / (airT * 0.6)), F = 2 * Math.sin(Math.PI * Math.min(fc, sr * 0.22) / sr);
+      const x = R() * 2 - 1; lo += F * bp; const hi = x - lo - q * bp; bp += F * hi;
+      const env = Math.min(1, tt / 0.004) * Math.exp(-tt / airT) * (1 + 0.25 * Math.sin(TWO * 23 * tt + R() * 0.3));   // 一点起伏，像气流
+      sm += (bp * 0.85 + hi * 0.15 - sm) * 0.55;   // 去掉最刺耳的嘶嘶声，只留“唰”
+      air[i] = sm * env;
+    }
+    // —— 三层合一：各自定好响度再相加，最后整体归一 ——
+    const norm = x => { let p = 0; for (let i = 0; i < len; i++) p = Math.max(p, Math.abs(x[i])); return p || 1; };
+    const gL = lowA / norm(low), gM = midA / norm(mid), gA = airA / norm(air);
+    for (let i = 0; i < len; i++) d[i] = Math.tanh((low[i] * gL + mid[i] * gM + air[i] * gA) * 1.1);
+    const buf = c.createBuffer(1, len, sr), o = buf.getChannelData(0), pk = norm(d), fade = Math.floor(sr * 0.015);
+    for (let i = 0; i < len; i++) o[i] = d[i] * (0.95 / pk) * (i > len - fade ? (len - i) / fade : 1);
+    return buf;
   },
   // 骨头碎裂声：逐个采样合成，开声音时生成几种，每次随机挑一个（只是声音，不碰对战状态）
   // 组成：一下尖锐的主断裂（大的是“咔-嚓”两响）→ 骨头像干木头一样的“咔”共鸣 → 一串越来越小的碎裂噼啪 → 底下的闷响和骨渣摩擦声
@@ -556,10 +678,10 @@ const AU = {
     const fade = Math.floor(sr * 0.012); for (let i = 0; i < len; i++) d[i] *= (0.95 / (pk || 1)) * (i > len - fade ? (len - i) / fade : 1);
     return buf;
   },
-  buf(name, vol, delay = 0) {
-    const L = this[name]; if (!L || !L.length) return;
+  buf(name, vol, delay = 0, r0 = 0.88, r1 = 1.12) {
+    const L = typeof name === 'string' ? this[name] : name; if (!L || !L.length) return;
     const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = L[(Math.random() * L.length) | 0];
-    s.playbackRate.value = rnd(0.88, 1.12); g.gain.value = vol; s.connect(g); g.connect(this.sfx); s.start(c.currentTime + delay);
+    s.playbackRate.value = rnd(r0, r1); g.gain.value = vol; s.connect(g); g.connect(this.sfx); s.start(c.currentTime + delay);
   },
   resume() { try { if (this.ctx && this.ctx.state === 'suspended') { const r = this.ctx.resume(); if (r && r.catch) r.catch(() => {}); } } catch (e) { /* ignore */ } },
   o(type, f0, f1, dur, vol, delay = 0, dest) {
@@ -640,17 +762,17 @@ const AU = {
 };
 const SOUNDS = {
   swing: a => a.n(0.11, 0.22, 'bandpass', 900, 3200, 0, 1.2),
-  // 打击音效（每次音高随机偏一点，连着打不会像复读机）：轻击清脆、中击带肉感、重击有低频轰、爆击再加碎裂声
-  hit: a => { const p = rnd(0.88, 1.15); a.n(0.03, 0.5, 'highpass', 2600, 2600, 0, 0.7); a.n(0.09, 0.55, 'lowpass', 2600 * p, 500); a.o('square', 190 * p, 60, 0.09, 0.2); a.o('sine', 120 * p, 50, 0.08, 0.35); },
-  hitM: a => { const p = rnd(0.9, 1.1); a.n(0.03, 0.6, 'highpass', 2200, 2200, 0, 0.7); a.n(0.14, 0.7, 'lowpass', 2200 * p, 300); a.o('sine', 160 * p, 45, 0.16, 0.5); a.o('square', 230 * p, 70, 0.07, 0.16); },
-  heavy: a => { const p = rnd(0.92, 1.08); a.n(0.03, 0.7, 'highpass', 1800, 1800, 0, 0.7); a.n(0.25, 0.8, 'lowpass', 1800 * p, 200); a.o('sine', 140 * p, 38, 0.3, 0.6); a.o('square', 90 * p, 40, 0.15, 0.14); a.o('sine', 60, 32, 0.4, 0.45, 0.01); },
-  crush: a => { SOUNDS.heavy(a); a.n(0.35, 0.55, 'bandpass', 900, 160, 0.02, 1.4); a.o('sawtooth', 70, 28, 0.5, 0.22); a.n(0.12, 0.5, 'highpass', 4200, 1500, 0.04, 0.8); },
+  // 打击音效：三层合一（低频重击 + 中频碎裂 + 高频风声，见 AU.makeImpact），轻 / 中 / 重 / 爆四档；每次随机挑一种、音高偏一点，连着打不会像复读机
+  hit: a => a.buf(a.impS.hit, 0.6, 0, 0.94, 1.08),
+  hitM: a => a.buf(a.impS.hitM, 0.7, 0, 0.94, 1.06),
+  heavy: a => a.buf(a.impS.heavy, 0.8, 0, 0.95, 1.05),
+  crush: a => { a.buf(a.impS.crush, 0.9, 0, 0.96, 1.04); a.o('sine', 52, 30, 0.6, 0.35, 0.01); },   // 爆击再垫一层很低的余震
   // 肉响：低频闷击 + 皮肉拍击的“啪”
   flesh: a => { const p = rnd(0.85, 1.15); a.o('sine', 115 * p, 42, 0.11, 0.5); a.n(0.08, 0.55, 'lowpass', 900 * p, 150, 0, 1); a.n(0.03, 0.4, 'bandpass', 1500 * p, 900, 0, 1.4); },
-  // 喷血：带共鸣的“噗”（滤波器往上扫，听起来湿）+ 一股喷出去的嘶声 + 几滴落下
-  blood: a => { const p = rnd(0.9, 1.1); a.n(0.1, 0.5, 'lowpass', 300 * p, 1800 * p, 0, 9); a.n(0.18, 0.32, 'bandpass', 2800 * p, 700, 0.015, 2.2); for (let i = 0; i < 3; i++) a.o('sine', rnd(700, 1300), rnd(180, 320), 0.035, 0.06, 0.07 + i * rnd(0.04, 0.07)); },
-  bloodL: a => { SOUNDS.blood(a); a.n(0.14, 0.5, 'lowpass', 220, 1300, 0.04, 11); a.n(0.42, 0.34, 'bandpass', 2000, 380, 0.03, 1.8);
-    for (let i = 0; i < 6; i++) { const t = 0.28 + i * rnd(0.035, 0.07); a.n(0.05, 0.28, 'lowpass', rnd(700, 1200), 250, t, 3); a.o('sine', rnd(450, 900), rnd(140, 260), 0.04, 0.05, t); } },
+  // 喷血：湿击“噗嗤” + 喷射“嘶——” + 溅落“啪嗒”三层（见 AU.makeBlood），中击 / 重击 / 爆击三档；比打击声晚 25 毫秒，音量比打击声小一点点，听得出见血但不抢打击声
+  blood: a => a.buf(a.bloodS.blood, 0.22, 0.025, 0.92, 1.08),
+  bloodL: a => a.buf(a.bloodS.bloodL, 0.28, 0.025, 0.93, 1.07),
+  bloodX: a => a.buf(a.bloodS.bloodX, 0.3, 0.025, 0.94, 1.06),
   // 骨头碎裂：重击“咔嚓”，奥义 / KO / 超重击是更长的一串碎裂
   // 晚 15～20 毫秒再响，和打击的闷响错开，“咔嚓”才听得清
   bone: a => a.buf('boneS', 1.3, 0.015),
@@ -1582,7 +1704,7 @@ function applyHit(att, def, p) {
   const tier = dmg >= 90 || (ULT_SRC[p.src] && big) ? 'crush' : dmg >= 55 ? 'heavy' : dmg >= 30 ? 'hitM' : 'hit';
   sfx(p.sfx || tier); if (p.sfx && p.sfx !== tier) sfx(tier === 'hit' ? 'thump' : tier);
   sfx('flesh');   // 拳拳到肉：每一下都垫一声闷肉响
-  if (blood >= 1) sfx(blood >= 2 ? 'bloodL' : 'blood');
+  if (blood >= 1) sfx(blood >= 3 ? 'bloodX' : blood >= 2 ? 'bloodL' : 'blood');
   if (blood >= 3) sfx('boneL'); else if (blood === 2) sfx('bone');   // 骨头碎裂声：重击一声“咔嚓”，奥义 / KO / 超重击一长串   // 喷血声：中击“噗”，重击“噗嗤”+ 血落地的啪嗒声
   if (def.combo >= 3) AU.play('combo', def.combo);
   // 被平A第 6 下（收尾击倒那一下，含没够着时飞出去的远程月牙）打中的瞬间喊一声（隆帝「oi！」、安皇本人录音）：两次之间至少隔 8 秒；冷却按帧数算，联机两边一致
