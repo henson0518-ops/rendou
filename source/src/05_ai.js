@@ -4,7 +4,9 @@ const LEVELS = {
   easy: { think: [30, 52], react: 26, block: 0.12, sub: 0.06, skill: 0.22, combo: 0.45, aggr: 0.45, ult: 0.3, dodge: 0.12, cancel: 0, anti: 0.06, parry: 0, jg: 0, adv: 0.15 },
   normal: { think: [16, 30], react: 15, block: 0.36, sub: 0.25, skill: 0.42, combo: 0.8, aggr: 0.62, ult: 0.6, dodge: 0.35, cancel: 0.3, anti: 0.28, parry: 0.1, jg: 0, adv: 0.35 },
   hard: { think: [7, 15], react: 8, block: 0.64, sub: 0.5, skill: 0.6, combo: 1, aggr: 0.78, ult: 0.9, dodge: 0.6, cancel: 0.75, anti: 0.6, parry: 0.25, jg: 0.15, adv: 0.55 },
-  hell: { think: [4, 9], react: 5, block: 0.78, sub: 0.7, skill: 0.7, combo: 1, aggr: 0.84, ult: 1, dodge: 0.75, cancel: 0.95, anti: 0.85, parry: 0.4, jg: 0.4, adv: 0.7 }
+  hell: { think: [4, 9], react: 5, block: 0.78, sub: 0.7, skill: 0.7, combo: 1, aggr: 0.84, ult: 1, dodge: 0.75, cancel: 0.95, anti: 0.85, parry: 0.4, jg: 0.4, adv: 0.7 },
+  // 噩梦：反应更快，而且会动脑子（smart）：看打中没有再决定连不连、第六下打中再接一轮、对手出招落空或被防住就马上反打、奥义只在打中后接
+  nightmare: { think: [2, 6], react: 3, block: 0.94, sub: 0.9, skill: 0.75, combo: 1, aggr: 0.86, ult: 1, dodge: 0.92, cancel: 1, anti: 1, parry: 0.55, jg: 0.6, adv: 0.8, smart: true }
 };
 class AI {
   constructor(me, lv) {
@@ -55,6 +57,7 @@ class AI {
       if (r === 'jump') { inp[away] = true; inp.press('jump'); this.threat.resp = 'done'; this.plan = null; return; }
       if (r === 'back') { inp[away] = true; inp.press('dash'); this.threat.resp = 'done'; this.plan = null; return; }
     }
+    if (L.smart && neutral && this.punish(dist, toward)) return;
     if (this.plan) { this.run(this.plan, dist, toward, away); this.avoidTrap(neutral); return; }
     if (--this.wait > 0) return;
     this.think(dist, toward, away);
@@ -145,7 +148,7 @@ class AI {
       if (me.en >= ULT_COST && R() < L.ult) { this.plan = { k: 'press', a: 'ult' }; return; }
       this.plan = { k: 'combo', n: R() < L.combo ? (R() < 0.6 ? 6 : 3) : 2 }; return;
     }
-    if (me.en >= ULT_COST && R() < L.ult * 0.3) { this.plan = { k: 'press', a: 'ult' }; return; }
+    if (me.en >= ULT_COST && !L.smart && R() < L.ult * 0.3) { this.plan = { k: 'press', a: 'ult' }; return; }
     const saving = me.en >= ULT_COST - 30 && me.en < ULT_COST && R() < 0.7;
     if (!saving && R() < L.skill) { const s = this.pickSkill(dist); if (s) { this.plan = { k: 'press', a: 's' + s[1], down: s[0] === 'd' }; return; } }
     const r = R();
@@ -166,6 +169,56 @@ class AI {
       else if (r < L.aggr + 0.22) this.plan = { k: 'jumpback' };
       else this.plan = { k: 'backdash' };
     }
+  }
+  // ---------- 噩梦专用（只按键） ----------
+  // 对手出招落空、被防住还在收招，或者刚落地 / 起身后站着发呆：马上冲上去打
+  punish(dist, toward) {
+    const me = this.me, op = me.opp, A = op.act;
+    if (this.plan && this.plan.k === 'combo') return false;
+    let open = false;
+    if (op.state === 'action' && A && !A.ult && op.actName !== 'dash' && !A.parry) {
+      const left = A.dur - op.actF, active = op.actF > (A.hitF || 4) + 3;
+      if (active && left >= 10 && op.hitSer !== op.actSerial && dist < 150) open = true;
+    }
+    if (op.state === 'stun' || (op.state === 'hit' && op.hitstun > 10)) open = true;
+    if (!open) return false;
+    if (this.punSer === op.actSerial + op.state) return false;
+    this.punSer = op.actSerial + op.state;
+    if (me.en >= ULT_COST && dist < 260 && (op.state === 'stun' || op.state === 'action')) { this.plan = null; this.inp.press('ult'); this.wait = 6; return true; }
+    this.plan = { k: 'combo', n: 6 }; this.threat = null;
+    return false;
+  }
+  // 连段：看打中没有再按下一下；被防住就停手防御；第六下打中再按一下接第二轮，最后接奥义或技能
+  smartCombo(p, dist, toward) {
+    const me = this.me, op = me.opp, inp = this.inp, A = me.act;
+    if (!p.started) {
+      if (dist > 92) { inp[toward] = true; if (p.f > 40) this.plan = null; return; }
+      p.started = FRAME; inp.press('atk'); p.lastSer = -1; return;
+    }
+    if (dist > 80 && me.grounded) inp[toward] = true;
+    if (me.state !== 'action' || !A) { if (FRAME - p.started > 12) this.plan = null; return; }
+    if (!A.normal) { this.plan = null; return; }
+    const hit = me.hitSer === me.actSerial, blocked = op.state === 'guard' && op.blockstun > 0;
+    if (blocked && !hit) { this.plan = { k: 'guard', t: 10 }; return; }   // 被防住：别硬按，收手防反击
+    if (p.lastSer === me.actSerial) return;
+    if (A.n6) {
+      // 第六下：打中了先接一轮（每段连招只能弹一次），弹过了就接奥义 / 技能收尾
+      if (!hit) { if (me.actF > 16) this.plan = null; return; }
+      if (!op.n6Pop) { if (me.id === 'gold' || me.actF >= 6) { p.lastSer = me.actSerial; inp.press('atk'); } return; }
+      p.lastSer = me.actSerial;
+      const k = this.finisher(); if (k) { if (k[0] === 'd') inp.down = true; inp.press(k === 'ult' ? 'ult' : 's' + k[1]); }
+      return;
+    }
+    if (A.next && me.actF >= A.chain - 2) {
+      if (!hit && me.actF > A.chain + 2) { this.plan = null; return; }   // 前几下都打空了：别把整套白送出去
+      p.lastSer = me.actSerial; inp.press('atk');
+    }
+  }
+  finisher() {
+    const me = this.me;
+    if (me.en >= ULT_COST) return 'ult';
+    const list = (me.id === 'red' ? (me.boxT > 0 ? ['s2', 's3', 's1'] : ['s2', 'd2', 's1']) : (me.bulkT > 0 ? ['s2', 's1', 's3'] : ['s1', 's2'])).filter(k => this.can(k));
+    return list[0] || null;
   }
   myTrap() { for (const e of game.ents) if (e instanceof FireMine && e.owner === this.me && !e.dead) return e; return null; }
   pickSkill(dist) {
@@ -222,6 +275,7 @@ class AI {
         break;
       case 'jumpback': inp[away] = true; if (p.f === 1) inp.press('jump'); if (p.f > 30) this.plan = null; break;
       case 'combo': {
+        if (this.L.smart) { this.smartCombo(p, dist, toward); break; }
         if (!p.started) {
           if (dist > 92) { inp[toward] = true; if (p.f > 50) this.plan = null; return; }
           p.started = FRAME; p.i = 0;

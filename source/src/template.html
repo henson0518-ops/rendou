@@ -172,6 +172,18 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 .seg span{font-size:calc(var(--u)*1.1);letter-spacing:.08em;opacity:.55;padding:0 calc(var(--u)*.6)}
 .seg button{font-size:calc(var(--u)*1.25);font-weight:600;letter-spacing:.06em;padding:calc(var(--u)*.42) calc(var(--u)*1.1);border-radius:0;background:transparent;opacity:.6;transition:opacity .12s}
 .seg button.on{background:var(--paper);color:#17120c;opacity:1;font-weight:800}
+/* 「噩梦」难度：暗红字、血色光晕慢慢呼吸，每隔几秒字一抖、后面闪出一道错位的红影；选中时底色变成暗血红 */
+.seg button.nm{position:relative;color:#e0473a;opacity:.9;font-weight:900;letter-spacing:.12em;
+  text-shadow:0 0 calc(var(--u)*.35) rgba(200,30,20,.75),0 0 calc(var(--u)*1.1) rgba(150,10,5,.5);animation:nmPulse 2.4s ease-in-out infinite,nmShake 3.6s steps(1) infinite}
+.seg button.nm::after{content:'噩梦';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;letter-spacing:inherit;
+  color:rgba(255,40,30,.55);text-shadow:none;pointer-events:none;opacity:0;animation:nmGhost 3.6s steps(1) infinite}
+.seg button.nm.on{color:#fff0e8;opacity:1;background:linear-gradient(180deg,#4a0b08 0%,#1c0304 100%);
+  box-shadow:inset 0 0 0 1px rgba(200,57,43,.85),inset 0 0 calc(var(--u)*1.2) rgba(0,0,0,.7),0 0 calc(var(--u)*1.2) rgba(180,20,10,.55);
+  text-shadow:0 0 calc(var(--u)*.3) rgba(255,60,40,.9),0 0 calc(var(--u)*1) rgba(200,20,10,.7)}
+@keyframes nmPulse{0%,100%{filter:brightness(.85)}50%{filter:brightness(1.25)}}
+@keyframes nmShake{0%,86%,100%{transform:none}88%{transform:translate(calc(var(--u)*.12),calc(var(--u)*-.06))}90%{transform:translate(calc(var(--u)*-.14),calc(var(--u)*.05))}92%{transform:translate(calc(var(--u)*.08),0)}}
+@keyframes nmGhost{0%,86%,94%,100%{opacity:0;transform:none}88%{opacity:1;transform:translateX(calc(var(--u)*-.35))}90%{opacity:.8;transform:translateX(calc(var(--u)*.3))}92%{opacity:.5;transform:translateX(calc(var(--u)*-.15))}}
+@media (prefers-reduced-motion:reduce){.seg button.nm,.seg button.nm::after{animation:none}}
 .help{display:none;font-size:calc(var(--u)*1.05);line-height:1.55;max-height:calc(var(--u)*17);overflow-y:auto;background:rgba(0,0,0,.55);border-radius:0;padding:calc(var(--u)*.6) calc(var(--u)*1.2);opacity:.9}
 .help.show{display:block}
 .help b{color:var(--brass2)}
@@ -397,7 +409,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
       <h2><span id="selTitle">选择你的角色</span><small id="selSub">点击卡片选择，另一位由电脑操控 · 名字可以直接改</small></h2>
       <div id="cards"></div>
       <div class="opts">
-        <div class="seg" id="segDiff"><span>电脑难度</span><button data-v="easy">简单</button><button data-v="normal">普通</button><button data-v="hard">困难</button><button data-v="hell">极限</button></div>
+        <div class="seg" id="segDiff"><span>电脑难度</span><button data-v="easy">简单</button><button data-v="normal">普通</button><button data-v="hard">困难</button><button data-v="hell">极限</button><button data-v="nightmare" class="nm">噩梦</button></div>
         <div class="seg segTrain" id="segDummy" data-k="dummy"><span>假人</span><button data-v="stand">站着挨打</button><button data-v="guard">一直防御</button><button data-v="jump">来回跳</button><button data-v="cpu">会还手</button></div>
         <div class="seg" id="segStage"><span>场地</span><button data-v="roof">黄昏屋顶</button><button data-v="mall">美食广场</button><button data-v="random">随机</button></div>
         <button class="btn small ghost" id="btnHelp">操作说明</button>
@@ -411,7 +423,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
         <b>反击：</b>趁对手出招时打中他，伤害和硬直更高 · <b>撞墙：</b>重击把人打到场地边缘会弹回来，可以继续追打<br>
         <b>隆帝·灼烧：</b>火焰招式叠灼烧（最多3层，持续掉血），叠满后用火焰回旋踢、升龙炎拳等重击打中 → 「爆燃」追加60伤害<br>
         <b>安皇·感电：</b>雷电招式叠感电，叠满3层后在地面被打中 → 「麻痹」1秒左右动不了。皮带看破能化解任何非奥义攻击，奶牛铃铛可以先插好再瞬移回去<br>
-        <b>其他：</b>被连打时按「冲 / L」消耗25气发动替身术脱身 · 普攻打中后可以直接接技能（也能接进阶技）· 电脑难度「极限」会对空、看破和完美防御 · 3局2胜，每局99秒<br>
+        <b>其他：</b>被连打时按「冲 / L」消耗25气发动替身术脱身 · 普攻打中后可以直接接技能（也能接进阶技）· 电脑难度「极限」会对空、看破和完美防御，「噩梦」更难：对手出招打空就马上反打，平A打中会再接一段，最后接奥义 · 3局2胜，每局99秒<br>
         <b>联机：</b>标题页点「联机对战」，一人创建房间，另一人加入（或者直接点开邀请链接）即可实时对打
       </div>
     </div>
