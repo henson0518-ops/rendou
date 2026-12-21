@@ -2,12 +2,15 @@
 const game = {
   mode: 'boot', phase: 'none', p1: null, p2: null, ai1: null, ai2: null, ents: [], parts: [],
   hitstop: 0, shake: 0, slow: 0, flash: 0, cutin: null, react: null, reactKey: null, fin: null, vs: null, round: 1, timer: 99 * 60, phaseT: 0,
-  stage: 'roof', paused: false, demo: false, train: null, online: false, me: null, comboPop: null, comboRate: null, koWinner: null, winSet: false, last: null,
+  stage: 'roof', paused: false, demo: false, train: null, online: false, me: null, comboPop: null, comboRate: null, koWinner: null, koPend: false, winSet: false, last: null,
   zoom: 0, zx: 0, zy: 0,
   onKO(def, att) {
     if (this.phase !== 'fight') return;
     this.phase = 'ko'; this.phaseT = 0; this.koWinner = att.hp > 0 ? att : null; this.winSet = false;
-    this.slow = 60; this.hitstop = 18; this.flash = 0.7; sfx('ko');
+    this.slow = 60; this.hitstop = 18; this.flash = 0.7;
+    // K.O. 声分三段，跟着画面走：致命一击先来一下小声的重击；完整的 K.O. 声等画面停顿结束、开始慢镜头时再响
+    // （奥义打死的等奥义放完、受击画面出来那一下，见 reactTick）；人摔到地上再一声低沉的轰响（Fighter.onLand）
+    sfx('koHit'); this.koPend = true;
   }
 };
 const SETTINGS = { pc: 'red', diff: 'normal', stage: 'roof', names: { red: CHARS.red.defName, gold: CHARS.gold.defName }, touch: null, res: 'high', train: { dummy: 'stand', meter: 'inf', cd: 'off', hp: 'auto' } };
@@ -50,7 +53,7 @@ function startDemo() {
 function startRound() {
   const g = game;
   g.p1.reset(); g.p2.reset(); g.ents = []; g.phase = 'intro'; g.phaseT = 0; g.timer = 99 * 60;
-  g.cutin = null; g.react = null; g.hitstop = 0; g.slow = 0; g.flash = 0; g.koWinner = null; g.winSet = false; g.comboPop = null; g.comboRate = null; g.zoom = 0;
+  g.cutin = null; g.react = null; g.koPend = false; g.hitstop = 0; g.slow = 0; g.flash = 0; g.koWinner = null; g.winSet = false; g.comboPop = null; g.comboRate = null; g.zoom = 0;
   P1IN.clear(); NIN[0].clear(); NIN[1].clear();
   if (g.train) { g.phase = 'fight'; for (const f of [g.p1, g.p2]) { f.setState('idle'); f.en = 100; } }   // 训练场直接开打
 }
@@ -111,6 +114,7 @@ function phaseLogic() {
     if (g.timer > 0 && !g.train) g.timer--;
     if (g.timer <= 0) { g.phase = 'timeup'; g.phaseT = 0; sfx('round'); g.koWinner = g.p1.hp === g.p2.hp ? null : (g.p1.hp > g.p2.hp ? g.p1 : g.p2); g.winSet = false; }
   } else if (g.phase === 'ko' || g.phase === 'timeup') {
+    if (g.koPend && !g.react) { g.koPend = false; sfx('ko'); }   // 奥义打死时有受击画面，等它出来再响
     if (g.phaseT >= 100 && !g.winSet) {
       const w = g.koWinner;
       if (!w || g.phaseT > 200) g.winSet = true;
