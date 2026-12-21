@@ -1243,14 +1243,23 @@ class N6Bolt extends Ent {
     }
     if (this.t >= this.life || this.x < -60 || this.x > W + 60) this.dead = true;
   }
-  draw(ctx) {
-    const k = Math.min(1, (this.life - this.t + 2) / 6);
-    ctx.save(); ctx.translate(this.x, this.y); ctx.scale(this.dir * 1.35, 1.35); ctx.globalCompositeOperation = 'lighter';
-    for (const [w, c] of [[1.0, 'rgba(90,170,255,0.45)'], [0.7, 'rgba(180,230,255,0.8)'], [0.4, 'rgba(250,253,255,1)']]) {   // 贴地竖起的月牙
-      ctx.globalAlpha = k; ctx.fillStyle = c; ctx.beginPath();
-      ctx.moveTo(-30, 0); ctx.quadraticCurveTo(26 * w + 10, -60 * w, -4, -112 * w); ctx.quadraticCurveTo(6 * w, -50 * w, -30, 0); ctx.fill();
+  draw(ctx) {   // 华丽版：外圈光晕 + 两道残影 + 三层月牙（蓝 → 白芯）+ 金色描边 + 沿边窜的细电弧 + 尖端星光 + 贴地电光
+    const k = Math.min(1, (this.life - this.t + 2) / 6), pulse = 1 + 0.08 * Math.sin(this.t * 1.7), lite = VFX2.lite;
+    const moon = (w) => { ctx.beginPath(); ctx.moveTo(-30, 0); ctx.quadraticCurveTo(26 * w + 10, -60 * w, -4, -112 * w); ctx.quadraticCurveTo(6 * w, -50 * w, -30, 0); };
+    ctx.save(); ctx.translate(this.x, this.y); ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.45 * k; drawGlow(ctx, flashSprite('110,180,255'), -10 * this.dir, -70, 120 * pulse);   // 外圈光晕
+    ctx.globalAlpha = 0.5 * k; ctx.fillStyle = 'rgba(140,210,255,1)'; ctx.beginPath(); ctx.ellipse(-30 * this.dir, -2, 120, 8, 0, 0, TAU); ctx.fill();   // 地面一道电光
+    ctx.scale(this.dir * 1.5 * pulse, 1.5);
+    if (!lite) for (const [dx, a] of [[-46, 0.18], [-24, 0.32]]) { ctx.save(); ctx.translate(dx, 0); ctx.globalAlpha = a * k; ctx.fillStyle = 'rgba(160,215,255,1)'; moon(0.8); ctx.fill(); ctx.globalAlpha = a * 1.6 * k; ctx.strokeStyle = 'rgba(235,248,255,1)'; ctx.lineWidth = 1; ctx.stroke(); ctx.restore(); }   // 残影
+    for (const [w, c] of [[1.0, 'rgba(90,170,255,0.5)'], [0.72, 'rgba(180,230,255,0.85)'], [0.42, 'rgba(250,253,255,1)']]) { ctx.globalAlpha = k; ctx.fillStyle = c; moon(w); ctx.fill(); }
+    ctx.globalAlpha = 0.8 * k; ctx.strokeStyle = 'rgba(255,215,110,1)'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-30, 0); ctx.quadraticCurveTo(36, -60, -4, -112); ctx.stroke();   // 金色描边（安皇的金）
+    ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(220,245,255,1)';   // 沿外缘乱窜的细电弧
+    for (let b = 0; b < (lite ? 2 : 5); b++) {
+      let t0 = Math.random() * 0.8, x = 0, y = 0; ctx.beginPath();
+      for (let j = 0; j < 5; j++) { const t = t0 + j * 0.05, u = 1 - t; x = u * u * -30 + 2 * u * t * 40 + t * t * -4 + rnd(-6, 10); y = 2 * u * t * -60 + t * t * -112 + rnd(-6, 6); j ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.globalAlpha = rnd(0.5, 1) * k; ctx.stroke();
     }
-    ctx.globalAlpha = 0.5 * k; ctx.fillStyle = 'rgba(140,210,255,1)'; ctx.beginPath(); ctx.ellipse(-20, -2, 70, 7, 0, 0, TAU); ctx.fill();   // 地面一道电光
+    ctx.globalAlpha = (0.6 + 0.4 * Math.sin(this.t * 2.3)) * k; drawGlow(ctx, flashSprite('255,255,255'), -4, -112, 16); drawGlow(ctx, flashSprite('255,225,140'), 8, -30, 12);   // 尖端星光
     ctx.restore();
   }
 }
