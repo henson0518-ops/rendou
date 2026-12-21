@@ -216,7 +216,7 @@ class Fighter {
     const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
     this.vy = -17 * this.jmp; this.vx = d * 5.2 * (this.slow > 0 ? 0.6 : 1) * this.spd; this.y = GROUND - 1;
     this.setState('air'); this.airJumps = 1; this.airDash = 1; this.airAtk = 1; this.flipT = -1;
-    sfx('jump'); dust(this.x, GROUND, 4);
+    sfx('jump' + this.id); jumpFx(this, false);   // 起跳的尘土也在 jumpFx 里（换成柔和的暗烟）
     this.physics();
   }
   startUlt() {
@@ -229,7 +229,7 @@ class Fighter {
     const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
     if (game.phase === 'fight') {
       if (inp.take('atk') && this.airAtk > 0) { this.airAtk--; this.beginAct('airk'); this.physics(); return; }
-      if (inp.take('jump') && this.airJumps > 0) { this.airJumps--; this.vy = -14 * this.jmp; this.flipT = 0; if (d) this.vx = d * 5.2; sfx('jump'); poofAt(this.x, this.y, 5); }
+      if (inp.take('jump') && this.airJumps > 0) { this.airJumps--; this.vy = -14 * this.jmp; this.flipT = 0; if (d) this.vx = d * 5.2; sfx('air' + this.id); jumpFx(this, true); }
       if (inp.take('dash') && this.airDash > 0 && this.dashCd <= 0) { this.airDash--; this.beginAct('dash', { back: d === -this.face }); this.physics(true); return; }
       if (inp.take('s2') && this.trySkill('a2')) { this.physics(true); return; }
     }
@@ -336,7 +336,7 @@ class Fighter {
     } else if (sp > 5) { this.vx = -side * 2.5; dust(this.x, this.y - 80, 6); }
   }
   onLand() {
-    if (this.state === 'air') { this.setState('land'); this.vx *= 0.3; dust(this.x, GROUND, 4); sfx('land'); this.flipT = -1; this.pose.rot = 0; }
+    if (this.state === 'air') { this.setState('land'); this.vx *= 0.3; landFx(this); sfx('land' + this.id); this.flipT = -1; this.pose.rot = 0; }
     else if (this.state === 'launched') {
       if (this.hp <= 0) this.setState('ko'); else { this.setState('down'); this.downT = 40; }
       this.vx *= 0.5; dust(this.x, GROUND, 10); sfx('slam'); game.shake = Math.max(game.shake, 5);

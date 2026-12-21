@@ -172,7 +172,7 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 .seg span{font-size:calc(var(--u)*1.1);letter-spacing:.08em;opacity:.55;padding:0 calc(var(--u)*.6)}
 .seg button{font-size:calc(var(--u)*1.25);font-weight:600;letter-spacing:.06em;padding:calc(var(--u)*.42) calc(var(--u)*1.1);border-radius:0;background:transparent;opacity:.6;transition:opacity .12s}
 .seg button.on{background:var(--paper);color:#17120c;opacity:1;font-weight:800}
-/* 「噩梦」难度：暗红字、血色光晕慢慢呼吸，每隔几秒字一抖、闪过一道错位的红影，上沿冒一点暗红火苗（红影用文字阴影做；火苗是绝对定位的 ::before / ::after，按钮宽度和别的一样；类名用 dnm，别和角色名输入框的 .nm 撞）；选中时底色变成暗血红 */
+/* 「噩梦」难度：暗红字、血色光晕慢慢呼吸，每隔几秒字一抖、闪过一道错位的红影，上沿烧着一团暗红火苗（红影用文字阴影做；火苗是绝对定位的 .nmf，按钮宽度和别的一样；类名用 dnm，别和角色名输入框的 .nm 撞）；选中时底色变成暗血红 */
 .seg span,.seg button{white-space:nowrap;flex-shrink:0}
 .seg button.dnm{color:#e0473a;opacity:.9;font-weight:900;
   --nmGlow:0 0 calc(var(--u)*.35) rgba(200,30,20,.75),0 0 calc(var(--u)*1.1) rgba(150,10,5,.5);
@@ -182,23 +182,33 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
   --nmGlow:0 0 calc(var(--u)*.3) rgba(255,60,40,.9),0 0 calc(var(--u)*1) rgba(200,20,10,.7)}
 .seg button.dnm{position:relative;isolation:isolate}
 /* 按钮上沿冒一点暗红火苗：两层椭圆渐变一快一慢地跳（只是装饰，绝对定位，不改按钮大小） */
-.seg button.dnm::before,.seg button.dnm::after{content:'';position:absolute;left:12%;right:12%;bottom:calc(100% - var(--u)*.35);height:calc(var(--u)*1.15);
-  pointer-events:none;z-index:-1;transform-origin:50% 100%;filter:blur(.6px);
-  background:radial-gradient(28% 70% at 22% 100%,rgba(190,28,14,.75),rgba(110,8,4,.35) 55%,transparent 75%),
-    radial-gradient(24% 95% at 50% 100%,rgba(215,45,22,.8),rgba(120,10,4,.4) 55%,transparent 78%),
-    radial-gradient(26% 65% at 78% 100%,rgba(185,25,12,.7),rgba(100,6,3,.3) 55%,transparent 75%);
-  animation:nmFire 0.9s ease-in-out infinite alternate}
-.seg button.dnm::after{left:20%;right:20%;height:calc(var(--u)*.8);opacity:.7;
-  background:radial-gradient(30% 90% at 35% 100%,rgba(240,80,40,.55),transparent 70%),radial-gradient(30% 80% at 68% 100%,rgba(230,60,30,.5),transparent 70%);
-  animation:nmFire2 0.6s ease-in-out infinite alternate}
-@keyframes nmFire{0%{transform:scale(1,.75) skewX(-3deg);opacity:.6}50%{transform:scale(1.04,1.05) skewX(2deg);opacity:.85}100%{transform:scale(.97,1.15) skewX(-1deg);opacity:.75}}
-@keyframes nmFire2{0%{transform:scale(1,.7) translateX(calc(var(--u)*-.1));opacity:.4}100%{transform:scale(1.05,1.2) translateX(calc(var(--u)*.1));opacity:.75}}
+/* 火苗：按钮里 7 个空的 <b>，每个是上尖下圆的小火舌（白热芯 → 橙 → 暗红 → 透明），从按钮上沿一个接一个往上窜、
+   边窜边变细变淡，错开起始时间就连成一团一直在烧的火；两颗余烬往上飘。只动 transform / opacity，很省 */
+.seg button.dnm .nmf{position:absolute;left:4%;right:4%;bottom:calc(100% - var(--u)*.6);height:calc(var(--u)*2.8);pointer-events:none;z-index:-1;
+  background:radial-gradient(ellipse 52% 22% at 50% 100%,rgba(205,32,16,.6),rgba(120,8,4,.25) 55%,transparent 80%)}
+.seg button.dnm .nmf b{position:absolute;bottom:0;width:calc(var(--u)*1.5);height:calc(var(--u)*2.1);margin-left:calc(var(--u)*-.75);
+  border-radius:50% 50% 46% 46% / 72% 72% 28% 28%;mix-blend-mode:screen;transform-origin:50% 90%;opacity:0;
+  background:radial-gradient(ellipse 55% 60% at 50% 78%,#ffd2a0 0,#ff7a3a 14%,#d0281a 34%,rgba(140,10,6,.85) 58%,rgba(60,0,0,0) 86%);
+  animation:nmLick 1.15s cubic-bezier(.3,.1,.6,1) infinite}
+.seg button.dnm .nmf b:nth-child(1){left:8%;animation-delay:-.15s;animation-duration:1.05s}
+.seg button.dnm .nmf b:nth-child(2){left:24%;animation-delay:-.62s}
+.seg button.dnm .nmf b:nth-child(3){left:40%;animation-delay:-.35s;animation-duration:1.25s}
+.seg button.dnm .nmf b:nth-child(4){left:52%;animation-delay:-.9s;width:calc(var(--u)*1.9);height:calc(var(--u)*2.7);margin-left:calc(var(--u)*-.95)}
+.seg button.dnm .nmf b:nth-child(5){left:64%;animation-delay:-.05s;animation-duration:1.2s}
+.seg button.dnm .nmf b:nth-child(6){left:79%;animation-delay:-.5s}
+.seg button.dnm .nmf b:nth-child(7){left:93%;animation-delay:-.78s;animation-duration:1s}
+.seg button.dnm .nmf::before,.seg button.dnm .nmf::after{content:'';position:absolute;bottom:20%;left:30%;width:calc(var(--u)*.22);height:calc(var(--u)*.22);border-radius:50%;
+  background:radial-gradient(circle,#ffe0b0 0,#ff6a2a 45%,rgba(180,20,10,0) 72%);opacity:0;animation:nmEmber 1.7s ease-out infinite}
+.seg button.dnm .nmf::after{left:68%;animation-delay:-.85s;animation-duration:1.9s}
+@keyframes nmLick{0%{transform:translateY(0) scale(.55,.5);opacity:0}14%{transform:translateY(calc(var(--u)*-.1)) scale(1,1);opacity:.95}
+  55%{transform:translateY(calc(var(--u)*-.55)) scale(.78,1.12) skewX(4deg);opacity:.8}100%{transform:translateY(calc(var(--u)*-1.25)) scale(.28,.55) skewX(-6deg);opacity:0}}
+@keyframes nmEmber{0%{transform:translate(0,0);opacity:0}15%{opacity:1}100%{transform:translate(calc(var(--u)*.4),calc(var(--u)*-2.4));opacity:0}}
 @keyframes nmPulse{0%,100%{filter:brightness(.85)}50%{filter:brightness(1.25)}}
 @keyframes nmShake{0%,86%,94%,100%{transform:none;text-shadow:var(--nmGlow)}
   88%{transform:translate(calc(var(--u)*.12),calc(var(--u)*-.06));text-shadow:calc(var(--u)*-.35) 0 0 rgba(255,40,30,.6),var(--nmGlow)}
   90%{transform:translate(calc(var(--u)*-.14),calc(var(--u)*.05));text-shadow:calc(var(--u)*.3) 0 0 rgba(255,40,30,.5),var(--nmGlow)}
   92%{transform:translate(calc(var(--u)*.08),0);text-shadow:calc(var(--u)*-.15) 0 0 rgba(255,40,30,.35),var(--nmGlow)}}
-@media (prefers-reduced-motion:reduce){.seg button.dnm,.seg button.dnm::before,.seg button.dnm::after{animation:none}}
+@media (prefers-reduced-motion:reduce){.seg button.dnm,.seg button.dnm .nmf b,.seg button.dnm .nmf::before,.seg button.dnm .nmf::after{animation:none}.seg button.dnm .nmf b{opacity:.7}}
 .help{display:none;font-size:calc(var(--u)*1.05);line-height:1.55;max-height:calc(var(--u)*17);overflow-y:auto;background:rgba(0,0,0,.55);border-radius:0;padding:calc(var(--u)*.6) calc(var(--u)*1.2);opacity:.9}
 .help.show{display:block}
 .help b{color:var(--brass2)}
@@ -424,7 +434,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
       <h2><span id="selTitle">选择你的角色</span><small id="selSub">点击卡片选择，另一位由电脑操控 · 名字可以直接改</small></h2>
       <div id="cards"></div>
       <div class="opts">
-        <div class="seg" id="segDiff"><span>电脑难度</span><button data-v="easy">简单</button><button data-v="normal">普通</button><button data-v="hard">困难</button><button data-v="hell">极限</button><button data-v="nightmare" class="dnm">噩梦</button></div>
+        <div class="seg" id="segDiff"><span>电脑难度</span><button data-v="easy">简单</button><button data-v="normal">普通</button><button data-v="hard">困难</button><button data-v="hell">极限</button><button data-v="nightmare" class="dnm">噩梦<i class="nmf"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i></button></div>
         <div class="seg segTrain" id="segDummy" data-k="dummy"><span>假人</span><button data-v="stand">站着挨打</button><button data-v="guard">一直防御</button><button data-v="jump">来回跳</button><button data-v="cpu">会还手</button></div>
         <div class="seg" id="segStage"><span>场地</span><button data-v="roof">黄昏屋顶</button><button data-v="mall">美食广场</button><button data-v="random">随机</button></div>
         <button class="btn small ghost" id="btnHelp">操作说明</button>
@@ -557,6 +567,161 @@ const SRND = {
 // 同一帧原来已经放过的就丢掉，重算后才出现的才补放。纯画面和声音，不影响对战
 const FXQ = { on: false, sig: null, parts: [], sfx: [], fx: [] };
 
+// ================= 跳跃 / 落地音效：逐采样合成（纯函数，只出声，不碰对战状态） =================
+// id：red 隆帝（火）/ gold 安皇（电）；mode：jump 起跳 / air 二段跳 / land 落地。返回立体声 [左, 右]。
+// 分五层，每层占自己的频段和时间段，先各自归一再按比例混，谁也盖不住谁：
+//   ① 低频：脚下的闷响 / 落地的震地声（20～150Hz，只在开头）
+//   ② 中频主体：火——“呼”地燃起的气流声；电——放电“啪嚓”后时断时续的电弧滋滋声（300～3000Hz）
+//   ③ 低中频持续层：火——翻滚的火焰低吼；电——电弧底下的嗡嗡声（100～500Hz，起得慢、持续得久）
+//   ④ 高频细节：火——烧柴般的噼啪；电——电火花噼啪（2～10kHz，每一下左右位置不同，在中段最密）
+//   ⑤ 尾巴和空间：很轻的余烬 / 电嘶声，再整体过一个短混响，左右声道不一样，听起来有空间
+// 起跳：完整五层；二段跳：没有脚下闷响，主体更短更急（火往下喷 / 电弧音高往下扫）；落地：闷响最重、整体最短
+function synthJump(id, mode, sr, R = Math.random) {
+  const red = id === 'red', air = mode === 'air', land = mode === 'land';
+  const L = red ? (land ? 0.7 : air ? 0.85 : 1.1) : (land ? 0.65 : air ? 0.8 : 1.0);
+  const n = Math.floor(sr * L), TW = Math.PI * 2;
+  const biq = (x, type, fAt, q) => {   // 二阶滤波（RBJ），截止频率可以随时间变
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0, b0 = 0, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+    for (let i = 0; i < x.length; i++) {
+      if ((i & 31) === 0) {
+        const f = Math.min(sr * 0.45, Math.max(20, fAt(i / sr))), w = TW * f / sr, cs = Math.cos(w), al = Math.sin(w) / (2 * q), a0 = 1 + al;
+        if (type === 'lp') { b0 = (1 - cs) / 2 / a0; b1 = (1 - cs) / a0; b2 = b0; } else if (type === 'hp') { b0 = (1 + cs) / 2 / a0; b1 = -(1 + cs) / a0; b2 = b0; } else { b0 = al / a0; b1 = 0; b2 = -al / a0; }
+        a1 = -2 * cs / a0; a2 = (1 - al) / a0;
+      }
+      const y = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = y; x[i] = y;
+    }
+    return x;
+  };
+  const arr = () => new Float32Array(n);
+  const noise = () => { const a = arr(); for (let i = 0; i < n; i++) a[i] = R() * 2 - 1; return a; };
+  const brown = () => { const a = arr(); let v = 0; for (let i = 0; i < n; i++) { v = (v + 0.05 * (R() * 2 - 1)) * 0.985; a[i] = v; } return a; };
+  const flick = (rate, depth, sm) => { const a = arr(); let cur = 1, tgt = 1, cnt = 0; for (let i = 0; i < n; i++) { if (--cnt <= 0) { tgt = 1 - depth * R(); cnt = Math.floor(sr / rate * (0.4 + R() * 1.2)); } cur += (tgt - cur) * sm; a[i] = cur; } return a; };
+  // 包络：att 起音、hold 保持、dec 衰减（指数）
+  const env = (t, t0, att, hold, dec) => { const u = t - t0; if (u < 0) return 0; if (u < att) return u / att; if (u < att + hold) return 1; return Math.exp(-(u - att - hold) / dec); };
+  const shape = (x, e) => { for (let i = 0; i < n; i++) x[i] *= e(i / sr); return x; };
+  const norm = (x, to = 1) => { let p = 0; for (let i = 0; i < n; i++) p = Math.max(p, Math.abs(x[i])); const g = to / (p || 1); for (let i = 0; i < n; i++) x[i] *= g; return x; };
+  // 噼啪：一下一下很短的响声，各自随机左右位置；dens(t) 决定什么时候密
+  const clicks = (Lc, Rc, count, t0, t1, fLo, fHi, peakT) => {
+    for (let k = 0; k < count; k++) {
+      let t; do { t = t0 + (t1 - t0) * R(); } while (R() > Math.exp(-Math.pow((t - peakT) / ((t1 - t0) * 0.45), 2)));   // 在 peakT 附近最密
+      const s = Math.floor(t * sr), m = Math.floor(sr * (0.0006 + R() * 0.0024)), f = fLo + (fHi - fLo) * R(), a = 0.25 + 0.75 * R() * R(), pan = R() * 2 - 1;
+      const gl = Math.cos((pan + 1) * Math.PI / 4), gr = Math.sin((pan + 1) * Math.PI / 4); let ph = R() * TW;
+      for (let j = 0; j < m && s + j < n; j++) { ph += TW * f / sr; const v = a * (Math.sin(ph) * 0.5 + (R() * 2 - 1) * 0.5) * Math.exp(-j / (m * 0.3)); Lc[s + j] += v * gl; Rc[s + j] += v * gr; }
+    }
+  };
+  const sub = arr(), midL = arr(), midR = arr(), bodyL = arr(), bodyR = arr(), detL = arr(), detR = arr(), tailL = arr(), tailR = arr();
+  // ① 低频闷响：落地最重最长，二段跳没有（脚下没东西可蹬）
+  if (!air) {
+    // 不用正弦（会有音高的“嗡”），只用下面的低通噪声“噗”
+    const thud = biq(noise(), 'lp', () => land ? 220 : 280, 0.8); shape(thud, t => env(t, 0, 0.002, 0.004, land ? 0.11 : 0.07)); norm(thud, 1);
+    for (let i = 0; i < n; i++) sub[i] += thud[i];
+    norm(sub);
+  }
+  if (red) {
+    // 火的做法照着真火声的三个成分来（全部是噪声，没有任何有音高的声音）：
+    //   拍打声（lapping）：噪声先过一个很低的带通（约 30Hz）变成忽大忽小的气团，再过饱和、再带通到中频——就是火苗一扑一扑的“呼呼”声
+    //   嘶声（hiss）：高通噪声，音量被一个很慢的随机量的四次方控制，所以是一阵一阵地涌
+    //   噼啪（crackle）：随机的极短脉冲敲响一个随机频率的带通，大多很轻、偶尔一下很响
+    const lap = () => { const x = biq(noise(), 'bp', () => 32, 1.2); norm(x, 1); for (let i = 0; i < n; i++) x[i] = Math.tanh(x[i] * 3.2); return x; };
+    const sw = air ? (t => 1900 * Math.exp(-t / 0.12) + 500) : land ? (t => 700 + 900 * Math.exp(-t / 0.08)) : (t => 450 + 2200 * Math.min(1, t / 0.07) * Math.exp(-t / 0.32));
+    // ② 点燃的“呼——”：拍打声 + 宽频噪声，一起穿过一个移动的带通（先往上扫再落下来），起音带一阵涌
+    const igL = lap(), igR = lap(), wnL = noise(), wnR = noise();
+    for (let i = 0; i < n; i++) { igL[i] = igL[i] * 0.7 + wnL[i] * 0.45; igR[i] = igR[i] * 0.7 + wnR[i] * 0.45; }
+    biq(igL, 'bp', sw, 0.9); biq(igR, 'bp', t => sw(t) * 1.06, 0.9);
+    const e2 = t => env(t, air ? 0 : 0.008, air ? 0.012 : 0.035, air ? 0.03 : 0.07, land ? 0.12 : air ? 0.17 : 0.3);
+    for (let i = 0; i < n; i++) { const e = e2(i / sr); midL[i] = igL[i] * e; midR[i] = igR[i] * e; }
+    // ③ 持续燃烧：拍打声（中低频，带通慢慢游移）+ 一阵一阵的嘶声，起得慢、拖得长
+    const bL = biq(lap(), 'bp', t => 520 + 180 * Math.sin(t * 5.3), 0.7), bR = biq(lap(), 'bp', t => 560 + 170 * Math.sin(t * 6.1 + 1.3), 0.7);
+    const gust = biq(noise(), 'lp', () => 6, 0.7); norm(gust, 1);
+    const hL = biq(noise(), 'hp', () => 1800, 0.7), hR = biq(noise(), 'hp', () => 1800, 0.7);
+    const e3 = t => env(t, 0.04, land ? 0.05 : 0.1, land ? 0.06 : air ? 0.12 : 0.24, land ? 0.14 : 0.3);
+    for (let i = 0; i < n; i++) { const e = e3(i / sr), g = Math.pow(0.35 + 0.65 * Math.abs(gust[i]), 4) * 3; bodyL[i] = (bL[i] + hL[i] * 0.16 * g) * e; bodyR[i] = (bR[i] + hR[i] * 0.16 * g) * e; }
+    // ④ 噼啪：一下一下敲响随机频率的带通，响度大多很轻、偶尔一下很响；中段最密
+    const cnt = land ? 26 : air ? 30 : 48;
+    for (let k = 0; k < cnt; k++) {
+      let t; do { t = 0.02 + (L * 0.9 - 0.02) * R(); } while (R() > Math.exp(-Math.pow((t - L * 0.35) / (L * 0.4), 2)));
+      const s0 = Math.floor(t * sr), m = Math.floor(sr * (0.004 + R() * 0.01)), f = 1200 + R() * 4800, a = Math.pow(R(), 3) * 0.9 + 0.08, pan = R() * 2 - 1;
+      const gl = Math.cos((pan + 1) * Math.PI / 4), gr = Math.sin((pan + 1) * Math.PI / 4), tmp = new Float32Array(m), dk = sr * (0.0002 + R() * 0.0006);
+      for (let j = 0; j < m; j++) tmp[j] = (R() * 2 - 1) * Math.exp(-j / dk);
+      const w = TW * f / sr, q = 2 + R() * 4, al = Math.sin(w) / (2 * q), a0 = 1 + al, b0 = al / a0, b2 = -al / a0, a1 = -2 * Math.cos(w) / a0, a2 = (1 - al) / a0;
+      let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      for (let j = 0; j < m && s0 + j < n; j++) { const y = b0 * tmp[j] + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = tmp[j]; y2 = y1; y1 = y; const v = (y * 3 + tmp[j] * 0.35) * a; detL[s0 + j] += v * gl; detR[s0 + j] += v * gr; }
+    }
+    // ⑤ 余烬：很轻的高频嘶声，被同一阵风带着起伏
+    const zL = biq(noise(), 'hp', () => 5000, 0.7), zR = biq(noise(), 'hp', () => 5000, 0.7);
+    for (let i = 0; i < n; i++) { const t = i / sr, e = env(t, 0.12, 0.2, 0.1, 0.25) * (0.3 + 0.7 * Math.abs(gust[i])); tailL[i] = zL[i] * e; tailR[i] = zR[i] * e; }
+  } else {
+    // 电也照真实放电的声音结构来（全部是脉冲和噪声，没有稳定的音调）：
+    //   放电“啪嚓”：一簇几毫秒内连续的 N 形冲击波（先正后负的极短脉冲），宽频、很尖
+    //   电弧“滋滋”：不是振荡器，而是一串间隔随机抖动的小 N 脉冲（每秒一两百下到几百下），时断时续地打火
+    //   嘶声：高通噪声，被很快的随机起伏调着，“嘶嘶”地抖
+    //   偶尔一下很响的“啪”，左右位置随机；最后一点很短的低沉余隆（像远处的雷，压得很短）
+    const nPulse = (Lc, Rc, at, a, wid, pan) => {   // 一个 N 形脉冲：wid 毫秒宽
+      const s0 = Math.floor(at * sr), w = Math.max(2, Math.floor(sr * wid / 1000)), gl = Math.cos((pan + 1) * Math.PI / 4), gr = Math.sin((pan + 1) * Math.PI / 4);
+      for (let j = 0; j < w * 2 && s0 + j < n; j++) { const u = j / w, v = (u < 1 ? Math.sin(u * Math.PI) : -0.8 * Math.sin((u - 1) * Math.PI)) * a; Lc[s0 + j] += v * gl; Rc[s0 + j] += v * gr; }
+    };
+    // ② 放电“啪嚓”：起跳 / 落地两三簇，二段跳一簇；每簇 4～9 个间隔 0.4～3 毫秒的冲击
+    const bursts = land ? [[0, 1]] : air ? [[0, 0.9]] : [[0, 1], [0.035 + R() * 0.03, 0.7]];
+    if (land) bursts.push([0.02 + R() * 0.02, 0.55]);
+    for (const [t0, A] of bursts) { let t = t0; const pan = R() * 1.2 - 0.6, k = 4 + ((R() * 6) | 0); for (let q = 0; q < k; q++) { nPulse(midL, midR, t, A * (0.4 + 0.6 * R()) * (1 - q / k * 0.5), 0.08 + R() * 0.25, pan + R() * 0.3 - 0.15); t += 0.0004 + R() * 0.0026; } }
+    // 电弧“滋滋”：随机间隔的小脉冲串，左右各一串（不同步），时断时续；二段跳脉冲越来越稀（听起来音高往下扫）
+    const arcEnv = t => env(t, 0.012, 0.01, land ? 0.07 : air ? 0.13 : 0.24, land ? 0.08 : 0.15);
+    for (const side of [-0.55, 0.55]) {
+      const aL = arr(), aR = arr(); let t = 0.01 + R() * 0.01, on = true, flip = t + 0.01 + R() * 0.03;
+      while (t < L * 0.85) {
+        const rate = air ? 520 * Math.exp(-t / 0.09) + 150 : 170 + 90 * R(), e = arcEnv(t);
+        if (t > flip) { on = R() < 0.72; flip = t + 0.004 + R() * (on ? 0.04 : 0.015); }
+        if (on && e > 0.01) nPulse(aL, aR, t, e * (0.45 + 0.55 * R()), 0.15 + R() * 0.45, side + R() * 0.4 - 0.2);
+        t += (1 / rate) * (0.55 + R() * 0.9);
+      }
+      biq(aL, 'hp', () => 350, 0.7); biq(aR, 'hp', () => 350, 0.7); norm(aL, 0.7); norm(aR, 0.7);
+      for (let i = 0; i < n; i++) { midL[i] += aL[i]; midR[i] += aR[i]; }
+    }
+    // ③ 嘶声：高通噪声 × 很快的随机抖动，跟着电弧一起起落
+    const jit = flick(70, 0.9, 0.15), sL = biq(noise(), 'hp', () => 3500, 0.7), sR = biq(noise(), 'hp', () => 3800, 0.7);
+    for (let i = 0; i < n; i++) { const e = arcEnv(i / sr) * jit[i]; bodyL[i] = sL[i] * e; bodyR[i] = sR[i] * e; }
+    // ④ 偶尔几下很响的“啪”，左右随机，越往后越少
+    const snaps = land ? 3 : air ? 4 : 6;
+    for (let q = 0; q < snaps; q++) { const t = 0.04 + Math.pow(R(), 1.6) * L * 0.7, pan = R() * 2 - 1; let tt = t; for (let z = 0; z < 2 + ((R() * 3) | 0); z++) { nPulse(detL, detR, tt, 0.5 + 0.5 * R(), 0.06 + R() * 0.15, pan); tt += 0.0005 + R() * 0.002; } }
+    clicks(detL, detR, land ? 14 : air ? 18 : 26, 0.02, L * 0.9, 3500, 10000, L * 0.25);   // 细小的电火花
+    // ⑤ 很短的低沉余隆（像远处的雷），只在起跳 / 落地
+    if (!air) {
+      const rb = biq(noise(), 'lp', () => 140, 0.7), rf = flick(9, 0.8, 0.004);
+      for (let i = 0; i < n; i++) { const t = i / sr, e = env(t, 0.03, 0.05, 0.03, land ? 0.12 : 0.18) * rf[i]; tailL[i] = rb[i] * e; tailR[i] = rb[i] * e; }
+    }
+    const zL = biq(noise(), 'hp', () => 7000, 0.7), zR = biq(noise(), 'hp', () => 7000, 0.7), zf = flick(40, 0.95, 0.05);   // 最后一点电嘶
+    let zp = 0; for (let i = 0; i < n; i++) zp = Math.max(zp, Math.abs(tailL[i]));
+    for (let i = 0; i < n; i++) { const t = i / sr, e = env(t, 0.06, 0.02, 0.08, 0.2) * zf[i] * 0.35 * (zp || 1); tailL[i] += zL[i] * e; tailR[i] += zR[i] * e; }
+  }
+  // 各层先各自归一，再按比例混：低频 / 中频主体 / 持续层 / 噼啪 / 尾巴
+  const G = red ? [land ? 0.75 : 0.5, 0.7, 0.55, 0.45, 0.1] : [land ? 0.7 : 0.5, 0.7, 0.3, 0.5, 0.35];
+  const m2 = (a, b) => { let p = 0; for (let i = 0; i < n; i++) p = Math.max(p, Math.abs(a[i]), Math.abs(b[i])); return p || 1; };
+  const gM = G[1] / m2(midL, midR), gB = G[2] / m2(bodyL, bodyR), gD = G[3] / m2(detL, detR), gT = G[4] / m2(tailL, tailR);
+  const dryL = arr(), dryR = arr();
+  for (let i = 0; i < n; i++) {
+    dryL[i] = sub[i] * G[0] + midL[i] * gM + bodyL[i] * gB + detL[i] * gD + tailL[i] * gT;
+    dryR[i] = sub[i] * G[0] + midR[i] * gM + bodyR[i] * gB + detR[i] * gD + tailR[i] * gT;
+  }
+  // 短混响（Schroeder：4 个梳状 + 2 个全通，左右延时不同），低频闷响不进混响，免得发糊
+  const rev = (x, offs, wet) => {
+    const y = arr(), pre = Math.floor(sr * 0.012), combs = [1557, 1617, 1491, 1422].map(d => ({ b: new Float32Array(Math.floor((d + offs) * sr / 44100)), i: 0, lp: 0 }));
+    for (let i = 0; i < n; i++) {
+      const inp = i >= pre ? x[i - pre] : 0; let acc = 0;
+      for (const c of combs) { const o = c.b[c.i]; c.lp = o * 0.7 + c.lp * 0.3; c.b[c.i] = inp + c.lp * 0.72; c.i = (c.i + 1) % c.b.length; acc += o; }
+      y[i] = acc * 0.25;
+    }
+    for (const d of [225, 556]) { const b = new Float32Array(Math.floor((d + offs * 0.3) * sr / 44100)); let k = 0; for (let i = 0; i < n; i++) { const o = b[k], v = y[i] + o * 0.5; b[k] = v; y[i] = o - v * 0.5; k = (k + 1) % b.length; } }
+    return y.map(v => v * wet);
+  };
+  const srcL = arr(), srcR = arr(); for (let i = 0; i < n; i++) { srcL[i] = dryL[i] - sub[i] * G[0]; srcR[i] = dryR[i] - sub[i] * G[0]; }
+  const wet = red ? 0.32 : 0.38, rL = rev(srcL, 0, wet), rR = rev(srcR, 23, wet);
+  const outL = arr(), outR = arr(); let pk = 0;
+  for (let i = 0; i < n; i++) { outL[i] = Math.tanh((dryL[i] + rL[i]) * 1.1); outR[i] = Math.tanh((dryR[i] + rR[i]) * 1.1); pk = Math.max(pk, Math.abs(outL[i]), Math.abs(outR[i])); }
+  const fade = Math.floor(sr * 0.06);
+  for (let i = 0; i < n; i++) { const g = (0.92 / (pk || 1)) * (i > n - fade ? (n - i) / fade : 1); outL[i] *= g; outR[i] *= g; }
+  return [outL, outR];
+}
+
 // ================= 音效（WebAudio 合成，无需外部文件） =================
 const AU = {
   ctx: null, master: null, sfx: null, mus: null, nb: null,
@@ -579,6 +744,10 @@ const AU = {
     this.impS = {}; for (const k in this.IMPACT) this.impS[k] = [0, 1, 2, 3].map(() => this.makeImpact(k));
     this.bloodS = {}; for (const k in this.BLOOD) this.bloodS[k] = [0, 1, 2].map(() => this.makeBlood(k));
     this.boneS = [0, 1, 2].map(() => this.makeBone(false)); this.boneL = [0, 1, 2].map(() => this.makeBone(true));
+    // 跳跃音效合成一次要几十毫秒，分开慢慢做，不在开声音那一下卡住；还没做好的那种这次就先不响
+    this.jmpS = {}; const jq = [], jsr = Math.min(c.sampleRate, 32000); for (const id of ['red', 'gold']) for (const m of ['jump', 'land', 'air']) jq.push(id + '|' + m);   // 一种一份（播放时音高微调），32kHz 合成省一半时间
+    const jgen = () => { const [id, m] = jq.shift().split('|'); try { const d = synthJump(id, m, jsr), b = c.createBuffer(2, d[0].length, jsr); b.getChannelData(0).set(d[0]); b.getChannelData(1).set(d[1]); (this.jmpS[id + m] || (this.jmpS[id + m] = [])).push(b); } catch (e) { /* ignore */ } if (jq.length) setTimeout(jgen, 40); };
+    setTimeout(jgen, 120);
     this.resume(); this.loadVoice();
   },
   // 喷血声：三层合成，全部用噪声做，不带任何有音高的“啵”“滴”声（那样会很卡通）。开声音时生成几种，每次随机挑一个（只是声音，不碰对战状态）
@@ -838,6 +1007,9 @@ const SOUNDS = {
   slam: a => { a.n(0.22, 0.7, 'lowpass', 900, 120); a.o('sine', 95, 35, 0.28, 0.6); a.n(0.3, 0.2, 'bandpass', 600, 200, 0.05, 0.8); },
   wall: a => { a.n(0.2, 0.6, 'bandpass', 500, 180, 0, 1.2); a.o('square', 75, 40, 0.2, 0.15); a.n(0.05, 0.5, 'highpass', 2500, 2500, 0.01); },
   jump: a => a.o('square', 260, 620, 0.1, 0.06),
+  // 跳跃 / 落地（见 synthJump）：隆帝是火焰“呼——”地燃起 + 噼啪，安皇是放电“啪嚓” + 电弧滋滋声
+  jumpred: a => a.buf(a.jmpS.redjump, 0.42, 0, 0.95, 1.05), airred: a => a.buf(a.jmpS.redair, 0.4, 0, 0.95, 1.05), landred: a => a.buf(a.jmpS.redland, 0.34, 0, 0.95, 1.05),
+  jumpgold: a => a.buf(a.jmpS.goldjump, 0.38, 0, 0.95, 1.05), airgold: a => a.buf(a.jmpS.goldair, 0.36, 0, 0.95, 1.05), landgold: a => a.buf(a.jmpS.goldland, 0.3, 0, 0.95, 1.05),
   dash: a => a.n(0.18, 0.3, 'bandpass', 700, 2600, 0, 1.5),
   land: a => a.n(0.08, 0.22, 'lowpass', 600, 200),
   fire: a => { a.n(0.5, 0.45, 'lowpass', 700, 2600, 0, 0.7); a.o('sawtooth', 90, 45, 0.45, 0.12); },
@@ -3930,7 +4102,7 @@ function drawGuard(ctx, F) {
 // 不用预先画好的贴图：每一帧按人物骨骼、手的速度、飞行道具的位置现场生成火苗和电弧，所以会跟着拳脚走、跟着受击方向喷。
 // 这些粒子放在 LIVE 里（不是 game.parts），只在渲染时按 FRAME 推进；随机数用 rnd，两边画得不一样也没关系。
 // tick 里触发的（爆燃、火雷、麻痹）走 FXQ，联机回滚重算时不会重复放。
-const LIVE = { ps: [], bolts: [], scorch: [], f: -1, mem: new WeakMap() };
+const LIVE = { ps: [], bolts: [], scorch: [], em: [], f: -1, mem: new WeakMap() };   // em：跳跃 / 落地后慢慢变弱的余波（纯画面）
 const LIVE_MAX = 520, BOLT_MAX = 40;
 const FIRE_DEEP = glowOnce('fireDeep', [[0, 'rgba(255,96,30,0.85)'], [0.5, 'rgba(170,30,8,0.45)'], [1, 'rgba(70,0,0,0)']]);
 const VOLT_GLOW = glowOnce('voltGlow', [[0, 'rgba(230,250,255,0.95)'], [0.35, 'rgba(120,200,255,0.45)'], [1, 'rgba(40,90,255,0)']]);
@@ -3956,8 +4128,8 @@ function tongue(kind, v) {
 }
 function lp(o) { if (LIVE.ps.length < LIVE_MAX) LIVE.ps.push(o); }
 // 一团火苗：heat 越高越白热；r 半径；会往上飘、慢慢变暗变红再散成烟
-function flame(x, y, vx, vy, r, life, heat = 1) { lp({ k: 'fl', x, y, vx, vy, r, life, t: 0, heat, w: rnd(TAU) }); }
-function ember(x, y, vx, vy) { lp({ k: 'em', x, y, vx, vy, r: rnd(1.2, 2.4), life: rnd(14, 26) | 0, t: 0 }); }
+function flame(x, y, vx, vy, r, life, heat = 1, fk = 0) { lp({ k: 'fl', x, y, vx, vy, r, life, t: 0, heat, w: rnd(TAU), fk }); }   // fk：跳跃火舌，亮度会跳动
+function ember(x, y, vx, vy, cool = 0) { lp({ k: 'em', x, y, vx, vy, r: rnd(1.2, 2.4), life: rnd(14, 26) | 0, t: 0, cool, hx: x, hy: y }); }   // cool：跳跃火星，从黄白慢慢冷成暗红，拖一条尾巴
 // 飘浮的余烬：慢慢往上飘、左右摆、一闪一闪
 function floatEmber(x, y) { lp({ k: 'ek', x, y, vx: rnd(-0.8, 0.8), vy: -rnd(0.6, 1.8), r: rnd(1.2, 2.6), life: rnd(40, 75) | 0, t: 0, w: rnd(TAU) }); }
 // 电火花：蓝白色、带重力的细线
@@ -3970,7 +4142,7 @@ function scorch(x, w, rgb) {
   const cr = []; for (let i = 0; i < 7; i++) { let a = rnd(TAU), px = 0, py = 0; const pts = [[0, 0]]; for (let j = 0; j < 4; j++) { a += rnd(-0.6, 0.6); const l = rnd(6, 14) * w / 60; px += Math.cos(a) * l * 1.8; py += Math.sin(a) * l * 0.35; pts.push([px, py]); } cr.push(pts); }
   LIVE.scorch.push({ x, w, rgb, t: 0, life: 300, cr });
 }
-function smoke(x, y, vx, vy, r) { lp({ k: 'sm', x, y, vx, vy, r, life: rnd(30, 46) | 0, t: 0 }); }
+function smoke(x, y, vx, vy, r, curl = 0) { lp({ k: 'sm', x, y, vx, vy, r, life: rnd(30, 46) | 0, t: 0, curl, w: rnd(TAU) }); }   // curl：烟一边上升一边打卷
 // 一道电弧：get() 每帧给出起点终点（可以跟着人走），路径每 2 帧重新抖一次
 function bolt(get, life, w, col = '150,215,255', disp = 0.22, br = 1) {
   if (LIVE.bolts.length >= BOLT_MAX) LIVE.bolts.shift();
@@ -4081,6 +4253,70 @@ function n6ResidueFx(x) {   // 砸完地上还残留一会儿的电：零星的�
   bolt(() => [x + ox, GROUND - 2, x + ox + d * rnd(30, 70), GROUND - rnd(0, 14)], 6, 1.3);
   vspark(x + ox, GROUND - 3, Math.PI + rnd(0.3, Math.PI - 0.3), rnd(2, 6));
 }
+// ---------- 跳跃 / 落地（纯画面，在 tick 里触发，走 FXQ） ----------
+// 隆帝：脚下炸开一圈火苗、甩出火星；安皇：脚下噼啪冒电火花、贴地窜几道短电弧。air：空中二段跳，火 / 电往脚下喷
+function jumpFx(F, air) { jumpFxAt(F.id, F.x, air ? F.y : GROUND, air, F); }   // 位置在起跳这一帧就记下，回滚时晚放也不会错位
+function jumpFxAt(id, x, y, air, F) {
+  if (FXQ.on) { FXQ.fx.push(() => jumpFxAt(id, x, y, air, F)); return; }
+  burstFx(id, x, y, air ? 'air' : 'jump', F);
+}
+function landFx(F) { landFxAt(F.id, F.x); }
+function landFxAt(id, x) {
+  if (FXQ.on) { FXQ.fx.push(() => landFxAt(id, x)); return; }
+  burstFx(id, x, GROUND, 'land');
+}
+// 跳跃特效本体。mode：jump 起跳、air 二段跳（往脚下喷）、land 落地（小一号）。
+// 层次：脚下闪光 + 冲击环 → 主体（火舌 / 电弧）→ 带重力的高速火星 / 电火花 → 慢慢飘的余烬 → 碎石、暗烟 → 地面热光、焦痕。
+// 手机「流畅」特效（lite）数量减半；实时粒子有总上限 LIVE_MAX，不会越堆越多。
+function burstFx(id, x, y, mode, F) {
+  // 余波：之后几十帧里火 / 电一点点变弱，不会一下子全没；起跳时还有一条跟着脚往上的拖尾
+  if (LIVE.em.length > 6) LIVE.em.shift();
+  LIVE.em.push({ id, x, y, mode, F: mode === 'land' ? null : F, t: 0, life: mode === 'land' ? 34 : 50 });
+  const JUMP_FX_N = 0.9;   // 跳跃特效粒子总量（用户要求比上一版少 10%）
+  const k = (lite() ? 0.5 : 1) * JUMP_FX_N, air = mode === 'air', land = mode === 'land', sc = land ? 0.7 : 1, n = v => Math.round(v * k * sc);
+  const R = (a, b) => rnd(a, b);
+  // 暗烟、碎石（地面才有）
+  if (!air) {
+    for (let i = 0; i < n(5); i++) smoke(x + R(-34, 34), GROUND - R(2, 8), R(-1.6, 1.6), -R(0.2, 0.8), R(10, 18), 1);
+    if (land) shards(x, GROUND, n(3), id === 'red' ? '#6a4a3a' : '#5a5a66', 0.6);   // 落地踩起几块小碎石
+  } else for (let i = 0; i < n(3); i++) smoke(x + R(-14, 14), y + R(0, 10), R(-1, 1), R(0.4, 1.2), R(9, 14), 1);
+  if (id === 'red') {
+    // 闪光 + 两道冲击环
+    // 火的范围比电大一圈：铺开约 ±90、火舌更高、火星飞得更远
+    part({ x, y: y - 8, type: 'flash', col: '255,120,40', life: 8, size: land ? 140 : 200, glow: true });
+    if (!air) { part({ x, y: GROUND, type: 'gring', col: '#ff7a2a', size: 24, grow: land ? 11 : 16, life: 18, drag: 1 }); part({ x, y: GROUND, type: 'gring', col: '#ffd890', size: 14, grow: land ? 7 : 10, life: 12, drag: 1 }); }
+    else { part({ x, y: y + 6, type: 'ring', col: '#ff8a3a', life: 14, size: 14, grow: 7.5, glow: true }); part({ x, y: y + 6, type: 'ring', col: '#ffd890', life: 9, size: 8, grow: 5, glow: true }); }
+    // 火舌：外圈大、暗红，往上（二段跳往下）窜；里圈小、白热
+    for (let i = 0; i < n(26); i++) {
+      const ox = R(-90, 90), fall = 1 - Math.abs(ox) / 140;
+      if (air) flame(x + ox * 0.45, y + R(0, 18), R(-2.4, 2.4), R(2, 5.5), R(13, 21), R(18, 38) | 0, 0.85, 1);
+      else flame(x + ox, GROUND - R(0, 8), ox * 0.03 + R(-0.5, 0.5), -R(3, 6.4) * fall, R(15, 27) * fall, R(20, 44) | 0, 0.9, 1);
+    }
+    for (let i = 0; i < n(12); i++) flame(x + R(-28, 28), y + (air ? R(0, 8) : -R(0, 4)), R(-0.5, 0.5), air ? R(1.2, 3) : -R(3.4, 6), R(6, 11), R(12, 26) | 0, 1.4, 1);
+    // 高速火星：带重力、拉成线
+    for (let i = 0; i < n(28); i++) { const a = air ? Math.PI / 2 + R(-1.1, 1.1) : -Math.PI / 2 + R(-1.35, 1.35), sp = R(6, 18); part({ x: x + R(-10, 10), y: y - (air ? 0 : 6), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, grav: 0.38, type: 'spk', col: Math.random() < 0.45 ? '#ffe2a0' : '#ff8a3a', size: R(1.4, 2.8), life: R(12, 34) | 0, drag: 0.93, glow: true }); }
+    // 余烬：慢慢飘、一闪一闪
+    for (let i = 0; i < n(14); i++) floatEmber(x + R(-80, 80), y - R(2, 50));
+    for (let i = 0; i < n(12); i++) part({ x: x + R(-90, 90), y: y - R(2, 40), vx: R(-0.8, 0.8), vy: -R(0.6, 2.2), type: 'ember', col: Math.random() < 0.35 ? '#ffd890' : '#ff6a2a', size: R(1.4, 2.8), life: R(30, 80) | 0, glow: true, drag: 0.98, rot: R(0, TAU) });
+    for (let i = 0; i < n(6); i++) ember(x + R(-12, 12), y - R(0, 8), R(-3, 3), air ? R(1, 3.5) : -R(2, 5), 1);
+    if (!air) { groundLight(x, '255,110,40', land ? 320 : 440, land ? 36 : 54); if (!land) scorch(x, 84, '255,120,50'); }
+  } else {
+    part({ x, y: y - 8, type: 'flash', col: '150,215,255', life: 6, size: land ? 90 : 130, glow: true });
+    if (!air) { part({ x, y: GROUND, type: 'gring', col: '#9fdcff', size: 18, grow: land ? 8 : 11, life: 14, drag: 1 }); part({ x, y: GROUND, type: 'gring', col: '#ffffff', size: 10, grow: land ? 5 : 7, life: 9, drag: 1 }); }
+    else part({ x, y: y + 6, type: 'ring', col: '#9fdcff', life: 11, size: 10, grow: 5, glow: true });
+    // 电弧：贴地往两边爬（带分叉）、绕脚往上窜几道短的；二段跳是往下劈的一束
+    if (air) for (let i = 0; i < n(6); i++) { const a = Math.PI / 2 + R(-0.85, 0.85), L = R(55, 110); bolt(() => [x + R(-4, 4), y, x + Math.cos(a) * L, y + Math.sin(a) * L], R(8, 22) | 0, i < 2 ? 2.4 : 1.6, i % 3 ? '150,215,255' : '200,240,255', 0.26, i < 2 ? 3 : 2); LIVE.bolts[LIVE.bolts.length - 1].fade = 1; }
+    else {
+      for (let i = 0; i < n(7); i++) { const d = i % 2 ? 1 : -1, L = R(60, land ? 110 : 150); bolt(() => [x + d * R(0, 10), GROUND - 2, x + d * L, GROUND - R(0, 12)], R(9, 24) | 0, i < 2 ? 2.4 : 1.6, '150,215,255', 0.24, i < 3 ? 3 : 2); LIVE.bolts[LIVE.bolts.length - 1].fade = 1; }
+      for (let i = 0; i < n(3); i++) { const ox = R(-20, 20); bolt(() => [x + ox, GROUND - 2, x + ox + R(-14, 14), GROUND - R(40, land ? 60 : 90)], R(6, 16) | 0, 1.5, '190,235,255', 0.3, 2); LIVE.bolts[LIVE.bolts.length - 1].fade = 1; }
+    }
+    // 电火花：贴地四溅（带重力弹跳）+ 高速蓝白火星
+    for (let i = 0; i < n(30); i++) vspark(x + R(-18, 18), y - R(0, 6), air ? R(0.2, Math.PI - 0.2) : Math.PI + R(0.12, Math.PI - 0.12), R(3, 12));
+    for (let i = 0; i < n(14); i++) { const a = air ? Math.PI / 2 + R(-1.1, 1.1) : -Math.PI / 2 + R(-1.3, 1.3), sp = R(6, 14); part({ x: x + R(-8, 8), y: y - (air ? 0 : 6), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, grav: 0.4, type: 'spk', col: Math.random() < 0.5 ? '#e8f8ff' : '#8fd8ff', size: R(1.2, 2.4), life: R(8, 26) | 0, drag: 0.92, glow: true }); }
+    for (let i = 0; i < n(10); i++) part({ x: x + R(-60, 60), y: y - R(2, 30), vx: R(-0.6, 0.6), vy: -R(0.4, 1.4), type: 'ember', col: Math.random() < 0.25 ? '#ffe680' : '#bfeaff', size: R(1.3, 2.4), life: R(28, 80) | 0, glow: true, drag: 0.98, rot: R(0, TAU) });
+    if (!air) { groundLight(x, '120,195,255', land ? 220 : 300, land ? 34 : 50); if (!land) scorch(x, 50, '140,210,255'); }
+  }
+}
 // 麻痹：天上劈下一道雷，打在头顶，再顺着身体往脚下的地面散开
 function liveSky(def) {
   if (FXQ.on) { FXQ.fx.push(() => liveSky(def)); return; }
@@ -4177,24 +4413,54 @@ function liveStep() {
     if (p.k === 'gl') continue;
     if (p.k === 'fl') {
       if (p.t === (p.life * 0.6 | 0) && Math.random() < 0.05) floatEmber(p.x, p.y); p.vy -= 0.22; p.vx *= 0.92; p.vy *= 0.93; p.x += p.vx + Math.sin(p.w + p.t * 0.5) * 0.6; p.y += p.vy; }
-    else if (p.k === 'em') { p.vy += 0.25; p.vx *= 0.96; p.x += p.vx; p.y += p.vy; }
-    else { p.vx *= 0.97; p.vy *= 0.97; p.x += p.vx; p.y += p.vy; p.r += 0.6; }
+    else if (p.k === 'em') { if (p.cool) { p.hx += (p.x - p.hx) * 0.35; p.hy += (p.y - p.hy) * 0.35; } p.vy += 0.25; p.vx *= 0.96; p.x += p.vx; p.y += p.vy; }
+    else { p.vx *= 0.97; p.vy *= 0.97; p.x += p.vx + (p.curl ? Math.sin(p.w + p.t * 0.17) * 0.7 : 0); p.y += p.vy - (p.curl ? 0.25 : 0); p.r += p.curl ? 0.45 : 0.6; }
   }
   for (let i = LIVE.bolts.length - 1; i >= 0; i--) { const B = LIVE.bolts[i]; B.t++; if (B.t >= B.life) LIVE.bolts.splice(i, 1); else if (B.t % 2 === 0) { B.prev = B.pts; B.pts = null; } }
   for (let i = LIVE.scorch.length - 1; i >= 0; i--) if (++LIVE.scorch[i].t >= LIVE.scorch[i].life) LIVE.scorch.splice(i, 1);
+  for (let i = LIVE.em.length - 1; i >= 0; i--) { const e = LIVE.em[i]; if (++e.t >= e.life) LIVE.em.splice(i, 1); else emitAfter(e); }
+}
+// 跳跃 / 落地的余波：强度 k 从 1 慢慢降到 0（平方衰减），每帧按 k 的概率冒小火苗 / 小电弧，越来越少、越来越小；
+// 起跳后前 16 帧脚下拖一条火 / 电的尾巴，把地上的特效和跳起来的人连起来
+function emitAfter(e) {
+  const k = Math.pow(1 - e.t / e.life, 2), q = (lite() ? 0.5 : 1) * 0.9, R = rnd, red = e.id === 'red', gy = e.mode === 'air' ? e.y : GROUND;
+  const F = e.F;
+  if (F && e.t < 16 && F.state === 'air' && !F.hidden) {
+    const tk = 1 - e.t / 16;
+    if (red) { if (Math.random() < 0.9 * q) flame(F.x + R(-7, 7), F.y - R(0, 8), R(-0.5, 0.5), R(0.2, 1.2), R(5, 9) * (0.4 + 0.6 * tk), R(10, 18) | 0, 1.1); if (Math.random() < 0.4 * q) ember(F.x + R(-6, 6), F.y, R(-1.5, 1.5), R(0.5, 2.5), 1); }
+    else { if (Math.random() < 0.8 * q) vspark(F.x + R(-8, 8), F.y - R(0, 6), R(0.3, Math.PI - 0.3), R(1.5, 5)); if (e.t % 3 === 0) { const f = F; bolt(() => [f.x + R(-6, 6), f.y - 4, f.x + R(-16, 16), f.y + R(16, 34) * tk], 5, 1.2, '170,225,255', 0.3, 0); LIVE.bolts[LIVE.bolts.length - 1].fade = 1; } }
+  }
+  if (Math.random() > k * q) return;
+  const sp = red ? (e.mode === 'land' ? 60 : 84) : (e.mode === 'land' ? 34 : 46);
+  if (red) {
+    const ox = R(-sp, sp) * (0.5 + 0.5 * k);
+    flame(e.x + ox, gy - R(0, 4), ox * 0.02, (e.mode === 'air' ? R(0.5, 1.8) : -R(1.4, 3.4)), R(7, 15) * (0.45 + 0.55 * k), R(14, 26) | 0, 0.8, 1);
+    if (Math.random() < 0.5) flame(e.x + R(-sp, sp) * 0.7 * (0.5 + 0.5 * k), gy - R(0, 4), 0, (e.mode === 'air' ? R(0.5, 1.5) : -R(1, 2.4)), R(5, 10) * (0.45 + 0.55 * k), R(12, 22) | 0, 0.8, 1);
+    if (Math.random() < 0.35) floatEmber(e.x + R(-sp, sp), gy - R(2, 14));
+  } else {
+    if (e.mode !== 'air' && Math.random() < 0.6) { const d = Math.random() < 0.5 ? 1 : -1, ox = R(-20, 20), L = R(20, 70) * (0.4 + 0.6 * k); bolt(() => [e.x + ox, GROUND - 2, e.x + ox + d * L, GROUND - R(0, 8)], R(4, 9) | 0, 1.2, '150,215,255', 0.3, 1); LIVE.bolts[LIVE.bolts.length - 1].fade = 1; }
+    vspark(e.x + R(-sp, sp) * 0.6, gy - R(0, 4), e.mode === 'air' ? R(0.3, Math.PI - 0.3) : Math.PI + R(0.2, Math.PI - 0.2), R(1.5, 6) * (0.5 + 0.5 * k));
+    if (Math.random() < 0.25) part({ x: e.x + R(-sp, sp), y: gy - R(2, 18), vx: R(-0.4, 0.4), vy: -R(0.3, 1), type: 'ember', col: '#bfeaff', size: R(1.2, 2), life: R(24, 50) | 0, glow: true, drag: 0.98, rot: R(0, TAU) });
+  }
 }
 function drawLive(ctx) {
   const g = game;
   if (LIVE.f !== FRAME) {   // 每个对战帧只推进 / 生成一次（暂停、停顿时画面也跟着停）
     const d = FRAME - LIVE.f; LIVE.f = FRAME;
     if (d > 0 && d < 10) { for (let i = 0; i < d; i++) liveStep(); if (g.mode !== 'demo' || !lite()) { liveEmit(g.p1); liveEmit(g.p2); liveEnts(); } }
-    else { LIVE.ps.length = 0; LIVE.bolts.length = 0; LIVE.scorch.length = 0; for (const F of [g.p1, g.p2]) if (F) LIVE.mem.delete(F); }   // 开新局 / 回滚跳太远：清空
+    else { LIVE.ps.length = 0; LIVE.bolts.length = 0; LIVE.scorch.length = 0; LIVE.em.length = 0; for (const F of [g.p1, g.p2]) if (F) LIVE.mem.delete(F); }   // 开新局 / 回滚跳太远：清空
   }
   ctx.save();
   // 烟：普通叠加，暗色
   for (const p of LIVE.ps) if (p.k === 'sm') { const a = p.t / p.life; ctx.globalAlpha = 0.28 * (1 - a) * Math.min(1, p.t / 4); drawGlow(ctx, smokeSprite('40,30,32'), p.x, p.y, p.r); }
   ctx.globalCompositeOperation = 'lighter';
   for (const p of LIVE.ps) if (p.k === 'gl') { const a = p.t / p.life; ctx.globalAlpha = 0.45 * (1 - a) * (1 - a); ctx.drawImage(flashSprite(p.rgb), p.x - p.r, p.y - p.r * 0.16, p.r * 2, p.r * 0.32); }
+  for (const e of LIVE.em) {   // 跳跃余波：火 / 电从下往上照亮人物的脚和腿；安皇脚下的地面还有一层一闪一闪的电离光
+    const k = 1 - e.t / e.life, red = e.id === 'red', rgb = red ? '255,120,50' : '130,200,255';
+    const F = e.F, fx = F && e.t < 22 ? F.x : e.x, fy = F && e.t < 22 ? F.y : (e.mode === 'air' ? e.y : GROUND);
+    ctx.globalAlpha = 0.22 * k * k; ctx.drawImage(flashSprite(rgb), fx - 70, fy - 150, 140, 170);
+    if (!red && e.mode !== 'air') { ctx.globalAlpha = 0.18 * k * (0.6 + 0.4 * Math.sin(e.t * 1.7)); ctx.drawImage(flashSprite('150,215,255'), e.x - 110, GROUND - 10, 220, 20); }
+  }
   for (const F of [g.p1, g.p2]) if (F && F.burn > 0 && !F.hidden && F.y > GROUND - 120) { ctx.globalAlpha = (0.12 + 0.05 * Math.sin(FRAME * 0.5)) * F.burn; ctx.drawImage(flashSprite('255,110,40'), F.x - 110, GROUND - 16, 220, 34); }   // 身上着火照亮脚下
   for (const p of LIVE.ps) {
     const a = p.t / p.life;
@@ -4205,7 +4471,7 @@ function drawLive(ctx) {
       // 火舌形状（外焰）+ 年轻火苗底部一颗白热内焰 + 每隔几颗垫一圈柔光
       const v3 = p.v === undefined ? (p.v = (Math.random() * 3) | 0) : p.v;
       const sp = tongue(a < 0.22 * p.heat ? 'hot' : a < 0.55 ? 'warm' : 'deep', v3), r = p.r * (0.55 + Math.sin(Math.min(1, a * 1.6) * Math.PI * 0.5) * 0.65) * (1 - a * 0.35);
-      ctx.globalAlpha = Math.pow(1 - a, 1.3) * (0.55 + 0.45 * p.heat);
+      ctx.globalAlpha = Math.pow(1 - a, 1.3) * (0.55 + 0.45 * p.heat) * (p.fk ? 0.8 + 0.2 * Math.sin(p.w * 3 + p.t * 1.4) : 1);
       // 顺着飞行方向拉长成火舌（静止时朝上）
       const v = Math.hypot(p.vx, p.vy), ang = v > 0.5 ? Math.atan2(p.vy, p.vx) + Math.PI / 2 : 0, len = 1.25 + Math.min(1.6, v * 0.14);
       ctx.translate(p.x, p.y); ctx.rotate(ang);
@@ -4214,6 +4480,12 @@ function drawLive(ctx) {
       ctx.rotate(-ang); ctx.translate(-p.x, -p.y);
       if (v3 === 0 && !lite()) { ctx.globalAlpha = 0.18 * (1 - a); drawGlow(ctx, FIRE_WARM(), p.x, p.y, r * 2.6); }
     } else if (p.k === 'em') {
+      if (p.cool) {   // 黄白 → 橙 → 暗红，后面拖一条更淡的尾巴
+        const col = a < 0.3 ? '255,240,190' : a < 0.65 ? '255,140,50' : '190,45,20';
+        ctx.globalAlpha = (1 - a) * 0.45; ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = p.r * 0.8; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.hx - p.vx * 2, p.hy - p.vy * 2); ctx.stroke();
+        ctx.globalAlpha = 1 - a * 0.8; ctx.lineWidth = p.r; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 1.2, p.y - p.vy * 1.2); ctx.stroke(); continue;
+      }
       ctx.globalAlpha = 1 - a; ctx.strokeStyle = a < 0.4 ? '#fff2c0' : '#ff9a40'; ctx.lineWidth = p.r; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 1.6, p.y - p.vy * 1.6); ctx.stroke();
     }
@@ -4222,8 +4494,9 @@ function drawLive(ctx) {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const B of LIVE.bolts) {
     if (!B.pts) { B.pts = makeBolt(B, B.get()); if (B.w >= 1.8 && !lite()) { const e = B.pts[0][B.pts[0].length - 1]; for (let i = 0; i < 2; i++) vspark(e[0], e[1], rnd(TAU), rnd(3, 9)); } }
-    if (B.prev) { ctx.globalAlpha = 0.25; ctx.strokeStyle = `rgb(${B.col})`; ctx.lineWidth = B.w * 1.2; strokePath(ctx, B.prev[0]); }   // 上一次的路径留一道残影
-    const left = B.life - B.t, fl = left < 4 ? (left % 2 ? 0.35 : 1) : 1, w = B.w;
+    if (B.prev) { ctx.globalAlpha = B.fade ? 0.35 * Math.pow((B.life - B.t) / B.life, 0.7) : 0.25; ctx.strokeStyle = `rgb(${B.col})`; ctx.lineWidth = B.w * 1.2; strokePath(ctx, B.prev[0]); }   // 上一次的路径留一道残影
+    if (B.fade) { ctx.globalAlpha = 0.07 * Math.pow((B.life - B.t) / B.life, 0.7); ctx.strokeStyle = 'rgb(120,190,255)'; ctx.lineWidth = B.w * 10; strokePath(ctx, B.pts[0]); }   // 跳跃电弧：周围一圈很淡的电离蓝光
+    const left = B.life - B.t, fl = B.fade ? Math.pow(left / B.life, 0.7) * (left < 6 && left % 2 ? 0.55 : 1) : left < 4 ? (left % 2 ? 0.35 : 1) : 1, w = B.w;   // fade：跳跃的电弧慢慢变暗、闪着熄灭
     for (let i = 0; i < B.pts.length; i++) {
       const P = B.pts[i], ww = i ? w * 0.55 : w;
       if (i && Math.random() < 0.3) continue;   // 分叉一闪一闪
@@ -4729,7 +5002,7 @@ class Fighter {
     const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
     this.vy = -17 * this.jmp; this.vx = d * 5.2 * (this.slow > 0 ? 0.6 : 1) * this.spd; this.y = GROUND - 1;
     this.setState('air'); this.airJumps = 1; this.airDash = 1; this.airAtk = 1; this.flipT = -1;
-    sfx('jump'); dust(this.x, GROUND, 4);
+    sfx('jump' + this.id); jumpFx(this, false);   // 起跳的尘土也在 jumpFx 里（换成柔和的暗烟）
     this.physics();
   }
   startUlt() {
@@ -4742,7 +5015,7 @@ class Fighter {
     const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
     if (game.phase === 'fight') {
       if (inp.take('atk') && this.airAtk > 0) { this.airAtk--; this.beginAct('airk'); this.physics(); return; }
-      if (inp.take('jump') && this.airJumps > 0) { this.airJumps--; this.vy = -14 * this.jmp; this.flipT = 0; if (d) this.vx = d * 5.2; sfx('jump'); poofAt(this.x, this.y, 5); }
+      if (inp.take('jump') && this.airJumps > 0) { this.airJumps--; this.vy = -14 * this.jmp; this.flipT = 0; if (d) this.vx = d * 5.2; sfx('air' + this.id); jumpFx(this, true); }
       if (inp.take('dash') && this.airDash > 0 && this.dashCd <= 0) { this.airDash--; this.beginAct('dash', { back: d === -this.face }); this.physics(true); return; }
       if (inp.take('s2') && this.trySkill('a2')) { this.physics(true); return; }
     }
@@ -4849,7 +5122,7 @@ class Fighter {
     } else if (sp > 5) { this.vx = -side * 2.5; dust(this.x, this.y - 80, 6); }
   }
   onLand() {
-    if (this.state === 'air') { this.setState('land'); this.vx *= 0.3; dust(this.x, GROUND, 4); sfx('land'); this.flipT = -1; this.pose.rot = 0; }
+    if (this.state === 'air') { this.setState('land'); this.vx *= 0.3; landFx(this); sfx('land' + this.id); this.flipT = -1; this.pose.rot = 0; }
     else if (this.state === 'launched') {
       if (this.hp <= 0) this.setState('ko'); else { this.setState('down'); this.downT = 40; }
       this.vx *= 0.5; dust(this.x, GROUND, 10); sfx('slam'); game.shake = Math.max(game.shake, 5);
