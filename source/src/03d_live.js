@@ -100,6 +100,59 @@ function liveCrater(x, sc) {
   groundLight(x, '255,210,150', 260 * sc, 30);
   scorch(x, 80 * sc, '255,200,120');
 }
+// 安皇平A第六下·过肩摔：抓住那一下（电光缠上对手）、抡起来时手上拖电弧、砸地炸开一圈贴地的电光。
+// 都压在腰以下 / 对手身上，亮度不高，不挡视野。纯画面，用 rnd。
+function n6GrabFx(F) {
+  if (FXQ.on) { FXQ.fx.push(() => n6GrabFx(F)); return; }
+  const o = F.opp, k = lite() ? 0.5 : 1;
+  for (let i = 0; i < 3; i++) bolt(() => { const a = bodyPt(F, i ? 'hdB' : 'hdF'), b = randBodyPt(o); return [a[0], a[1], b[0], b[1]]; }, 10 + i * 3, 1.8);
+  for (let i = 0; i < 14 * k; i++) { const q = randBodyPt(o); vspark(q[0], q[1], rnd(TAU), rnd(3, 8)); }
+}
+function n6LiftFx(F) {   // 抡起来的路上：双手拖着电火花，对手身上偶尔窜一道小电弧
+  if (FXQ.on) { FXQ.fx.push(() => n6LiftFx(F)); return; }
+  for (const nm of ['hdF', 'hdB']) { const q = bodyPt(F, nm); vspark(q[0] + rnd(-6, 6), q[1] + rnd(-6, 6), rnd(TAU), rnd(1.5, 5)); }
+  if (!lite() && Math.random() < 0.5) { const o = F.opp; bolt(() => { const a = bodyPt(o, 'neck'), b = bodyPt(o, Math.random() < 0.5 ? 'knF' : 'hdF'); return [a[0], a[1], b[0], b[1]]; }, 6, 1.4); }
+}
+function n6SlamFx(x, dir) {   // 砸地：地缝里窜出的电光往两边爬、扇形电火花、两道贴地冲击环、低低的电光点慢慢飘起来
+  if (FXQ.on) { FXQ.fx.push(() => n6SlamFx(x, dir)); return; }
+  const k = lite() ? 0.5 : 1;
+  for (let i = 0; i < 8 * k; i++) { const d = i % 2 ? 1 : -1, L = rnd(110, 260); bolt(() => [x + d * rnd(0, 20), GROUND - 3, x + d * L, GROUND - rnd(0, 10)], rnd(12, 22) | 0, i < 2 ? 2.6 : 1.8); }
+  for (let i = 0; i < 3 * k; i++) { const ox = rnd(-70, 70); bolt(() => [x + ox, GROUND - 2, x + ox + rnd(-20, 20), GROUND - rnd(60, 100)], rnd(8, 12) | 0, 1.6, '190,235,255'); }
+  for (let i = 0; i < 34 * k; i++) vspark(x + rnd(-50, 50), GROUND - 4, Math.PI + rnd(0.12, Math.PI - 0.12), rnd(5, 15));
+  for (let i = 0; i < 18 * k; i++) part({ x: x + rnd(-120, 120), y: GROUND - rnd(2, 40), vx: rnd(-0.6, 0.6), vy: -rnd(0.4, 1.4), type: 'ember', col: Math.random() < 0.3 ? '#ffe680' : '#bfeaff', size: rnd(1.4, 2.6), life: rnd(30, 55) | 0, glow: true, drag: 0.98, rot: rnd(TAU) });
+  for (let i = 0; i < 10 * k; i++) { const a = -Math.PI / 2 + rnd(-1.3, 1.3), sp = rnd(6, 13); part({ x, y: GROUND - 6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7, type: 'spk', col: '#e8f8ff', size: rnd(1.2, 2.2), life: rnd(8, 14) | 0, grav: 0.4, drag: 0.94 }); }
+  part({ x, y: GROUND, type: 'gring', col: '#9fdcff', size: 30, grow: 15, life: 20, drag: 1 });
+  part({ x, y: GROUND, type: 'gring', col: '#ffffff', size: 16, grow: 10, life: 13, drag: 1 });
+  part({ x, y: GROUND - 20, type: 'flash', col: '140,210,255', life: 8, size: 150, glow: true });
+  groundLight(x, '120,195,255', 420, 40);
+  scorch(x, 90, '140,210,255');
+}
+function n6TrailFx(x, y, t, dir) {   // 远程贴地电光月牙：一路甩出电火花、身后拖一道贴地爬的电弧、照亮地面
+  if (FXQ.on) { FXQ.fx.push(() => n6TrailFx(x, y, t, dir)); return; }
+  const k = lite() ? 1 : 3;
+  for (let i = 0; i < k; i++) vspark(x + rnd(-20, 20), y - rnd(2, 40), Math.PI + rnd(0.2, Math.PI - 0.2), rnd(3, 9));
+  if (t % 2 === 0) bolt(() => [x, GROUND - 3, x - dir * rnd(80, 150), GROUND - rnd(0, 12)], 7, 1.8);
+  if (!lite() && t % 3 === 0) part({ x: x + rnd(-20, 20), y: GROUND - rnd(2, 30), vx: -dir * rnd(0.3, 1), vy: -rnd(0.4, 1.2), type: 'ember', col: '#bfeaff', size: rnd(1.4, 2.4), life: rnd(26, 44) | 0, glow: true, drag: 0.98, rot: rnd(TAU) });
+  if (t % 3 === 0) groundLight(x, '120,195,255', 200, 14);
+}
+function n6StompFx(x, dir) {   // 没抓到人：一脚跺地，脚下炸开电光，电弧顺着地面往前窜
+  if (FXQ.on) { FXQ.fx.push(() => n6StompFx(x, dir)); return; }
+  const k = lite() ? 0.5 : 1;
+  for (let i = 0; i < 5 * k; i++) { const L = rnd(90, 220); bolt(() => [x, GROUND - 3, x + dir * L, GROUND - rnd(0, 12)], rnd(10, 16) | 0, i ? 1.8 : 2.6); }
+  for (let i = 0; i < 2 * k; i++) { const L = rnd(50, 100); bolt(() => [x, GROUND - 3, x - dir * L, GROUND - rnd(0, 10)], rnd(8, 12) | 0, 1.5); }
+  for (let i = 0; i < 22 * k; i++) vspark(x + rnd(-30, 30), GROUND - 4, Math.PI + rnd(0.15, Math.PI - 0.15), rnd(4, 12));
+  for (let i = 0; i < 10 * k; i++) part({ x: x + rnd(-70, 70), y: GROUND - rnd(2, 30), vx: rnd(-0.5, 0.5), vy: -rnd(0.4, 1.2), type: 'ember', col: Math.random() < 0.3 ? '#ffe680' : '#bfeaff', size: rnd(1.4, 2.4), life: rnd(28, 48) | 0, glow: true, drag: 0.98, rot: rnd(TAU) });
+  part({ x, y: GROUND, type: 'gring', col: '#9fdcff', size: 24, grow: 12, life: 16, drag: 1 });
+  part({ x, y: GROUND - 14, type: 'flash', col: '140,210,255', life: 7, size: 110, glow: true });
+  groundLight(x, '120,195,255', 300, 30);
+  scorch(x, 60, '140,210,255');
+}
+function n6ResidueFx(x) {   // 砸完地上还残留一会儿的电：零星的小电弧和火花
+  if (FXQ.on) { FXQ.fx.push(() => n6ResidueFx(x)); return; }
+  const ox = rnd(-90, 90), d = Math.random() < 0.5 ? 1 : -1;
+  bolt(() => [x + ox, GROUND - 2, x + ox + d * rnd(30, 70), GROUND - rnd(0, 14)], 6, 1.3);
+  vspark(x + ox, GROUND - 3, Math.PI + rnd(0.3, Math.PI - 0.3), rnd(2, 6));
+}
 // 麻痹：天上劈下一道雷，打在头顶，再顺着身体往脚下的地面散开
 function liveSky(def) {
   if (FXQ.on) { FXQ.fx.push(() => liveSky(def)); return; }

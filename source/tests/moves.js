@@ -78,6 +78,8 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
       ok(s0.a.a === pc + '_n1' && s0.a.x === 500, `平A 不按方向就原地打（${pc}）` + JSON.stringify(s0.a));
       ok(s1.a.a === pc + '_n1' && s1.a.x > 515, `平A 按住前进边打边往前走（${pc}）` + JSON.stringify(s1.a));
       ok(s2.a.a !== pc + '_n1' && s2.a.x < 500, `按住后退按平A不出招、照常后退（${pc}）` + JSON.stringify(s2.a));
+      { await place({ ax: 500, bx: 600 }); await ev(() => __ND.P1IN.press('atk')); let hitX = null;
+        let r; for (let i = 0; i < 40; i++) { await step(); const q = await st(); if (q.a.a !== pc + '_n1') break; r = q; if (hitX === null && q.b.s === 'hit') hitX = q.a.x; } ok(hitX !== null && r.a.x > hitX + 4 && r.b.x - r.a.x < 160, `平A 打中后不按方向也会自己往前跟（${pc}）` + JSON.stringify({ hitX, a: r.a.x, b: r.b.x })); }
       await place({ ax: 500, bx: 900 }); await ev(() => __ND.P1IN.press('atk')); await step(4);
       await ev(() => { __ND.KB.left = true; }); const xb = (await st()).a.x; await step(2);
       ok((await st()).a.x === xb, `平A 途中按后退不会往后挪（${pc}）`);

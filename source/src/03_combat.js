@@ -424,18 +424,22 @@ ACT.gold_n6 = {   // 收尾：过肩摔！把人从头顶抡到身后砸在地�
     if (f >= 4 && f <= 7 && F.hugF < 0) {
       const held = F.opp.state === 'hit';
       const r = F.strike('n6', { x0: 0, x1: 100, y0: -210, y1: -20 }, { dmg: 42, kb: 7, kbY: 3, type: 'knock', unblock: held, fx: 'gold', heavy: true, shock: 1, sfx: 'heavy', hitstop: 12, dirX: held ? -F.face : undefined, hy: F.y - 160 });
-      if (r === 'hit') { F.hugF = f; F.vx = 0; popText(F.x, F.y - 300, '过肩摔!', '#ffe680', 30, 46); if (held) { F.opp.y = Math.min(F.opp.y, F.y - 165); F.opp.x = F.x + F.face * 20; } }   // 举过头顶（高过 150 才不会被挤回前面）
+      if (r === 'hit') { F.hugF = f; F.vx = 0; n6GrabFx(F); popText(F.x, F.y - 300, '过肩摔!', '#ffe680', 30, 46); if (held) { F.opp.y = Math.min(F.opp.y, F.y - 165); F.opp.x = F.x + F.face * 20; } }   // 举过头顶（高过 150 才不会被挤回前面）
     }
     if (f === 8 && F.hugF < 0 && !F.hitIds.has('n6')) {   // 没抓到人（离得远）：一脚跺地，电光月牙贴着地面冲出去，远处也能打中
       sfx('thunder'); game.shake = Math.max(game.shake, 8); dust(F.x + F.face * 60, GROUND, 5, F.face);
+      n6StompFx(F.x + F.face * 60, F.face);
       game.ents.push(new N6Bolt(F));
     }
+    if (F.hugF >= 0 && f > F.hugF && f < F.hugF + 14 && f % 2 === 0) n6LiftFx(F);   // 抡起来：手上拖着电火花
     if (F.hugF >= 0 && f === F.hugF + 14) {   // 砸地（对手大约这时落地）
       sfx('thunder'); game.shake = Math.max(game.shake, 15);
       const bx = F.x - F.face * 90;
-      shards(bx, GROUND, 10); dust(bx, GROUND, 10); sparkAt(bx, GROUND - 10, 10, '#cff6ff');
+      shards(bx, GROUND, 12); dust(bx, GROUND, 12); sparkAt(bx, GROUND - 10, 12, '#cff6ff');
       for (let i = 0; i < 4; i++) boltFx(bx, GROUND - 4, bx + rnd(-140, 140), GROUND - rnd(10, 60), '#e8f8ff', 10, 2.5);
+      n6SlamFx(bx, -F.face);
     }
+    if (F.hugF >= 0 && f > F.hugF + 16 && f <= F.hugF + 32 && f % 3 === 0) n6ResidueFx(F.x - F.face * 90);   // 地上残留的电
   },
   pose(F, f) {
     if (f < 4) return P({ lean: 0.35, bob: 12, aF: [1.3, 0.6], aB: [1.1, 0.7], lF: [0.8, -1.0], lB: [-0.6, -0.5] });
@@ -1231,6 +1235,7 @@ class N6Bolt extends Ent {
   update() {
     this.t++; this.x += this.vx;
     if (this.t % 3 === 0) boltFx(this.x, this.y - 6, this.x - this.dir * rnd(40, 90), this.y - rnd(20, 80), '#cff6ff', 8, 2);
+    n6TrailFx(this.x, this.y, this.t, this.dir);   // 一路甩出电火花、照亮地面
     const o = this.owner.opp;
     if (overlap({ x: this.x - 30, y: this.y - 120, w: 60, h: 120 }, o.hurt())) {
       const r = applyHit(this.owner, o, { src: 'n6far', dmg: 30, kb: 6, kbY: -7, type: 'knock', shock: 1, fx: 'gold', heavy: true, sfx: 'heavy', hitstop: 10, shake: 10, dirX: this.dir, hy: this.y - 80 });
@@ -1238,14 +1243,23 @@ class N6Bolt extends Ent {
     }
     if (this.t >= this.life || this.x < -60 || this.x > W + 60) this.dead = true;
   }
-  draw(ctx) {
-    const k = Math.min(1, (this.life - this.t + 2) / 6);
-    ctx.save(); ctx.translate(this.x, this.y); ctx.scale(this.dir * 1.35, 1.35); ctx.globalCompositeOperation = 'lighter';
-    for (const [w, c] of [[1.0, 'rgba(90,170,255,0.45)'], [0.7, 'rgba(180,230,255,0.8)'], [0.4, 'rgba(250,253,255,1)']]) {   // 贴地竖起的月牙
-      ctx.globalAlpha = k; ctx.fillStyle = c; ctx.beginPath();
-      ctx.moveTo(-30, 0); ctx.quadraticCurveTo(26 * w + 10, -60 * w, -4, -112 * w); ctx.quadraticCurveTo(6 * w, -50 * w, -30, 0); ctx.fill();
+  draw(ctx) {   // 华丽版：外圈光晕 + 两道残影 + 三层月牙（蓝 → 白芯）+ 金色描边 + 沿边窜的细电弧 + 尖端星光 + 贴地电光
+    const k = Math.min(1, (this.life - this.t + 2) / 6), pulse = 1 + 0.08 * Math.sin(this.t * 1.7), lite = VFX2.lite;
+    const moon = (w) => { ctx.beginPath(); ctx.moveTo(-30, 0); ctx.quadraticCurveTo(26 * w + 10, -60 * w, -4, -112 * w); ctx.quadraticCurveTo(6 * w, -50 * w, -30, 0); };
+    ctx.save(); ctx.translate(this.x, this.y); ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.45 * k; drawGlow(ctx, flashSprite('110,180,255'), -10 * this.dir, -70, 120 * pulse);   // 外圈光晕
+    ctx.globalAlpha = 0.5 * k; ctx.fillStyle = 'rgba(140,210,255,1)'; ctx.beginPath(); ctx.ellipse(-30 * this.dir, -2, 120, 8, 0, 0, TAU); ctx.fill();   // 地面一道电光
+    ctx.scale(this.dir * 1.5 * pulse, 1.5);
+    if (!lite) for (const [dx, a] of [[-46, 0.18], [-24, 0.32]]) { ctx.save(); ctx.translate(dx, 0); ctx.globalAlpha = a * k; ctx.fillStyle = 'rgba(160,215,255,1)'; moon(0.8); ctx.fill(); ctx.globalAlpha = a * 1.6 * k; ctx.strokeStyle = 'rgba(235,248,255,1)'; ctx.lineWidth = 1; ctx.stroke(); ctx.restore(); }   // 残影
+    for (const [w, c] of [[1.0, 'rgba(90,170,255,0.5)'], [0.72, 'rgba(180,230,255,0.85)'], [0.42, 'rgba(250,253,255,1)']]) { ctx.globalAlpha = k; ctx.fillStyle = c; moon(w); ctx.fill(); }
+    ctx.globalAlpha = 0.8 * k; ctx.strokeStyle = 'rgba(255,215,110,1)'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-30, 0); ctx.quadraticCurveTo(36, -60, -4, -112); ctx.stroke();   // 金色描边（安皇的金）
+    ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(220,245,255,1)';   // 沿外缘乱窜的细电弧
+    for (let b = 0; b < (lite ? 2 : 5); b++) {
+      let t0 = Math.random() * 0.8, x = 0, y = 0; ctx.beginPath();
+      for (let j = 0; j < 5; j++) { const t = t0 + j * 0.05, u = 1 - t; x = u * u * -30 + 2 * u * t * 40 + t * t * -4 + rnd(-6, 10); y = 2 * u * t * -60 + t * t * -112 + rnd(-6, 6); j ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.globalAlpha = rnd(0.5, 1) * k; ctx.stroke();
     }
-    ctx.globalAlpha = 0.5 * k; ctx.fillStyle = 'rgba(140,210,255,1)'; ctx.beginPath(); ctx.ellipse(-20, -2, 70, 7, 0, 0, TAU); ctx.fill();   // 地面一道电光
+    ctx.globalAlpha = (0.6 + 0.4 * Math.sin(this.t * 2.3)) * k; drawGlow(ctx, flashSprite('255,255,255'), -4, -112, 16); drawGlow(ctx, flashSprite('255,225,140'), 8, -30, 12);   // 尖端星光
     ctx.restore();
   }
 }

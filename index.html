@@ -1928,18 +1928,22 @@ ACT.gold_n6 = {   // 收尾：过肩摔！把人从头顶抡到身后砸在地�
     if (f >= 4 && f <= 7 && F.hugF < 0) {
       const held = F.opp.state === 'hit';
       const r = F.strike('n6', { x0: 0, x1: 100, y0: -210, y1: -20 }, { dmg: 42, kb: 7, kbY: 3, type: 'knock', unblock: held, fx: 'gold', heavy: true, shock: 1, sfx: 'heavy', hitstop: 12, dirX: held ? -F.face : undefined, hy: F.y - 160 });
-      if (r === 'hit') { F.hugF = f; F.vx = 0; popText(F.x, F.y - 300, '过肩摔!', '#ffe680', 30, 46); if (held) { F.opp.y = Math.min(F.opp.y, F.y - 165); F.opp.x = F.x + F.face * 20; } }   // 举过头顶（高过 150 才不会被挤回前面）
+      if (r === 'hit') { F.hugF = f; F.vx = 0; n6GrabFx(F); popText(F.x, F.y - 300, '过肩摔!', '#ffe680', 30, 46); if (held) { F.opp.y = Math.min(F.opp.y, F.y - 165); F.opp.x = F.x + F.face * 20; } }   // 举过头顶（高过 150 才不会被挤回前面）
     }
     if (f === 8 && F.hugF < 0 && !F.hitIds.has('n6')) {   // 没抓到人（离得远）：一脚跺地，电光月牙贴着地面冲出去，远处也能打中
       sfx('thunder'); game.shake = Math.max(game.shake, 8); dust(F.x + F.face * 60, GROUND, 5, F.face);
+      n6StompFx(F.x + F.face * 60, F.face);
       game.ents.push(new N6Bolt(F));
     }
+    if (F.hugF >= 0 && f > F.hugF && f < F.hugF + 14 && f % 2 === 0) n6LiftFx(F);   // 抡起来：手上拖着电火花
     if (F.hugF >= 0 && f === F.hugF + 14) {   // 砸地（对手大约这时落地）
       sfx('thunder'); game.shake = Math.max(game.shake, 15);
       const bx = F.x - F.face * 90;
-      shards(bx, GROUND, 10); dust(bx, GROUND, 10); sparkAt(bx, GROUND - 10, 10, '#cff6ff');
+      shards(bx, GROUND, 12); dust(bx, GROUND, 12); sparkAt(bx, GROUND - 10, 12, '#cff6ff');
       for (let i = 0; i < 4; i++) boltFx(bx, GROUND - 4, bx + rnd(-140, 140), GROUND - rnd(10, 60), '#e8f8ff', 10, 2.5);
+      n6SlamFx(bx, -F.face);
     }
+    if (F.hugF >= 0 && f > F.hugF + 16 && f <= F.hugF + 32 && f % 3 === 0) n6ResidueFx(F.x - F.face * 90);   // 地上残留的电
   },
   pose(F, f) {
     if (f < 4) return P({ lean: 0.35, bob: 12, aF: [1.3, 0.6], aB: [1.1, 0.7], lF: [0.8, -1.0], lB: [-0.6, -0.5] });
@@ -2735,6 +2739,7 @@ class N6Bolt extends Ent {
   update() {
     this.t++; this.x += this.vx;
     if (this.t % 3 === 0) boltFx(this.x, this.y - 6, this.x - this.dir * rnd(40, 90), this.y - rnd(20, 80), '#cff6ff', 8, 2);
+    n6TrailFx(this.x, this.y, this.t, this.dir);   // 一路甩出电火花、照亮地面
     const o = this.owner.opp;
     if (overlap({ x: this.x - 30, y: this.y - 120, w: 60, h: 120 }, o.hurt())) {
       const r = applyHit(this.owner, o, { src: 'n6far', dmg: 30, kb: 6, kbY: -7, type: 'knock', shock: 1, fx: 'gold', heavy: true, sfx: 'heavy', hitstop: 10, shake: 10, dirX: this.dir, hy: this.y - 80 });
@@ -2742,14 +2747,23 @@ class N6Bolt extends Ent {
     }
     if (this.t >= this.life || this.x < -60 || this.x > W + 60) this.dead = true;
   }
-  draw(ctx) {
-    const k = Math.min(1, (this.life - this.t + 2) / 6);
-    ctx.save(); ctx.translate(this.x, this.y); ctx.scale(this.dir * 1.35, 1.35); ctx.globalCompositeOperation = 'lighter';
-    for (const [w, c] of [[1.0, 'rgba(90,170,255,0.45)'], [0.7, 'rgba(180,230,255,0.8)'], [0.4, 'rgba(250,253,255,1)']]) {   // 贴地竖起的月牙
-      ctx.globalAlpha = k; ctx.fillStyle = c; ctx.beginPath();
-      ctx.moveTo(-30, 0); ctx.quadraticCurveTo(26 * w + 10, -60 * w, -4, -112 * w); ctx.quadraticCurveTo(6 * w, -50 * w, -30, 0); ctx.fill();
+  draw(ctx) {   // 华丽版：外圈光晕 + 两道残影 + 三层月牙（蓝 → 白芯）+ 金色描边 + 沿边窜的细电弧 + 尖端星光 + 贴地电光
+    const k = Math.min(1, (this.life - this.t + 2) / 6), pulse = 1 + 0.08 * Math.sin(this.t * 1.7), lite = VFX2.lite;
+    const moon = (w) => { ctx.beginPath(); ctx.moveTo(-30, 0); ctx.quadraticCurveTo(26 * w + 10, -60 * w, -4, -112 * w); ctx.quadraticCurveTo(6 * w, -50 * w, -30, 0); };
+    ctx.save(); ctx.translate(this.x, this.y); ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.45 * k; drawGlow(ctx, flashSprite('110,180,255'), -10 * this.dir, -70, 120 * pulse);   // 外圈光晕
+    ctx.globalAlpha = 0.5 * k; ctx.fillStyle = 'rgba(140,210,255,1)'; ctx.beginPath(); ctx.ellipse(-30 * this.dir, -2, 120, 8, 0, 0, TAU); ctx.fill();   // 地面一道电光
+    ctx.scale(this.dir * 1.5 * pulse, 1.5);
+    if (!lite) for (const [dx, a] of [[-46, 0.18], [-24, 0.32]]) { ctx.save(); ctx.translate(dx, 0); ctx.globalAlpha = a * k; ctx.fillStyle = 'rgba(160,215,255,1)'; moon(0.8); ctx.fill(); ctx.globalAlpha = a * 1.6 * k; ctx.strokeStyle = 'rgba(235,248,255,1)'; ctx.lineWidth = 1; ctx.stroke(); ctx.restore(); }   // 残影
+    for (const [w, c] of [[1.0, 'rgba(90,170,255,0.5)'], [0.72, 'rgba(180,230,255,0.85)'], [0.42, 'rgba(250,253,255,1)']]) { ctx.globalAlpha = k; ctx.fillStyle = c; moon(w); ctx.fill(); }
+    ctx.globalAlpha = 0.8 * k; ctx.strokeStyle = 'rgba(255,215,110,1)'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-30, 0); ctx.quadraticCurveTo(36, -60, -4, -112); ctx.stroke();   // 金色描边（安皇的金）
+    ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(220,245,255,1)';   // 沿外缘乱窜的细电弧
+    for (let b = 0; b < (lite ? 2 : 5); b++) {
+      let t0 = Math.random() * 0.8, x = 0, y = 0; ctx.beginPath();
+      for (let j = 0; j < 5; j++) { const t = t0 + j * 0.05, u = 1 - t; x = u * u * -30 + 2 * u * t * 40 + t * t * -4 + rnd(-6, 10); y = 2 * u * t * -60 + t * t * -112 + rnd(-6, 6); j ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.globalAlpha = rnd(0.5, 1) * k; ctx.stroke();
     }
-    ctx.globalAlpha = 0.5 * k; ctx.fillStyle = 'rgba(140,210,255,1)'; ctx.beginPath(); ctx.ellipse(-20, -2, 70, 7, 0, 0, TAU); ctx.fill();   // 地面一道电光
+    ctx.globalAlpha = (0.6 + 0.4 * Math.sin(this.t * 2.3)) * k; drawGlow(ctx, flashSprite('255,255,255'), -4, -112, 16); drawGlow(ctx, flashSprite('255,225,140'), 8, -30, 12);   // 尖端星光
     ctx.restore();
   }
 }
@@ -3963,6 +3977,59 @@ function liveCrater(x, sc) {
   groundLight(x, '255,210,150', 260 * sc, 30);
   scorch(x, 80 * sc, '255,200,120');
 }
+// 安皇平A第六下·过肩摔：抓住那一下（电光缠上对手）、抡起来时手上拖电弧、砸地炸开一圈贴地的电光。
+// 都压在腰以下 / 对手身上，亮度不高，不挡视野。纯画面，用 rnd。
+function n6GrabFx(F) {
+  if (FXQ.on) { FXQ.fx.push(() => n6GrabFx(F)); return; }
+  const o = F.opp, k = lite() ? 0.5 : 1;
+  for (let i = 0; i < 3; i++) bolt(() => { const a = bodyPt(F, i ? 'hdB' : 'hdF'), b = randBodyPt(o); return [a[0], a[1], b[0], b[1]]; }, 10 + i * 3, 1.8);
+  for (let i = 0; i < 14 * k; i++) { const q = randBodyPt(o); vspark(q[0], q[1], rnd(TAU), rnd(3, 8)); }
+}
+function n6LiftFx(F) {   // 抡起来的路上：双手拖着电火花，对手身上偶尔窜一道小电弧
+  if (FXQ.on) { FXQ.fx.push(() => n6LiftFx(F)); return; }
+  for (const nm of ['hdF', 'hdB']) { const q = bodyPt(F, nm); vspark(q[0] + rnd(-6, 6), q[1] + rnd(-6, 6), rnd(TAU), rnd(1.5, 5)); }
+  if (!lite() && Math.random() < 0.5) { const o = F.opp; bolt(() => { const a = bodyPt(o, 'neck'), b = bodyPt(o, Math.random() < 0.5 ? 'knF' : 'hdF'); return [a[0], a[1], b[0], b[1]]; }, 6, 1.4); }
+}
+function n6SlamFx(x, dir) {   // 砸地：地缝里窜出的电光往两边爬、扇形电火花、两道贴地冲击环、低低的电光点慢慢飘起来
+  if (FXQ.on) { FXQ.fx.push(() => n6SlamFx(x, dir)); return; }
+  const k = lite() ? 0.5 : 1;
+  for (let i = 0; i < 8 * k; i++) { const d = i % 2 ? 1 : -1, L = rnd(110, 260); bolt(() => [x + d * rnd(0, 20), GROUND - 3, x + d * L, GROUND - rnd(0, 10)], rnd(12, 22) | 0, i < 2 ? 2.6 : 1.8); }
+  for (let i = 0; i < 3 * k; i++) { const ox = rnd(-70, 70); bolt(() => [x + ox, GROUND - 2, x + ox + rnd(-20, 20), GROUND - rnd(60, 100)], rnd(8, 12) | 0, 1.6, '190,235,255'); }
+  for (let i = 0; i < 34 * k; i++) vspark(x + rnd(-50, 50), GROUND - 4, Math.PI + rnd(0.12, Math.PI - 0.12), rnd(5, 15));
+  for (let i = 0; i < 18 * k; i++) part({ x: x + rnd(-120, 120), y: GROUND - rnd(2, 40), vx: rnd(-0.6, 0.6), vy: -rnd(0.4, 1.4), type: 'ember', col: Math.random() < 0.3 ? '#ffe680' : '#bfeaff', size: rnd(1.4, 2.6), life: rnd(30, 55) | 0, glow: true, drag: 0.98, rot: rnd(TAU) });
+  for (let i = 0; i < 10 * k; i++) { const a = -Math.PI / 2 + rnd(-1.3, 1.3), sp = rnd(6, 13); part({ x, y: GROUND - 6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7, type: 'spk', col: '#e8f8ff', size: rnd(1.2, 2.2), life: rnd(8, 14) | 0, grav: 0.4, drag: 0.94 }); }
+  part({ x, y: GROUND, type: 'gring', col: '#9fdcff', size: 30, grow: 15, life: 20, drag: 1 });
+  part({ x, y: GROUND, type: 'gring', col: '#ffffff', size: 16, grow: 10, life: 13, drag: 1 });
+  part({ x, y: GROUND - 20, type: 'flash', col: '140,210,255', life: 8, size: 150, glow: true });
+  groundLight(x, '120,195,255', 420, 40);
+  scorch(x, 90, '140,210,255');
+}
+function n6TrailFx(x, y, t, dir) {   // 远程贴地电光月牙：一路甩出电火花、身后拖一道贴地爬的电弧、照亮地面
+  if (FXQ.on) { FXQ.fx.push(() => n6TrailFx(x, y, t, dir)); return; }
+  const k = lite() ? 1 : 3;
+  for (let i = 0; i < k; i++) vspark(x + rnd(-20, 20), y - rnd(2, 40), Math.PI + rnd(0.2, Math.PI - 0.2), rnd(3, 9));
+  if (t % 2 === 0) bolt(() => [x, GROUND - 3, x - dir * rnd(80, 150), GROUND - rnd(0, 12)], 7, 1.8);
+  if (!lite() && t % 3 === 0) part({ x: x + rnd(-20, 20), y: GROUND - rnd(2, 30), vx: -dir * rnd(0.3, 1), vy: -rnd(0.4, 1.2), type: 'ember', col: '#bfeaff', size: rnd(1.4, 2.4), life: rnd(26, 44) | 0, glow: true, drag: 0.98, rot: rnd(TAU) });
+  if (t % 3 === 0) groundLight(x, '120,195,255', 200, 14);
+}
+function n6StompFx(x, dir) {   // 没抓到人：一脚跺地，脚下炸开电光，电弧顺着地面往前窜
+  if (FXQ.on) { FXQ.fx.push(() => n6StompFx(x, dir)); return; }
+  const k = lite() ? 0.5 : 1;
+  for (let i = 0; i < 5 * k; i++) { const L = rnd(90, 220); bolt(() => [x, GROUND - 3, x + dir * L, GROUND - rnd(0, 12)], rnd(10, 16) | 0, i ? 1.8 : 2.6); }
+  for (let i = 0; i < 2 * k; i++) { const L = rnd(50, 100); bolt(() => [x, GROUND - 3, x - dir * L, GROUND - rnd(0, 10)], rnd(8, 12) | 0, 1.5); }
+  for (let i = 0; i < 22 * k; i++) vspark(x + rnd(-30, 30), GROUND - 4, Math.PI + rnd(0.15, Math.PI - 0.15), rnd(4, 12));
+  for (let i = 0; i < 10 * k; i++) part({ x: x + rnd(-70, 70), y: GROUND - rnd(2, 30), vx: rnd(-0.5, 0.5), vy: -rnd(0.4, 1.2), type: 'ember', col: Math.random() < 0.3 ? '#ffe680' : '#bfeaff', size: rnd(1.4, 2.4), life: rnd(28, 48) | 0, glow: true, drag: 0.98, rot: rnd(TAU) });
+  part({ x, y: GROUND, type: 'gring', col: '#9fdcff', size: 24, grow: 12, life: 16, drag: 1 });
+  part({ x, y: GROUND - 14, type: 'flash', col: '140,210,255', life: 7, size: 110, glow: true });
+  groundLight(x, '120,195,255', 300, 30);
+  scorch(x, 60, '140,210,255');
+}
+function n6ResidueFx(x) {   // 砸完地上还残留一会儿的电：零星的小电弧和火花
+  if (FXQ.on) { FXQ.fx.push(() => n6ResidueFx(x)); return; }
+  const ox = rnd(-90, 90), d = Math.random() < 0.5 ? 1 : -1;
+  bolt(() => [x + ox, GROUND - 2, x + ox + d * rnd(30, 70), GROUND - rnd(0, 14)], 6, 1.3);
+  vspark(x + ox, GROUND - 3, Math.PI + rnd(0.3, Math.PI - 0.3), rnd(2, 6));
+}
 // 麻痹：天上劈下一道雷，打在头顶，再顺着身体往脚下的地面散开
 function liveSky(def) {
   if (FXQ.on) { FXQ.fx.push(() => liveSky(def)); return; }
@@ -4400,6 +4467,8 @@ const NEUTRAL = new Set(['idle', 'walk', 'guard', 'land']);
 const cancelAt = (A, F) => typeof A.cancelF === 'function' ? A.cancelF(F) : (A.cancelF || 0);
 // 平A 时按住前进的走速（普通走路 4.8 的六成，和以前平A自己往前冲的距离差不多）；不按就原地打，按后退不能平A
 const NORM_WALK = 2.9;
+// 平A 打中后自动跟进：对手被打退、还在硬直里时，自己往前追的速度；离对手 NORM_GAP 以内就不再往前挤
+const NORM_FOLLOW = 3.4, NORM_GAP = 78;
 const CANCEL_GAP = 3, CANCEL_MAX = 2, COMBO_ST = new Set(['hit', 'launched', 'stun']), DOWN_ST = new Set(['down', 'getup']);
 // 平A打中后接的技能，最多等它 LINK_T 帧打中：这期间对手硬直不结束、倒地也能被打到
 const LINK_T = 36;
@@ -4572,12 +4641,15 @@ class Fighter {
     return false;
   }
   backHeld(inp) { const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); return d !== 0 && d !== this.face; }
-  // 地面平A途中的移动只听玩家的：按住前进慢慢往前走，不按（或按后退）就站在原地
+  // 地面平A途中的移动：没打中时只听玩家的（按住前进慢慢往前走，不按或按后退就站在原地）；打中后自动往前跟
   normWalk(inp) {
     const A = this.act;
     if (!A || !A.normal || A.air || (A.lockMove && A.lockMove(this))) return;
-    const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
-    this.vx = d === this.face ? d * NORM_WALK * (this.slow > 0 ? 0.55 : 1) * this.spd : 0;
+    const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), o = this.opp, rel = (o.x - this.x) * this.face;
+    let v = d === this.face ? NORM_WALK : 0;
+    // 打中了：对手还在硬直里（被打退了）就自己往前跟上去，贴到身前就停；按住后退时不跟
+    if (d !== -this.face && COMBO_ST.has(o.state) && o.combo > 0 && rel > NORM_GAP && rel < 300) v = Math.max(v, NORM_FOLLOW);
+    this.vx = this.face * v * (this.slow > 0 ? 0.55 : 1) * this.spd;
   }
   // k：s1-s3 普通技能，d1-d3 按住↓的进阶技能，a2 空中技
   skillOf(k) {
