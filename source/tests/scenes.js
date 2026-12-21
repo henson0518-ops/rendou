@@ -60,7 +60,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     await step(80);
     ok(await p.evaluate(() => !__ND.game.react), pc + ': 小技能不出受击画面');
     // 决胜：我方已赢一局，再把对手打倒
-    await p.evaluate(() => { const g = __ND.game; g.p1.wins = 1; g.p2.hp = 1; g.p2.inv = 0; g.p2.setState('idle'); __ND.applyHit(g.p1, g.p2, { dmg: 30 }); });
+    await p.evaluate(() => { window.__vlog = []; const g = __ND.game; g.p1.wins = 1; g.p2.hp = 1; g.p2.inv = 0; g.p2.setState('idle'); __ND.applyHit(g.p1, g.p2, { dmg: 30 }); });
     const f0 = await until(() => __ND.game.mode === 'finale', 600);
     ok(f0 >= 0, pc + ': 比赛结束进入胜利画面');
     ok(await p.evaluate(() => !document.querySelector('#scrResult').classList.contains('show')), pc + ': 胜负画面播完前不出结算界面');
@@ -69,8 +69,8 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     await step(80); await shot(pc + '_win3');
     await until(() => __ND.game.fin && __ND.game.fin.part === 1, 300);
     ok(true, pc + ': 胜利画面之后接失败画面');
-    const vl = await p.evaluate(() => { const l = window.__vlog.filter(n => n === 'goldWin').length; window.__vlog = []; return l; });
-    ok(vl === (pc === 'gold' ? 1 : 0), pc + ': 安皇赢才放「哈哈哈哈哈操」 ' + vl);
+    const vl = await p.evaluate(() => { const l = window.__vlog; const r = [l.filter(n => n === 'goldWin').length, l.filter(n => n === 'redWin').length]; window.__vlog = []; return r; });
+    ok(vl[0] === (pc === 'gold' ? 1 : 0) && vl[1] === (pc === 'gold' ? 0 : 1), pc + ': 赢家放自己的胜利语音（安皇 goldWin / 隆帝 redWin） ' + vl);
     await step(20); await shot(pc + '_lose1');
     await step(50); await shot(pc + '_lose2');
     await step(50); await shot(pc + '_lose3');
