@@ -266,7 +266,7 @@ function justGuard(att, def, p, dirX, hx, hy) {
 }
 // 安皇的感电：叠满 3 层时在地面被打中 → 麻痹
 function addShock(def) {
-  if (def.shockImm > 0) return;
+  if (def.shockImm > 0 || def.n6Pop) return;   // 被过肩摔弹起后的这段连招不叠感电，不会接着被麻痹
   def.shock = Math.min(3, def.shock + 1); def.shockT = 360;
   if (def.shock >= 3 && def.state === 'hit') {
     def.setState('stun'); def.stunT = 55; def.paraT = 55; def.vx = 0; def.shock = 0; def.shockImm = 420; const h0 = def.hp; def.hp = Math.max(1, def.hp - 75); noteDmg(def.opp, def, h0 - def.hp, 'para');
@@ -287,6 +287,8 @@ const ACT = {};
 // arcs：纯画面用的拳风 / 腿风弧光（03e_swing.js 按出招帧画），只是数据，不影响对战。
 // 平A 自己不往前冲：按住前进就边打边往前走（NORM_WALK），不按就站在原地打；按住后退时不能平A（见 04_fighter.js）。
 //   f 第几帧开始划，len 划几帧；cx/cy 椭圆中心（相对脚下，朝右为正），rx/ry 半径，tilt 倾斜，a0 起始角，sw 划过的角度，w 粗细，big 大月牙
+const N6_LOOP = 18, N6_POP_STUN = 30;
+// N6_LOOP：安皇过肩摔摔中后再按过平A，从抓住算第几帧转身接第一下；N6_POP_STUN：对手弹起后站着的硬直帧数
 const N_TIMES = { red: [0, 7, 14, 22, 31, 41], gold: [0, 10, 21, 34, 48, 62] };   // 连按节奏（电脑和测试用）
 window.__N_TIMES = N_TIMES;   // 测试用
 
@@ -416,10 +418,13 @@ ACT.gold_n6 = {   // 收尾：过肩摔！把人从头顶抡到身后砸在地�
     { f: 5, len: 12, cx: -5, cy: -120, rx: 100, ry: 140, tilt: 0, a0: -0.2, sw: -2.9, w: 22 },
     { f: 18, len: 6, cx: -70, cy: -22, rx: 235, ry: 44, tilt: 0, a0: 0.2, sw: 3.3, w: 30, big: true },
   ],
-  start(F) { F.hugF = -1; },
+  start(F) { F.hugF = -1; F.n6Again = false; },
   lockMove: F => F.hugF >= 0,   // 摔中了站稳不动，方向键不管用
-  run(F, f) {
+  run(F, f, inp) {
     if (f === 1) sfx('swing');
+    // 摔中后再按平A = 要接着连：砸地时对手弹起来，到 N6_LOOP 帧自动转身从第一下接着打（不按就照旧把人摔倒）
+    if (F.hugF >= 0 && !F.n6Again && !F.qSk && inp && f < F.hugF + N6_LOOP && inp.take('atk')) F.n6Again = true;
+    if (F.n6Again && f === F.hugF + N6_LOOP && F.opp.state === 'hit' && !F.qSk) { if (Math.abs(F.opp.x - F.x) > 20) F.face = sgn(F.opp.x - F.x); F.beginAct('gold_n1'); return; }
     // 对手被锁抱住（还在硬直里）才摔得起来，防不住；没抓住就只是往前扑一下
     if (f >= 4 && f <= 7 && F.hugF < 0) {
       const held = F.opp.state === 'hit';
@@ -438,6 +443,12 @@ ACT.gold_n6 = {   // 收尾：过肩摔！把人从头顶抡到身后砸在地�
       shards(bx, GROUND, 12); dust(bx, GROUND, 12); sparkAt(bx, GROUND - 10, 12, '#cff6ff');
       for (let i = 0; i < 4; i++) boltFx(bx, GROUND - 4, bx + rnd(-140, 140), GROUND - rnd(10, 60), '#e8f8ff', 10, 2.5);
       n6SlamFx(bx, -F.face);
+      // 继续连招：被砸的人弹起来踉跄一下（站着的硬直），可以转身接回平A第一下或技能；每段连招只弹一次，防止无限连
+      const o = F.opp;
+      if (F.n6Again && o.hp > 0 && !o.n6Pop && (o.state === 'launched' || o.state === 'down')) {
+        o.n6Pop = true; o.setState('hit'); o.hitstun = N6_POP_STUN; o.y = GROUND; o.vy = 0; o.vx = -F.face * 1.5; o.pullX = null;
+        popText(o.x, o.y - 260, '弹起!', '#ffe680', 24, 36);
+      }
     }
     if (F.hugF >= 0 && f > F.hugF + 16 && f <= F.hugF + 32 && f % 3 === 0) n6ResidueFx(F.x - F.face * 90);   // 地上残留的电
   },

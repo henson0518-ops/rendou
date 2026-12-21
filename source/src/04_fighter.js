@@ -3,8 +3,8 @@ const NEUTRAL = new Set(['idle', 'walk', 'guard', 'land']);
 // 技能取消：技能打中后最早第几帧能取消、每段连击最多取消几次、对手处在哪些状态才算连上
 // 招式最早能取消的帧：cancelF 可以是数字，也可以按角色当前状态算（比如雷电连掌要等最后一掌）
 const cancelAt = (A, F) => typeof A.cancelF === 'function' ? A.cancelF(F) : (A.cancelF || 0);
-// 平A 时按住前进的走速（普通走路 4.8 的六成，和以前平A自己往前冲的距离差不多）；不按就原地打，按后退不能平A
-const NORM_WALK = 2.9;
+// 平A 时按住前进的走速（普通走路 4.8 的六成，和以前平A自己往前冲的距离差不多）；不按就原地打；按住后退也能平A，边打边往后退（NORM_BACK 倍）
+const NORM_WALK = 2.9, NORM_BACK = 0.8;
 // 平A 打中后自动跟进：对手被打退、还在硬直里时，自己往前追的速度；离对手 NORM_GAP 以内就不再往前挤
 const NORM_FOLLOW = 3.4, NORM_GAP = 78;
 const CANCEL_GAP = 3, CANCEL_MAX = 2, COMBO_ST = new Set(['hit', 'launched', 'stun']), DOWN_ST = new Set(['down', 'getup']);
@@ -29,7 +29,7 @@ class Fighter {
     this.state = 'intro'; this.st = 0; this.act = null; this.actName = null; this.actF = 0; this.actSerial = 0;
     this.hitstun = 0; this.inv = 0; this.blockstun = 0; this.stunT = 0; this.slow = 0; this.downT = 0;
     this.cd = { s1: 0, s2: 0, s3: 0, d1: 0, d2: 0, d3: 0, a2: 0, tf: 0 };   // tf：变身单独冷却，变身期间 O 键的招式不受影响 this.dashCd = 0; this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
-    this.combo = 0; this.comboDmg = 0; this.cancelN = 0; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.palmS = -1; this.heldRot = 0; this.holdTh = -Math.PI / 2; this.ultLock = -1; this.ultLand = -1; this.ultMiss = false; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0; this.vCd = 0;
+    this.combo = 0; this.comboDmg = 0; this.cancelN = 0; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.n6Pop = false; this.palmS = -1; this.heldRot = 0; this.holdTh = -Math.PI / 2; this.ultLock = -1; this.ultLand = -1; this.ultMiss = false; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0; this.vCd = 0;
     this.ghosts = []; this.hitIds = new Set(); this.hitConfirm = false; this.qSk = null; this.link = null;
     this.noBelt = false; this.beltLen = 0; this.beltAmp = 0; this.flipT = -1; this.dashBack = false; this.walkDir = 1;
     this.denyT = 0;
@@ -118,7 +118,7 @@ class Fighter {
     }
     if (NEUTRAL.has(this.state) || this.state === 'air' || this.state === 'action') {
       if (this.combo >= 4 && game.mode !== 'demo') game.comboRate = { side: this.opp.side, n: this.combo, t: 90 };
-      this.combo = 0; this.juggle = 0; this.wallUsed = false;
+      this.combo = 0; this.juggle = 0; this.wallUsed = false; this.n6Pop = false;
     }
     if (this.hpGhost > this.hp && this.combo === 0) this.hpGhost = Math.max(this.hp, this.hpGhost - Math.max(2, (this.hpGhost - this.hp) * 0.05));
     if (this.hpGhost < this.hp) this.hpGhost = this.hp;
@@ -173,20 +173,21 @@ class Fighter {
   tryActs(inp) {
     if (inp.take('ult')) { if (this.en >= ULT_COST) { this.startUlt(); return true; } this.deny(`奥义需${ULT_COST}气`); }
     for (const k of ['s1', 's2', 's3']) if (inp.take(k) && this.trySkill(inp.down ? 'd' + k[1] : k)) return true;
-    if (inp.take('atk') && !this.backHeld(inp)) { this.beginAct(this.id + '_n1'); this.normWalk(inp); this.physics(); return true; }   // 按住后退时按平A不出招
+    if (inp.take('atk')) { this.beginAct(this.id + '_n1'); this.normWalk(inp); this.physics(); return true; }
     if (inp.take('dash') && this.dashCd <= 0) { const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); this.beginAct('dash', { back: d === -this.face }); this.physics(true); return true; }
     if (inp.take('jump')) { this.doJump(inp); return true; }
     return false;
   }
-  backHeld(inp) { const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); return d !== 0 && d !== this.face; }
-  // 地面平A途中的移动：没打中时只听玩家的（按住前进慢慢往前走，不按或按后退就站在原地）；打中后自动往前跟
+  // 地面平A途中的移动：没打中时只听玩家的（按住前进慢慢往前走，按住后退慢慢往后退，不按就站在原地）；打中后自动往前跟
   normWalk(inp) {
     const A = this.act;
     if (!A || !A.normal || A.air || (A.lockMove && A.lockMove(this))) return;
     const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), o = this.opp, rel = (o.x - this.x) * this.face;
-    let v = d === this.face ? NORM_WALK : 0;
-    // 打中了：对手还在硬直里（被打退了）就自己往前跟上去，贴到身前就停；按住后退时不跟
-    if (d !== -this.face && COMBO_ST.has(o.state) && o.combo > 0 && rel > NORM_GAP && rel < 300) v = Math.max(v, NORM_FOLLOW);
+    let v = d === this.face ? NORM_WALK : d ? -NORM_WALK * NORM_BACK : 0;   // 按住后退：边打边慢慢往后退
+    // 打中了：对手还在硬直里（被打退了）就自己往前跟上去，贴到身前就停；按住后退时不跟、也不退
+    const hitting = COMBO_ST.has(o.state) && o.combo > 0 && rel > 0 && rel < 300;
+    if (hitting && d !== -this.face && rel > NORM_GAP) v = Math.max(v, NORM_FOLLOW);
+    else if (hitting && d === -this.face) v = 0;   // 正在连上：按住后退也先站住不退，连段不会因为自己退远了断掉
     this.vx = this.face * v * (this.slow > 0 ? 0.55 : 1) * this.spd;
   }
   // k：s1-s3 普通技能，d1-d3 按住↓的进阶技能，a2 空中技
@@ -259,7 +260,7 @@ class Fighter {
           }
         }
       }
-      if (A.next && f >= A.chain && !this.qSk && inp.take('atk') && !this.backHeld(inp)) { this.beginAct(A.next); this.normWalk(inp); this.physics(); return; }   // 按住后退接不了下一下
+      if (A.next && f >= A.chain && !this.qSk && inp.take('atk')) { this.beginAct(A.next); this.normWalk(inp); this.physics(); return; }
       // 技能打中后取消：对手还在硬直 / 被打飞 / 晕眩时，可以马上接另一个技能或奥义（被防住不行）
       if (!A.normal && !A.ult && A !== ACT.dash && this.hitSer === this.actSerial && f >= Math.max(this.hitAt + CANCEL_GAP, cancelAt(A, this)) && COMBO_ST.has(this.opp.state)) {
         const low = GROUND - this.y < 60;   // 只是小跳一下（连拳上勾）也算在地面，能接地面技能和奥义；跳高了只能接空中技
