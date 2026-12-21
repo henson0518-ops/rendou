@@ -698,6 +698,17 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   q = await ev(() => { const b = document.querySelector('#segDiff [data-v="nightmare"]'), h = document.querySelector('#segDiff [data-v="hell"]'); return { btn: b && b.textContent, smart: !!new __ND.AI({}, 'nightmare').L.smart, w: b.offsetWidth, hw: h.offsetWidth, hh: h.offsetHeight, bh: b.offsetHeight }; });
   ok(q.btn === '噩梦' && q.smart, '电脑难度有「噩梦」 ' + JSON.stringify(q));
   ok(q.w < q.hw * 1.5 && q.hh === q.bh, '「噩梦」按钮和别的难度按钮一样宽、别的按钮没被挤成竖排 ' + JSON.stringify(q));
+  // 打击 / 喷血 / 骨裂 / 跳跃音效在后台线程里算：开声音那一下主线程不卡（以前要卡两三秒），几秒内全部补齐
+  q = await ev(async () => {
+    const A = __ND.AU; A.init(); const t0 = performance.now(), n = o => Object.values(o).map(v => v.length).join(',');
+    for (let i = 0; i < 150; i++) {
+      const full = Object.values(A.impS).every(v => v.length === 4) && Object.values(A.bloodS).every(v => v.length === 3) && A.boneS.length === 3 && A.boneL.length === 3 && Object.values(A.jmpS).every(v => v.length === 1);
+      if (full) break;
+      await new Promise(r => setTimeout(r, 100));
+    }
+    return { initMs: Math.round(A.initMs), waitMs: Math.round(performance.now() - t0), imp: n(A.impS), blood: n(A.bloodS), bone: A.boneS.length + ',' + A.boneL.length, jmp: n(A.jmpS) };
+  });
+  ok(q.initMs < 150 && q.imp === '4,4,4,4' && q.blood === '3,3,3' && q.bone === '3,3' && q.jmp === '1,1,1,1,1,1', '音效在后台算：开声音不卡主线程，几秒内全部算好 ' + JSON.stringify(q));
   console.log(errs.join('\n') || 'no errors');
   if (errs.length) process.exitCode = 1;
   await b.close();
