@@ -293,9 +293,9 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 .tb .ic .f{fill:currentColor}.tb .ic .s{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 .tb .ic .f.d{fill:rgba(46,24,14,.88)}.tb .ic .s.d{stroke:rgba(46,24,14,.88)}.tb .ic .lv{fill:#ff3b3b}.tb .ic .s.lz{stroke:#ff4a3a}
 .tb .lb{position:relative;display:flex;align-items:baseline;justify-content:center;gap:.25em;margin-top:calc(var(--u)*.15);pointer-events:none;white-space:nowrap}
-.tb b{position:relative;font-family:var(--fd);font-size:calc(var(--u)*1.05);font-weight:900;color:var(--paper);line-height:1.05;pointer-events:none;white-space:nowrap;
+.tb b{position:relative;font-family:var(--fd);font-size:calc(var(--u)*1.05*var(--s,1));font-weight:900;color:var(--paper);line-height:1.05;pointer-events:none;white-space:nowrap;
   text-shadow:0 1px 2px rgba(0,0,0,.8)}
-.tb i{position:relative;font-style:normal;font-family:var(--fn);font-size:calc(var(--u)*.9);font-weight:600;line-height:1.25;color:var(--brass2);
+.tb i{position:relative;font-style:normal;font-family:var(--fn);font-size:calc(var(--u)*.9*var(--s,1));font-weight:600;line-height:1.25;color:var(--brass2);
   background:none;border-radius:0;padding:0;pointer-events:none;opacity:.85}
 .tb i:empty{display:none}
 .tb.on{transform:scale(.92);background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.55),var(--k) 50%,rgba(12,10,15,.7));
@@ -304,7 +304,7 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 .tb-atk{--k:var(--c,#d0402e);--kf:var(--c,#d0402e);border-width:calc(var(--u)*.2)}
 .tb-atk{background:radial-gradient(circle at 50% 30%,rgba(255,255,255,.55),var(--kf) 38%,rgba(60,10,10,.85))}
 .tb-atk .ic{width:calc(var(--u)*var(--d)*.46);height:calc(var(--u)*var(--d)*.46)}
-.tb-atk b{font-size:calc(var(--u)*1.3);text-shadow:0 2px 3px rgba(40,4,2,.7)}
+.tb-atk b{font-size:calc(var(--u)*1.3*var(--s,1));text-shadow:0 2px 3px rgba(40,4,2,.7)}
 .tb-atk:after{content:"";position:absolute;inset:8%;border-radius:50%;border:1px solid rgba(255,230,210,.25);pointer-events:none}
 .tb-jump{--k:rgba(160,212,195,.62);--kf:rgba(140,200,180,.12)}
 .tb-dash{--k:rgba(196,178,230,.62);--kf:rgba(180,160,225,.12)}
@@ -411,6 +411,57 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
   background:linear-gradient(180deg,rgba(255,255,255,.03),transparent 40%),linear-gradient(90deg,var(--c),transparent 90%);opacity:.35;
   box-shadow:inset 0 2px 0 rgba(255,255,255,.18)}
 .card.on .pic:before{opacity:.6}
+
+/* ---- 设置界面 ---- */
+#scrSettings{background:radial-gradient(ellipse 80% 70% at 50% 45%,rgba(20,16,24,.9),rgba(6,5,9,.96));-webkit-backdrop-filter:blur(4px) saturate(.7);backdrop-filter:blur(4px) saturate(.7);z-index:6}
+.setw{width:92%;max-height:94%;display:flex;flex-direction:column;gap:calc(var(--u)*1.4)}
+.setw h2{font-family:var(--fd);font-size:calc(var(--u)*2.4);font-weight:900;text-align:center;letter-spacing:.8em;text-indent:.8em;color:var(--paper);display:flex;flex-direction:column;align-items:center}
+.setw h2:after{content:"";width:calc(var(--u)*16);height:1px;margin-top:calc(var(--u)*.6);background:linear-gradient(90deg,transparent,var(--brass),transparent)}
+.setw h2 small{order:2;display:block;text-indent:0;font-family:"PingFang SC","Microsoft YaHei",sans-serif;font-size:calc(var(--u)*1.05);font-weight:400;letter-spacing:.14em;opacity:.55;margin-top:calc(var(--u)*.4)}
+.set-grid{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:calc(var(--u)*1.2);min-height:0;overflow-y:auto}
+.set-grid .pane{gap:calc(var(--u)*1)}
+.set-grid .pane h4{display:flex;align-items:center;gap:calc(var(--u)*.7)}
+.set-grid .pane h4:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(201,165,102,.5),transparent)}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*.8);min-height:calc(var(--u)*3)}
+.srow.col{flex-direction:column;align-items:stretch}
+.srow label{font-size:calc(var(--u)*1.2);font-weight:600;letter-spacing:.1em;color:rgba(243,236,223,.82);white-space:nowrap}
+.srow .seg{padding:calc(var(--u)*.22)}
+.srow .seg button{font-size:calc(var(--u)*1.1);padding:calc(var(--u)*.36) calc(var(--u)*.9)}
+.sld{display:flex;align-items:center;gap:calc(var(--u)*.7);flex:1;max-width:calc(var(--u)*15)}
+.sld em{font-style:normal;font-family:var(--fn);font-size:calc(var(--u)*1.1);font-weight:600;color:var(--brass2);min-width:2.6em;text-align:right}
+#scrSettings input[type=range],#layEdit input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:calc(var(--u)*2.2);background:transparent;cursor:pointer;--p:100%}
+#scrSettings input[type=range]::-webkit-slider-runnable-track,#layEdit input[type=range]::-webkit-slider-runnable-track{height:calc(var(--u)*.4);background:linear-gradient(90deg,var(--brass) var(--p),rgba(243,236,223,.14) var(--p));box-shadow:inset 0 0 0 1px rgba(0,0,0,.3)}
+#scrSettings input[type=range]::-moz-range-track,#layEdit input[type=range]::-moz-range-track{height:calc(var(--u)*.4);background:linear-gradient(90deg,var(--brass) var(--p),rgba(243,236,223,.14) var(--p))}
+#scrSettings input[type=range]::-webkit-slider-thumb,#layEdit input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:calc(var(--u)*1.5);height:calc(var(--u)*1.5);margin-top:calc(var(--u)*-.55);background:var(--paper);transform:rotate(45deg);box-shadow:0 0 0 calc(var(--u)*.2) rgba(201,165,102,.55),0 1px 3px rgba(0,0,0,.6)}
+#scrSettings input[type=range]::-moz-range-thumb,#layEdit input[type=range]::-moz-range-thumb{width:calc(var(--u)*1.3);height:calc(var(--u)*1.3);border:none;border-radius:0;background:var(--paper);transform:rotate(45deg);box-shadow:0 0 0 calc(var(--u)*.2) rgba(201,165,102,.55)}
+#layEdit input[type=range]:disabled{opacity:.35;cursor:default}
+.lay-mini{position:relative;align-self:center;width:min(100%,calc(var(--u)*19));background:linear-gradient(180deg,rgba(40,34,48,.6),rgba(14,11,17,.8));box-shadow:inset 0 0 0 1px rgba(243,236,223,.1);overflow:hidden}
+.lay-mini i{position:absolute;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(234,210,160,.7);background:rgba(234,210,160,.14);transform:translate(-50%,50%)}
+.lay-mini i.a{background:rgba(208,64,46,.55);box-shadow:inset 0 0 0 1px rgba(255,190,160,.8)}
+.lay-mini i.st{background:rgba(175,198,225,.2);box-shadow:inset 0 0 0 1px rgba(175,198,225,.7)}
+.chip.set{display:inline-flex;align-items:center;gap:calc(var(--u)*.45)}
+.chip.set svg{width:1.15em;height:1.15em;color:var(--brass2)}
+.btn.set:before{content:"";display:inline-block;width:1em;height:1em;margin-right:.35em;vertical-align:-.14em;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ead2a0' d='M10.3 2h3.4l.5 2.6c.7.3 1.3.6 1.9 1.1l2.5-.9 1.7 2.9-2 1.7c.1.4.1.7.1 1.1s0 .7-.1 1.1l2 1.7-1.7 2.9-2.5-.9c-.6.5-1.2.8-1.9 1.1l-.5 2.6h-3.4l-.5-2.6c-.7-.3-1.3-.6-1.9-1.1l-2.5.9-1.7-2.9 2-1.7c-.1-.4-.1-.7-.1-1.1s0-.7.1-1.1l-2-1.7 1.7-2.9 2.5.9c.6-.5 1.2-.8 1.9-1.1zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z'/%3E%3C/svg%3E")}
+#btnSetBack{letter-spacing:.6em;text-indent:.6em}
+/* ---- 按键布局编辑 ---- */
+#layEdit{position:absolute;inset:0;z-index:3;display:none;pointer-events:none;
+  background:radial-gradient(ellipse 90% 80% at 50% 55%,rgba(6,5,9,.35),rgba(6,5,9,.7));
+  background-image:linear-gradient(rgba(243,236,223,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(243,236,223,.05) 1px,transparent 1px),radial-gradient(ellipse 90% 80% at 50% 55%,rgba(6,5,9,.35),rgba(6,5,9,.72));
+  background-size:calc(var(--u)*4) calc(var(--u)*4),calc(var(--u)*4) calc(var(--u)*4),100% 100%}
+#layEdit.show{display:block}
+.le-bar{position:absolute;left:50%;top:calc(var(--u)*1.2);transform:translateX(-50%);pointer-events:auto;z-index:6;display:none;align-items:center;gap:calc(var(--u)*1.1);white-space:nowrap;
+  padding:calc(var(--u)*.7) calc(var(--u)*1.2);background:linear-gradient(180deg,rgba(28,22,32,.95),rgba(12,10,15,.95));box-shadow:inset 0 0 0 1px rgba(201,165,102,.45),0 calc(var(--u)*.4) calc(var(--u)*1.4) rgba(0,0,0,.6)}
+.le-bar>b{font-family:var(--fd);font-size:calc(var(--u)*1.5);font-weight:900;letter-spacing:.2em;color:var(--brass2)}
+.le-hint{font-size:calc(var(--u)*1.05);opacity:.65;letter-spacing:.06em}
+.le-size{display:flex;align-items:center;gap:calc(var(--u)*.6);width:calc(var(--u)*17)}
+.le-size span{font-size:calc(var(--u)*1.1);font-weight:600;letter-spacing:.1em}
+.le-size em{font-style:normal;font-family:var(--fn);font-size:calc(var(--u)*1.1);font-weight:600;color:var(--brass2);min-width:2.8em;text-align:right}
+#touch.edit{z-index:5}
+.le-bar.show{display:flex}
+#touch.edit .tb,#touch.edit .tstick{cursor:move;outline:calc(var(--u)*.12) dashed rgba(234,210,160,.45);outline-offset:calc(var(--u)*.35)}
+#touch.edit .tb.pick,#touch.edit .tstick.pick{outline:calc(var(--u)*.16) solid var(--brass2);box-shadow:0 0 calc(var(--u)*1.6) rgba(226,184,102,.75)}
+#touch.edit .tb.lo{filter:none}
+#touch.edit .tglow{display:none}
 </style>
 </head>
 <body>
@@ -433,7 +484,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
         <span class="mgrp"><button class="mbtn on2" id="btnOnline"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M8 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8 0a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM8 13c-3.3 0-6 1.8-6 4v2h12v-2c0-2.2-2.7-4-6-4zm8 0c-.6 0-1.2.1-1.7.2 1.1.9 1.7 2.1 1.7 3.8v2h6v-2c0-2.2-2.7-4-6-4z"/></svg><span class="t"><b>联机对战</b><small>拉个朋友来过招</small></span></button><span class="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5c-5 1-10 5-13 11" fill="none" stroke="#ffd98a" stroke-width="1.6" stroke-linecap="round"/><path d="M5 12l3 4.5 4-2.5" fill="none" stroke="#ffd98a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>输了不许删好友</span></span>
         <button class="mbtn train" id="btnTrain"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.6"/><path d="M12 7.6V21M5 11h14M8 21h8"/><path d="M9 15.5h6"/></g></svg><span class="t"><b>训练场</b><small>打假人试招</small></span></button>
       </div>
-      <div class="tools"><button class="chip" id="btnTHelp">操作说明</button><button class="chip" id="tgMusic2"></button><button class="chip full" id="btnFull"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>全屏玩</span></button></div>
+      <div class="tools"><button class="chip" id="btnTHelp">操作说明</button><button class="chip set" id="btnTSet"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10.3 2h3.4l.5 2.6c.7.3 1.3.6 1.9 1.1l2.5-.9 1.7 2.9-2 1.7c.1.4.1.7.1 1.1s0 .7-.1 1.1l2 1.7-1.7 2.9-2.5-.9c-.6.5-1.2.8-1.9 1.1l-.5 2.6h-3.4l-.5-2.6c-.7-.3-1.3-.6-1.9-1.1l-2.5.9-1.7-2.9 2-1.7c-.1-.4-.1-.7-.1-1.1s0-.7.1-1.1l-2-1.7 1.7-2.9 2.5.9c.6-.5 1.2-.8 1.9-1.1zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg><span>设置</span></button><button class="chip full" id="btnFull"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>全屏玩</span></button></div>
     </div>
     <div class="foot" id="tFoot">三局两胜 · 每局 99 秒 · 戳一下头像试试</div>
     <div class="toast" id="fullTip">这个浏览器不支持一键全屏。苹果手机可以在 Safari 里点「分享」→「添加到主屏幕」，从桌面图标打开就是全屏。</div>
@@ -511,7 +562,39 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
       <h3>暂停</h3>
       <div class="row"><button class="btn" id="btnResume">继续</button><button class="btn ghost" id="btnRestart">重新开始</button><button class="btn ghost" id="btnQuit">返回选人</button><button class="btn home" id="btnHome">返回主页</button></div>
       <div class="trainset"><div class="seg segTrain" data-k="dummy"><span>假人</span><button data-v="stand">站着挨打</button><button data-v="guard">一直防御</button><button data-v="jump">来回跳</button><button data-v="cpu">会还手</button></div><div class="seg segTrain" data-k="meter"><span>气</span><button data-v="inf">无限</button><button data-v="norm">正常</button></div><div class="seg segTrain" data-k="cd"><span>冷却</span><button data-v="off">无</button><button data-v="norm">正常</button></div><div class="seg segTrain" data-k="hp"><span>停手回血</span><button data-v="auto">回满</button><button data-v="off">不回</button></div></div>
-      <div class="row"><button class="btn small ghost" id="tgMusic"></button><button class="btn small ghost" id="tgSfx"></button><button class="btn small ghost" id="tgTouch"></button><button class="btn small ghost" id="tgFx"></button><button class="btn small ghost" id="tgRes"></button><button class="btn small ghost" id="btnFull2" class="fsbtn">全屏</button></div>
+      <div class="row"><button class="btn small ghost set" id="btnPSet">设置</button><button class="btn small ghost fsbtn" id="btnFull2">全屏</button></div>
+    </div>
+  </section>
+
+  <section id="scrSettings" class="scr">
+    <div class="setw">
+      <h2>设置<small>改了马上生效，下次打开还在</small></h2>
+      <div class="set-grid">
+        <div class="pane">
+          <h4>声音</h4>
+          <div class="srow"><label>背景音乐</label><div class="seg" data-set="mus"><button data-v="1">开</button><button data-v="0">关</button></div></div>
+          <div class="srow"><label>音乐音量</label><div class="sld"><input type="range" min="0" max="100" step="5" id="setVolM" aria-label="音乐音量"><em id="setVolMv"></em></div></div>
+          <div class="srow"><label>音效</label><div class="seg" data-set="sfx"><button data-v="1">开</button><button data-v="0">关</button></div></div>
+          <div class="srow"><label>音效音量</label><div class="sld"><input type="range" min="0" max="100" step="5" id="setVolS" aria-label="音效音量"><em id="setVolSv"></em></div></div>
+        </div>
+        <div class="pane">
+          <h4>画面</h4>
+          <div class="srow"><label>特效</label><div class="seg" data-set="fx"><button data-v="high">华丽</button><button data-v="low">流畅</button></div></div>
+          <div class="srow"><label>画质</label><div class="seg" data-set="res"><button data-v="high">高清</button><button data-v="mid">均衡</button><button data-v="low">省电</button><button data-v="auto">自动</button></div></div>
+          <div class="srow"><label>全屏</label><button class="btn small ghost fsbtn" id="setFull">全屏</button></div>
+          <div class="tip">手机发烫、卡顿时选「流畅」或「省电」；「自动」会在卡的时候自己降一档。</div>
+        </div>
+        <div class="pane">
+          <h4>操作</h4>
+          <div class="srow"><label>触屏按键</label><div class="seg" data-set="touch"><button data-v="auto">自动</button><button data-v="on">开</button><button data-v="off">关</button></div></div>
+          <div class="srow col"><label>按键布局</label>
+            <div class="lay-mini" id="layMini" aria-hidden="true"></div>
+            <div class="row"><button class="btn small" id="btnLayout">调整位置和大小</button><button class="btn small ghost" id="btnLayReset">恢复默认</button></div>
+          </div>
+          <div class="tip" id="setLayTip">拖动按键换位置，选中后可以调大小。只影响手机上的触屏按键。</div>
+        </div>
+      </div>
+      <div class="row"><button class="btn" id="btnSetBack">完成</button></div>
     </div>
   </section>
 
@@ -532,6 +615,14 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
   <button id="btnFullF" aria-label="全屏"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </div>
 <div id="touch"></div>
+<div id="layEdit" aria-hidden="true"></div>
+<div class="le-bar" id="leBar">
+  <b>调整按键</b>
+  <span class="le-hint" id="leHint">拖动按键换位置，点一下选中后调大小</span>
+  <label class="le-size"><span>大小</span><input type="range" min="60" max="160" step="5" id="leSize" aria-label="按键大小" disabled><em id="leSizeV">—</em></label>
+  <button class="btn small ghost" id="leReset">全部恢复默认</button>
+  <button class="btn small" id="leDone">完成</button>
+</div>
 </div>
 <div id="wxGuide" role="dialog" aria-label="发送给微信好友">
   <svg class="arrow" viewBox="0 0 100 100" aria-hidden="true"><path d="M18 88 C 30 50, 50 30, 82 20" fill="none" stroke="#ffd23a" stroke-width="7" stroke-linecap="round"/><path d="M62 10 L 86 18 L 74 40" fill="none" stroke="#ffd23a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -6086,7 +6177,7 @@ const game = {
     sfx('koHit'); this.koPend = true;
   }
 };
-const SETTINGS = { pc: 'red', diff: 'normal', stage: 'roof', names: { red: CHARS.red.defName, gold: CHARS.gold.defName }, touch: null, res: 'high', train: { dummy: 'stand', meter: 'inf', cd: 'off', hp: 'auto' } };
+const SETTINGS = { pc: 'red', diff: 'normal', stage: 'roof', names: { red: CHARS.red.defName, gold: CHARS.gold.defName }, touch: null, res: 'high', mus: true, sfx: true, volM: 100, volS: 100, layout: {}, train: { dummy: 'stand', meter: 'inf', cd: 'off', hp: 'auto' } };
 try { const s = JSON.parse(localStorage.getItem('ninja_duel') || '{}'); Object.assign(SETTINGS, s, { names: Object.assign(SETTINGS.names, s.names || {}), train: Object.assign(SETTINGS.train, s.train || {}) }); } catch (e) { /* ignore */ }
 // 旧版默认名（赤龙 / 金雷）存在本地设置里的，换成现在的默认名；玩家自己改过的名字不动
 { const OLD = { red: '赤龙', gold: '金雷' }; for (const id in OLD) if (SETTINGS.names[id] === OLD[id]) SETTINGS.names[id] = CHARS[id].defName; }
@@ -6662,6 +6753,7 @@ function fit() {
   K = Math.max(Math.min(K0, 0.5), K0 * resScale());   // 卡的时候 resScale 会降一档（见 vfxPerf），最低不小于 640 像素宽
   cv.width = Math.round(VW * K); cv.height = Math.round(H * K);
   needDraw = true;   // 改了画布大小，画面被清空了，下一帧一定要画
+  if (stickEl) placeTouch();   // 屏幕宽窄变了：拖出屏幕外的按键拉回来
 }
 function show(id) {
   for (const s of document.querySelectorAll('.scr')) s.classList.toggle('show', s.id === id);
@@ -6685,15 +6777,13 @@ function buildTouch() {
   buildStick();
   for (const b of TB) {
     const el = document.createElement('div');
-    el.className = 'tb tb-' + b.id; el.style.setProperty('--d', b.d);
-    el.style[b.side === 'L' ? 'left' : 'right'] = `calc(var(--u) * ${b.x - b.d / 2})`;
-    el.style.bottom = `calc(var(--u) * ${b.y - b.d / 2})`;
+    el.className = 'tb tb-' + b.id; el.dataset.id = b.id;   // 位置和大小在 placeTouch 里按玩家自己的布局摆
     // 图案在上、一行小字在下（技能键是招式名 + 气量）；左右键只有箭头。技能键 / 奥义键的图案按角色和当前招式在 updateTouchCd 里换
     const arrow = b.id === 'left' || b.id === 'right';
     el.innerHTML = `<span class="cdv"></span>${b.id === 'ult' ? '<span class="ring"></span>' : ''}<span class="ic">${icoSvg(b.id)}</span>`
       + (arrow ? '' : `<span class="lb"><b>${b.lab}</b><i></i></span>`);
     const down = e => {
-      e.preventDefault(); AU.init();
+      e.preventDefault(); if (LE.on) return; AU.init();
       try { el.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
       el.classList.add('on');
       if (b.held) TOUCH[b.held] = true;
@@ -6704,20 +6794,37 @@ function buildTouch() {
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
     touchEl.appendChild(el); TBEL[b.id] = el;
     if (b.id === 'ult') {   // 奥义键后面垫一层呼吸光（见 .tglow）
-      const gl = document.createElement('div'); gl.className = 'tglow';
-      gl.style.width = gl.style.height = `calc(var(--u) * ${b.d})`; gl.style.right = el.style.right; gl.style.bottom = el.style.bottom;
+      const gl = document.createElement('div'); gl.className = 'tglow'; TBEL.glow = gl;
       touchEl.appendChild(gl);
     }
   }
+  placeTouch();
 }
+// 按键摆放：默认位置 + 玩家在设置里拖过的偏移 / 调过的大小（SETTINGS.layout，单位都是 --u）
+// 左边的键量到屏幕左边、右边的键量到屏幕右边，所以换了屏幕宽窄也还在同一角落；拖出屏幕外的会被拉回来
+function layoutOf(id) {
+  const L = SETTINGS.layout && SETTINGS.layout[id];
+  return { dx: L && isFinite(L.dx) ? +L.dx : 0, dy: L && isFinite(L.dy) ? +L.dy : 0, s: L && isFinite(L.s) ? clamp(+L.s, 0.6, 1.6) : 1 };
+}
+function touchSlots() { return TB.concat([{ id: 'stick', side: 'L', x: STICK.x, y: STICK.y, d: STICK.d }]); }
+function placeOne(b) {
+  const el = b.id === 'stick' ? stickEl : TBEL[b.id]; if (!el) return;
+  const L = layoutOf(b.id), d = b.d * L.s, SW = 100 * VW / W, SH = 100 * H / W;
+  const cx = clamp(b.x + (b.side === 'L' ? L.dx : -L.dx), d / 2, SW - d / 2), cy = clamp(b.y - L.dy, d / 2, SH - d / 2);
+  el.style.left = el.style.right = '';
+  el.style[b.side === 'L' ? 'left' : 'right'] = `calc(var(--u) * ${(cx - d / 2).toFixed(2)})`;
+  el.style.bottom = `calc(var(--u) * ${(cy - d / 2).toFixed(2)})`;
+  el.style.setProperty('--d', d.toFixed(2)); el.style.setProperty('--s', L.s.toFixed(2));
+  if (b.id === 'stick') el.style.width = el.style.height = `calc(var(--u) * ${d.toFixed(2)})`;
+  if (b.id === 'ult' && TBEL.glow) { const g = TBEL.glow; g.style.width = g.style.height = `calc(var(--u) * ${d.toFixed(2)})`; g.style.right = el.style.right; g.style.bottom = el.style.bottom; }
+}
+function placeTouch() { for (const b of touchSlots()) placeOne(b); }
 // 左手摇杆：按住往左 / 右推就走，松手回中。只看左右（防御还是旁边的「防御」键）
 // 中间一小圈不算（防手指轻微晃动就走动）；推过这一圈才算按住方向。摇杆只改 TOUCH.left / right，和以前的左右键一样走按键
 const STICK = { x: 13.85, y: 9.2, d: 15, dead: 0.28 };
 let stickEl = null;
 function buildStick() {
-  const el = document.createElement('div'); el.className = 'tstick';
-  el.style.left = `calc(var(--u) * ${STICK.x - STICK.d / 2})`; el.style.bottom = `calc(var(--u) * ${STICK.y - STICK.d / 2})`;
-  el.style.width = el.style.height = `calc(var(--u) * ${STICK.d})`;
+  const el = document.createElement('div'); el.className = 'tstick'; el.dataset.id = 'stick';
   el.innerHTML = `<span class="ar l">${icoSvg('left')}</span><span class="ar r">${icoSvg('right')}</span><span class="knob"></span>`;
   const knob = el.querySelector('.knob');
   let id = null;
@@ -6732,7 +6839,7 @@ function buildStick() {
     el.classList.toggle('l', TOUCH.left); el.classList.toggle('r', TOUCH.right);
   };
   el.addEventListener('pointerdown', e => {
-    e.preventDefault(); AU.init(); id = e.pointerId;
+    e.preventDefault(); if (LE.on) return; AU.init(); id = e.pointerId;
     try { el.setPointerCapture(id); } catch (er) { /* ignore */ }
     el.classList.add('on'); move(e);
   });
@@ -6748,9 +6855,9 @@ function stickReset() {
 }
 function pressLocal(a) { if (game.online) netPress(a); else P1IN.press(a); }
 function updateTouch() {
-  const menu = $('scrPause').classList.contains('show');
+  const menu = $('scrPause').classList.contains('show') || $('scrSettings').classList.contains('show') || LE.on;
   const vis = touchOn() && game.mode === 'fight' && !game.paused && !menu && !game.vs;
-  touchEl.classList.toggle('show', vis);
+  touchEl.classList.toggle('show', vis || LE.on); touchEl.classList.toggle('edit', LE.on);
   $('btnPause').classList.toggle('show', game.mode === 'fight' && !game.paused && !menu && !game.vs);
   $('btnFullF').classList.toggle('show', game.mode === 'fight' && !game.paused && !menu && !game.vs && canFull() && !isFull());
   const emoOk = game.mode === 'fight' && !game.paused && !menu && !game.vs;
@@ -6860,14 +6967,7 @@ function goHome() {
   if (game.online || NET.role) { netLeave(); game.online = false; }
   game.paused = false; startDemo(); show('scrTitle'); syncToggles();
 }
-function syncToggles() {
-  $('tgMusic').textContent = '音乐：' + (AU.musOn ? '开' : '关');
-  $('tgMusic2').textContent = '音乐：' + (AU.musOn ? '开' : '关');
-  $('tgSfx').textContent = '音效：' + (AU.sfxOn ? '开' : '关');
-  $('tgTouch').textContent = '触屏按键：' + (touchOn() ? '开' : '关');
-  $('tgFx').textContent = '特效：' + (SETTINGS.fx === 'low' ? '流畅' : '华丽');
-  $('tgRes').textContent = '画质：' + RES_NAME[resMode()];
-}
+function syncToggles() { syncSettings(); }
 function showResult() {
   const g = game, p = g.me, q = p.opp, win = p.wins > q.wins, draw = p.wins === q.wins;
   const w = win ? p : q;
@@ -6927,7 +7027,7 @@ function bindUI() {
     sfx('select'); fullscreen();
   };
   // 选人页、暂停菜单、对战中也能切全屏
-  for (const id of ['btnFull2', 'btnFullSel', 'btnFullF']) $(id).onclick = e => { e.stopPropagation(); fullscreen(); };
+  for (const id of ['btnFull2', 'btnFullSel', 'btnFullF', 'setFull']) $(id).onclick = e => { e.stopPropagation(); fullscreen(); };
   if (!canFull()) $('btnFullSel').style.display = 'none';
   const fullSync = () => {
     const on = isFull(); $('btnFull').classList.toggle('on', on); $('btnFull').querySelector('span').textContent = on ? '退出全屏' : '全屏玩';
@@ -6948,8 +7048,9 @@ function bindUI() {
     if (game.online) { netLeave(); game.online = false; startDemo(); showOnline(); return; }
     game.paused = false; startDemo(); show('scrSelect');
   };
-  $('tgMusic').onclick = () => { AU.musOn = !AU.musOn; syncToggles(); };
-  $('tgMusic2').onclick = () => { AU.init(); AU.musOn = !AU.musOn; if (AU.musOn) AU.startMusic(); syncToggles(); };
+  $('btnTSet').onclick = () => { AU.init(); sfx('select'); openSettings('scrTitle'); };
+  $('btnPSet').onclick = () => { sfx('select'); openSettings('scrPause'); };
+  bindSettings();
   $('btnHome').onclick = goHome; $('btnHome2').onclick = goHome;
   // 主页小彩蛋：戳头像会说一句话（纯界面，和对战无关）
   const SAY = { heroA: ['看我百裂拳！', '直播开麦了啊', '别跑！', '再戳我收费了'], heroB: ['衣服要炸了…', '眼镜别打！', '皮带看破！', '再戳就爆衣'] };
@@ -6959,14 +7060,6 @@ function bindUI() {
   }
   $('btnTHelp').onclick = () => { sfx('select'); $('help2').innerHTML = $('help').innerHTML; $('titleHelp').classList.add('show'); };
   $('btnTHelpOk').onclick = () => { sfx('select'); $('titleHelp').classList.remove('show'); };
-  $('tgSfx').onclick = () => { AU.sfxOn = !AU.sfxOn; syncToggles(); };
-  $('tgRes').onclick = () => {   // 高清 → 均衡 → 省电 → 自动 → 高清
-    const order = ['high', 'mid', 'low', 'auto'];
-    SETTINGS.res = order[(order.indexOf(resMode()) + 1) % order.length];
-    RES.lv = 0; RES.pending = true; VFX2.autoLite = false; VFX2.slowN = 0; saveSettings(); syncToggles();
-  };
-  $('tgFx').onclick = () => { SETTINGS.fx = SETTINGS.fx === 'low' ? 'high' : 'low'; VFX2.autoLite = false; VFX2.slowN = 0; saveSettings(); syncToggles(); };
-  $('tgTouch').onclick = () => { SETTINGS.touch = !touchOn(); saveSettings(); syncToggles(); buildSelect(); };
   $('btnAgain').onclick = () => { if (game.online) { sfx('select'); netAgain(); return; } hideAll(); startMatch(game.last); };
   $('btnBack').onclick = () => {
     if (game.online) { netLeave(); game.online = false; startDemo(); showOnline(); return; }
@@ -6985,7 +7078,7 @@ function bindUI() {
     if (!a && e.code === 'KeyR' && game.train && game.mode === 'fight' && !game.paused && !e.repeat) { startMatch(game.last); return; }   // 训练场：R 重置位置
     if (!a) { if (e.code === 'Enter') { if ($('scrTitle').classList.contains('show')) { if ($('titleHelp').classList.contains('show')) $('btnTHelpOk').click(); else $('btnStart').click(); } else if ($('scrSelect').classList.contains('show')) go(); } return; }
     AU.init();
-    if (a === 'pause') { if (e.code === 'Escape' && $('scrSelect').classList.contains('show')) { $('btnSelBack').click(); return; } togglePause(); return; }
+    if (a === 'pause') { if (e.code === 'Escape' && $('scrSelect').classList.contains('show')) { $('btnSelBack').click(); return; } if (LE.on) { layoutEdit(false); return; } if ($('scrSettings').classList.contains('show')) { closeSettings(); return; } togglePause(); return; }
     if (a in KB) KB[a] = true; else if (!e.repeat && game.mode === 'fight' && !game.paused) pressLocal(a);
   });
   window.addEventListener('keyup', e => { const a = KEYMAP[e.code]; if (a in KB) KB[a] = false; });
@@ -7892,6 +7985,142 @@ function icoSvg(name) {
     s += `<path class="${cls}" d="${d}"${sw}${o < 1 ? ` opacity="${o}"` : ''}${tr}/>`;
   }
   return (ICO_SVG[name] = s + '</svg>');
+}
+
+// ================= 设置界面 =================
+// 主页「设置」和暂停菜单「设置」打开同一个界面；所有选项都在这里改，改完马上生效并存进本机（SETTINGS → localStorage）
+// 声音：音乐 / 音效开关和音量；画面：特效、画质、全屏；操作：触屏按键开关、按键布局（拖动位置、调大小）
+// 这些都是本机设置，不进对战模拟，联机两边各用各的
+let setFrom = 'scrTitle';
+function openSettings(from) {
+  setFrom = from || 'scrTitle';
+  show('scrSettings'); syncSettings();
+}
+function closeSettings() {
+  sfx('select');
+  if (setFrom === 'scrPause' && game.mode === 'fight') show('scrPause');
+  else show(setFrom === 'scrPause' ? 'scrTitle' : setFrom);
+}
+// 音量：总开关之外再乘一个 0～100%
+function applyVolume() {
+  AU.musOn = SETTINGS.mus !== false; AU.sfxOn = SETTINGS.sfx !== false;
+  if (AU.mus) AU.mus.gain.value = 0.2 * clamp(SETTINGS.volM, 0, 100) / 100;
+  if (AU.sfx) AU.sfx.gain.value = 0.9 * clamp(SETTINGS.volS, 0, 100) / 100;
+}
+{ const init0 = AU.init; AU.init = function () { const had = !!this.ctx; init0.call(this); if (!had && this.ctx) applyVolume(); }; }
+applyVolume();
+function syncSettings() {
+  const v = { mus: SETTINGS.mus !== false ? '1' : '0', sfx: SETTINGS.sfx !== false ? '1' : '0', fx: SETTINGS.fx === 'low' ? 'low' : 'high', res: resMode(), touch: SETTINGS.touch === null ? 'auto' : SETTINGS.touch ? 'on' : 'off' };
+  for (const sg of document.querySelectorAll('#scrSettings .seg[data-set]')) for (const b of sg.querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === v[sg.dataset.set]);
+  for (const [id, k] of [['setVolM', 'volM'], ['setVolS', 'volS']]) {
+    const el = $(id), n = clamp(+SETTINGS[k], 0, 100); el.value = n; el.style.setProperty('--p', n + '%'); $(id + 'v').textContent = n + '%';
+  }
+  const ol = game.online && game.mode === 'fight';
+  $('btnLayout').disabled = ol; $('setLayTip').textContent = ol ? '联机对战中不能调整按键位置，回到主页后再调。' : '拖动按键换位置，选中后可以调大小。只影响手机上的触屏按键。';
+  drawLayMini();
+}
+// 「按键布局」那一格里的小示意图：按当前布局缩小画出每个键的位置和大小
+function drawLayMini() {
+  const box = $('layMini'); if (!box) return;
+  const SW = 100 * VW / W, SH = 100 * H / W;
+  box.style.aspectRatio = `${SW} / ${SH}`;
+  box.innerHTML = touchSlots().map(b => {
+    const L = layoutOf(b.id), d = b.d * L.s, cx = clamp(b.x + (b.side === 'L' ? L.dx : -L.dx), d / 2, SW - d / 2), cy = clamp(b.y - L.dy, d / 2, SH - d / 2);
+    const left = b.side === 'L' ? cx : SW - cx;
+    return `<i class="${b.id === 'atk' ? 'a' : b.id === 'stick' ? 'st' : ''}" style="left:${(left / SW * 100).toFixed(2)}%;bottom:${((cy - d / 2) / SH * 100).toFixed(2)}%;width:${(d / SW * 100).toFixed(2)}%;aspect-ratio:1"></i>`;
+  }).join('');
+}
+function setOpt(k, v) {
+  if (k === 'mus') { SETTINGS.mus = v === '1'; AU.init(); applyVolume(); if (AU.musOn) AU.startMusic(); }
+  else if (k === 'sfx') { SETTINGS.sfx = v === '1'; applyVolume(); }
+  else if (k === 'fx') { SETTINGS.fx = v; VFX2.autoLite = false; VFX2.slowN = 0; }
+  else if (k === 'res') { SETTINGS.res = v; RES.lv = 0; RES.pending = true; VFX2.autoLite = false; VFX2.slowN = 0; }
+  else if (k === 'touch') { SETTINGS.touch = v === 'auto' ? null : v === 'on'; buildSelect(); }
+  saveSettings(); syncSettings(); updateTouch();
+}
+function bindSettings() {
+  for (const sg of document.querySelectorAll('#scrSettings .seg[data-set]')) for (const b of sg.querySelectorAll('button')) b.onclick = () => { sfx('select'); setOpt(sg.dataset.set, b.dataset.v); };
+  for (const [id, k] of [['setVolM', 'volM'], ['setVolS', 'volS']]) {
+    const el = $(id);
+    el.oninput = () => { SETTINGS[k] = +el.value; AU.init(); applyVolume(); syncSettings(); };
+    el.onchange = () => { saveSettings(); if (k === 'volS') sfx('hit'); };   // 松手时用一下打击声试听
+    el.addEventListener('keydown', e => e.stopPropagation());
+  }
+  $('btnSetBack').onclick = closeSettings;
+  $('btnLayout').onclick = () => { sfx('select'); layoutEdit(true); };
+  $('btnLayReset').onclick = () => { sfx('select'); SETTINGS.layout = {}; saveSettings(); placeTouch(); syncSettings(); };
+  $('leDone').onclick = () => { sfx('select'); layoutEdit(false); };
+  $('leReset').onclick = () => { sfx('select'); SETTINGS.layout = {}; saveSettings(); placeTouch(); leSync(); };
+  $('leSize').oninput = () => {
+    if (!LE.sel) return;
+    const L = Object.assign(layoutOf(LE.sel), { s: +$('leSize').value / 100 });
+    SETTINGS.layout = Object.assign({}, SETTINGS.layout, { [LE.sel]: L }); placeOne(touchSlots().find(b => b.id === LE.sel)); leSync();
+  };
+  $('leSize').onchange = () => saveSettings();
+  $('leSize').addEventListener('keydown', e => e.stopPropagation());
+  // 编辑时按键不出招：在外层先接住按下，改成拖动
+  touchEl.addEventListener('pointerdown', leDown, true);
+  window.addEventListener('pointermove', leMove);
+  window.addEventListener('pointerup', leUp); window.addEventListener('pointercancel', leUp);
+}
+
+// ---- 按键布局编辑 ----
+// 打开后，触屏按键全部显示出来（电脑上也能摆），盖一层带网格的暗幕；按住一个键拖动换位置，点一下选中，用上面的滑条调大小
+const LE = { on: false, sel: null, drag: null };
+function layoutEdit(on) {
+  LE.on = on; LE.sel = null; LE.drag = null;
+  $('layEdit').classList.toggle('show', on); $('leBar').classList.toggle('show', on);
+  if (on) { hideAll(); fillEditLabels(); } else { saveSettings(); show('scrSettings'); syncSettings(); }
+  for (const el of touchEl.querySelectorAll('.pick')) el.classList.remove('pick');
+  updateTouch(); leSync();
+}
+// 在主页打开时还没有对战：技能键上先写「技能」，让人知道是哪个键
+function fillEditLabels() {
+  const F = game.me;
+  ['s1', 's2', 's3'].forEach((k, i) => {
+    const el = TBEL[k], sk = F && F.ch.skills[k];
+    el.querySelector('b').textContent = sk ? sk.short : '技能' + (i + 1); el.querySelector('i').textContent = sk ? sk.cost : '';
+    if (F && sk) el.querySelector('.ic').innerHTML = icoSvg(F.id + '_' + k);
+    el.classList.remove('lo', 'adv');
+  });
+  if (F) TBEL.ult.querySelector('.ic').innerHTML = icoSvg('ult' + F.id);
+  TBEL.ult.classList.remove('lo');
+  for (const k in lastCd) delete lastCd[k];
+}
+function leSync() {
+  for (const el of touchEl.querySelectorAll('.tb,.tstick')) el.classList.toggle('pick', el.dataset.id === LE.sel);
+  const sz = $('leSize');
+  if (LE.sel) { const n = Math.round(layoutOf(LE.sel).s * 100); sz.disabled = false; sz.value = n; sz.style.setProperty('--p', ((n - 60) / 100 * 100) + '%'); $('leSizeV').textContent = n + '%'; }
+  else { sz.disabled = true; sz.style.setProperty('--p', '40%'); $('leSizeV').textContent = '—'; }
+  $('leHint').textContent = LE.sel ? '拖动换位置，用滑条调大小' : '拖动按键换位置，点一下选中后调大小';
+}
+const unitPx = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 12.8;
+function leDown(e) {
+  if (!LE.on) return;
+  const t = e.target.closest && e.target.closest('.tb,.tstick'); if (!t) return;
+  e.preventDefault(); e.stopPropagation();
+  const id = t.dataset.id, L = layoutOf(id);
+  LE.sel = id; LE.drag = { id, pid: e.pointerId, x: e.clientX, y: e.clientY, dx: L.dx, dy: L.dy, moved: false };
+  try { t.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
+  leSync();
+}
+function leMove(e) {
+  const D = LE.drag; if (!LE.on || !D || e.pointerId !== D.pid) return;
+  const u = unitPx(), sx = e.clientX - D.x, sy = e.clientY - D.y;
+  // 手机竖拿时整个游戏转了 90°：屏幕往下 = 游戏里往右
+  const gx = ROT ? sy : sx, gy = ROT ? -sx : sy;
+  if (Math.hypot(gx, gy) > 3) D.moved = true;
+  const b = touchSlots().find(q => q.id === D.id), L = layoutOf(D.id), d = b.d * L.s, SW = 100 * VW / W, SH = 100 * H / W;
+  let dx = D.dx + gx / u, dy = D.dy + gy / u;
+  // 拉回屏幕里：按中心点算
+  const cx = clamp(b.x + (b.side === 'L' ? dx : -dx), d / 2, SW - d / 2), cy = clamp(b.y - dy, d / 2, SH - d / 2);
+  dx = b.side === 'L' ? cx - b.x : b.x - cx; dy = b.y - cy;
+  SETTINGS.layout = Object.assign({}, SETTINGS.layout, { [D.id]: { dx: +dx.toFixed(2), dy: +dy.toFixed(2), s: L.s } });
+  placeOne(b);
+}
+function leUp(e) {
+  const D = LE.drag; if (!D || (e && e.pointerId !== D.pid)) return;
+  LE.drag = null; if (D.moved) saveSettings();
 }
 
 // ================= 联机对战 =================

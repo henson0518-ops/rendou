@@ -13,7 +13,7 @@ const game = {
     sfx('koHit'); this.koPend = true;
   }
 };
-const SETTINGS = { pc: 'red', diff: 'normal', stage: 'roof', names: { red: CHARS.red.defName, gold: CHARS.gold.defName }, touch: null, res: 'high', train: { dummy: 'stand', meter: 'inf', cd: 'off', hp: 'auto' } };
+const SETTINGS = { pc: 'red', diff: 'normal', stage: 'roof', names: { red: CHARS.red.defName, gold: CHARS.gold.defName }, touch: null, res: 'high', mus: true, sfx: true, volM: 100, volS: 100, layout: {}, train: { dummy: 'stand', meter: 'inf', cd: 'off', hp: 'auto' } };
 try { const s = JSON.parse(localStorage.getItem('ninja_duel') || '{}'); Object.assign(SETTINGS, s, { names: Object.assign(SETTINGS.names, s.names || {}), train: Object.assign(SETTINGS.train, s.train || {}) }); } catch (e) { /* ignore */ }
 // 旧版默认名（赤龙 / 金雷）存在本地设置里的，换成现在的默认名；玩家自己改过的名字不动
 { const OLD = { red: '赤龙', gold: '金雷' }; for (const id in OLD) if (SETTINGS.names[id] === OLD[id]) SETTINGS.names[id] = CHARS[id].defName; }
@@ -589,6 +589,7 @@ function fit() {
   K = Math.max(Math.min(K0, 0.5), K0 * resScale());   // 卡的时候 resScale 会降一档（见 vfxPerf），最低不小于 640 像素宽
   cv.width = Math.round(VW * K); cv.height = Math.round(H * K);
   needDraw = true;   // 改了画布大小，画面被清空了，下一帧一定要画
+  if (stickEl) placeTouch();   // 屏幕宽窄变了：拖出屏幕外的按键拉回来
 }
 function show(id) {
   for (const s of document.querySelectorAll('.scr')) s.classList.toggle('show', s.id === id);
@@ -612,15 +613,13 @@ function buildTouch() {
   buildStick();
   for (const b of TB) {
     const el = document.createElement('div');
-    el.className = 'tb tb-' + b.id; el.style.setProperty('--d', b.d);
-    el.style[b.side === 'L' ? 'left' : 'right'] = `calc(var(--u) * ${b.x - b.d / 2})`;
-    el.style.bottom = `calc(var(--u) * ${b.y - b.d / 2})`;
+    el.className = 'tb tb-' + b.id; el.dataset.id = b.id;   // 位置和大小在 placeTouch 里按玩家自己的布局摆
     // 图案在上、一行小字在下（技能键是招式名 + 气量）；左右键只有箭头。技能键 / 奥义键的图案按角色和当前招式在 updateTouchCd 里换
     const arrow = b.id === 'left' || b.id === 'right';
     el.innerHTML = `<span class="cdv"></span>${b.id === 'ult' ? '<span class="ring"></span>' : ''}<span class="ic">${icoSvg(b.id)}</span>`
       + (arrow ? '' : `<span class="lb"><b>${b.lab}</b><i></i></span>`);
     const down = e => {
-      e.preventDefault(); AU.init();
+      e.preventDefault(); if (LE.on) return; AU.init();
       try { el.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
       el.classList.add('on');
       if (b.held) TOUCH[b.held] = true;
@@ -631,20 +630,37 @@ function buildTouch() {
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
     touchEl.appendChild(el); TBEL[b.id] = el;
     if (b.id === 'ult') {   // 奥义键后面垫一层呼吸光（见 .tglow）
-      const gl = document.createElement('div'); gl.className = 'tglow';
-      gl.style.width = gl.style.height = `calc(var(--u) * ${b.d})`; gl.style.right = el.style.right; gl.style.bottom = el.style.bottom;
+      const gl = document.createElement('div'); gl.className = 'tglow'; TBEL.glow = gl;
       touchEl.appendChild(gl);
     }
   }
+  placeTouch();
 }
+// 按键摆放：默认位置 + 玩家在设置里拖过的偏移 / 调过的大小（SETTINGS.layout，单位都是 --u）
+// 左边的键量到屏幕左边、右边的键量到屏幕右边，所以换了屏幕宽窄也还在同一角落；拖出屏幕外的会被拉回来
+function layoutOf(id) {
+  const L = SETTINGS.layout && SETTINGS.layout[id];
+  return { dx: L && isFinite(L.dx) ? +L.dx : 0, dy: L && isFinite(L.dy) ? +L.dy : 0, s: L && isFinite(L.s) ? clamp(+L.s, 0.6, 1.6) : 1 };
+}
+function touchSlots() { return TB.concat([{ id: 'stick', side: 'L', x: STICK.x, y: STICK.y, d: STICK.d }]); }
+function placeOne(b) {
+  const el = b.id === 'stick' ? stickEl : TBEL[b.id]; if (!el) return;
+  const L = layoutOf(b.id), d = b.d * L.s, SW = 100 * VW / W, SH = 100 * H / W;
+  const cx = clamp(b.x + (b.side === 'L' ? L.dx : -L.dx), d / 2, SW - d / 2), cy = clamp(b.y - L.dy, d / 2, SH - d / 2);
+  el.style.left = el.style.right = '';
+  el.style[b.side === 'L' ? 'left' : 'right'] = `calc(var(--u) * ${(cx - d / 2).toFixed(2)})`;
+  el.style.bottom = `calc(var(--u) * ${(cy - d / 2).toFixed(2)})`;
+  el.style.setProperty('--d', d.toFixed(2)); el.style.setProperty('--s', L.s.toFixed(2));
+  if (b.id === 'stick') el.style.width = el.style.height = `calc(var(--u) * ${d.toFixed(2)})`;
+  if (b.id === 'ult' && TBEL.glow) { const g = TBEL.glow; g.style.width = g.style.height = `calc(var(--u) * ${d.toFixed(2)})`; g.style.right = el.style.right; g.style.bottom = el.style.bottom; }
+}
+function placeTouch() { for (const b of touchSlots()) placeOne(b); }
 // 左手摇杆：按住往左 / 右推就走，松手回中。只看左右（防御还是旁边的「防御」键）
 // 中间一小圈不算（防手指轻微晃动就走动）；推过这一圈才算按住方向。摇杆只改 TOUCH.left / right，和以前的左右键一样走按键
 const STICK = { x: 13.85, y: 9.2, d: 15, dead: 0.28 };
 let stickEl = null;
 function buildStick() {
-  const el = document.createElement('div'); el.className = 'tstick';
-  el.style.left = `calc(var(--u) * ${STICK.x - STICK.d / 2})`; el.style.bottom = `calc(var(--u) * ${STICK.y - STICK.d / 2})`;
-  el.style.width = el.style.height = `calc(var(--u) * ${STICK.d})`;
+  const el = document.createElement('div'); el.className = 'tstick'; el.dataset.id = 'stick';
   el.innerHTML = `<span class="ar l">${icoSvg('left')}</span><span class="ar r">${icoSvg('right')}</span><span class="knob"></span>`;
   const knob = el.querySelector('.knob');
   let id = null;
@@ -659,7 +675,7 @@ function buildStick() {
     el.classList.toggle('l', TOUCH.left); el.classList.toggle('r', TOUCH.right);
   };
   el.addEventListener('pointerdown', e => {
-    e.preventDefault(); AU.init(); id = e.pointerId;
+    e.preventDefault(); if (LE.on) return; AU.init(); id = e.pointerId;
     try { el.setPointerCapture(id); } catch (er) { /* ignore */ }
     el.classList.add('on'); move(e);
   });
@@ -675,9 +691,9 @@ function stickReset() {
 }
 function pressLocal(a) { if (game.online) netPress(a); else P1IN.press(a); }
 function updateTouch() {
-  const menu = $('scrPause').classList.contains('show');
+  const menu = $('scrPause').classList.contains('show') || $('scrSettings').classList.contains('show') || LE.on;
   const vis = touchOn() && game.mode === 'fight' && !game.paused && !menu && !game.vs;
-  touchEl.classList.toggle('show', vis);
+  touchEl.classList.toggle('show', vis || LE.on); touchEl.classList.toggle('edit', LE.on);
   $('btnPause').classList.toggle('show', game.mode === 'fight' && !game.paused && !menu && !game.vs);
   $('btnFullF').classList.toggle('show', game.mode === 'fight' && !game.paused && !menu && !game.vs && canFull() && !isFull());
   const emoOk = game.mode === 'fight' && !game.paused && !menu && !game.vs;
@@ -787,14 +803,7 @@ function goHome() {
   if (game.online || NET.role) { netLeave(); game.online = false; }
   game.paused = false; startDemo(); show('scrTitle'); syncToggles();
 }
-function syncToggles() {
-  $('tgMusic').textContent = '音乐：' + (AU.musOn ? '开' : '关');
-  $('tgMusic2').textContent = '音乐：' + (AU.musOn ? '开' : '关');
-  $('tgSfx').textContent = '音效：' + (AU.sfxOn ? '开' : '关');
-  $('tgTouch').textContent = '触屏按键：' + (touchOn() ? '开' : '关');
-  $('tgFx').textContent = '特效：' + (SETTINGS.fx === 'low' ? '流畅' : '华丽');
-  $('tgRes').textContent = '画质：' + RES_NAME[resMode()];
-}
+function syncToggles() { syncSettings(); }
 function showResult() {
   const g = game, p = g.me, q = p.opp, win = p.wins > q.wins, draw = p.wins === q.wins;
   const w = win ? p : q;
@@ -854,7 +863,7 @@ function bindUI() {
     sfx('select'); fullscreen();
   };
   // 选人页、暂停菜单、对战中也能切全屏
-  for (const id of ['btnFull2', 'btnFullSel', 'btnFullF']) $(id).onclick = e => { e.stopPropagation(); fullscreen(); };
+  for (const id of ['btnFull2', 'btnFullSel', 'btnFullF', 'setFull']) $(id).onclick = e => { e.stopPropagation(); fullscreen(); };
   if (!canFull()) $('btnFullSel').style.display = 'none';
   const fullSync = () => {
     const on = isFull(); $('btnFull').classList.toggle('on', on); $('btnFull').querySelector('span').textContent = on ? '退出全屏' : '全屏玩';
@@ -875,8 +884,9 @@ function bindUI() {
     if (game.online) { netLeave(); game.online = false; startDemo(); showOnline(); return; }
     game.paused = false; startDemo(); show('scrSelect');
   };
-  $('tgMusic').onclick = () => { AU.musOn = !AU.musOn; syncToggles(); };
-  $('tgMusic2').onclick = () => { AU.init(); AU.musOn = !AU.musOn; if (AU.musOn) AU.startMusic(); syncToggles(); };
+  $('btnTSet').onclick = () => { AU.init(); sfx('select'); openSettings('scrTitle'); };
+  $('btnPSet').onclick = () => { sfx('select'); openSettings('scrPause'); };
+  bindSettings();
   $('btnHome').onclick = goHome; $('btnHome2').onclick = goHome;
   // 主页小彩蛋：戳头像会说一句话（纯界面，和对战无关）
   const SAY = { heroA: ['看我百裂拳！', '直播开麦了啊', '别跑！', '再戳我收费了'], heroB: ['衣服要炸了…', '眼镜别打！', '皮带看破！', '再戳就爆衣'] };
@@ -886,14 +896,6 @@ function bindUI() {
   }
   $('btnTHelp').onclick = () => { sfx('select'); $('help2').innerHTML = $('help').innerHTML; $('titleHelp').classList.add('show'); };
   $('btnTHelpOk').onclick = () => { sfx('select'); $('titleHelp').classList.remove('show'); };
-  $('tgSfx').onclick = () => { AU.sfxOn = !AU.sfxOn; syncToggles(); };
-  $('tgRes').onclick = () => {   // 高清 → 均衡 → 省电 → 自动 → 高清
-    const order = ['high', 'mid', 'low', 'auto'];
-    SETTINGS.res = order[(order.indexOf(resMode()) + 1) % order.length];
-    RES.lv = 0; RES.pending = true; VFX2.autoLite = false; VFX2.slowN = 0; saveSettings(); syncToggles();
-  };
-  $('tgFx').onclick = () => { SETTINGS.fx = SETTINGS.fx === 'low' ? 'high' : 'low'; VFX2.autoLite = false; VFX2.slowN = 0; saveSettings(); syncToggles(); };
-  $('tgTouch').onclick = () => { SETTINGS.touch = !touchOn(); saveSettings(); syncToggles(); buildSelect(); };
   $('btnAgain').onclick = () => { if (game.online) { sfx('select'); netAgain(); return; } hideAll(); startMatch(game.last); };
   $('btnBack').onclick = () => {
     if (game.online) { netLeave(); game.online = false; startDemo(); showOnline(); return; }
@@ -912,7 +914,7 @@ function bindUI() {
     if (!a && e.code === 'KeyR' && game.train && game.mode === 'fight' && !game.paused && !e.repeat) { startMatch(game.last); return; }   // 训练场：R 重置位置
     if (!a) { if (e.code === 'Enter') { if ($('scrTitle').classList.contains('show')) { if ($('titleHelp').classList.contains('show')) $('btnTHelpOk').click(); else $('btnStart').click(); } else if ($('scrSelect').classList.contains('show')) go(); } return; }
     AU.init();
-    if (a === 'pause') { if (e.code === 'Escape' && $('scrSelect').classList.contains('show')) { $('btnSelBack').click(); return; } togglePause(); return; }
+    if (a === 'pause') { if (e.code === 'Escape' && $('scrSelect').classList.contains('show')) { $('btnSelBack').click(); return; } if (LE.on) { layoutEdit(false); return; } if ($('scrSettings').classList.contains('show')) { closeSettings(); return; } togglePause(); return; }
     if (a in KB) KB[a] = true; else if (!e.repeat && game.mode === 'fight' && !game.paused) pressLocal(a);
   });
   window.addEventListener('keyup', e => { const a = KEYMAP[e.code]; if (a in KB) KB[a] = false; });

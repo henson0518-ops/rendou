@@ -742,6 +742,26 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     return { right: xr - x0, left: xl - xr, stop: xs - x1, dead: xd - xs, oldBtns: d.querySelectorAll('#touch .tb-left,#touch .tb-right').length };
   });
   ok(q.right > 20 && q.left < -20 && Math.abs(q.stop) < 3 && Math.abs(q.dead) < 3 && q.oldBtns === 0, '左手摇杆：推右走右、推左走左、轻推不动、松手停 ' + JSON.stringify(q));
+  // 设置界面：主页「设置」打开；改特效 / 画质马上存进本机；「调整位置和大小」里拖动攻击键、调大小会记住，「恢复默认」清掉
+  q = await ev(() => {
+    const d = document, $ = id => d.getElementById(id), S = __ND.SETTINGS, r = {};
+    $('btnTSet').click(); r.open = $('scrSettings').classList.contains('show');
+    d.querySelector('#scrSettings .seg[data-set="fx"] button[data-v="low"]').click(); r.fx = JSON.parse(localStorage.getItem('ninja_duel')).fx;
+    d.querySelector('#scrSettings .seg[data-set="fx"] button[data-v="high"]').click();
+    $('btnLayout').click(); r.edit = d.getElementById('touch').classList.contains('edit') && $('leBar').classList.contains('show');
+    const atk = d.querySelector('#touch .tb-atk'), b = atk.getBoundingClientRect(), x0 = b.left + b.width / 2, y0 = b.top + b.height / 2;
+    atk.dispatchEvent(new PointerEvent('pointerdown', { clientX: x0, clientY: y0, pointerId: 5, bubbles: true }));
+    window.dispatchEvent(new PointerEvent('pointermove', { clientX: x0 - 60, clientY: y0 - 30, pointerId: 5, bubbles: true }));
+    window.dispatchEvent(new PointerEvent('pointerup', { clientX: x0 - 60, clientY: y0 - 30, pointerId: 5, bubbles: true }));
+    const sz = $('leSize'); sz.value = 130; sz.dispatchEvent(new Event('input')); sz.dispatchEvent(new Event('change'));
+    const b2 = atk.getBoundingClientRect(); r.moved = Math.round(b2.left + b2.width / 2 - x0); r.bigger = +(b2.width / b.width).toFixed(2);
+    r.saved = JSON.parse(localStorage.getItem('ninja_duel')).layout.atk;
+    $('leDone').click(); r.back = $('scrSettings').classList.contains('show') && !d.getElementById('touch').classList.contains('edit');
+    $('btnLayReset').click(); r.reset = JSON.stringify(S.layout);
+    $('btnSetBack').click(); r.closed = !$('scrSettings').classList.contains('show');
+    return r;
+  });
+  ok(q.open && q.fx === 'low' && q.edit && q.moved < -30 && q.bigger > 1.2 && q.saved && q.saved.s === 1.3 && q.back && q.reset === '{}' && q.closed, '设置界面：选项存进本机，按键可以拖动、调大小、恢复默认 ' + JSON.stringify(q));
   console.log(errs.join('\n') || 'no errors');
   if (errs.length) process.exitCode = 1;
   await b.close();
