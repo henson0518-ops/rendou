@@ -111,6 +111,7 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 .hero.r .say{left:58%}.hero.g .say{right:58%}
 .say.show{opacity:1;transform:none}
 .menu{position:relative}
+.menu .mgrp{position:relative;display:flex}   /* 联机按钮 + 旁边的小字，小字跟着联机按钮，不跟整排 */
 .menu .note{position:absolute;left:calc(100% - var(--u)*1);top:calc(var(--u)*-2.4);display:flex;align-items:flex-end;gap:calc(var(--u)*.2);transform:rotate(-6deg);
   font-family:"KaiTi","STKaiti","Kaiti SC","楷体",serif;font-size:calc(var(--u)*1.15);font-weight:700;color:#ffd98a;white-space:nowrap;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.8)}
 .menu .note svg{width:calc(var(--u)*2.2);height:calc(var(--u)*2.2);filter:none}
@@ -375,8 +376,8 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
       <div class="subt">2D 忍者格斗对决</div>
       <div class="menu">
         <button class="mbtn solo" id="btnStart"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"><path d="M4 4l12.5 12.5M20 4 7.5 16.5"/><path d="M13.5 19l5.5-5.5M5 13.5l5.5 5.5"/><path d="M17 17l3 3M7 17l-3 3"/></g></svg><span class="t"><b>人机对战</b><small>先拿电脑练练手</small></span></button>
+        <span class="mgrp"><button class="mbtn on2" id="btnOnline"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M8 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8 0a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM8 13c-3.3 0-6 1.8-6 4v2h12v-2c0-2.2-2.7-4-6-4zm8 0c-.6 0-1.2.1-1.7.2 1.1.9 1.7 2.1 1.7 3.8v2h6v-2c0-2.2-2.7-4-6-4z"/></svg><span class="t"><b>联机对战</b><small>拉个朋友来过招</small></span></button><span class="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5c-5 1-10 5-13 11" fill="none" stroke="#ffd98a" stroke-width="1.6" stroke-linecap="round"/><path d="M5 12l3 4.5 4-2.5" fill="none" stroke="#ffd98a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>输了不许删好友</span></span>
         <button class="mbtn train" id="btnTrain"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.6"/><path d="M12 7.6V21M5 11h14M8 21h8"/><path d="M9 15.5h6"/></g></svg><span class="t"><b>训练场</b><small>打假人试招</small></span></button>
-        <button class="mbtn on2" id="btnOnline"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M8 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8 0a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM8 13c-3.3 0-6 1.8-6 4v2h12v-2c0-2.2-2.7-4-6-4zm8 0c-.6 0-1.2.1-1.7.2 1.1.9 1.7 2.1 1.7 3.8v2h6v-2c0-2.2-2.7-4-6-4z"/></svg><span class="t"><b>联机对战</b><small>拉个朋友来过招</small></span></button><span class="note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 5c-5 1-10 5-13 11" fill="none" stroke="#ffd98a" stroke-width="1.6" stroke-linecap="round"/><path d="M5 12l3 4.5 4-2.5" fill="none" stroke="#ffd98a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>输了不许删好友</span>
       </div>
       <div class="tools"><button class="chip" id="btnTHelp">操作说明</button><button class="chip" id="tgMusic2"></button><button class="chip full" id="btnFull"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>全屏玩</span></button></div>
     </div>
