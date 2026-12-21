@@ -278,27 +278,30 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
   box-shadow:0 calc(var(--u)*.3) calc(var(--u)*.8) rgba(0,0,0,.45),inset 0 0 0 calc(var(--u)*.28) rgba(8,6,10,.35);
   transition:transform .06s,box-shadow .06s}
 .tb:before{content:"";position:absolute;inset:calc(var(--u)*.35);border-radius:50%;pointer-events:none;border:1px solid rgba(243,236,223,.08);background:none}
-.tb b{position:relative;font-family:var(--fd);font-size:calc(var(--u)*var(--d)*.24);font-weight:900;color:var(--paper);line-height:1.05;pointer-events:none;white-space:nowrap;
+.tb .ic{position:relative;width:calc(var(--u)*var(--d)*.4);height:calc(var(--u)*var(--d)*.4);margin-top:calc(var(--u)*var(--d)*-.04);pointer-events:none;color:#fff8ec}
+.tb .ic svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 1px rgba(0,0,0,.8))}
+.tb .ic .f{fill:currentColor}.tb .ic .s{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+.tb .ic .f.d{fill:rgba(46,24,14,.88)}.tb .ic .s.d{stroke:rgba(46,24,14,.88)}.tb .ic .lv{fill:#ff3b3b}.tb .ic .s.lz{stroke:#ff4a3a}
+.tb-left .ic,.tb-right .ic{width:42%;height:42%;margin:0}
+.tb .lb{position:relative;display:flex;align-items:baseline;justify-content:center;gap:.25em;margin-top:calc(var(--u)*.15);pointer-events:none;white-space:nowrap}
+.tb b{position:relative;font-family:var(--fd);font-size:calc(var(--u)*1.05);font-weight:900;color:var(--paper);line-height:1.05;pointer-events:none;white-space:nowrap;
   text-shadow:0 1px 2px rgba(0,0,0,.8)}
-.tb i{position:relative;margin-top:calc(var(--u)*.2);font-style:normal;font-family:var(--fn);font-size:calc(var(--u)*.9);font-weight:600;line-height:1.25;color:var(--brass2);
+.tb i{position:relative;font-style:normal;font-family:var(--fn);font-size:calc(var(--u)*.9);font-weight:600;line-height:1.25;color:var(--brass2);
   background:none;border-radius:0;padding:0;pointer-events:none;opacity:.85}
 .tb i:empty{display:none}
 .tb.on{transform:scale(.92);background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.55),var(--k) 50%,rgba(12,10,15,.7));
   box-shadow:0 0 calc(var(--u)*1.4) var(--k),inset 0 0 calc(var(--u)*.6) rgba(255,255,255,.35)}
-.tb svg{position:relative;width:42%;height:42%;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.8))}
 .tb-left,.tb-right,.tb-down{--k:rgba(175,198,225,.6);--kf:rgba(150,180,220,.12)}
-.tb-down b{font-size:calc(var(--u)*2.2)}
 .tb-atk{--k:var(--c,#d0402e);--kf:var(--c,#d0402e);border-width:calc(var(--u)*.2)}
 .tb-atk{background:radial-gradient(circle at 50% 30%,rgba(255,255,255,.55),var(--kf) 38%,rgba(60,10,10,.85))}
-.tb-atk b{font-size:calc(var(--u)*3.6);text-shadow:0 2px 3px rgba(40,4,2,.7)}
+.tb-atk .ic{width:calc(var(--u)*var(--d)*.46);height:calc(var(--u)*var(--d)*.46)}
+.tb-atk b{font-size:calc(var(--u)*1.3);text-shadow:0 2px 3px rgba(40,4,2,.7)}
 .tb-atk:after{content:"";position:absolute;inset:8%;border-radius:50%;border:1px solid rgba(255,230,210,.25);pointer-events:none}
 .tb-jump{--k:rgba(160,212,195,.62);--kf:rgba(140,200,180,.12)}
 .tb-dash{--k:rgba(196,178,230,.62);--kf:rgba(180,160,225,.12)}
-.tb-jump b,.tb-dash b{font-size:calc(var(--u)*2.1)}
 .tb-s1,.tb-s2,.tb-s3{--k:var(--c,#c9a566);--kf:rgba(255,225,170,.1)}
-.tb-s1 b,.tb-s2 b,.tb-s3 b{font-size:calc(var(--u)*1.45)}
 .tb-ult{--k:#c9a566;--kf:rgba(255,215,150,.12);opacity:.92}
-.tb-ult b{font-size:calc(var(--u)*1.9);letter-spacing:.05em}
+.tb-ult .ic{color:#fff3d6}
 .tb-ult .ring{position:absolute;inset:-2px;border-radius:50%;pointer-events:none;opacity:0;
   background:conic-gradient(from 0deg,rgba(255,240,200,0),#fff4d6 18%,#e2b866 30%,rgba(200,140,60,0) 50%,rgba(255,240,200,0) 60%,#fff4d6 68%,#e2b866 80%,rgba(200,140,60,0));
   -webkit-mask:radial-gradient(circle,transparent 61%,#000 63%);mask:radial-gradient(circle,transparent 61%,#000 63%)}
@@ -443,13 +446,13 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
       </div>
       <div class="help" id="help">
         <b>键盘：</b>A/D 移动 · W 或 K 跳（空中再按可二段跳）· S 按住防御 · J 普攻（连按打出三段）· L 冲刺（按住后退键为后撤步）· U / I / O 技能 · 空格 奥义（气到60）· P 暂停<br>
-        <b>手机：</b>左下 ◀ ▶ 移动、「防」按住防御；右下「攻」普攻、「跳」「冲」和三个技能键，「奥义」气满后发光可用<br>
+        <b>手机：</b>左下 ◀ ▶ 移动、「防御」按住防御；右下「攻击」普攻、「跳跃」「替身」（平时是冲刺，被连打时发动替身术）和三个技能键，「奥义」气满后发光可用<br>
         <b>进阶技：</b>按住 S（手机按住「防」）再按 U / I / O 出进阶技；跳到空中按 I（手机「技2」）出空中技。按住「防」时技能键会换成进阶技的名字<br>
         <b>完美防御：</b>攻击打到前一瞬间才按下防御 → 不掉血、马上能动、回8气，近身出招的对手会露出「破绽」。一直乱按防御不算<br>
         <b>反击：</b>趁对手出招时打中他，伤害和硬直更高 · <b>撞墙：</b>重击把人打到场地边缘会弹回来，可以继续追打<br>
         <b>隆帝·灼烧：</b>火焰招式叠灼烧（最多3层，持续掉血），叠满后用火焰回旋踢、升龙炎拳等重击打中 → 「爆燃」追加60伤害<br>
         <b>安皇·感电：</b>雷电招式叠感电，叠满3层后在地面被打中 → 「麻痹」1秒左右动不了。皮带看破能化解任何非奥义攻击，奶牛铃铛可以先插好再瞬移回去<br>
-        <b>其他：</b>被连打时按「冲 / L」消耗25气发动替身术脱身 · 普攻打中后可以直接接技能（也能接进阶技）· 电脑难度「极限」会对空、看破和完美防御，「噩梦」更难：对手出招打空就马上反打，平A打中会再接一段，最后接奥义 · 3局2胜，每局99秒<br>
+        <b>其他：</b>被连打时按「替身 / L」消耗25气发动替身术脱身 · 普攻打中后可以直接接技能（也能接进阶技）· 电脑难度「极限」会对空、看破和完美防御，「噩梦」更难：对手出招打空就马上反打，平A打中会再接一段，最后接奥义 · 3局2胜，每局99秒<br>
         <b>联机：</b>标题页点「联机对战」，一人创建房间，另一人加入（或者直接点开邀请链接）即可实时对打
       </div>
     </div>

@@ -709,6 +709,17 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     return { initMs: Math.round(A.initMs), waitMs: Math.round(performance.now() - t0), imp: n(A.impS), blood: n(A.bloodS), bone: A.boneS.length + ',' + A.boneL.length, jmp: n(A.jmpS) };
   });
   ok(q.initMs < 150 && q.imp === '4,4,4,4' && q.blood === '3,3,3' && q.bone === '3,3' && q.jmp === '1,1,1,1,1,1', '音效在后台算：开声音不卡主线程，几秒内全部算好 ' + JSON.stringify(q));
+  // 触屏按键是「图案 + 小字」：每个角色的每一招都有图案（变身、进阶、空中招式也算），「冲」键写作「替身」
+  {
+    const vmx = require('vm'), fsx2 = require('fs'), ic = {};
+    vmx.createContext(ic); vmx.runInContext(fsx2.readFileSync(require('path').join(__dirname, '../src/07d_icons.js'), 'utf8') + ';this.f = icoSvg;', ic);
+    const keys = await ev(() => Object.fromEntries(Object.entries(__ND.CHARS).map(([id, c]) => [id, Object.keys(c.skills).filter(k => k !== 'ult')])));
+    const miss = []; for (const id in keys) { for (const k of keys[id]) if (!ic.f(id + '_' + k)) miss.push(id + '_' + k); if (!ic.f('ult' + id)) miss.push('ult' + id); }
+    for (const k of ['left', 'right', 'down', 'atk', 'jump', 'dash']) if (!ic.f(k)) miss.push(k);
+    ok(!miss.length, '每个招式都有按键图案 ' + JSON.stringify(miss));
+    q = await ev(() => { const g = (s) => document.querySelector('#touch ' + s); return { dash: g('.tb-dash b') && g('.tb-dash b').textContent, atk: g('.tb-atk b') && g('.tb-atk b').textContent, svgs: document.querySelectorAll('#touch .tb .ic svg').length }; });
+    ok(q.dash === '替身' && q.atk === '攻击' && q.svgs >= 6, '触屏按键是图案 + 小字，「冲」改成「替身」 ' + JSON.stringify(q));
+  }
   console.log(errs.join('\n') || 'no errors');
   if (errs.length) process.exitCode = 1;
   await b.close();
