@@ -152,6 +152,32 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   // 连击数旁边显示这段连击的总伤害
   const cp = await ev(() => __ND.game.comboPop);
   ok(cp && cp.dmg > 0, '连击显示总伤害 ' + JSON.stringify(cp));
+  // 平A接技能：平A途中按技能会先记下来，打中后马上取消成技能；连按平A时按的技能不会被下一下平A吃掉
+  const normCancel = (o) => ev(o => {
+    const g = __ND.game, A = g.p1, B = g.p2, I = __ND.P1IN; let fired = -1, broke = false, hitOk = false, n2 = false, c = 0;
+    const sim = () => { const f0 = __ND.FRAME; for (let i = 0; i < 40 && __ND.FRAME === f0; i++) __ND.tick(); };
+    I.press('atk');
+    for (let f = 0; f < 70; f++) {
+      if (o.mash && f % 3 === 0) I.press('atk');
+      if (f === o.at) I.press(o.k);
+      sim();
+      if (A.actName === 'red_n2') n2 = true;
+      if (fired < 0 && A.actName === 'red_' + o.k) fired = f;
+      if (c > 0 && B.combo === 0) broke = true;
+      if (fired >= 0 && B.combo > c && c > 0 && !broke) hitOk = true;
+      c = B.combo;
+    }
+    return { fired, hitOk, n2, broke };
+  }, o);
+  await place({ ax: 500, bx: 590 });
+  let nc = await normCancel({ k: 's1', at: 1 });
+  ok(nc.fired > 0 && !nc.n2 && nc.hitOk, '平A接技能：刺拳还没打中就按的技能，打中后马上接上，而且连上了 ' + JSON.stringify(nc));
+  await place({ ax: 500, bx: 590 });
+  nc = await normCancel({ k: 's2', at: 10, mash: true });
+  ok(nc.fired > 0 && nc.hitOk, '平A接技能：一直狂按平A时按的技能也能出来并连上 ' + JSON.stringify(nc));
+  await place({ ax: 500, bx: 900 });
+  nc = await normCancel({ k: 's1', at: 1 });
+  ok(nc.fired >= 5 && !nc.n2, '平A打空：按的技能等到原来接下一下的时机才出 ' + JSON.stringify(nc));
 
   // ================= 隆帝 =================
   // U 烈焰拳风：打出火焰拳风，打中叠灼烧

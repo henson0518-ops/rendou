@@ -319,7 +319,7 @@ ACT.red_n5 = {   // 上勾拳：从下往上竖着掀
   pose(F, f) { return f < 3 ? P({ lean: 0.25, bob: 16, aF: [0.2, 2.3], aB: [0.6, 1.9], lF: [0.8, -1.1], lB: [-0.5, -0.9] }) : f < 12 ? P({ lean: -0.12, bob: -4, aF: [2.6, 0.5], aB: [0.6, 1.9], lF: [0.45, -0.2], lB: [-0.35, -0.1], hd: -0.15 }) : P({}); }
 };
 ACT.red_n6 = {   // 收尾：双拳交叉打出 X，再一记炎·重拳，火焰月牙横着推出去
-  dur: 34, chain: 17, normal: true, hitF: 4, threat: { range: 420, kind: 'melee' },
+  dur: 34, chain: 17, cancelF: 14, normal: true, hitF: 4, threat: { range: 420, kind: 'melee' },   // cancelF：重拳打中后才能接技能，交叉双拳那下不行
   arcs: [
     { f: 2, len: 2, cx: 85, cy: -145, rx: 40, ry: 105, tilt: 0.7, a0: -1.5, sw: 3.0, w: 22 },    // 交叉双拳：两道短而直的斜线
     { f: 4, len: 2, cx: 85, cy: -145, rx: 40, ry: 105, tilt: -0.7, a0: -1.5, sw: 3.0, w: 22 },
