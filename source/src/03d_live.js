@@ -181,23 +181,24 @@ function burstFx(id, x, y, mode, F) {
   } else for (let i = 0; i < n(3); i++) smoke(x + R(-14, 14), y + R(0, 10), R(-1, 1), R(0.4, 1.2), R(9, 14));
   if (id === 'red') {
     // 闪光 + 两道冲击环
-    part({ x, y: y - 6, type: 'flash', col: '255,120,40', life: 7, size: land ? 90 : 130, glow: true });
-    if (!air) { part({ x, y: GROUND, type: 'gring', col: '#ff7a2a', size: 18, grow: land ? 8 : 11, life: 14, drag: 1 }); part({ x, y: GROUND, type: 'gring', col: '#ffd890', size: 10, grow: land ? 5 : 7, life: 9, drag: 1 }); }
-    else part({ x, y: y + 6, type: 'ring', col: '#ff8a3a', life: 11, size: 10, grow: 5, glow: true });
+    // 火的范围比电大一圈：铺开约 ±90、火舌更高、火星飞得更远
+    part({ x, y: y - 8, type: 'flash', col: '255,120,40', life: 8, size: land ? 140 : 200, glow: true });
+    if (!air) { part({ x, y: GROUND, type: 'gring', col: '#ff7a2a', size: 24, grow: land ? 11 : 16, life: 18, drag: 1 }); part({ x, y: GROUND, type: 'gring', col: '#ffd890', size: 14, grow: land ? 7 : 10, life: 12, drag: 1 }); }
+    else { part({ x, y: y + 6, type: 'ring', col: '#ff8a3a', life: 14, size: 14, grow: 7.5, glow: true }); part({ x, y: y + 6, type: 'ring', col: '#ffd890', life: 9, size: 8, grow: 5, glow: true }); }
     // 火舌：外圈大、暗红，往上（二段跳往下）窜；里圈小、白热
-    for (let i = 0; i < n(18); i++) {
-      const ox = R(-48, 48), fall = 1 - Math.abs(ox) / 80;
-      if (air) flame(x + ox * 0.4, y + R(0, 12), R(-1.6, 1.6), R(1.5, 4), R(10, 16), R(16, 34) | 0, 0.85);
-      else flame(x + ox, GROUND - R(0, 6), ox * 0.035 + R(-0.4, 0.4), -R(2.2, 4.8) * fall, R(12, 21) * fall, R(18, 40) | 0, 0.9);
+    for (let i = 0; i < n(26); i++) {
+      const ox = R(-90, 90), fall = 1 - Math.abs(ox) / 140;
+      if (air) flame(x + ox * 0.45, y + R(0, 18), R(-2.4, 2.4), R(2, 5.5), R(13, 21), R(18, 38) | 0, 0.85);
+      else flame(x + ox, GROUND - R(0, 8), ox * 0.03 + R(-0.5, 0.5), -R(3, 6.4) * fall, R(15, 27) * fall, R(20, 44) | 0, 0.9);
     }
-    for (let i = 0; i < n(9); i++) flame(x + R(-16, 16), y + (air ? R(0, 6) : -R(0, 4)), R(-0.4, 0.4), air ? R(1, 2.5) : -R(2.6, 4.6), R(5, 9), R(10, 22) | 0, 1.4);
+    for (let i = 0; i < n(12); i++) flame(x + R(-28, 28), y + (air ? R(0, 8) : -R(0, 4)), R(-0.5, 0.5), air ? R(1.2, 3) : -R(3.4, 6), R(6, 11), R(12, 26) | 0, 1.4);
     // 高速火星：带重力、拉成线
-    for (let i = 0; i < n(22); i++) { const a = air ? Math.PI / 2 + R(-1, 1) : -Math.PI / 2 + R(-1.25, 1.25), sp = R(5, 13); part({ x: x + R(-10, 10), y: y - (air ? 0 : 6), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, grav: 0.38, type: 'spk', col: Math.random() < 0.45 ? '#ffe2a0' : '#ff8a3a', size: R(1.4, 2.8), life: R(12, 34) | 0, drag: 0.93, glow: true }); }
+    for (let i = 0; i < n(28); i++) { const a = air ? Math.PI / 2 + R(-1.1, 1.1) : -Math.PI / 2 + R(-1.35, 1.35), sp = R(6, 18); part({ x: x + R(-10, 10), y: y - (air ? 0 : 6), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, grav: 0.38, type: 'spk', col: Math.random() < 0.45 ? '#ffe2a0' : '#ff8a3a', size: R(1.4, 2.8), life: R(12, 34) | 0, drag: 0.93, glow: true }); }
     // 余烬：慢慢飘、一闪一闪
-    for (let i = 0; i < n(12); i++) floatEmber(x + R(-40, 40), y - R(2, 30));
-    for (let i = 0; i < n(10); i++) part({ x: x + R(-50, 50), y: y - R(2, 26), vx: R(-0.8, 0.8), vy: -R(0.6, 2.2), type: 'ember', col: Math.random() < 0.35 ? '#ffd890' : '#ff6a2a', size: R(1.4, 2.8), life: R(30, 80) | 0, glow: true, drag: 0.98, rot: R(0, TAU) });
+    for (let i = 0; i < n(14); i++) floatEmber(x + R(-80, 80), y - R(2, 50));
+    for (let i = 0; i < n(12); i++) part({ x: x + R(-90, 90), y: y - R(2, 40), vx: R(-0.8, 0.8), vy: -R(0.6, 2.2), type: 'ember', col: Math.random() < 0.35 ? '#ffd890' : '#ff6a2a', size: R(1.4, 2.8), life: R(30, 80) | 0, glow: true, drag: 0.98, rot: R(0, TAU) });
     for (let i = 0; i < n(6); i++) ember(x + R(-12, 12), y - R(0, 8), R(-3, 3), air ? R(1, 3.5) : -R(2, 5));
-    if (!air) { groundLight(x, '255,110,40', land ? 220 : 300, land ? 34 : 50); if (!land) scorch(x, 56, '255,120,50'); }
+    if (!air) { groundLight(x, '255,110,40', land ? 320 : 440, land ? 36 : 54); if (!land) scorch(x, 84, '255,120,50'); }
   } else {
     part({ x, y: y - 8, type: 'flash', col: '150,215,255', life: 6, size: land ? 90 : 130, glow: true });
     if (!air) { part({ x, y: GROUND, type: 'gring', col: '#9fdcff', size: 18, grow: land ? 8 : 11, life: 14, drag: 1 }); part({ x, y: GROUND, type: 'gring', col: '#ffffff', size: 10, grow: land ? 5 : 7, life: 9, drag: 1 }); }
@@ -329,10 +330,11 @@ function emitAfter(e) {
     else { if (Math.random() < 0.8 * q) vspark(F.x + R(-8, 8), F.y - R(0, 6), R(0.3, Math.PI - 0.3), R(1.5, 5)); if (e.t % 3 === 0) { const f = F; bolt(() => [f.x + R(-6, 6), f.y - 4, f.x + R(-16, 16), f.y + R(16, 34) * tk], 5, 1.2, '170,225,255', 0.3, 0); LIVE.bolts[LIVE.bolts.length - 1].fade = 1; } }
   }
   if (Math.random() > k * q) return;
-  const sp = e.mode === 'land' ? 34 : 46;
+  const sp = red ? (e.mode === 'land' ? 60 : 84) : (e.mode === 'land' ? 34 : 46);
   if (red) {
     const ox = R(-sp, sp) * (0.5 + 0.5 * k);
-    flame(e.x + ox, gy - R(0, 4), ox * 0.02, (e.mode === 'air' ? R(0.5, 1.5) : -R(1, 2.6)), R(5, 11) * (0.45 + 0.55 * k), R(12, 22) | 0, 0.8);
+    flame(e.x + ox, gy - R(0, 4), ox * 0.02, (e.mode === 'air' ? R(0.5, 1.8) : -R(1.4, 3.4)), R(7, 15) * (0.45 + 0.55 * k), R(14, 26) | 0, 0.8);
+    if (Math.random() < 0.5) flame(e.x + R(-sp, sp) * 0.7 * (0.5 + 0.5 * k), gy - R(0, 4), 0, (e.mode === 'air' ? R(0.5, 1.5) : -R(1, 2.4)), R(5, 10) * (0.45 + 0.55 * k), R(12, 22) | 0, 0.8);
     if (Math.random() < 0.35) floatEmber(e.x + R(-sp, sp), gy - R(2, 14));
   } else {
     if (e.mode !== 'air' && Math.random() < 0.6) { const d = Math.random() < 0.5 ? 1 : -1, ox = R(-20, 20), L = R(20, 70) * (0.4 + 0.6 * k); bolt(() => [e.x + ox, GROUND - 2, e.x + ox + d * L, GROUND - R(0, 8)], R(4, 9) | 0, 1.2, '150,215,255', 0.3, 0); LIVE.bolts[LIVE.bolts.length - 1].fade = 1; }
