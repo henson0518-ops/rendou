@@ -58,6 +58,7 @@ function bindSettings() {
     el.addEventListener('keydown', e => e.stopPropagation());
   }
   $('btnSetBack').onclick = closeSettings;
+  dragScroll($('setList'));
   $('btnLayout').onclick = () => { sfx('select'); layoutEdit(true); };
   $('btnLayReset').onclick = () => { sfx('select'); SETTINGS.layout = {}; saveSettings(); placeTouch(); syncSettings(); };
   $('leDone').onclick = () => { sfx('select'); layoutEdit(false); };
@@ -73,6 +74,25 @@ function bindSettings() {
   touchEl.addEventListener('pointerdown', leDown, true);
   window.addEventListener('pointermove', leMove);
   window.addEventListener('pointerup', leUp); window.addEventListener('pointercancel', leUp);
+}
+
+// 设置列表用手指上下拖动来滑（页面整体禁止了浏览器自带的滑动，免得对战时页面乱跑）。
+// 手机竖拿时画面转了 90°：屏幕上往左拖 = 列表里往上。拖过一小段就不算点击，免得滑的时候误按到开关
+function dragScroll(el) {
+  let st = null;
+  el.addEventListener('pointerdown', e => {
+    if (e.target.closest('input')) return;
+    st = { id: e.pointerId, x: e.clientX, y: e.clientY, top: el.scrollTop, moved: false };
+  });
+  el.addEventListener('pointermove', e => {
+    if (!st || e.pointerId !== st.id) return;
+    const dy = ROT ? st.x - e.clientX : e.clientY - st.y;
+    if (!st.moved && Math.abs(dy) > 8) { st.moved = true; try { el.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } }
+    if (st.moved) el.scrollTop = st.top - dy;
+  });
+  const end = e => { if (st && e.pointerId === st.id) { if (st.moved) el.dataset.drag = '1'; st = null; } };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('click', e => { if (el.dataset.drag) { e.stopPropagation(); e.preventDefault(); delete el.dataset.drag; } }, true);
 }
 
 // ---- 按键布局编辑 ----
