@@ -732,7 +732,7 @@ const AU = {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try { this.ctx = new AC(); } catch (e) { return; }
-    const c = this.ctx;
+    const c = this.ctx, t0 = performance.now();
     this.master = c.createGain(); this.master.gain.value = 0.7; this.master.connect(c.destination);
     // 音效先过一个压缩器再进总音量：打击音效叠了好几层，压一下免得爆音（语音压低音效用的是 this.sfx 的音量，不受影响）
     this.sfx = c.createGain(); this.sfx.gain.value = 0.9;
@@ -742,14 +742,71 @@ const AU = {
     this.nb = c.createBuffer(1, len, c.sampleRate);
     const d = this.nb.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    this.impS = {}; for (const k in this.IMPACT) this.impS[k] = [0, 1, 2, 3].map(() => this.makeImpact(k));
-    this.bloodS = {}; for (const k in this.BLOOD) this.bloodS[k] = [0, 1, 2].map(() => this.makeBlood(k));
-    this.boneS = [0, 1, 2].map(() => this.makeBone(false)); this.boneL = [0, 1, 2].map(() => this.makeBone(true));
-    // 跳跃音效合成一次要几十毫秒，分开慢慢做，不在开声音那一下卡住；还没做好的那种这次就先不响
-    this.jmpS = {}; const jq = [], jsr = Math.min(c.sampleRate, 32000); for (const id of ['red', 'gold']) for (const m of ['jump', 'land', 'air']) jq.push(id + '|' + m);   // 一种一份（播放时音高微调），32kHz 合成省一半时间
-    const jgen = () => { const [id, m] = jq.shift().split('|'); try { const d = synthJump(id, m, jsr), b = c.createBuffer(2, d[0].length, jsr); b.getChannelData(0).set(d[0]); b.getChannelData(1).set(d[1]); (this.jmpS[id + m] || (this.jmpS[id + m] = [])).push(b); } catch (e) { /* ignore */ } if (jq.length) setTimeout(jgen, 40); };
-    setTimeout(jgen, 120);
+    // 打击 / 喷血 / 骨裂 / 跳跃音效都是逐个采样算出来的，一共要算两三秒（手机上更久）。
+    // 放在后台线程（Worker）里算，主线程不卡：画面照常走，联机时也不会因为这一下让对手等。先算每种的第一份，马上就能用；
+    // 其余的随后陆续补上。还没算好的那种这次就先不响。浏览器不让开后台线程时，退回主线程一份一份慢慢算。
+    this.impS = {}; this.bloodS = {}; this.boneS = []; this.boneL = []; this.jmpS = {};
+    const jsr = Math.min(c.sampleRate, 32000), first = [], rest = [];   // 跳跃音效用 32kHz，省一半时间
+    for (const k in this.IMPACT) { this.impS[k] = []; first.push(['imp', k]); for (let i = 1; i < 4; i++) rest.push(['imp', k]); }
+    for (const k in this.BLOOD) { this.bloodS[k] = []; first.push(['blood', k]); for (let i = 1; i < 3; i++) rest.push(['blood', k]); }
+    for (const big of [false, true]) { first.push(['bone', big]); for (let i = 1; i < 3; i++) rest.push(['bone', big]); }
+    for (const id of ['red', 'gold']) for (const m of ['jump', 'land', 'air']) { this.jmpS[id + m] = []; first.push(['jmp', [id, m]]); }
+    this.genSfx(first.concat(rest), jsr);
+    this.initMs = performance.now() - t0;   // 测试用：开声音这一下主线程花了多久
     this.resume(); this.loadVoice();
+  },
+  // 收到一份算好的音效：做成 AudioBuffer，放进对应的那一组（播放时从组里随机挑一份）
+  putSfx(job, ch, sr) {
+    const c = this.ctx, b = c.createBuffer(ch.length, ch[0].length, sr);
+    for (let i = 0; i < ch.length; i++) b.getChannelData(i).set(ch[i]);
+    const [k, a] = job;
+    if (k === 'imp') this.impS[a].push(b); else if (k === 'blood') this.bloodS[a].push(b);
+    else if (k === 'bone') (a ? this.boneL : this.boneS).push(b); else this.jmpS[a[0] + a[1]].push(b);
+  },
+  // 在主线程算一份（退回方案用）：和后台线程里跑的是同一套函数
+  runSfx(W, job, sr, jsr) {
+    const [k, a] = job;
+    if (k === 'jmp') return synthJump(a[0], a[1], jsr);
+    const b = k === 'imp' ? W.makeImpact(a) : k === 'blood' ? W.makeBlood(a) : W.makeBone(a);
+    return [b.getChannelData(0)];
+  },
+  genSfx(jobs, jsr) {
+    const c = this.ctx, sr = c.sampleRate, srOf = j => (j[0] === 'jmp' ? jsr : sr);
+    let left = jobs.slice();
+    // 主线程退回方案：每 40 毫秒算一份，不会一下子卡两三秒
+    const slow = () => {
+      const W = this, step = () => {
+        const j = left.shift(); if (!j) return;
+        try { const ch = this.runSfx(W, j, sr, jsr); this.putSfx(j, ch, srOf(j)); } catch (e) { /* ignore */ }
+        if (left.length) setTimeout(step, 40);
+      };
+      setTimeout(step, 60);
+    };
+    let wk = null;
+    try {
+      // 后台线程的代码：把合成函数原样带过去（它们只用 Math 和数组，不碰页面）；createBuffer 换成只装数据的假对象
+      const src = 'const synthJump = ' + synthJump.toString() + ';\n'
+        + 'const W = { ctx: null, IMPACT: ' + JSON.stringify(this.IMPACT) + ', BLOOD: ' + JSON.stringify(this.BLOOD) + ',\n'
+        + this.makeImpact.toString() + ',\n' + this.makeBlood.toString() + ',\n' + this.makeBone.toString() + ',\n' + this.runSfx.toString() + ' };\n'
+        + 'onmessage = e => { const [job, sr, jsr] = e.data;\n'
+        + '  W.ctx = { sampleRate: sr, createBuffer: (n, len) => { const ch = []; for (let i = 0; i < n; i++) ch.push(new Float32Array(len)); return { getChannelData: i => ch[i] }; } };\n'
+        + '  let ch = null; try { ch = W.runSfx(W, job, sr, jsr); } catch (err) { ch = null; }\n'
+        + '  if (ch) postMessage([job, ch], ch.map(x => x.buffer)); else postMessage([job, null]); };';
+      const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+      wk = new Worker(url);
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { /* ignore */ } }, 10000);
+    } catch (e) { wk = null; }
+    if (!wk) { slow(); return; }
+    let dead = false;
+    wk.onmessage = e => {
+      const [job, ch] = e.data, i = left.findIndex(j => JSON.stringify(j) === JSON.stringify(job));
+      if (i >= 0) left.splice(i, 1);
+      if (ch) { try { this.putSfx(job, ch, srOf(job)); } catch (err) { /* ignore */ } }
+      if (!left.length) wk.terminate();
+    };
+    // 后台线程开不起来（有的网页环境不允许）：剩下的改在主线程慢慢算
+    wk.onerror = ev => { if (ev && ev.preventDefault) ev.preventDefault(); if (dead) return; dead = true; try { wk.terminate(); } catch (e) { /* ignore */ } slow(); };
+    for (const j of jobs) wk.postMessage([j, srOf(j), jsr]);
   },
   // 喷血声：三层合成，全部用噪声做，不带任何有音高的“啵”“滴”声（那样会很卡通）。开声音时生成几种，每次随机挑一个（只是声音，不碰对战状态）
   // 比打击声晚 25 毫秒出来，音量比打击声略小：听得出见血，爽感还是靠打击声
