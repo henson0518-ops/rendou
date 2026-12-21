@@ -158,41 +158,58 @@ function n6ResidueFx(x) {   // 砸完地上还残留一会儿的电：零星的�
 function jumpFx(F, air) { jumpFxAt(F.id, F.x, air ? F.y : GROUND, air); }   // 位置在起跳这一帧就记下，回滚时晚放也不会错位
 function jumpFxAt(id, x, y, air) {
   if (FXQ.on) { FXQ.fx.push(() => jumpFxAt(id, x, y, air)); return; }
-  const k = lite() ? 0.5 : 1;
-  for (let i = 0; i < (air ? 2 : 3); i++) smoke(x + rnd(-24, 24), y - rnd(2, 8), rnd(-1.2, 1.2), air ? rnd(0.3, 1) : -rnd(0.2, 0.7), rnd(10, 16));   // 脚下扬起一点暗烟（二段跳是脚下蹬出的一小团）
-  if (id === 'red') {
-    // 火：一圈往上窜的火舌（白热芯 → 橙 → 暗红，越往上越细越暗），外圈大而暗、里圈小而亮；再飘几颗余烬、脚下烘一片热光
-    if (air) {
-      for (let i = 0; i < 10 * k; i++) flame(x + rnd(-16, 16), y + rnd(0, 10), rnd(-1.5, 1.5), rnd(1.5, 3.5), rnd(11, 16), rnd(14, 20) | 0, 0.9);   // 往脚下喷，再被热气卷回上来
-      for (let i = 0; i < 4 * k; i++) flame(x + rnd(-8, 8), y + 4, rnd(-0.6, 0.6), rnd(1, 2), rnd(6, 8), rnd(8, 12) | 0, 1.3);
-    } else {
-      for (let i = 0; i < 10 * k; i++) { const ox = rnd(-34, 34); flame(x + ox, y - rnd(0, 4), ox * 0.03 + rnd(-0.4, 0.4), -rnd(1.6, 3.4), rnd(9, 14) * (1 - Math.abs(ox) / 70), rnd(14, 22) | 0, 0.95); }
-      for (let i = 0; i < 5 * k; i++) flame(x + rnd(-14, 14), y - 2, rnd(-0.3, 0.3), -rnd(2.5, 4), rnd(5, 8), rnd(9, 14) | 0, 1.35);   // 里圈白热
-      groundLight(x, '255,110,40', 220, 20);
-    }
-    for (let i = 0; i < 6 * k; i++) floatEmber(x + rnd(-30, 30), y - rnd(4, 24));
-    for (let i = 0; i < 3 * k; i++) ember(x + rnd(-10, 10), y - rnd(0, 8), rnd(-2.5, 2.5), air ? rnd(1, 3) : -rnd(2, 4.5));
-  } else {
-    if (air) for (let i = 0; i < 4 * k; i++) { const a = Math.PI / 2 + rnd(-0.9, 0.9), L = rnd(40, 75); bolt(() => [x, y, x + Math.cos(a) * L, y + Math.sin(a) * L], rnd(6, 9) | 0, 1.6); }
-    else for (let i = 0; i < 4 * k; i++) { const d = i % 2 ? 1 : -1, L = rnd(45, 95); bolt(() => [x + d * rnd(0, 8), GROUND - 2, x + d * L, GROUND - rnd(0, 10)], rnd(7, 11) | 0, i < 2 ? 2 : 1.5); }
-    for (let i = 0; i < 14 * k; i++) vspark(x + rnd(-14, 14), y - rnd(0, 6), air ? rnd(0.3, Math.PI - 0.3) : Math.PI + rnd(0.2, Math.PI - 0.2), rnd(3, 9));
-    if (!air) groundLight(x, '120,195,255', 200, 18);
-  }
+  burstFx(id, x, y, air ? 'air' : 'jump');
 }
 function landFx(F) { landFxAt(F.id, F.x); }
 function landFxAt(id, x) {
   if (FXQ.on) { FXQ.fx.push(() => landFxAt(id, x)); return; }
-  const k = lite() ? 0.5 : 1;
-  for (let i = 0; i < 3; i++) smoke(x + rnd(-26, 26), GROUND - rnd(2, 6), (i - 1) * rnd(0.8, 1.6), -rnd(0.2, 0.5), rnd(10, 15));
+  burstFx(id, x, GROUND, 'land');
+}
+// 跳跃特效本体。mode：jump 起跳、air 二段跳（往脚下喷）、land 落地（小一号）。
+// 层次：脚下闪光 + 冲击环 → 主体（火舌 / 电弧）→ 带重力的高速火星 / 电火花 → 慢慢飘的余烬 → 碎石、暗烟 → 地面热光、焦痕。
+// 手机「流畅」特效（lite）数量减半；实时粒子有总上限 LIVE_MAX，不会越堆越多。
+function burstFx(id, x, y, mode) {
+  const k = lite() ? 0.5 : 1, air = mode === 'air', land = mode === 'land', sc = land ? 0.7 : 1, n = v => Math.round(v * k * sc);
+  const R = (a, b) => rnd(a, b);
+  // 暗烟、碎石（地面才有）
+  if (!air) {
+    for (let i = 0; i < n(5); i++) smoke(x + R(-34, 34), GROUND - R(2, 8), R(-1.6, 1.6), -R(0.2, 0.8), R(10, 18));
+    if (land) shards(x, GROUND, n(3), id === 'red' ? '#6a4a3a' : '#5a5a66', 0.6);   // 落地踩起几块小碎石
+  } else for (let i = 0; i < n(3); i++) smoke(x + R(-14, 14), y + R(0, 10), R(-1, 1), R(0.4, 1.2), R(9, 14));
   if (id === 'red') {
-    for (let i = 0; i < 7 * k; i++) { const ox = rnd(-28, 28); flame(x + ox, GROUND - rnd(0, 3), ox * 0.04, -rnd(1.2, 2.6), rnd(7, 11) * (1 - Math.abs(ox) / 60), rnd(12, 18) | 0, 0.9); }
-    for (let i = 0; i < 3 * k; i++) flame(x + rnd(-10, 10), GROUND - 2, 0, -rnd(2, 3), rnd(4, 6), rnd(8, 11) | 0, 1.3);
-    for (let i = 0; i < 3 * k; i++) floatEmber(x + rnd(-24, 24), GROUND - rnd(4, 16));
-    groundLight(x, '255,110,40', 170, 14);
+    // 闪光 + 两道冲击环
+    part({ x, y: y - 6, type: 'flash', col: '255,120,40', life: 7, size: land ? 90 : 130, glow: true });
+    if (!air) { part({ x, y: GROUND, type: 'gring', col: '#ff7a2a', size: 18, grow: land ? 8 : 11, life: 14, drag: 1 }); part({ x, y: GROUND, type: 'gring', col: '#ffd890', size: 10, grow: land ? 5 : 7, life: 9, drag: 1 }); }
+    else part({ x, y: y + 6, type: 'ring', col: '#ff8a3a', life: 11, size: 10, grow: 5, glow: true });
+    // 火舌：外圈大、暗红，往上（二段跳往下）窜；里圈小、白热
+    for (let i = 0; i < n(18); i++) {
+      const ox = R(-48, 48), fall = 1 - Math.abs(ox) / 80;
+      if (air) flame(x + ox * 0.4, y + R(0, 12), R(-1.6, 1.6), R(1.5, 4), R(10, 16), R(14, 22) | 0, 0.85);
+      else flame(x + ox, GROUND - R(0, 6), ox * 0.035 + R(-0.4, 0.4), -R(2.2, 4.8) * fall, R(12, 21) * fall, R(18, 28) | 0, 0.9);
+    }
+    for (let i = 0; i < n(9); i++) flame(x + R(-16, 16), y + (air ? R(0, 6) : -R(0, 4)), R(-0.4, 0.4), air ? R(1, 2.5) : -R(2.6, 4.6), R(5, 9), R(9, 15) | 0, 1.4);
+    // 高速火星：带重力、拉成线
+    for (let i = 0; i < n(22); i++) { const a = air ? Math.PI / 2 + R(-1, 1) : -Math.PI / 2 + R(-1.25, 1.25), sp = R(5, 13); part({ x: x + R(-10, 10), y: y - (air ? 0 : 6), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, grav: 0.38, type: 'spk', col: Math.random() < 0.45 ? '#ffe2a0' : '#ff8a3a', size: R(1.4, 2.8), life: R(12, 24) | 0, drag: 0.93, glow: true }); }
+    // 余烬：慢慢飘、一闪一闪
+    for (let i = 0; i < n(12); i++) floatEmber(x + R(-40, 40), y - R(2, 30));
+    for (let i = 0; i < n(10); i++) part({ x: x + R(-50, 50), y: y - R(2, 26), vx: R(-0.8, 0.8), vy: -R(0.6, 2.2), type: 'ember', col: Math.random() < 0.35 ? '#ffd890' : '#ff6a2a', size: R(1.4, 2.8), life: R(30, 60) | 0, glow: true, drag: 0.98, rot: R(0, TAU) });
+    for (let i = 0; i < n(6); i++) ember(x + R(-12, 12), y - R(0, 8), R(-3, 3), air ? R(1, 3.5) : -R(2, 5));
+    if (!air) { groundLight(x, '255,110,40', land ? 220 : 300, 26); if (!land) scorch(x, 56, '255,120,50'); }
   } else {
-    for (let i = 0; i < 3 * k; i++) { const d = i % 2 ? 1 : -1, L = rnd(35, 70); bolt(() => [x, GROUND - 2, x + d * L, GROUND - rnd(0, 8)], rnd(6, 9) | 0, 1.5); }
-    for (let i = 0; i < 9 * k; i++) vspark(x + rnd(-12, 12), GROUND - 4, Math.PI + rnd(0.25, Math.PI - 0.25), rnd(2.5, 7));
-    groundLight(x, '120,195,255', 150, 12);
+    part({ x, y: y - 8, type: 'flash', col: '150,215,255', life: 6, size: land ? 90 : 130, glow: true });
+    if (!air) { part({ x, y: GROUND, type: 'gring', col: '#9fdcff', size: 18, grow: land ? 8 : 11, life: 14, drag: 1 }); part({ x, y: GROUND, type: 'gring', col: '#ffffff', size: 10, grow: land ? 5 : 7, life: 9, drag: 1 }); }
+    else part({ x, y: y + 6, type: 'ring', col: '#9fdcff', life: 11, size: 10, grow: 5, glow: true });
+    // 电弧：贴地往两边爬（带分叉）、绕脚往上窜几道短的；二段跳是往下劈的一束
+    if (air) for (let i = 0; i < n(6); i++) { const a = Math.PI / 2 + R(-0.85, 0.85), L = R(55, 110); bolt(() => [x + R(-4, 4), y, x + Math.cos(a) * L, y + Math.sin(a) * L], R(7, 11) | 0, i < 2 ? 2.4 : 1.6, i % 3 ? '150,215,255' : '200,240,255', 0.26, i < 2 ? 2 : 1); }
+    else {
+      for (let i = 0; i < n(7); i++) { const d = i % 2 ? 1 : -1, L = R(60, land ? 110 : 150); bolt(() => [x + d * R(0, 10), GROUND - 2, x + d * L, GROUND - R(0, 12)], R(8, 13) | 0, i < 2 ? 2.4 : 1.6, '150,215,255', 0.24, i < 3 ? 2 : 1); }
+      for (let i = 0; i < n(3); i++) { const ox = R(-20, 20); bolt(() => [x + ox, GROUND - 2, x + ox + R(-14, 14), GROUND - R(40, land ? 60 : 90)], R(6, 9) | 0, 1.5, '190,235,255', 0.3, 1); }
+    }
+    // 电火花：贴地四溅（带重力弹跳）+ 高速蓝白火星
+    for (let i = 0; i < n(30); i++) vspark(x + R(-18, 18), y - R(0, 6), air ? R(0.2, Math.PI - 0.2) : Math.PI + R(0.12, Math.PI - 0.12), R(3, 12));
+    for (let i = 0; i < n(14); i++) { const a = air ? Math.PI / 2 + R(-1.1, 1.1) : -Math.PI / 2 + R(-1.3, 1.3), sp = R(6, 14); part({ x: x + R(-8, 8), y: y - (air ? 0 : 6), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, grav: 0.4, type: 'spk', col: Math.random() < 0.5 ? '#e8f8ff' : '#8fd8ff', size: R(1.2, 2.4), life: R(8, 16) | 0, drag: 0.92, glow: true }); }
+    for (let i = 0; i < n(10); i++) part({ x: x + R(-60, 60), y: y - R(2, 30), vx: R(-0.6, 0.6), vy: -R(0.4, 1.4), type: 'ember', col: Math.random() < 0.25 ? '#ffe680' : '#bfeaff', size: R(1.3, 2.4), life: R(28, 52) | 0, glow: true, drag: 0.98, rot: R(0, TAU) });
+    if (!air) { groundLight(x, '120,195,255', land ? 220 : 300, 24); if (!land) scorch(x, 50, '140,210,255'); }
   }
 }
 // 麻痹：天上劈下一道雷，打在头顶，再顺着身体往脚下的地面散开
