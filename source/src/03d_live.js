@@ -28,8 +28,8 @@ function tongue(kind, v) {
 }
 function lp(o) { if (LIVE.ps.length < LIVE_MAX) LIVE.ps.push(o); }
 // 一团火苗：heat 越高越白热；r 半径；会往上飘、慢慢变暗变红再散成烟
-function flame(x, y, vx, vy, r, life, heat = 1) { lp({ k: 'fl', x, y, vx, vy, r, life, t: 0, heat, w: rnd(TAU) }); }
-function ember(x, y, vx, vy) { lp({ k: 'em', x, y, vx, vy, r: rnd(1.2, 2.4), life: rnd(14, 26) | 0, t: 0 }); }
+function flame(x, y, vx, vy, r, life, heat = 1, fk = 0) { lp({ k: 'fl', x, y, vx, vy, r, life, t: 0, heat, w: rnd(TAU), fk }); }   // fk：跳跃火舌，亮度会跳动
+function ember(x, y, vx, vy, cool = 0) { lp({ k: 'em', x, y, vx, vy, r: rnd(1.2, 2.4), life: rnd(14, 26) | 0, t: 0, cool, hx: x, hy: y }); }   // cool：跳跃火星，从黄白慢慢冷成暗红，拖一条尾巴
 // 飘浮的余烬：慢慢往上飘、左右摆、一闪一闪
 function floatEmber(x, y) { lp({ k: 'ek', x, y, vx: rnd(-0.8, 0.8), vy: -rnd(0.6, 1.8), r: rnd(1.2, 2.6), life: rnd(40, 75) | 0, t: 0, w: rnd(TAU) }); }
 // 电火花：蓝白色、带重力的细线
@@ -42,7 +42,7 @@ function scorch(x, w, rgb) {
   const cr = []; for (let i = 0; i < 7; i++) { let a = rnd(TAU), px = 0, py = 0; const pts = [[0, 0]]; for (let j = 0; j < 4; j++) { a += rnd(-0.6, 0.6); const l = rnd(6, 14) * w / 60; px += Math.cos(a) * l * 1.8; py += Math.sin(a) * l * 0.35; pts.push([px, py]); } cr.push(pts); }
   LIVE.scorch.push({ x, w, rgb, t: 0, life: 300, cr });
 }
-function smoke(x, y, vx, vy, r) { lp({ k: 'sm', x, y, vx, vy, r, life: rnd(30, 46) | 0, t: 0 }); }
+function smoke(x, y, vx, vy, r, curl = 0) { lp({ k: 'sm', x, y, vx, vy, r, life: rnd(30, 46) | 0, t: 0, curl, w: rnd(TAU) }); }   // curl：烟一边上升一边打卷
 // 一道电弧：get() 每帧给出起点终点（可以跟着人走），路径每 2 帧重新抖一次
 function bolt(get, life, w, col = '150,215,255', disp = 0.22, br = 1) {
   if (LIVE.bolts.length >= BOLT_MAX) LIVE.bolts.shift();
@@ -177,9 +177,9 @@ function burstFx(id, x, y, mode, F) {
   const R = (a, b) => rnd(a, b);
   // 暗烟、碎石（地面才有）
   if (!air) {
-    for (let i = 0; i < n(5); i++) smoke(x + R(-34, 34), GROUND - R(2, 8), R(-1.6, 1.6), -R(0.2, 0.8), R(10, 18));
+    for (let i = 0; i < n(5); i++) smoke(x + R(-34, 34), GROUND - R(2, 8), R(-1.6, 1.6), -R(0.2, 0.8), R(10, 18), 1);
     if (land) shards(x, GROUND, n(3), id === 'red' ? '#6a4a3a' : '#5a5a66', 0.6);   // 落地踩起几块小碎石
-  } else for (let i = 0; i < n(3); i++) smoke(x + R(-14, 14), y + R(0, 10), R(-1, 1), R(0.4, 1.2), R(9, 14));
+  } else for (let i = 0; i < n(3); i++) smoke(x + R(-14, 14), y + R(0, 10), R(-1, 1), R(0.4, 1.2), R(9, 14), 1);
   if (id === 'red') {
     // 闪光 + 两道冲击环
     // 火的范围比电大一圈：铺开约 ±90、火舌更高、火星飞得更远
@@ -189,26 +189,26 @@ function burstFx(id, x, y, mode, F) {
     // 火舌：外圈大、暗红，往上（二段跳往下）窜；里圈小、白热
     for (let i = 0; i < n(26); i++) {
       const ox = R(-90, 90), fall = 1 - Math.abs(ox) / 140;
-      if (air) flame(x + ox * 0.45, y + R(0, 18), R(-2.4, 2.4), R(2, 5.5), R(13, 21), R(18, 38) | 0, 0.85);
-      else flame(x + ox, GROUND - R(0, 8), ox * 0.03 + R(-0.5, 0.5), -R(3, 6.4) * fall, R(15, 27) * fall, R(20, 44) | 0, 0.9);
+      if (air) flame(x + ox * 0.45, y + R(0, 18), R(-2.4, 2.4), R(2, 5.5), R(13, 21), R(18, 38) | 0, 0.85, 1);
+      else flame(x + ox, GROUND - R(0, 8), ox * 0.03 + R(-0.5, 0.5), -R(3, 6.4) * fall, R(15, 27) * fall, R(20, 44) | 0, 0.9, 1);
     }
-    for (let i = 0; i < n(12); i++) flame(x + R(-28, 28), y + (air ? R(0, 8) : -R(0, 4)), R(-0.5, 0.5), air ? R(1.2, 3) : -R(3.4, 6), R(6, 11), R(12, 26) | 0, 1.4);
+    for (let i = 0; i < n(12); i++) flame(x + R(-28, 28), y + (air ? R(0, 8) : -R(0, 4)), R(-0.5, 0.5), air ? R(1.2, 3) : -R(3.4, 6), R(6, 11), R(12, 26) | 0, 1.4, 1);
     // 高速火星：带重力、拉成线
     for (let i = 0; i < n(28); i++) { const a = air ? Math.PI / 2 + R(-1.1, 1.1) : -Math.PI / 2 + R(-1.35, 1.35), sp = R(6, 18); part({ x: x + R(-10, 10), y: y - (air ? 0 : 6), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, grav: 0.38, type: 'spk', col: Math.random() < 0.45 ? '#ffe2a0' : '#ff8a3a', size: R(1.4, 2.8), life: R(12, 34) | 0, drag: 0.93, glow: true }); }
     // 余烬：慢慢飘、一闪一闪
     for (let i = 0; i < n(14); i++) floatEmber(x + R(-80, 80), y - R(2, 50));
     for (let i = 0; i < n(12); i++) part({ x: x + R(-90, 90), y: y - R(2, 40), vx: R(-0.8, 0.8), vy: -R(0.6, 2.2), type: 'ember', col: Math.random() < 0.35 ? '#ffd890' : '#ff6a2a', size: R(1.4, 2.8), life: R(30, 80) | 0, glow: true, drag: 0.98, rot: R(0, TAU) });
-    for (let i = 0; i < n(6); i++) ember(x + R(-12, 12), y - R(0, 8), R(-3, 3), air ? R(1, 3.5) : -R(2, 5));
+    for (let i = 0; i < n(6); i++) ember(x + R(-12, 12), y - R(0, 8), R(-3, 3), air ? R(1, 3.5) : -R(2, 5), 1);
     if (!air) { groundLight(x, '255,110,40', land ? 320 : 440, land ? 36 : 54); if (!land) scorch(x, 84, '255,120,50'); }
   } else {
     part({ x, y: y - 8, type: 'flash', col: '150,215,255', life: 6, size: land ? 90 : 130, glow: true });
     if (!air) { part({ x, y: GROUND, type: 'gring', col: '#9fdcff', size: 18, grow: land ? 8 : 11, life: 14, drag: 1 }); part({ x, y: GROUND, type: 'gring', col: '#ffffff', size: 10, grow: land ? 5 : 7, life: 9, drag: 1 }); }
     else part({ x, y: y + 6, type: 'ring', col: '#9fdcff', life: 11, size: 10, grow: 5, glow: true });
     // 电弧：贴地往两边爬（带分叉）、绕脚往上窜几道短的；二段跳是往下劈的一束
-    if (air) for (let i = 0; i < n(6); i++) { const a = Math.PI / 2 + R(-0.85, 0.85), L = R(55, 110); bolt(() => [x + R(-4, 4), y, x + Math.cos(a) * L, y + Math.sin(a) * L], R(8, 22) | 0, i < 2 ? 2.4 : 1.6, i % 3 ? '150,215,255' : '200,240,255', 0.26, i < 2 ? 2 : 1); LIVE.bolts[LIVE.bolts.length - 1].fade = 1; }
+    if (air) for (let i = 0; i < n(6); i++) { const a = Math.PI / 2 + R(-0.85, 0.85), L = R(55, 110); bolt(() => [x + R(-4, 4), y, x + Math.cos(a) * L, y + Math.sin(a) * L], R(8, 22) | 0, i < 2 ? 2.4 : 1.6, i % 3 ? '150,215,255' : '200,240,255', 0.26, i < 2 ? 3 : 2); LIVE.bolts[LIVE.bolts.length - 1].fade = 1; }
     else {
-      for (let i = 0; i < n(7); i++) { const d = i % 2 ? 1 : -1, L = R(60, land ? 110 : 150); bolt(() => [x + d * R(0, 10), GROUND - 2, x + d * L, GROUND - R(0, 12)], R(9, 24) | 0, i < 2 ? 2.4 : 1.6, '150,215,255', 0.24, i < 3 ? 2 : 1); LIVE.bolts[LIVE.bolts.length - 1].fade = 1; }
-      for (let i = 0; i < n(3); i++) { const ox = R(-20, 20); bolt(() => [x + ox, GROUND - 2, x + ox + R(-14, 14), GROUND - R(40, land ? 60 : 90)], R(6, 16) | 0, 1.5, '190,235,255', 0.3, 1); LIVE.bolts[LIVE.bolts.length - 1].fade = 1; }
+      for (let i = 0; i < n(7); i++) { const d = i % 2 ? 1 : -1, L = R(60, land ? 110 : 150); bolt(() => [x + d * R(0, 10), GROUND - 2, x + d * L, GROUND - R(0, 12)], R(9, 24) | 0, i < 2 ? 2.4 : 1.6, '150,215,255', 0.24, i < 3 ? 3 : 2); LIVE.bolts[LIVE.bolts.length - 1].fade = 1; }
+      for (let i = 0; i < n(3); i++) { const ox = R(-20, 20); bolt(() => [x + ox, GROUND - 2, x + ox + R(-14, 14), GROUND - R(40, land ? 60 : 90)], R(6, 16) | 0, 1.5, '190,235,255', 0.3, 2); LIVE.bolts[LIVE.bolts.length - 1].fade = 1; }
     }
     // 电火花：贴地四溅（带重力弹跳）+ 高速蓝白火星
     for (let i = 0; i < n(30); i++) vspark(x + R(-18, 18), y - R(0, 6), air ? R(0.2, Math.PI - 0.2) : Math.PI + R(0.12, Math.PI - 0.12), R(3, 12));
@@ -313,8 +313,8 @@ function liveStep() {
     if (p.k === 'gl') continue;
     if (p.k === 'fl') {
       if (p.t === (p.life * 0.6 | 0) && Math.random() < 0.05) floatEmber(p.x, p.y); p.vy -= 0.22; p.vx *= 0.92; p.vy *= 0.93; p.x += p.vx + Math.sin(p.w + p.t * 0.5) * 0.6; p.y += p.vy; }
-    else if (p.k === 'em') { p.vy += 0.25; p.vx *= 0.96; p.x += p.vx; p.y += p.vy; }
-    else { p.vx *= 0.97; p.vy *= 0.97; p.x += p.vx; p.y += p.vy; p.r += 0.6; }
+    else if (p.k === 'em') { if (p.cool) { p.hx += (p.x - p.hx) * 0.35; p.hy += (p.y - p.hy) * 0.35; } p.vy += 0.25; p.vx *= 0.96; p.x += p.vx; p.y += p.vy; }
+    else { p.vx *= 0.97; p.vy *= 0.97; p.x += p.vx + (p.curl ? Math.sin(p.w + p.t * 0.17) * 0.7 : 0); p.y += p.vy - (p.curl ? 0.25 : 0); p.r += p.curl ? 0.45 : 0.6; }
   }
   for (let i = LIVE.bolts.length - 1; i >= 0; i--) { const B = LIVE.bolts[i]; B.t++; if (B.t >= B.life) LIVE.bolts.splice(i, 1); else if (B.t % 2 === 0) { B.prev = B.pts; B.pts = null; } }
   for (let i = LIVE.scorch.length - 1; i >= 0; i--) if (++LIVE.scorch[i].t >= LIVE.scorch[i].life) LIVE.scorch.splice(i, 1);
@@ -327,18 +327,18 @@ function emitAfter(e) {
   const F = e.F;
   if (F && e.t < 16 && F.state === 'air' && !F.hidden) {
     const tk = 1 - e.t / 16;
-    if (red) { if (Math.random() < 0.9 * q) flame(F.x + R(-7, 7), F.y - R(0, 8), R(-0.5, 0.5), R(0.2, 1.2), R(5, 9) * (0.4 + 0.6 * tk), R(10, 18) | 0, 1.1); if (Math.random() < 0.4 * q) ember(F.x + R(-6, 6), F.y, R(-1.5, 1.5), R(0.5, 2.5)); }
+    if (red) { if (Math.random() < 0.9 * q) flame(F.x + R(-7, 7), F.y - R(0, 8), R(-0.5, 0.5), R(0.2, 1.2), R(5, 9) * (0.4 + 0.6 * tk), R(10, 18) | 0, 1.1); if (Math.random() < 0.4 * q) ember(F.x + R(-6, 6), F.y, R(-1.5, 1.5), R(0.5, 2.5), 1); }
     else { if (Math.random() < 0.8 * q) vspark(F.x + R(-8, 8), F.y - R(0, 6), R(0.3, Math.PI - 0.3), R(1.5, 5)); if (e.t % 3 === 0) { const f = F; bolt(() => [f.x + R(-6, 6), f.y - 4, f.x + R(-16, 16), f.y + R(16, 34) * tk], 5, 1.2, '170,225,255', 0.3, 0); LIVE.bolts[LIVE.bolts.length - 1].fade = 1; } }
   }
   if (Math.random() > k * q) return;
   const sp = red ? (e.mode === 'land' ? 60 : 84) : (e.mode === 'land' ? 34 : 46);
   if (red) {
     const ox = R(-sp, sp) * (0.5 + 0.5 * k);
-    flame(e.x + ox, gy - R(0, 4), ox * 0.02, (e.mode === 'air' ? R(0.5, 1.8) : -R(1.4, 3.4)), R(7, 15) * (0.45 + 0.55 * k), R(14, 26) | 0, 0.8);
-    if (Math.random() < 0.5) flame(e.x + R(-sp, sp) * 0.7 * (0.5 + 0.5 * k), gy - R(0, 4), 0, (e.mode === 'air' ? R(0.5, 1.5) : -R(1, 2.4)), R(5, 10) * (0.45 + 0.55 * k), R(12, 22) | 0, 0.8);
+    flame(e.x + ox, gy - R(0, 4), ox * 0.02, (e.mode === 'air' ? R(0.5, 1.8) : -R(1.4, 3.4)), R(7, 15) * (0.45 + 0.55 * k), R(14, 26) | 0, 0.8, 1);
+    if (Math.random() < 0.5) flame(e.x + R(-sp, sp) * 0.7 * (0.5 + 0.5 * k), gy - R(0, 4), 0, (e.mode === 'air' ? R(0.5, 1.5) : -R(1, 2.4)), R(5, 10) * (0.45 + 0.55 * k), R(12, 22) | 0, 0.8, 1);
     if (Math.random() < 0.35) floatEmber(e.x + R(-sp, sp), gy - R(2, 14));
   } else {
-    if (e.mode !== 'air' && Math.random() < 0.6) { const d = Math.random() < 0.5 ? 1 : -1, ox = R(-20, 20), L = R(20, 70) * (0.4 + 0.6 * k); bolt(() => [e.x + ox, GROUND - 2, e.x + ox + d * L, GROUND - R(0, 8)], R(4, 9) | 0, 1.2, '150,215,255', 0.3, 0); LIVE.bolts[LIVE.bolts.length - 1].fade = 1; }
+    if (e.mode !== 'air' && Math.random() < 0.6) { const d = Math.random() < 0.5 ? 1 : -1, ox = R(-20, 20), L = R(20, 70) * (0.4 + 0.6 * k); bolt(() => [e.x + ox, GROUND - 2, e.x + ox + d * L, GROUND - R(0, 8)], R(4, 9) | 0, 1.2, '150,215,255', 0.3, 1); LIVE.bolts[LIVE.bolts.length - 1].fade = 1; }
     vspark(e.x + R(-sp, sp) * 0.6, gy - R(0, 4), e.mode === 'air' ? R(0.3, Math.PI - 0.3) : Math.PI + R(0.2, Math.PI - 0.2), R(1.5, 6) * (0.5 + 0.5 * k));
     if (Math.random() < 0.25) part({ x: e.x + R(-sp, sp), y: gy - R(2, 18), vx: R(-0.4, 0.4), vy: -R(0.3, 1), type: 'ember', col: '#bfeaff', size: R(1.2, 2), life: R(24, 50) | 0, glow: true, drag: 0.98, rot: R(0, TAU) });
   }
@@ -355,6 +355,12 @@ function drawLive(ctx) {
   for (const p of LIVE.ps) if (p.k === 'sm') { const a = p.t / p.life; ctx.globalAlpha = 0.28 * (1 - a) * Math.min(1, p.t / 4); drawGlow(ctx, smokeSprite('40,30,32'), p.x, p.y, p.r); }
   ctx.globalCompositeOperation = 'lighter';
   for (const p of LIVE.ps) if (p.k === 'gl') { const a = p.t / p.life; ctx.globalAlpha = 0.45 * (1 - a) * (1 - a); ctx.drawImage(flashSprite(p.rgb), p.x - p.r, p.y - p.r * 0.16, p.r * 2, p.r * 0.32); }
+  for (const e of LIVE.em) {   // 跳跃余波：火 / 电从下往上照亮人物的脚和腿；安皇脚下的地面还有一层一闪一闪的电离光
+    const k = 1 - e.t / e.life, red = e.id === 'red', rgb = red ? '255,120,50' : '130,200,255';
+    const F = e.F, fx = F && e.t < 22 ? F.x : e.x, fy = F && e.t < 22 ? F.y : (e.mode === 'air' ? e.y : GROUND);
+    ctx.globalAlpha = 0.22 * k * k; ctx.drawImage(flashSprite(rgb), fx - 70, fy - 150, 140, 170);
+    if (!red && e.mode !== 'air') { ctx.globalAlpha = 0.18 * k * (0.6 + 0.4 * Math.sin(e.t * 1.7)); ctx.drawImage(flashSprite('150,215,255'), e.x - 110, GROUND - 10, 220, 20); }
+  }
   for (const F of [g.p1, g.p2]) if (F && F.burn > 0 && !F.hidden && F.y > GROUND - 120) { ctx.globalAlpha = (0.12 + 0.05 * Math.sin(FRAME * 0.5)) * F.burn; ctx.drawImage(flashSprite('255,110,40'), F.x - 110, GROUND - 16, 220, 34); }   // 身上着火照亮脚下
   for (const p of LIVE.ps) {
     const a = p.t / p.life;
@@ -365,7 +371,7 @@ function drawLive(ctx) {
       // 火舌形状（外焰）+ 年轻火苗底部一颗白热内焰 + 每隔几颗垫一圈柔光
       const v3 = p.v === undefined ? (p.v = (Math.random() * 3) | 0) : p.v;
       const sp = tongue(a < 0.22 * p.heat ? 'hot' : a < 0.55 ? 'warm' : 'deep', v3), r = p.r * (0.55 + Math.sin(Math.min(1, a * 1.6) * Math.PI * 0.5) * 0.65) * (1 - a * 0.35);
-      ctx.globalAlpha = Math.pow(1 - a, 1.3) * (0.55 + 0.45 * p.heat);
+      ctx.globalAlpha = Math.pow(1 - a, 1.3) * (0.55 + 0.45 * p.heat) * (p.fk ? 0.8 + 0.2 * Math.sin(p.w * 3 + p.t * 1.4) : 1);
       // 顺着飞行方向拉长成火舌（静止时朝上）
       const v = Math.hypot(p.vx, p.vy), ang = v > 0.5 ? Math.atan2(p.vy, p.vx) + Math.PI / 2 : 0, len = 1.25 + Math.min(1.6, v * 0.14);
       ctx.translate(p.x, p.y); ctx.rotate(ang);
@@ -374,6 +380,12 @@ function drawLive(ctx) {
       ctx.rotate(-ang); ctx.translate(-p.x, -p.y);
       if (v3 === 0 && !lite()) { ctx.globalAlpha = 0.18 * (1 - a); drawGlow(ctx, FIRE_WARM(), p.x, p.y, r * 2.6); }
     } else if (p.k === 'em') {
+      if (p.cool) {   // 黄白 → 橙 → 暗红，后面拖一条更淡的尾巴
+        const col = a < 0.3 ? '255,240,190' : a < 0.65 ? '255,140,50' : '190,45,20';
+        ctx.globalAlpha = (1 - a) * 0.45; ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = p.r * 0.8; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.hx - p.vx * 2, p.hy - p.vy * 2); ctx.stroke();
+        ctx.globalAlpha = 1 - a * 0.8; ctx.lineWidth = p.r; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 1.2, p.y - p.vy * 1.2); ctx.stroke(); continue;
+      }
       ctx.globalAlpha = 1 - a; ctx.strokeStyle = a < 0.4 ? '#fff2c0' : '#ff9a40'; ctx.lineWidth = p.r; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 1.6, p.y - p.vy * 1.6); ctx.stroke();
     }
@@ -382,7 +394,8 @@ function drawLive(ctx) {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const B of LIVE.bolts) {
     if (!B.pts) { B.pts = makeBolt(B, B.get()); if (B.w >= 1.8 && !lite()) { const e = B.pts[0][B.pts[0].length - 1]; for (let i = 0; i < 2; i++) vspark(e[0], e[1], rnd(TAU), rnd(3, 9)); } }
-    if (B.prev) { ctx.globalAlpha = 0.25; ctx.strokeStyle = `rgb(${B.col})`; ctx.lineWidth = B.w * 1.2; strokePath(ctx, B.prev[0]); }   // 上一次的路径留一道残影
+    if (B.prev) { ctx.globalAlpha = B.fade ? 0.35 * Math.pow((B.life - B.t) / B.life, 0.7) : 0.25; ctx.strokeStyle = `rgb(${B.col})`; ctx.lineWidth = B.w * 1.2; strokePath(ctx, B.prev[0]); }   // 上一次的路径留一道残影
+    if (B.fade) { ctx.globalAlpha = 0.07 * Math.pow((B.life - B.t) / B.life, 0.7); ctx.strokeStyle = 'rgb(120,190,255)'; ctx.lineWidth = B.w * 10; strokePath(ctx, B.pts[0]); }   // 跳跃电弧：周围一圈很淡的电离蓝光
     const left = B.life - B.t, fl = B.fade ? Math.pow(left / B.life, 0.7) * (left < 6 && left % 2 ? 0.55 : 1) : left < 4 ? (left % 2 ? 0.35 : 1) : 1, w = B.w;   // fade：跳跃的电弧慢慢变暗、闪着熄灭
     for (let i = 0; i < B.pts.length; i++) {
       const P = B.pts[i], ww = i ? w * 0.55 : w;
