@@ -780,7 +780,7 @@ function fullscreen() {
     if (!document.fullscreenElement && !document.webkitFullscreenElement) {
       const r = (d.requestFullscreen || d.webkitRequestFullscreen); if (r) { const pr = r.call(d); if (pr && pr.catch) pr.catch(() => {}); }
       if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
-    } else { (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+    } else { const ex = document.exitFullscreen || document.webkitExitFullscreen, pr = ex && ex.call(document); if (pr && pr.catch) pr.catch(() => {}); }   // 退出全屏失败时别在控制台报“未处理的错误”
   } catch (e) { /* ignore */ }
 }
 
