@@ -172,7 +172,7 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 .seg span{font-size:calc(var(--u)*1.1);letter-spacing:.08em;opacity:.55;padding:0 calc(var(--u)*.6)}
 .seg button{font-size:calc(var(--u)*1.25);font-weight:600;letter-spacing:.06em;padding:calc(var(--u)*.42) calc(var(--u)*1.1);border-radius:0;background:transparent;opacity:.6;transition:opacity .12s}
 .seg button.on{background:var(--paper);color:#17120c;opacity:1;font-weight:800}
-/* 「噩梦」难度：暗红字、血色光晕慢慢呼吸，每隔几秒字一抖、闪过一道错位的红影，上沿冒一点暗红火苗（红影用文字阴影做；火苗是绝对定位的 ::before / ::after，按钮宽度和别的一样；类名用 dnm，别和角色名输入框的 .nm 撞）；选中时底色变成暗血红 */
+/* 「噩梦」难度：暗红字、血色光晕慢慢呼吸，每隔几秒字一抖、闪过一道错位的红影，上沿烧着一团暗红火苗（红影用文字阴影做；火苗是绝对定位的 .nmf，按钮宽度和别的一样；类名用 dnm，别和角色名输入框的 .nm 撞）；选中时底色变成暗血红 */
 .seg span,.seg button{white-space:nowrap;flex-shrink:0}
 .seg button.dnm{color:#e0473a;opacity:.9;font-weight:900;
   --nmGlow:0 0 calc(var(--u)*.35) rgba(200,30,20,.75),0 0 calc(var(--u)*1.1) rgba(150,10,5,.5);
@@ -182,26 +182,33 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
   --nmGlow:0 0 calc(var(--u)*.3) rgba(255,60,40,.9),0 0 calc(var(--u)*1) rgba(200,20,10,.7)}
 .seg button.dnm{position:relative;isolation:isolate}
 /* 按钮上沿冒一点暗红火苗：两层椭圆渐变一快一慢地跳（只是装饰，绝对定位，不改按钮大小） */
-.seg button.dnm::before,.seg button.dnm::after{content:'';position:absolute;left:4%;right:4%;bottom:calc(100% - var(--u)*.55);height:calc(var(--u)*2);
-  pointer-events:none;z-index:-1;transform-origin:50% 100%;
-  background:radial-gradient(11% 72% at 14% 100%,rgba(240,90,40,.95) 0,rgba(196,30,14,.9) 32%,rgba(110,8,4,.55) 62%,transparent 82%),
-    radial-gradient(13% 100% at 36% 100%,rgba(255,110,50,.95) 0,rgba(205,36,16,.9) 30%,rgba(120,10,4,.55) 60%,transparent 80%),
-    radial-gradient(12% 84% at 60% 100%,rgba(245,95,42,.95) 0,rgba(200,32,14,.9) 30%,rgba(115,9,4,.55) 60%,transparent 80%),
-    radial-gradient(11% 66% at 84% 100%,rgba(235,85,38,.95) 0,rgba(190,28,12,.88) 32%,rgba(105,7,3,.5) 62%,transparent 82%);
-  animation:nmFire .7s ease-in-out infinite alternate}
-.seg button.dnm::after{left:14%;right:14%;height:calc(var(--u)*1.3);
-  background:radial-gradient(10% 90% at 25% 100%,rgba(255,170,90,.85) 0,rgba(240,70,30,.6) 40%,transparent 75%),
-    radial-gradient(11% 100% at 55% 100%,rgba(255,180,100,.9) 0,rgba(245,80,35,.6) 40%,transparent 75%),
-    radial-gradient(10% 80% at 80% 100%,rgba(255,160,80,.8) 0,rgba(235,65,28,.55) 40%,transparent 75%);
-  animation:nmFire2 .45s ease-in-out infinite alternate}
-@keyframes nmFire{0%{transform:scale(1,.82) skewX(-4deg);opacity:.85}50%{transform:scale(1.03,1.04) skewX(3deg);opacity:1}100%{transform:scale(.97,1.14) skewX(-2deg);opacity:.92}}
-@keyframes nmFire2{0%{transform:scale(1,.75) translateX(calc(var(--u)*-.12));opacity:.7}100%{transform:scale(1.05,1.18) translateX(calc(var(--u)*.12));opacity:1}}
+/* 火苗：按钮里 7 个空的 <b>，每个是上尖下圆的小火舌（白热芯 → 橙 → 暗红 → 透明），从按钮上沿一个接一个往上窜、
+   边窜边变细变淡，错开起始时间就连成一团一直在烧的火；两颗余烬往上飘。只动 transform / opacity，很省 */
+.seg button.dnm .nmf{position:absolute;left:4%;right:4%;bottom:calc(100% - var(--u)*.6);height:calc(var(--u)*2.8);pointer-events:none;z-index:-1;
+  background:radial-gradient(ellipse 52% 22% at 50% 100%,rgba(205,32,16,.6),rgba(120,8,4,.25) 55%,transparent 80%)}
+.seg button.dnm .nmf b{position:absolute;bottom:0;width:calc(var(--u)*1.5);height:calc(var(--u)*2.1);margin-left:calc(var(--u)*-.75);
+  border-radius:50% 50% 46% 46% / 72% 72% 28% 28%;mix-blend-mode:screen;transform-origin:50% 90%;opacity:0;
+  background:radial-gradient(ellipse 55% 60% at 50% 78%,#ffd2a0 0,#ff7a3a 14%,#d0281a 34%,rgba(140,10,6,.85) 58%,rgba(60,0,0,0) 86%);
+  animation:nmLick 1.15s cubic-bezier(.3,.1,.6,1) infinite}
+.seg button.dnm .nmf b:nth-child(1){left:8%;animation-delay:-.15s;animation-duration:1.05s}
+.seg button.dnm .nmf b:nth-child(2){left:24%;animation-delay:-.62s}
+.seg button.dnm .nmf b:nth-child(3){left:40%;animation-delay:-.35s;animation-duration:1.25s}
+.seg button.dnm .nmf b:nth-child(4){left:52%;animation-delay:-.9s;width:calc(var(--u)*1.9);height:calc(var(--u)*2.7);margin-left:calc(var(--u)*-.95)}
+.seg button.dnm .nmf b:nth-child(5){left:64%;animation-delay:-.05s;animation-duration:1.2s}
+.seg button.dnm .nmf b:nth-child(6){left:79%;animation-delay:-.5s}
+.seg button.dnm .nmf b:nth-child(7){left:93%;animation-delay:-.78s;animation-duration:1s}
+.seg button.dnm .nmf::before,.seg button.dnm .nmf::after{content:'';position:absolute;bottom:20%;left:30%;width:calc(var(--u)*.22);height:calc(var(--u)*.22);border-radius:50%;
+  background:radial-gradient(circle,#ffe0b0 0,#ff6a2a 45%,rgba(180,20,10,0) 72%);opacity:0;animation:nmEmber 1.7s ease-out infinite}
+.seg button.dnm .nmf::after{left:68%;animation-delay:-.85s;animation-duration:1.9s}
+@keyframes nmLick{0%{transform:translateY(0) scale(.55,.5);opacity:0}14%{transform:translateY(calc(var(--u)*-.1)) scale(1,1);opacity:.95}
+  55%{transform:translateY(calc(var(--u)*-.55)) scale(.78,1.12) skewX(4deg);opacity:.8}100%{transform:translateY(calc(var(--u)*-1.25)) scale(.28,.55) skewX(-6deg);opacity:0}}
+@keyframes nmEmber{0%{transform:translate(0,0);opacity:0}15%{opacity:1}100%{transform:translate(calc(var(--u)*.4),calc(var(--u)*-2.4));opacity:0}}
 @keyframes nmPulse{0%,100%{filter:brightness(.85)}50%{filter:brightness(1.25)}}
 @keyframes nmShake{0%,86%,94%,100%{transform:none;text-shadow:var(--nmGlow)}
   88%{transform:translate(calc(var(--u)*.12),calc(var(--u)*-.06));text-shadow:calc(var(--u)*-.35) 0 0 rgba(255,40,30,.6),var(--nmGlow)}
   90%{transform:translate(calc(var(--u)*-.14),calc(var(--u)*.05));text-shadow:calc(var(--u)*.3) 0 0 rgba(255,40,30,.5),var(--nmGlow)}
   92%{transform:translate(calc(var(--u)*.08),0);text-shadow:calc(var(--u)*-.15) 0 0 rgba(255,40,30,.35),var(--nmGlow)}}
-@media (prefers-reduced-motion:reduce){.seg button.dnm,.seg button.dnm::before,.seg button.dnm::after{animation:none}}
+@media (prefers-reduced-motion:reduce){.seg button.dnm,.seg button.dnm .nmf b,.seg button.dnm .nmf::before,.seg button.dnm .nmf::after{animation:none}.seg button.dnm .nmf b{opacity:.7}}
 .help{display:none;font-size:calc(var(--u)*1.05);line-height:1.55;max-height:calc(var(--u)*17);overflow-y:auto;background:rgba(0,0,0,.55);border-radius:0;padding:calc(var(--u)*.6) calc(var(--u)*1.2);opacity:.9}
 .help.show{display:block}
 .help b{color:var(--brass2)}
@@ -427,7 +434,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
       <h2><span id="selTitle">选择你的角色</span><small id="selSub">点击卡片选择，另一位由电脑操控 · 名字可以直接改</small></h2>
       <div id="cards"></div>
       <div class="opts">
-        <div class="seg" id="segDiff"><span>电脑难度</span><button data-v="easy">简单</button><button data-v="normal">普通</button><button data-v="hard">困难</button><button data-v="hell">极限</button><button data-v="nightmare" class="dnm">噩梦</button></div>
+        <div class="seg" id="segDiff"><span>电脑难度</span><button data-v="easy">简单</button><button data-v="normal">普通</button><button data-v="hard">困难</button><button data-v="hell">极限</button><button data-v="nightmare" class="dnm">噩梦<i class="nmf"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i></button></div>
         <div class="seg segTrain" id="segDummy" data-k="dummy"><span>假人</span><button data-v="stand">站着挨打</button><button data-v="guard">一直防御</button><button data-v="jump">来回跳</button><button data-v="cpu">会还手</button></div>
         <div class="seg" id="segStage"><span>场地</span><button data-v="roof">黄昏屋顶</button><button data-v="mall">美食广场</button><button data-v="random">随机</button></div>
         <button class="btn small ghost" id="btnHelp">操作说明</button>

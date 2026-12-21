@@ -159,30 +159,36 @@ function jumpFx(F, air) { jumpFxAt(F.id, F.x, air ? F.y : GROUND, air); }   // �
 function jumpFxAt(id, x, y, air) {
   if (FXQ.on) { FXQ.fx.push(() => jumpFxAt(id, x, y, air)); return; }
   const k = lite() ? 0.5 : 1;
+  for (let i = 0; i < (air ? 2 : 3); i++) smoke(x + rnd(-24, 24), y - rnd(2, 8), rnd(-1.2, 1.2), air ? rnd(0.3, 1) : -rnd(0.2, 0.7), rnd(10, 16));   // 脚下扬起一点暗烟（二段跳是脚下蹬出的一小团）
   if (id === 'red') {
-    for (let i = 0; i < 9 * k; i++) {
-      if (air) flame(x + rnd(-14, 14), y - rnd(0, 8), rnd(-2.2, 2.2), rnd(2, 4.5), rnd(7, 12), rnd(12, 20) | 0, 1.1);
-      else { const d = i % 2 ? 1 : -1; flame(x + d * rnd(4, 18), y - rnd(2, 10), d * rnd(2, 4.5), -rnd(0.5, 2.2), rnd(7, 12), rnd(14, 22) | 0, 1); }
+    // 火：一圈往上窜的火舌（白热芯 → 橙 → 暗红，越往上越细越暗），外圈大而暗、里圈小而亮；再飘几颗余烬、脚下烘一片热光
+    if (air) {
+      for (let i = 0; i < 10 * k; i++) flame(x + rnd(-16, 16), y + rnd(0, 10), rnd(-1.5, 1.5), rnd(1.5, 3.5), rnd(11, 16), rnd(14, 20) | 0, 0.9);   // 往脚下喷，再被热气卷回上来
+      for (let i = 0; i < 4 * k; i++) flame(x + rnd(-8, 8), y + 4, rnd(-0.6, 0.6), rnd(1, 2), rnd(6, 8), rnd(8, 12) | 0, 1.3);
+    } else {
+      for (let i = 0; i < 10 * k; i++) { const ox = rnd(-34, 34); flame(x + ox, y - rnd(0, 4), ox * 0.03 + rnd(-0.4, 0.4), -rnd(1.6, 3.4), rnd(9, 14) * (1 - Math.abs(ox) / 70), rnd(14, 22) | 0, 0.95); }
+      for (let i = 0; i < 5 * k; i++) flame(x + rnd(-14, 14), y - 2, rnd(-0.3, 0.3), -rnd(2.5, 4), rnd(5, 8), rnd(9, 14) | 0, 1.35);   // 里圈白热
+      groundLight(x, '255,110,40', 220, 20);
     }
-    for (let i = 0; i < 8 * k; i++) ember(x + rnd(-12, 12), y - rnd(0, 10), rnd(-3, 3), air ? rnd(1, 4) : -rnd(1.5, 4.5));
-    if (!air) { part({ x, y: GROUND, type: 'gring', col: '#ff8a3a', size: 14, grow: 7, life: 12, drag: 1 }); groundLight(x, '255,120,50', 180, 16); }
-    else part({ x, y: y + 4, type: 'flash', col: '255,130,60', life: 6, size: 70, glow: true });
+    for (let i = 0; i < 6 * k; i++) floatEmber(x + rnd(-30, 30), y - rnd(4, 24));
+    for (let i = 0; i < 3 * k; i++) ember(x + rnd(-10, 10), y - rnd(0, 8), rnd(-2.5, 2.5), air ? rnd(1, 3) : -rnd(2, 4.5));
   } else {
     if (air) for (let i = 0; i < 4 * k; i++) { const a = Math.PI / 2 + rnd(-0.9, 0.9), L = rnd(40, 75); bolt(() => [x, y, x + Math.cos(a) * L, y + Math.sin(a) * L], rnd(6, 9) | 0, 1.6); }
     else for (let i = 0; i < 4 * k; i++) { const d = i % 2 ? 1 : -1, L = rnd(45, 95); bolt(() => [x + d * rnd(0, 8), GROUND - 2, x + d * L, GROUND - rnd(0, 10)], rnd(7, 11) | 0, i < 2 ? 2 : 1.5); }
     for (let i = 0; i < 14 * k; i++) vspark(x + rnd(-14, 14), y - rnd(0, 6), air ? rnd(0.3, Math.PI - 0.3) : Math.PI + rnd(0.2, Math.PI - 0.2), rnd(3, 9));
-    if (!air) { part({ x, y: GROUND, type: 'gring', col: '#9fdcff', size: 14, grow: 7, life: 12, drag: 1 }); groundLight(x, '120,195,255', 180, 16); }
-    else part({ x, y: y + 4, type: 'flash', col: '140,210,255', life: 6, size: 70, glow: true });
+    if (!air) groundLight(x, '120,195,255', 200, 18);
   }
 }
 function landFx(F) { landFxAt(F.id, F.x); }
 function landFxAt(id, x) {
   if (FXQ.on) { FXQ.fx.push(() => landFxAt(id, x)); return; }
   const k = lite() ? 0.5 : 1;
+  for (let i = 0; i < 3; i++) smoke(x + rnd(-26, 26), GROUND - rnd(2, 6), (i - 1) * rnd(0.8, 1.6), -rnd(0.2, 0.5), rnd(10, 15));
   if (id === 'red') {
-    for (let i = 0; i < 6 * k; i++) { const d = i % 2 ? 1 : -1; flame(x + d * rnd(6, 20), GROUND - rnd(2, 8), d * rnd(1.5, 3.5), -rnd(0.4, 1.6), rnd(6, 10), rnd(12, 18) | 0, 0.9); }
-    for (let i = 0; i < 5 * k; i++) ember(x + rnd(-14, 14), GROUND - 4, rnd(-3, 3), -rnd(1, 3.5));
-    groundLight(x, '255,120,50', 150, 12);
+    for (let i = 0; i < 7 * k; i++) { const ox = rnd(-28, 28); flame(x + ox, GROUND - rnd(0, 3), ox * 0.04, -rnd(1.2, 2.6), rnd(7, 11) * (1 - Math.abs(ox) / 60), rnd(12, 18) | 0, 0.9); }
+    for (let i = 0; i < 3 * k; i++) flame(x + rnd(-10, 10), GROUND - 2, 0, -rnd(2, 3), rnd(4, 6), rnd(8, 11) | 0, 1.3);
+    for (let i = 0; i < 3 * k; i++) floatEmber(x + rnd(-24, 24), GROUND - rnd(4, 16));
+    groundLight(x, '255,110,40', 170, 14);
   } else {
     for (let i = 0; i < 3 * k; i++) { const d = i % 2 ? 1 : -1, L = rnd(35, 70); bolt(() => [x, GROUND - 2, x + d * L, GROUND - rnd(0, 8)], rnd(6, 9) | 0, 1.5); }
     for (let i = 0; i < 9 * k; i++) vspark(x + rnd(-12, 12), GROUND - 4, Math.PI + rnd(0.25, Math.PI - 0.25), rnd(2.5, 7));
