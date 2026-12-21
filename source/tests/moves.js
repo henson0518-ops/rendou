@@ -72,20 +72,20 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     ok(seen.join() === [1, 2, 3, 4, 5, 6].map(i => pc + '_n' + i).join() && seen.down && s.b.hp < 900, `平A 六段连上并把人打倒（${pc}）` + JSON.stringify({ seen, b: s.b }));
     if (pc === 'gold') ok(s.b.x < s.a.x, '安皇过肩摔把人摔到身后 ' + JSON.stringify([s.a.x, s.b.x]));
     ok(seen.arcs >= 2, `平A 有拳风 / 腿风弧光（${pc}）` + seen.arcs);
-    // 平A 不自己往前冲：不按方向原地打，按住前进边打边走，按住后退打不出来、也接不了下一下
+    // 平A 不自己往前冲：不按方向原地打，按住前进边打边走，按住后退也能打、边打边退、能接下一下
     { const tryN1 = async (dir) => { await place({ ax: 500, bx: 900 }); await ev(d => { __ND.KB.right = d === 1; __ND.KB.left = d === -1; __ND.P1IN.press('atk'); }, dir); await step(10); const r = await st(); await ev(() => { __ND.KB.left = __ND.KB.right = false; }); return r; };
       const s0 = await tryN1(0), s1 = await tryN1(1), s2 = await tryN1(-1);
       ok(s0.a.a === pc + '_n1' && s0.a.x === 500, `平A 不按方向就原地打（${pc}）` + JSON.stringify(s0.a));
       ok(s1.a.a === pc + '_n1' && s1.a.x > 515, `平A 按住前进边打边往前走（${pc}）` + JSON.stringify(s1.a));
-      ok(s2.a.a !== pc + '_n1' && s2.a.x < 500, `按住后退按平A不出招、照常后退（${pc}）` + JSON.stringify(s2.a));
+      ok(s2.a.a === pc + '_n1' && s2.a.x < 490, `按住后退也能平A，边打边往后退（${pc}）` + JSON.stringify(s2.a));
       { await place({ ax: 500, bx: 600 }); await ev(() => __ND.P1IN.press('atk')); let hitX = null;
         let r; for (let i = 0; i < 40; i++) { await step(); const q = await st(); if (q.a.a !== pc + '_n1') break; r = q; if (hitX === null && q.b.s === 'hit') hitX = q.a.x; } ok(hitX !== null && r.a.x > hitX + 4 && r.b.x - r.a.x < 160, `平A 打中后不按方向也会自己往前跟（${pc}）` + JSON.stringify({ hitX, a: r.a.x, b: r.b.x })); }
       await place({ ax: 500, bx: 900 }); await ev(() => __ND.P1IN.press('atk')); await step(4);
       await ev(() => { __ND.KB.left = true; }); const xb = (await st()).a.x; await step(2);
-      ok((await st()).a.x === xb, `平A 途中按后退不会往后挪（${pc}）`);
+      ok((await st()).a.x < xb, `平A 途中按后退会慢慢往后挪（${pc}）`);
       const ch = await ev(() => __ND.ACT[__ND.game.p1.actName].chain); await step(ch - 5); await ev(() => __ND.P1IN.press('atk')); await step(3);
       s = await st(); await ev(() => { __ND.KB.left = false; });
-      ok(s.a.a !== pc + '_n2', `按住后退接不了下一下平A（${pc}）` + JSON.stringify(s.a)); }
+      ok(s.a.a === pc + '_n2', `按住后退也能接下一下平A（${pc}）` + JSON.stringify(s.a)); }
     const sw = await ev(() => { const k = () => { const seen = new WeakSet(); return JSON.stringify(__ND.rbSave(), (kk, v) => { if (v && typeof v === 'object') { if (seen.has(v)) return '~'; seen.add(v); } return v; }); }; __ND.game.p1.beginAct(__ND.game.p1.id + '_n3'); for (let i = 0; i < 5; i++) __ND.tick(); const before = k(); for (let i = 0; i < 4; i++) __ND.render(); return before === k(); });
     ok(sw, `弧光只画画面，不改对战状态（${pc}）`);
     // 第六下：对手站在远处也能打中（隆帝火焰月牙脱手飞出、安皇没抓到就跺出贴地电光月牙）；近身打中时不再多放一发
