@@ -426,6 +426,8 @@ function drawBloodFloor(ctx) {
 let VIB_T = 0;
 function vibrateHit(ms) {
   if (!ms || !navigator.vibrate || !(typeof IS_TOUCH !== 'undefined' && IS_TOUCH) || SETTINGS.fx === 'low') return;
+  // 主页背景里电脑自己打的演示不震；玩家还没点过页面时浏览器也不让震（硬调会在控制台刷一条条警告）
+  if (game.demo || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;
   const now = performance.now(); if (now - VIB_T < 60) return; VIB_T = now;   // 连打时别一直嗡嗡
   try { navigator.vibrate(ms); } catch (e) { /* 有的浏览器不让震 */ }
 }

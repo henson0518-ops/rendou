@@ -29,6 +29,7 @@
 | `src/07b_scenes.js` | 照片演出：开场 VS 画面、奥义画面、被奥义打中后的受击画面、比赛结束的胜利 / 失败画面 |
 | `src/07c_emote.js` | 局内表情嘲讽：对战中暂停键左边的表情键（键盘 T 开关面板、数字键 1～6 直接发），6 个表情是仓库里现成的真人照片按 `crop` 现场裁的（不加图片）。表情编号放在按键码第 10～12 位（`EMO_SHIFT`），跟着按键走帧同步 + 回滚；记在角色的 `emo` / `emoT` / `emoCd` 上，头顶冒 2.5 秒，两次至少隔 2 秒。只是画面，不影响胜负 |
 | `src/08_net.js` | 联机：大厅、配对、测延迟、帧锁定同步；claude.ai 房间和浏览器直连（PeerJS）两种传输 |
+| `assets/voice*.mp3`、`assets/voice.json` | 角色语音（真人录音，mp3 的 data URI 放在 `voice.json`，改了 mp3 要同步更新）。`voiceRedWin.mp3` 隆帝胜利语音处理过：去底噪、轻压缩、响度对齐安皇的胜利语音（约 -14 LUFS，峰值 -1.5 dB）、尾巴加一点很短的混响和 0.3 秒淡出，听起来不会突然断掉 |
 | `assets/` | 抠好的两个头像（`headA.png`、`headB.png`）、受击脸（`hitHeadA.png`、`hitHeadB.png`）、奥义眼部特写（`cutA.jpg`、`cutB.jpg`）、照片演出用图（`vs` 开场、`ult` 奥义、`hit` 受击、`win` 胜利、`lose` 失败；`A` 是隆帝，`B` 是安皇）。`assets.json` 是它们压缩后的 data URI，打包时嵌进页面 |
 | `assets/fonts.json`、`assets/fonts/` | 界面字体：思源宋体 Heavy（标题、按钮、名字、血条旁文字、连击、回合字幕、照片演出里的字）和 Oswald（计时、伤害数字、连击数）。只收了源代码里出现过的字（约 600 个，共约 130 KB），由 `assets/fonts/make_fonts.py` 生成；**新加了以前没用过的字要重新跑它**（`/check` 会检查缺字）。CSS 里是 `var(--fd)` / `var(--fn)`，画布上是 `FD` / `FN`（`01_core.js`）。两套字体都是 SIL OFL 1.1 |
 | `vendor/` | PeerJS 1.5.5（MIT 许可） |
