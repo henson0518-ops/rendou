@@ -268,8 +268,18 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 /* 触屏按键：深色玻璃底 + 彩色光圈，按下发光 */
 #touch{position:absolute;inset:0;z-index:4;display:none;pointer-events:none}
 #touch.show{display:block}
-.tpad{position:absolute;pointer-events:none;border-radius:999px;
-  background:rgba(10,8,13,.28);border:1px solid rgba(243,236,223,.1)}
+.tstick{position:absolute;border-radius:50%;pointer-events:auto;touch-action:none;
+  background:radial-gradient(circle at 50% 50%,rgba(150,180,220,.1),rgba(12,10,15,.5) 62%,rgba(8,6,10,.62));
+  border:calc(var(--u)*.14) solid rgba(175,198,225,.45);box-shadow:0 calc(var(--u)*.3) calc(var(--u)*.8) rgba(0,0,0,.4),inset 0 0 0 calc(var(--u)*.4) rgba(8,6,10,.3)}
+.tstick:before{content:"";position:absolute;left:18%;right:18%;top:50%;height:calc(var(--u)*.5);margin-top:calc(var(--u)*-.25);border-radius:99px;background:rgba(243,236,223,.08)}
+.tstick .ar{position:absolute;top:50%;width:22%;height:22%;margin-top:-11%;opacity:.55;pointer-events:none;color:#fff8ec;transition:opacity .08s}
+.tstick .ar svg{display:block;width:100%;height:100%;filter:drop-shadow(0 1px 1px rgba(0,0,0,.8))}.tstick .ar .f{fill:currentColor}
+.tstick .ar.l{left:5%}.tstick .ar.r{right:5%}
+.tstick.l .ar.l,.tstick.r .ar.r{opacity:1;color:#cfe4ff}
+.tstick .knob{position:absolute;left:28%;top:28%;width:44%;height:44%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 45% 35%,rgba(255,255,255,.6),rgba(175,198,225,.55) 45%,rgba(40,50,70,.9));
+  border:calc(var(--u)*.14) solid rgba(215,230,250,.75);box-shadow:0 calc(var(--u)*.35) calc(var(--u)*.9) rgba(0,0,0,.55);transition:transform .09s ease-out}
+.tstick.on .knob{transition:none;box-shadow:0 0 calc(var(--u)*1.2) rgba(175,198,225,.7),0 calc(var(--u)*.35) calc(var(--u)*.9) rgba(0,0,0,.55)}
 .tb{--k:rgba(243,236,223,.5);--kf:rgba(243,236,223,.08);
   position:absolute;width:calc(var(--u)*var(--d));height:calc(var(--u)*var(--d));border-radius:50%;pointer-events:auto;touch-action:none;
   background:radial-gradient(circle at 50% 38%,var(--kf),rgba(12,10,15,.58) 66%,rgba(8,6,10,.72));
@@ -282,7 +292,6 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 .tb .ic svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 1px rgba(0,0,0,.8))}
 .tb .ic .f{fill:currentColor}.tb .ic .s{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
 .tb .ic .f.d{fill:rgba(46,24,14,.88)}.tb .ic .s.d{stroke:rgba(46,24,14,.88)}.tb .ic .lv{fill:#ff3b3b}.tb .ic .s.lz{stroke:#ff4a3a}
-.tb-left .ic,.tb-right .ic{width:42%;height:42%;margin:0}
 .tb .lb{position:relative;display:flex;align-items:baseline;justify-content:center;gap:.25em;margin-top:calc(var(--u)*.15);pointer-events:none;white-space:nowrap}
 .tb b{position:relative;font-family:var(--fd);font-size:calc(var(--u)*1.05);font-weight:900;color:var(--paper);line-height:1.05;pointer-events:none;white-space:nowrap;
   text-shadow:0 1px 2px rgba(0,0,0,.8)}
@@ -291,7 +300,7 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 .tb i:empty{display:none}
 .tb.on{transform:scale(.92);background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.55),var(--k) 50%,rgba(12,10,15,.7));
   box-shadow:0 0 calc(var(--u)*1.4) var(--k),inset 0 0 calc(var(--u)*.6) rgba(255,255,255,.35)}
-.tb-left,.tb-right,.tb-down{--k:rgba(175,198,225,.6);--kf:rgba(150,180,220,.12)}
+.tb-down{--k:rgba(175,198,225,.6);--kf:rgba(150,180,220,.12)}
 .tb-atk{--k:var(--c,#d0402e);--kf:var(--c,#d0402e);border-width:calc(var(--u)*.2)}
 .tb-atk{background:radial-gradient(circle at 50% 30%,rgba(255,255,255,.55),var(--kf) 38%,rgba(60,10,10,.85))}
 .tb-atk .ic{width:calc(var(--u)*var(--d)*.46);height:calc(var(--u)*var(--d)*.46)}
@@ -446,7 +455,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
       </div>
       <div class="help" id="help">
         <b>键盘：</b>A/D 移动 · W 或 K 跳（空中再按可二段跳）· S 按住防御 · J 普攻（连按打出三段）· L 冲刺（按住后退键为后撤步）· U / I / O 技能 · 空格 奥义（气到60）· P 暂停<br>
-        <b>手机：</b>左下 ◀ ▶ 移动、「防御」按住防御；右下「攻击」普攻、「跳跃」「替身」（平时是冲刺，被连打时发动替身术）和三个技能键，「奥义」气满后发光可用<br>
+        <b>手机：</b>左下摇杆往左 / 右推动移动、「防御」按住防御；右下「攻击」普攻、「跳跃」「替身」（平时是冲刺，被连打时发动替身术）和三个技能键，「奥义」气满后发光可用<br>
         <b>进阶技：</b>按住 S（手机按住「防」）再按 U / I / O 出进阶技；跳到空中按 I（手机「技2」）出空中技。按住「防」时技能键会换成进阶技的名字<br>
         <b>完美防御：</b>攻击打到前一瞬间才按下防御 → 不掉血、马上能动、回8气，近身出招的对手会露出「破绽」。一直乱按防御不算<br>
         <b>反击：</b>趁对手出招时打中他，伤害和硬直更高 · <b>撞墙：</b>重击把人打到场地边缘会弹回来，可以继续追打<br>
@@ -6653,9 +6662,7 @@ function show(id) {
 function hideAll() { for (const s of document.querySelectorAll('.scr')) s.classList.remove('show'); updateTouch(); }
 
 const TB = [
-  { id: 'left', lab: '◀', held: 'left', side: 'L', x: 7, y: 9, d: 11 },
-  { id: 'right', lab: '▶', held: 'right', side: 'L', x: 20.5, y: 9, d: 11 },
-  { id: 'down', lab: '防御', held: 'down', side: 'L', x: 13.75, y: 20.5, d: 9 },
+  { id: 'down', lab: '防御', held: 'down', side: 'L', x: 13.85, y: 22.2, d: 9 },   // 摇杆正上方，留一点空隙
   { id: 'atk', lab: '攻击', act: 'atk', side: 'R', x: 9, y: 9, d: 11.5 },
   { id: 'jump', lab: '跳跃', act: 'jump', side: 'R', x: 22.5, y: 5.8, d: 8.5 },
   { id: 'dash', lab: '替身', act: 'dash', side: 'R', x: 5.8, y: 22.5, d: 8.5 },   // 平时是冲刺，被连打时是替身术
@@ -6666,11 +6673,7 @@ const TB = [
 ];
 const TBEL = {};
 function buildTouch() {
-  // 左手 ◀ ▶ 下面垫一条胶囊底座，像手柄的方向键
-  const pad = document.createElement('div'); pad.className = 'tpad';
-  pad.style.left = 'calc(var(--u) * .6)'; pad.style.bottom = 'calc(var(--u) * 2.6)';
-  pad.style.width = 'calc(var(--u) * 26.5)'; pad.style.height = 'calc(var(--u) * 12.8)';
-  touchEl.appendChild(pad);
+  buildStick();
   for (const b of TB) {
     const el = document.createElement('div');
     el.className = 'tb tb-' + b.id; el.style.setProperty('--d', b.d);
@@ -6698,6 +6701,42 @@ function buildTouch() {
     }
   }
 }
+// 左手摇杆：按住往左 / 右推就走，松手回中。只看左右（防御还是旁边的「防御」键）
+// 中间一小圈不算（防手指轻微晃动就走动）；推过这一圈才算按住方向。摇杆只改 TOUCH.left / right，和以前的左右键一样走按键
+const STICK = { x: 13.85, y: 9.2, d: 15, dead: 0.28 };
+let stickEl = null;
+function buildStick() {
+  const el = document.createElement('div'); el.className = 'tstick';
+  el.style.left = `calc(var(--u) * ${STICK.x - STICK.d / 2})`; el.style.bottom = `calc(var(--u) * ${STICK.y - STICK.d / 2})`;
+  el.style.width = el.style.height = `calc(var(--u) * ${STICK.d})`;
+  el.innerHTML = `<span class="ar l">${icoSvg('left')}</span><span class="ar r">${icoSvg('right')}</span><span class="knob"></span>`;
+  const knob = el.querySelector('.knob');
+  let id = null;
+  const move = e => {
+    const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2;
+    // 手机竖着拿时整个游戏转了 90°：屏幕往下 = 游戏里往右
+    let dx = ROT ? e.clientY - cy : e.clientX - cx, dy = ROT ? cx - e.clientX : e.clientY - cy;
+    const len = Math.hypot(dx, dy), lim = R * 0.5; if (len > lim) { dx *= lim / len; dy *= lim / len; }
+    const k = dx / lim;
+    TOUCH.left = k < -STICK.dead; TOUCH.right = k > STICK.dead;
+    knob.style.transform = `translate(${(dx / (R * 0.88) * 100).toFixed(1)}%, ${(dy / (R * 0.88) * 100).toFixed(1)}%)`;   // 百分比按摇杆头自己的大小（底座的 44%）算
+    el.classList.toggle('l', TOUCH.left); el.classList.toggle('r', TOUCH.right);
+  };
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault(); AU.init(); id = e.pointerId;
+    try { el.setPointerCapture(id); } catch (er) { /* ignore */ }
+    el.classList.add('on'); move(e);
+  });
+  el.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
+  const up = e => { if (e && e.pointerId !== undefined && e.pointerId !== id) return; id = null; stickReset(); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+  touchEl.appendChild(el); stickEl = el;
+}
+function stickReset() {
+  TOUCH.left = TOUCH.right = false;
+  if (!stickEl) return;
+  stickEl.classList.remove('on', 'l', 'r'); stickEl.querySelector('.knob').style.transform = '';
+}
 function pressLocal(a) { if (game.online) netPress(a); else P1IN.press(a); }
 function updateTouch() {
   const menu = $('scrPause').classList.contains('show');
@@ -6708,7 +6747,7 @@ function updateTouch() {
   const emoOk = game.mode === 'fight' && !game.paused && !menu && !game.vs;
   $('btnEmo').classList.toggle('show', emoOk);
   if (!emoOk) emoPanel(false);
-  if (!vis) { TOUCH.left = TOUCH.right = TOUCH.down = false; }
+  if (!vis) { TOUCH.down = false; stickReset(); }
   if (game.me && game.mode === 'fight') {
     TBEL.ult.querySelector('i').textContent = String(ULT_COST);
     touchEl.style.setProperty('--c', game.me.ch.col);

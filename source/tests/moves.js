@@ -720,6 +720,18 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     q = await ev(() => { const g = (s) => document.querySelector('#touch ' + s); return { dash: g('.tb-dash b') && g('.tb-dash b').textContent, atk: g('.tb-atk b') && g('.tb-atk b').textContent, svgs: document.querySelectorAll('#touch .tb .ic svg').length }; });
     ok(q.dash === '替身' && q.atk === '攻击' && q.svgs >= 6, '触屏按键是图案 + 小字，「冲」改成「替身」 ' + JSON.stringify(q));
   }
+  // 左手摇杆：往右推就往右走、往左推往左走，推得很轻（中间那一小圈）不动，松手就停；左右键已经去掉
+  q = await ev(() => {
+    const g = __ND.game, d = document, st = d.querySelector('#touch .tstick'); if (!st) return { none: true };
+    st.getBoundingClientRect = () => ({ left: 100, top: 500, width: 150, height: 150, right: 250, bottom: 650 });
+    const pe = (t, x, y) => st.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, pointerId: 9, bubbles: true }));
+    const run = n => { for (let i = 0; i < n; i++) __ND.tick(); return g.p1.x; };
+    g.ai2.tick = () => {}; g.phase = 'fight'; g.hitstop = 0; g.slow = 0; g.cutin = null; g.react = null; g.paused = false; for (const F of [g.p1, g.p2]) { F.setState('idle'); F.y = 615; F.vx = 0; F.slow = 0; F.paraT = 0; } g.p1.x = 640; g.p2.x = 900;
+    const x0 = g.p1.x; pe('pointerdown', 235, 575); const xr = run(20); pe('pointermove', 115, 575); const xl = run(20);
+    pe('pointerup', 115, 575); const x1 = g.p1.x, xs = run(10); pe('pointerdown', 181, 575); const xd = run(10); pe('pointerup', 181, 575);
+    return { right: xr - x0, left: xl - xr, stop: xs - x1, dead: xd - xs, oldBtns: d.querySelectorAll('#touch .tb-left,#touch .tb-right').length };
+  });
+  ok(q.right > 20 && q.left < -20 && Math.abs(q.stop) < 3 && Math.abs(q.dead) < 3 && q.oldBtns === 0, '左手摇杆：推右走右、推左走左、轻推不动、松手停 ' + JSON.stringify(q));
   console.log(errs.join('\n') || 'no errors');
   if (errs.length) process.exitCode = 1;
   await b.close();
