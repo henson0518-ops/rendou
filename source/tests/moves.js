@@ -149,6 +149,20 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => { __ND.KB.down = true; __ND.P1IN.press('s2'); }); await step(1); await ev(() => { __ND.KB.down = false; __ND.game.p1.cancelN = 2; });
   await step(7); await ev(() => { __ND.game.p1.cancelN = 2; __ND.P1IN.press('s2'); }); await step(2);
   s = await st(); ok(s.a.a === 'red_d2', '一段连击最多取消 2 次 ' + s.a.a);
+  // 按节奏打出平A第 n 下，最后一下后 d 帧按技能，看技能是不是在对手没缓过来时打中（接上了）
+  const linkTry = (o) => ev(o => {
+    const g = __ND.game, A = g.p1, B = g.p2, I = __ND.P1IN, T = window.__N_TIMES[A.id]; let c = 0, broke = false, ok = false, act = '';
+    const sim = () => { const f0 = __ND.FRAME; for (let i = 0; i < 3000 && __ND.FRAME === f0; i++) { if (g.cutin) g.cutin.t = g.cutin.dur; if (g.react) g.react.t = Math.max(g.react.t, g.react.dur || 0); __ND.tick(); } };
+    for (let f = 0; f < T[o.n - 1] + 90 && !ok; f++) {
+      if (T.slice(0, o.n).includes(f)) I.press('atk');
+      if (f === T[o.n - 1] + o.d) { if (o.down) __ND.KB.down = true; I.press(o.k); }
+      sim(); __ND.KB.down = false;
+      if (c > 0 && B.combo === 0) broke = true;
+      if (A.actName && !A.actName.includes('_n') && B.combo > c && c > 0 && !broke) { ok = true; act = A.actName; }
+      c = B.combo;
+    }
+    return { ok, act, broke };
+  }, o);
   // 连击数旁边显示这段连击的总伤害
   const cp = await ev(() => __ND.game.comboPop);
   ok(cp && cp.dmg > 0, '连击显示总伤害 ' + JSON.stringify(cp));
@@ -178,6 +192,12 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await place({ ax: 500, bx: 900 });
   nc = await normCancel({ k: 's1', at: 1 });
   ok(nc.fired >= 5 && !nc.n2, '平A打空：按的技能等到原来接下一下的时机才出 ' + JSON.stringify(nc));
+  await place({ ax: 500, bx: 590 });
+  let lk = await linkTry({ n: 1, k: 'ult', d: 4 });
+  ok(lk.ok && lk.act === 'red_ult', '平A接奥义：刺拳一下就接奥义也能连上 ' + JSON.stringify(lk));
+  await place({ ax: 500, bx: 590 });
+  lk = await linkTry({ n: 6, k: 's2', d: 6 });
+  ok(lk.ok && lk.act === 'red_s2', '平A接技能：第六下炎·重拳把人打飞后接连拳也能连上 ' + JSON.stringify(lk));
 
   // ================= 隆帝 =================
   // U 烈焰拳风：打出火焰拳风，打中叠灼烧
@@ -244,6 +264,9 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
 
   // ================= 安皇 =================
   await setup('gold');
+  await place({ ax: 500, bx: 590 });
+  { const lk = await linkTry({ n: 6, k: 's1', d: 4 });
+    ok(lk.ok && lk.act === 'gold_s1', '平A接技能：过肩摔砸地后转身接雷电连掌，倒地也打得到 ' + JSON.stringify(lk)); }
   // ↓U 对空激光
   await place({ ax: 500, bx: 660 });
   await ev(() => { const b = __ND.game.p2; b.setState('air'); b.y = 440; b.vy = 0; });
