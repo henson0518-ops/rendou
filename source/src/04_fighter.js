@@ -339,7 +339,8 @@ class Fighter {
     if (this.state === 'air') { this.setState('land'); this.vx *= 0.3; landFx(this); sfx('land' + this.id); this.flipT = -1; this.pose.rot = 0; }
     else if (this.state === 'launched') {
       if (this.hp <= 0) this.setState('ko'); else { this.setState('down'); this.downT = 40; }
-      this.vx *= 0.5; dust(this.x, GROUND, 10); sfx('slam'); game.shake = Math.max(game.shake, 5);
+      this.vx *= 0.5; dust(this.x, GROUND, 10);
+      if (this.hp <= 0) { sfx('koLand'); game.shake = Math.max(game.shake, 12); } else { sfx('slam'); game.shake = Math.max(game.shake, 5); }   // 被 K.O. 的人摔到地上：低沉的轰响 + 骨头声
     } else if (this.state === 'action' && this.act && this.act.landEnd) { this.endAct(); this.setState('land'); dust(this.x, GROUND, 4); }
     this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
   }
