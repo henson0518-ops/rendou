@@ -7,6 +7,7 @@ const cancelAt = (A, F) => typeof A.cancelF === 'function' ? A.cancelF(F) : (A.c
 const NORM_WALK = 2.9, NORM_BACK = 0.8;
 // 平A 打中后自动跟进：对手被打退、还在硬直里时，自己往前追的速度；离对手 NORM_GAP 以内就不再往前挤
 const NORM_FOLLOW = 3.4, NORM_GAP = 78;
+const N6_DASH_MIN = 110;   // 第六下打中后接技能：对手被打飞离得比这远就瞬步追过去（安皇摔中的不用）
 const CANCEL_GAP = 3, CANCEL_MAX = 2, COMBO_ST = new Set(['hit', 'launched', 'stun']), DOWN_ST = new Set(['down', 'getup']);
 // 平A打中后接的技能，最多等它 LINK_T 帧打中：这期间对手硬直不结束、倒地也能被打到
 const LINK_T = 36;
@@ -254,6 +255,12 @@ class Fighter {
           if (f >= at) {
             const key = this.qSk, hit = this.hitSer === this.actSerial && (COMBO_ST.has(this.opp.state) || DOWN_ST.has(this.opp.state)); this.qSk = null;
             if (!A.air && Math.abs(this.opp.x - this.x) > 20) this.face = sgn(this.opp.x - this.x);   // 过肩摔把人摔到身后了：先转过来再出招
+            // 第六下把人打飞了（隆帝炎·重拳、两人的远程月牙）：瞬步追到对手身前再出招，接得上
+            if (hit && A.n6) this.opp.vx *= 0.3;   // 被打飞的人先别飞太远
+            if (hit && !A.air && A.n6 && !(A.lockMove && A.lockMove(this)) && Math.abs(this.opp.x - this.x) > N6_DASH_MIN) {
+              for (let i = 0; i < 4; i++) this.addGhost();
+              this.x = clamp(this.opp.x - this.face * 80, ARENA_L, ARENA_R); dust(this.x, this.y, 6, this.face); sfx('dash');
+            }
             // 打中后接的技能（hit）：技能出手前对手的硬直不会先结束，被摔倒在地也能打到（见 LINK_T），保证接得上
             if (key === 'ult') { if (this.en >= ULT_COST) { this.startUlt(); if (hit) this.link = { ser: this.actSerial + 1, t: LINK_T }; return; } this.deny(`奥义需${ULT_COST}气`); }
             else if ((key !== 'a2' || !this.grounded) && this.trySkill(key)) { if (hit) this.link = { ser: this.actSerial, t: LINK_T }; this.physics(A.air); return; }
