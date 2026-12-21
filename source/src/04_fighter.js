@@ -3,7 +3,9 @@ const NEUTRAL = new Set(['idle', 'walk', 'guard', 'land']);
 // 技能取消：技能打中后最早第几帧能取消、每段连击最多取消几次、对手处在哪些状态才算连上
 // 招式最早能取消的帧：cancelF 可以是数字，也可以按角色当前状态算（比如雷电连掌要等最后一掌）
 const cancelAt = (A, F) => typeof A.cancelF === 'function' ? A.cancelF(F) : (A.cancelF || 0);
-const CANCEL_GAP = 3, CANCEL_MAX = 2, COMBO_ST = new Set(['hit', 'launched', 'stun']);
+const CANCEL_GAP = 3, CANCEL_MAX = 2, COMBO_ST = new Set(['hit', 'launched', 'stun']), DOWN_ST = new Set(['down', 'getup']);
+// 平A打中后接的技能，最多等它 LINK_T 帧打中：这期间对手硬直不结束、倒地也能被打到
+const LINK_T = 36;
 // 安皇爆衣变身：持续帧数、力量 / 速度倍率、变身期间技能键对应的肌肉招式
 const BULK_DUR = 900, BULK_DMG = 1.2, BULK_SPD = 1.1, BULK_DEF = 0.8;   // BULK_DEF：变身期间受到的伤害倍率（脂包肌抗揍）
 const BULK_SKILL = { s1: 'm1', s2: 'm2', s3: 'm3', d1: 'md1', d2: 'md2', a2: 'ma2' };
@@ -24,7 +26,7 @@ class Fighter {
     this.hitstun = 0; this.inv = 0; this.blockstun = 0; this.stunT = 0; this.slow = 0; this.downT = 0;
     this.cd = { s1: 0, s2: 0, s3: 0, d1: 0, d2: 0, d3: 0, a2: 0, tf: 0 };   // tf：变身单独冷却，变身期间 O 键的招式不受影响 this.dashCd = 0; this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
     this.combo = 0; this.comboDmg = 0; this.cancelN = 0; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.palmS = -1; this.heldRot = 0; this.holdTh = -Math.PI / 2; this.ultLock = -1; this.ultLand = -1; this.ultMiss = false; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0; this.vCd = 0;
-    this.ghosts = []; this.hitIds = new Set(); this.hitConfirm = false;
+    this.ghosts = []; this.hitIds = new Set(); this.hitConfirm = false; this.qSk = null; this.link = null;
     this.noBelt = false; this.beltLen = 0; this.beltAmp = 0; this.flipT = -1; this.dashBack = false; this.walkDir = 1;
     this.denyT = 0;
     // 状态：灼烧 / 感电 / 麻痹 / 完美防御窗口 / 撞墙 / 直播
@@ -44,7 +46,7 @@ class Fighter {
     const A = ACT[name];
     if (this.state === 'action' && this.act && this.act.end) this.act.end(this);
     this.state = 'action'; this.st = 0; this.act = A; this.actName = name; this.actF = 0; this.actSerial++;
-    this.hitIds.clear(); this.hitConfirm = false; this.armorHit = false;
+    this.hitIds.clear(); this.hitConfirm = false; this.armorHit = false; this.qSk = null;
     if (A.start) A.start(this, opts);
   }
   endAct() {
@@ -53,6 +55,8 @@ class Fighter {
   }
   boxW(b) { const x0 = this.face > 0 ? this.x + b.x0 : this.x - b.x1; return { x: x0, y: this.y + b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 }; }
   hurt() {
+    // 对面平A接的技能还没打到：倒地 / 贴地飞的人受击框放高一点，接得上（只在这一下有效）
+    if (this.opp.link && (this.state === 'down' || (this.state === 'launched' && this.pose.ly > 0.5))) return { x: this.x - 62, y: this.y - 140, w: 124, h: 140 };
     if (this.state === 'down' || this.state === 'ko' || (this.state === 'launched' && this.pose.ly > 0.5)) return { x: this.x - 62, y: this.y - 44, w: 124, h: 44 };
     return { x: this.x - 30, y: this.y - 228, w: 60, h: 228 };
   }
@@ -73,6 +77,7 @@ class Fighter {
   update(inp) {
     this.st++;
     if (this.opp.combo === 0) this.cancelN = 0;   // 这一段连击结束，技能取消次数清零
+    if (this.link && (--this.link.t <= 0 || (this.state !== 'action' && this.state !== 'ultwait'))) this.link = null;
     for (const k in this.cd) if (this.cd[k] > 0) this.cd[k]--;
     if (this.dashCd > 0) this.dashCd--; if (this.inv > 0) this.inv--; if (this.slow > 0) this.slow--;
     if (this.flash > 0) this.flash--; if (this.hurtT > 0) this.hurtT--; if (this.vCd > 0) this.vCd--; if (this.squash > 0) this.squash--; if (this.hidden > 0) this.hidden--; if (this.denyT > 0) this.denyT--;
@@ -221,15 +226,25 @@ class Fighter {
     if (A.run) A.run(this, f, inp);
     if (this.state !== 'action' || this.act !== A) return;
     if (game.phase === 'fight') {
-      if (A.next && f >= A.chain && inp.take('atk')) { this.beginAct(A.next); this.physics(); return; }
-      if (A.normal && this.hitConfirm && f >= (A.chain || 10)) {
-        // 普攻打中后取消：地面按↓出进阶技，空中踢只能接空中技
-        for (const k of ['s1', 's2', 's3']) {
-          const key = A.air ? (k === 's2' && !this.grounded ? 'a2' : null) : (inp.down ? 'd' + k[1] : k);
-          if (key && inp.take(k) && this.trySkill(key)) { this.physics(A.air); return; }
+      if (A.normal) {
+        // 平A途中按技能：先记下来（后按的覆盖先按的），到能取消的那一帧马上放。
+        // 这样连按平A时按的技能不会被下一下平A吃掉，按早了（还没打中）也不会丢。
+        for (const k of ['s1', 's2', 's3']) if (inp.take(k)) { const key = A.air ? (k === 's2' ? 'a2' : null) : (inp.down ? 'd' + k[1] : k); if (key) this.qSk = key; }
+        if (!A.air && inp.take('ult')) this.qSk = 'ult';
+        if (this.qSk) {
+          // 打中（或被防）：打中后过 CANCEL_GAP 帧就能取消，最晚不超过原来接下一下平A的帧；没打中：和接下一下平A同一帧出
+          const hitF = this.hitConfirm && this.hitSer === this.actSerial ? this.hitAt + CANCEL_GAP : 99;
+          const at = Math.max(cancelAt(A, this), this.hitConfirm ? Math.min(A.chain || 10, hitF) : (A.chain || A.dur));
+          if (f >= at) {
+            const key = this.qSk, hit = this.hitSer === this.actSerial && (COMBO_ST.has(this.opp.state) || DOWN_ST.has(this.opp.state)); this.qSk = null;
+            if (!A.air && Math.abs(this.opp.x - this.x) > 20) this.face = sgn(this.opp.x - this.x);   // 过肩摔把人摔到身后了：先转过来再出招
+            // 打中后接的技能（hit）：技能出手前对手的硬直不会先结束，被摔倒在地也能打到（见 LINK_T），保证接得上
+            if (key === 'ult') { if (this.en >= ULT_COST) { this.startUlt(); if (hit) this.link = { ser: this.actSerial + 1, t: LINK_T }; return; } this.deny(`奥义需${ULT_COST}气`); }
+            else if ((key !== 'a2' || !this.grounded) && this.trySkill(key)) { if (hit) this.link = { ser: this.actSerial, t: LINK_T }; this.physics(A.air); return; }
+          }
         }
-        if (!A.air && inp.take('ult') && this.en >= ULT_COST) { this.startUlt(); return; }
       }
+      if (A.next && f >= A.chain && !this.qSk && inp.take('atk')) { this.beginAct(A.next); this.physics(); return; }
       // 技能打中后取消：对手还在硬直 / 被打飞 / 晕眩时，可以马上接另一个技能或奥义（被防住不行）
       if (!A.normal && !A.ult && A !== ACT.dash && this.hitSer === this.actSerial && f >= Math.max(this.hitAt + CANCEL_GAP, cancelAt(A, this)) && COMBO_ST.has(this.opp.state)) {
         const low = GROUND - this.y < 60;   // 只是小跳一下（连拳上勾）也算在地面，能接地面技能和奥义；跳高了只能接空中技
@@ -252,7 +267,7 @@ class Fighter {
   }
   sHit(inp) {
     if (this.tryEscape(inp)) return;
-    this.hitstun--;
+    if (!this.opp.link || this.hitstun > 1) this.hitstun--;   // 对面平A接技能还没打到：先别从硬直里出来
     if (this.pullX !== null) { this.x += (this.pullX - this.x) * 0.25; this.vx = 0; if (Math.abs(this.pullX - this.x) < 3) this.pullX = null; }
     else this.vx *= 0.86;
     this.physics();

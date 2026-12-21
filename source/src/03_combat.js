@@ -134,7 +134,8 @@ function star(ctx, x, y, r, rot) {
 const KNOCK_VOICE = { red: 'redOi', gold: 'goldOi' };   // 被平A第 6 下击倒时喊的语音
 function applyHit(att, def, p) {
   if (def.state === 'ko' || def.inv > 0 || def.hp <= 0) return false;
-  if ((def.state === 'down' || def.state === 'getup') && !p.otg) return false;
+  const linked = att.link && att.state === 'action' && att.actSerial === att.link.ser;   // 平A接出来的技能：倒地也打得到
+  if ((def.state === 'down' || def.state === 'getup') && !p.otg && !linked) return false;
   const dirX = p.dirX || sgn(def.x - att.x);
   const hy = p.hy !== undefined ? p.hy : def.y - 130;
   const hx = def.x - dirX * 18;
@@ -241,7 +242,8 @@ function applyHit(att, def, p) {
   if (dmg >= 70 || (ULT_SRC[p.src] && big)) impactFrame(hx, hy, { red: '255,120,60', gold: '255,220,120' }[att.id]);
   popText(def.x + rnd(-14, 14), def.y - 250, '-' + dmg, dmg >= 55 ? '#ffd23a' : '#fff', dmg >= 55 ? 30 : 24, 36);
   if (def.combo >= 2) game.comboPop = { side: att.side, n: def.combo, dmg: def.comboDmg, t: 70 };
-  if (att.state === 'action') { att.hitSer = att.actSerial; att.hitAt = att.actF; }   // 记下这一招打中了（技能取消用）
+  if (att.state === 'action') { att.hitSer = att.actSerial; att.hitAt = att.actF; }
+  if (linked) att.link = null;   // 接上了   // 记下这一招打中了（技能取消用）
   return 'hit';
 }
 // 记伤害：不走 applyHit 的掉血（防御削血、硬吃、感电麻痹、灼烧、撞墙）也要记进战绩、连击伤害和训练场的“上一下”
@@ -319,7 +321,7 @@ ACT.red_n5 = {   // 上勾拳：从下往上竖着掀
   pose(F, f) { return f < 3 ? P({ lean: 0.25, bob: 16, aF: [0.2, 2.3], aB: [0.6, 1.9], lF: [0.8, -1.1], lB: [-0.5, -0.9] }) : f < 12 ? P({ lean: -0.12, bob: -4, aF: [2.6, 0.5], aB: [0.6, 1.9], lF: [0.45, -0.2], lB: [-0.35, -0.1], hd: -0.15 }) : P({}); }
 };
 ACT.red_n6 = {   // 收尾：双拳交叉打出 X，再一记炎·重拳，火焰月牙横着推出去
-  dur: 34, chain: 17, normal: true, hitF: 4, threat: { range: 420, kind: 'melee' },
+  dur: 34, chain: 17, cancelF: 14, normal: true, hitF: 4, threat: { range: 420, kind: 'melee' },   // cancelF：重拳打中后才能接技能，交叉双拳那下不行
   arcs: [
     { f: 2, len: 2, cx: 85, cy: -145, rx: 40, ry: 105, tilt: 0.7, a0: -1.5, sw: 3.0, w: 22 },    // 交叉双拳：两道短而直的斜线
     { f: 4, len: 2, cx: 85, cy: -145, rx: 40, ry: 105, tilt: -0.7, a0: -1.5, sw: 3.0, w: 22 },
@@ -408,6 +410,7 @@ ACT.gold_n5 = {   // 交叉锁抱：双手交叉打出 X，打中就一把揪过
 };
 ACT.gold_n6 = {   // 收尾：过肩摔！把人从头顶抡到身后砸在地上，落点炸开一道贴地的电光月牙
   dur: 46, chain: 24, normal: true, hitF: 6, threat: { range: 120, kind: 'grab' },
+  cancelF: F => F.hugF < 0 ? 0 : F.hugF + 16,   // 摔中了要等砸到地上才能接技能
   arcs: [
     { f: 5, len: 12, cx: -5, cy: -120, rx: 100, ry: 140, tilt: 0, a0: -0.2, sw: -2.9, w: 22 },
     { f: 18, len: 6, cx: -70, cy: -22, rx: 235, ry: 44, tilt: 0, a0: 0.2, sw: 3.3, w: 30, big: true },
@@ -805,7 +808,7 @@ ACT.red_d2 = {   // 升龙炎拳：起手无敌的对空技，打空了落地有
     if (f === 2) { F.vy = -15.5; F.vx = F.face * 2.6; F.y = Math.min(F.y, GROUND - 1); sfx('swing'); }
     if (f >= 2 && f <= 13) {
       const air = !F.opp.grounded;
-      const r = F.strike('dp', { x0: -5, x1: 84, y0: -260, y1: -40 }, { dmg: 45, kb: 3.2, kbY: -15.5, type: 'launch', fx: 'red', heavy: true, burn: 1, hitstop: 11, sfx: 'heavy' });
+      const r = F.strike('dp', { x0: -5, x1: 84, y0: -260, y1: -40 }, { dmg: 36, kb: 3.2, kbY: -15.5, type: 'launch', fx: 'red', heavy: true, burn: 1, hitstop: 11, sfx: 'heavy' });
       if (r === 'hit' && air) popText(F.opp.x, F.opp.y - 330, '对空!', '#ffcf5a', 30, 46);
     }
     if (f >= 2 && f <= 24 && F.landF < 0) {
