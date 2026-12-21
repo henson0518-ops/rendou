@@ -5,6 +5,8 @@ const NEUTRAL = new Set(['idle', 'walk', 'guard', 'land']);
 const cancelAt = (A, F) => typeof A.cancelF === 'function' ? A.cancelF(F) : (A.cancelF || 0);
 // 平A 时按住前进的走速（普通走路 4.8 的六成，和以前平A自己往前冲的距离差不多）；不按就原地打，按后退不能平A
 const NORM_WALK = 2.9;
+// 平A 打中后自动跟进：对手被打退、还在硬直里时，自己往前追的速度；离对手 NORM_GAP 以内就不再往前挤
+const NORM_FOLLOW = 3.4, NORM_GAP = 78;
 const CANCEL_GAP = 3, CANCEL_MAX = 2, COMBO_ST = new Set(['hit', 'launched', 'stun']), DOWN_ST = new Set(['down', 'getup']);
 // 平A打中后接的技能，最多等它 LINK_T 帧打中：这期间对手硬直不结束、倒地也能被打到
 const LINK_T = 36;
@@ -177,12 +179,15 @@ class Fighter {
     return false;
   }
   backHeld(inp) { const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); return d !== 0 && d !== this.face; }
-  // 地面平A途中的移动只听玩家的：按住前进慢慢往前走，不按（或按后退）就站在原地
+  // 地面平A途中的移动：没打中时只听玩家的（按住前进慢慢往前走，不按或按后退就站在原地）；打中后自动往前跟
   normWalk(inp) {
     const A = this.act;
     if (!A || !A.normal || A.air || (A.lockMove && A.lockMove(this))) return;
-    const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
-    this.vx = d === this.face ? d * NORM_WALK * (this.slow > 0 ? 0.55 : 1) * this.spd : 0;
+    const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), o = this.opp, rel = (o.x - this.x) * this.face;
+    let v = d === this.face ? NORM_WALK : 0;
+    // 打中了：对手还在硬直里（被打退了）就自己往前跟上去，贴到身前就停；按住后退时不跟
+    if (d !== -this.face && COMBO_ST.has(o.state) && o.combo > 0 && rel > NORM_GAP && rel < 300) v = Math.max(v, NORM_FOLLOW);
+    this.vx = this.face * v * (this.slow > 0 ? 0.55 : 1) * this.spd;
   }
   // k：s1-s3 普通技能，d1-d3 按住↓的进阶技能，a2 空中技
   skillOf(k) {

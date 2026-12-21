@@ -424,18 +424,21 @@ ACT.gold_n6 = {   // 收尾：过肩摔！把人从头顶抡到身后砸在地�
     if (f >= 4 && f <= 7 && F.hugF < 0) {
       const held = F.opp.state === 'hit';
       const r = F.strike('n6', { x0: 0, x1: 100, y0: -210, y1: -20 }, { dmg: 42, kb: 7, kbY: 3, type: 'knock', unblock: held, fx: 'gold', heavy: true, shock: 1, sfx: 'heavy', hitstop: 12, dirX: held ? -F.face : undefined, hy: F.y - 160 });
-      if (r === 'hit') { F.hugF = f; F.vx = 0; popText(F.x, F.y - 300, '过肩摔!', '#ffe680', 30, 46); if (held) { F.opp.y = Math.min(F.opp.y, F.y - 165); F.opp.x = F.x + F.face * 20; } }   // 举过头顶（高过 150 才不会被挤回前面）
+      if (r === 'hit') { F.hugF = f; F.vx = 0; n6GrabFx(F); popText(F.x, F.y - 300, '过肩摔!', '#ffe680', 30, 46); if (held) { F.opp.y = Math.min(F.opp.y, F.y - 165); F.opp.x = F.x + F.face * 20; } }   // 举过头顶（高过 150 才不会被挤回前面）
     }
     if (f === 8 && F.hugF < 0 && !F.hitIds.has('n6')) {   // 没抓到人（离得远）：一脚跺地，电光月牙贴着地面冲出去，远处也能打中
       sfx('thunder'); game.shake = Math.max(game.shake, 8); dust(F.x + F.face * 60, GROUND, 5, F.face);
       game.ents.push(new N6Bolt(F));
     }
+    if (F.hugF >= 0 && f > F.hugF && f < F.hugF + 14 && f % 2 === 0) n6LiftFx(F);   // 抡起来：手上拖着电火花
     if (F.hugF >= 0 && f === F.hugF + 14) {   // 砸地（对手大约这时落地）
       sfx('thunder'); game.shake = Math.max(game.shake, 15);
       const bx = F.x - F.face * 90;
-      shards(bx, GROUND, 10); dust(bx, GROUND, 10); sparkAt(bx, GROUND - 10, 10, '#cff6ff');
+      shards(bx, GROUND, 12); dust(bx, GROUND, 12); sparkAt(bx, GROUND - 10, 12, '#cff6ff');
       for (let i = 0; i < 4; i++) boltFx(bx, GROUND - 4, bx + rnd(-140, 140), GROUND - rnd(10, 60), '#e8f8ff', 10, 2.5);
+      n6SlamFx(bx, -F.face);
     }
+    if (F.hugF >= 0 && f > F.hugF + 16 && f <= F.hugF + 32 && f % 3 === 0) n6ResidueFx(F.x - F.face * 90);   // 地上残留的电
   },
   pose(F, f) {
     if (f < 4) return P({ lean: 0.35, bob: 12, aF: [1.3, 0.6], aB: [1.1, 0.7], lF: [0.8, -1.0], lB: [-0.6, -0.5] });
@@ -1231,6 +1234,7 @@ class N6Bolt extends Ent {
   update() {
     this.t++; this.x += this.vx;
     if (this.t % 3 === 0) boltFx(this.x, this.y - 6, this.x - this.dir * rnd(40, 90), this.y - rnd(20, 80), '#cff6ff', 8, 2);
+    n6TrailFx(this.x, this.y, this.t);   // 一路甩出电火花、照亮地面
     const o = this.owner.opp;
     if (overlap({ x: this.x - 30, y: this.y - 120, w: 60, h: 120 }, o.hurt())) {
       const r = applyHit(this.owner, o, { src: 'n6far', dmg: 30, kb: 6, kbY: -7, type: 'knock', shock: 1, fx: 'gold', heavy: true, sfx: 'heavy', hitstop: 10, shake: 10, dirX: this.dir, hy: this.y - 80 });
