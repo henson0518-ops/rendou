@@ -12,9 +12,12 @@ function glowSprite(key, stops) {
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   return (GLOW[key] = c);
 }
-const FIRE_HOT = () => glowSprite('fireHot', [[0, 'rgba(255,250,200,1)'], [0.45, 'rgba(255,110,30,0.8)'], [1, 'rgba(200,20,10,0)']]);
-const FIRE_WARM = () => glowSprite('fireWarm', [[0, 'rgba(255,200,80,1)'], [0.45, 'rgba(255,110,30,0.8)'], [1, 'rgba(200,20,10,0)']]);
-function flashSprite(rgb) { return glowSprite('f' + rgb, [[0, `rgba(${rgb},0.9)`], [1, `rgba(${rgb},0)`]]); }
+// 每帧要叫几百次：先查缓存再拼颜色字符串，省得每次都新建一堆临时数组和字符串（手机上垃圾回收会卡一下）
+const glowOnce = (key, stops) => { let c = null; return () => c || (c = glowSprite(key, stops)); };
+const FIRE_HOT = glowOnce('fireHot', [[0, 'rgba(255,250,200,1)'], [0.45, 'rgba(255,110,30,0.8)'], [1, 'rgba(200,20,10,0)']]);
+const FIRE_WARM = glowOnce('fireWarm', [[0, 'rgba(255,200,80,1)'], [0.45, 'rgba(255,110,30,0.8)'], [1, 'rgba(200,20,10,0)']]);
+const FLASH = new Map();
+function flashSprite(rgb) { return FLASH.get(rgb) || (FLASH.set(rgb, glowSprite('f' + rgb, [[0, `rgba(${rgb},0.9)`], [1, `rgba(${rgb},0)`]])), FLASH.get(rgb)); }
 // 烟团：高光偏左上的渐变圆（和以前每帧现做的渐变一样）
 function smokeSprite(rgb) {
   const key = 'smk' + rgb;

@@ -62,6 +62,34 @@ const { chromium } = require('playwright');
     await p.screenshot({ path: S + `08_view_${w}x${h}.png` });
   }
   await p.setViewportSize({ width: 1280, height: 720 });
+  // 帧节奏：用假的刷新时间驱动主循环。60Hz 带一点抖动时每次刷新都正好走 1 步（不会 0 步 / 2 步来回顿）；
+  // 120Hz 时对战还是一秒 60 帧，而且只在走了新一帧时才重画
+  {
+    const q = await b.newPage({ viewport: { width: 915, height: 412 } });
+    q.on('pageerror', e => errs.push('PAGEERR ' + e.message));
+    await q.addInitScript(() => { window.__RQ = []; window.requestAnimationFrame = cb => { window.__RQ.push(cb); return 1; }; });
+    await q.goto('file://' + path.join(ROOT, 'index.html')); await q.waitForTimeout(800);
+    const pace = await q.evaluate(() => {
+      const ND = __ND, g = ND.game, L = ND.LOOPN, out = {};
+      let now = performance.now() + 1000;
+      for (const [hz, jit] of [[60, 0.8], [120, 0.5]]) {
+        ND.startMatch({ pc: 'red', diff: 'hell', stage: 'roof' }); g.vs = null; g.ai1 = new g.ai2.constructor(g.p1, 'hell');
+        let seed = 7; const rj = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647 - 0.5) * 2 * jit; };
+        let odd = 0, d0 = 0, s0 = 0;
+        for (let i = 0; i < 600; i++) {
+          now += 1000 / hz + rj(); const cbs = window.__RQ; window.__RQ = [];
+          const s = L.steps; for (const cb of cbs) cb(now);
+          if (i === 60) { d0 = L.draws; s0 = L.steps; }
+          if (i > 60 && (hz === 60 ? L.steps - s !== 1 : L.steps - s > 1)) odd++;
+        }
+        out[hz] = { odd, stepsPerSec: Math.round((L.steps - s0) / (539 / hz)), drawsPerSec: Math.round((L.draws - d0) / (539 / hz)) };
+      }
+      return out;
+    });
+    console.log('pace', JSON.stringify(pace));
+    if (pace[60].odd > 2 || pace[120].odd > 0 || pace[120].drawsPerSec > 62 || pace[120].stepsPerSec < 58) errs.push('PACE 帧节奏不对：' + JSON.stringify(pace));
+    await q.close();
+  }
   console.log(errs.join('\n') || 'no errors');
   await b.close();
 })();

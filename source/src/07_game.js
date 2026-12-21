@@ -527,22 +527,36 @@ function drawMessages(ctx) {
   }
 }
 // ================= 主循环 =================
-let lastT = performance.now(), acc = 0;
+let lastT = performance.now(), acc = 0, needDraw = true;
+const LOOPN = { steps: 0, draws: 0 };   // 测试用：主循环一共走了几步、画了几次
 const STEP = 1000 / 60;
+// 屏幕刷新间隔和 1/60 秒（或它的一半、两倍…）只差不到 1 毫秒时，就当正好是。
+// 不这样的话，每帧时间 16.6 / 16.8 毫秒来回抖，会时不时一帧走 0 步、下一帧走 2 步，看起来就是“顿一下”。
+// 只影响本机什么时候推进下一帧，每一帧算的东西不变，联机两边照样一致。
+function snapDt(dt) {
+  for (let m = 1; m <= 8; m++) { const t = STEP * m / 2; if (Math.abs(dt - t) < 1) return t; }
+  return dt;
+}
 function loop(now) {
   requestAnimationFrame(loop);
   if (game.manual) { lastT = now; render(); return; }
-  let dt = now - lastT; lastT = now;
-  if (game.online && game.mode === 'fight') netFrames(dt, now);
+  let dt = snapDt(now - lastT); lastT = now;
+  let stepped;
+  if (game.online && game.mode === 'fight') stepped = netFrames(dt, now);
   else {
     if (dt > 250) dt = 250;
     acc += dt; let n = 0;
     while (acc >= STEP && n < 5) { tick(); acc -= STEP; n++; }
     if (n >= 5) acc = 0;
+    stepped = n > 0; LOOPN.steps += n;
   }
   netPump(now);
-  updateTouchCd();
   if (RES.pending) { RES.pending = false; fit(); VFX2.lastT = performance.now(); }
+  // 90 / 120 Hz 的手机一秒会叫 90 / 120 次，但对战一秒只走 60 帧：没走新的一帧就不重画（画出来也一模一样），
+  // 省一半的活，手机不容易过热降频，也不会因为多画一遍挤掉下一帧
+  if (!stepped && !needDraw) return;
+  needDraw = false; LOOPN.draws++;
+  updateTouchCd();
   render();
 }
 
@@ -568,6 +582,7 @@ function fit() {
   const K0 = Math.min(cw * dpr, 2560) / W;
   K = Math.max(Math.min(K0, 0.5), K0 * resScale());   // 卡的时候 resScale 会降一档（见 vfxPerf），最低不小于 640 像素宽
   cv.width = Math.round(VW * K); cv.height = Math.round(H * K);
+  needDraw = true;   // 改了画布大小，画面被清空了，下一帧一定要画
 }
 function show(id) {
   for (const s of document.querySelectorAll('.scr')) s.classList.toggle('show', s.id === id);
@@ -881,5 +896,5 @@ Promise.all([loadImages(ASSETS), loadFonts()]).then(() => {
   show('scrTitle');
   requestAnimationFrame(loop);
   netInit();
-  window.__ND = { game, tick, render, startMatch, startDemo, openSelect, setTrain, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, rbSave, rbLoad, NIN, FXQ, LIVE };
+  window.__ND = { game, tick, render, startMatch, startDemo, openSelect, setTrain, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, rbSave, rbLoad, NIN, FXQ, LIVE, LOOPN };
 });
