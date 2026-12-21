@@ -153,6 +153,42 @@ function n6ResidueFx(x) {   // 砸完地上还残留一会儿的电：零星的�
   bolt(() => [x + ox, GROUND - 2, x + ox + d * rnd(30, 70), GROUND - rnd(0, 14)], 6, 1.3);
   vspark(x + ox, GROUND - 3, Math.PI + rnd(0.3, Math.PI - 0.3), rnd(2, 6));
 }
+// ---------- 跳跃 / 落地（纯画面，在 tick 里触发，走 FXQ） ----------
+// 隆帝：脚下炸开一圈火苗、甩出火星；安皇：脚下噼啪冒电火花、贴地窜几道短电弧。air：空中二段跳，火 / 电往脚下喷
+function jumpFx(F, air) { jumpFxAt(F.id, F.x, air ? F.y : GROUND, air); }   // 位置在起跳这一帧就记下，回滚时晚放也不会错位
+function jumpFxAt(id, x, y, air) {
+  if (FXQ.on) { FXQ.fx.push(() => jumpFxAt(id, x, y, air)); return; }
+  const k = lite() ? 0.5 : 1;
+  if (id === 'red') {
+    for (let i = 0; i < 9 * k; i++) {
+      if (air) flame(x + rnd(-14, 14), y - rnd(0, 8), rnd(-2.2, 2.2), rnd(2, 4.5), rnd(7, 12), rnd(12, 20) | 0, 1.1);
+      else { const d = i % 2 ? 1 : -1; flame(x + d * rnd(4, 18), y - rnd(2, 10), d * rnd(2, 4.5), -rnd(0.5, 2.2), rnd(7, 12), rnd(14, 22) | 0, 1); }
+    }
+    for (let i = 0; i < 8 * k; i++) ember(x + rnd(-12, 12), y - rnd(0, 10), rnd(-3, 3), air ? rnd(1, 4) : -rnd(1.5, 4.5));
+    if (!air) { part({ x, y: GROUND, type: 'gring', col: '#ff8a3a', size: 14, grow: 7, life: 12, drag: 1 }); groundLight(x, '255,120,50', 180, 16); }
+    else part({ x, y: y + 4, type: 'flash', col: '255,130,60', life: 6, size: 70, glow: true });
+  } else {
+    if (air) for (let i = 0; i < 4 * k; i++) { const a = Math.PI / 2 + rnd(-0.9, 0.9), L = rnd(40, 75); bolt(() => [x, y, x + Math.cos(a) * L, y + Math.sin(a) * L], rnd(6, 9) | 0, 1.6); }
+    else for (let i = 0; i < 4 * k; i++) { const d = i % 2 ? 1 : -1, L = rnd(45, 95); bolt(() => [x + d * rnd(0, 8), GROUND - 2, x + d * L, GROUND - rnd(0, 10)], rnd(7, 11) | 0, i < 2 ? 2 : 1.5); }
+    for (let i = 0; i < 14 * k; i++) vspark(x + rnd(-14, 14), y - rnd(0, 6), air ? rnd(0.3, Math.PI - 0.3) : Math.PI + rnd(0.2, Math.PI - 0.2), rnd(3, 9));
+    if (!air) { part({ x, y: GROUND, type: 'gring', col: '#9fdcff', size: 14, grow: 7, life: 12, drag: 1 }); groundLight(x, '120,195,255', 180, 16); }
+    else part({ x, y: y + 4, type: 'flash', col: '140,210,255', life: 6, size: 70, glow: true });
+  }
+}
+function landFx(F) { landFxAt(F.id, F.x); }
+function landFxAt(id, x) {
+  if (FXQ.on) { FXQ.fx.push(() => landFxAt(id, x)); return; }
+  const k = lite() ? 0.5 : 1;
+  if (id === 'red') {
+    for (let i = 0; i < 6 * k; i++) { const d = i % 2 ? 1 : -1; flame(x + d * rnd(6, 20), GROUND - rnd(2, 8), d * rnd(1.5, 3.5), -rnd(0.4, 1.6), rnd(6, 10), rnd(12, 18) | 0, 0.9); }
+    for (let i = 0; i < 5 * k; i++) ember(x + rnd(-14, 14), GROUND - 4, rnd(-3, 3), -rnd(1, 3.5));
+    groundLight(x, '255,120,50', 150, 12);
+  } else {
+    for (let i = 0; i < 3 * k; i++) { const d = i % 2 ? 1 : -1, L = rnd(35, 70); bolt(() => [x, GROUND - 2, x + d * L, GROUND - rnd(0, 8)], rnd(6, 9) | 0, 1.5); }
+    for (let i = 0; i < 9 * k; i++) vspark(x + rnd(-12, 12), GROUND - 4, Math.PI + rnd(0.25, Math.PI - 0.25), rnd(2.5, 7));
+    groundLight(x, '120,195,255', 150, 12);
+  }
+}
 // 麻痹：天上劈下一道雷，打在头顶，再顺着身体往脚下的地面散开
 function liveSky(def) {
   if (FXQ.on) { FXQ.fx.push(() => liveSky(def)); return; }

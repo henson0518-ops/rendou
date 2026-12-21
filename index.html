@@ -182,17 +182,20 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
   --nmGlow:0 0 calc(var(--u)*.3) rgba(255,60,40,.9),0 0 calc(var(--u)*1) rgba(200,20,10,.7)}
 .seg button.dnm{position:relative;isolation:isolate}
 /* 按钮上沿冒一点暗红火苗：两层椭圆渐变一快一慢地跳（只是装饰，绝对定位，不改按钮大小） */
-.seg button.dnm::before,.seg button.dnm::after{content:'';position:absolute;left:12%;right:12%;bottom:calc(100% - var(--u)*.35);height:calc(var(--u)*1.15);
-  pointer-events:none;z-index:-1;transform-origin:50% 100%;filter:blur(.6px);
-  background:radial-gradient(28% 70% at 22% 100%,rgba(190,28,14,.75),rgba(110,8,4,.35) 55%,transparent 75%),
-    radial-gradient(24% 95% at 50% 100%,rgba(215,45,22,.8),rgba(120,10,4,.4) 55%,transparent 78%),
-    radial-gradient(26% 65% at 78% 100%,rgba(185,25,12,.7),rgba(100,6,3,.3) 55%,transparent 75%);
-  animation:nmFire 0.9s ease-in-out infinite alternate}
-.seg button.dnm::after{left:20%;right:20%;height:calc(var(--u)*.8);opacity:.7;
-  background:radial-gradient(30% 90% at 35% 100%,rgba(240,80,40,.55),transparent 70%),radial-gradient(30% 80% at 68% 100%,rgba(230,60,30,.5),transparent 70%);
-  animation:nmFire2 0.6s ease-in-out infinite alternate}
-@keyframes nmFire{0%{transform:scale(1,.75) skewX(-3deg);opacity:.6}50%{transform:scale(1.04,1.05) skewX(2deg);opacity:.85}100%{transform:scale(.97,1.15) skewX(-1deg);opacity:.75}}
-@keyframes nmFire2{0%{transform:scale(1,.7) translateX(calc(var(--u)*-.1));opacity:.4}100%{transform:scale(1.05,1.2) translateX(calc(var(--u)*.1));opacity:.75}}
+.seg button.dnm::before,.seg button.dnm::after{content:'';position:absolute;left:4%;right:4%;bottom:calc(100% - var(--u)*.55);height:calc(var(--u)*2);
+  pointer-events:none;z-index:-1;transform-origin:50% 100%;
+  background:radial-gradient(11% 72% at 14% 100%,rgba(240,90,40,.95) 0,rgba(196,30,14,.9) 32%,rgba(110,8,4,.55) 62%,transparent 82%),
+    radial-gradient(13% 100% at 36% 100%,rgba(255,110,50,.95) 0,rgba(205,36,16,.9) 30%,rgba(120,10,4,.55) 60%,transparent 80%),
+    radial-gradient(12% 84% at 60% 100%,rgba(245,95,42,.95) 0,rgba(200,32,14,.9) 30%,rgba(115,9,4,.55) 60%,transparent 80%),
+    radial-gradient(11% 66% at 84% 100%,rgba(235,85,38,.95) 0,rgba(190,28,12,.88) 32%,rgba(105,7,3,.5) 62%,transparent 82%);
+  animation:nmFire .7s ease-in-out infinite alternate}
+.seg button.dnm::after{left:14%;right:14%;height:calc(var(--u)*1.3);
+  background:radial-gradient(10% 90% at 25% 100%,rgba(255,170,90,.85) 0,rgba(240,70,30,.6) 40%,transparent 75%),
+    radial-gradient(11% 100% at 55% 100%,rgba(255,180,100,.9) 0,rgba(245,80,35,.6) 40%,transparent 75%),
+    radial-gradient(10% 80% at 80% 100%,rgba(255,160,80,.8) 0,rgba(235,65,28,.55) 40%,transparent 75%);
+  animation:nmFire2 .45s ease-in-out infinite alternate}
+@keyframes nmFire{0%{transform:scale(1,.82) skewX(-4deg);opacity:.85}50%{transform:scale(1.03,1.04) skewX(3deg);opacity:1}100%{transform:scale(.97,1.14) skewX(-2deg);opacity:.92}}
+@keyframes nmFire2{0%{transform:scale(1,.75) translateX(calc(var(--u)*-.12));opacity:.7}100%{transform:scale(1.05,1.18) translateX(calc(var(--u)*.12));opacity:1}}
 @keyframes nmPulse{0%,100%{filter:brightness(.85)}50%{filter:brightness(1.25)}}
 @keyframes nmShake{0%,86%,94%,100%{transform:none;text-shadow:var(--nmGlow)}
   88%{transform:translate(calc(var(--u)*.12),calc(var(--u)*-.06));text-shadow:calc(var(--u)*-.35) 0 0 rgba(255,40,30,.6),var(--nmGlow)}
@@ -4081,6 +4084,42 @@ function n6ResidueFx(x) {   // 砸完地上还残留一会儿的电：零星的�
   bolt(() => [x + ox, GROUND - 2, x + ox + d * rnd(30, 70), GROUND - rnd(0, 14)], 6, 1.3);
   vspark(x + ox, GROUND - 3, Math.PI + rnd(0.3, Math.PI - 0.3), rnd(2, 6));
 }
+// ---------- 跳跃 / 落地（纯画面，在 tick 里触发，走 FXQ） ----------
+// 隆帝：脚下炸开一圈火苗、甩出火星；安皇：脚下噼啪冒电火花、贴地窜几道短电弧。air：空中二段跳，火 / 电往脚下喷
+function jumpFx(F, air) { jumpFxAt(F.id, F.x, air ? F.y : GROUND, air); }   // 位置在起跳这一帧就记下，回滚时晚放也不会错位
+function jumpFxAt(id, x, y, air) {
+  if (FXQ.on) { FXQ.fx.push(() => jumpFxAt(id, x, y, air)); return; }
+  const k = lite() ? 0.5 : 1;
+  if (id === 'red') {
+    for (let i = 0; i < 9 * k; i++) {
+      if (air) flame(x + rnd(-14, 14), y - rnd(0, 8), rnd(-2.2, 2.2), rnd(2, 4.5), rnd(7, 12), rnd(12, 20) | 0, 1.1);
+      else { const d = i % 2 ? 1 : -1; flame(x + d * rnd(4, 18), y - rnd(2, 10), d * rnd(2, 4.5), -rnd(0.5, 2.2), rnd(7, 12), rnd(14, 22) | 0, 1); }
+    }
+    for (let i = 0; i < 8 * k; i++) ember(x + rnd(-12, 12), y - rnd(0, 10), rnd(-3, 3), air ? rnd(1, 4) : -rnd(1.5, 4.5));
+    if (!air) { part({ x, y: GROUND, type: 'gring', col: '#ff8a3a', size: 14, grow: 7, life: 12, drag: 1 }); groundLight(x, '255,120,50', 180, 16); }
+    else part({ x, y: y + 4, type: 'flash', col: '255,130,60', life: 6, size: 70, glow: true });
+  } else {
+    if (air) for (let i = 0; i < 4 * k; i++) { const a = Math.PI / 2 + rnd(-0.9, 0.9), L = rnd(40, 75); bolt(() => [x, y, x + Math.cos(a) * L, y + Math.sin(a) * L], rnd(6, 9) | 0, 1.6); }
+    else for (let i = 0; i < 4 * k; i++) { const d = i % 2 ? 1 : -1, L = rnd(45, 95); bolt(() => [x + d * rnd(0, 8), GROUND - 2, x + d * L, GROUND - rnd(0, 10)], rnd(7, 11) | 0, i < 2 ? 2 : 1.5); }
+    for (let i = 0; i < 14 * k; i++) vspark(x + rnd(-14, 14), y - rnd(0, 6), air ? rnd(0.3, Math.PI - 0.3) : Math.PI + rnd(0.2, Math.PI - 0.2), rnd(3, 9));
+    if (!air) { part({ x, y: GROUND, type: 'gring', col: '#9fdcff', size: 14, grow: 7, life: 12, drag: 1 }); groundLight(x, '120,195,255', 180, 16); }
+    else part({ x, y: y + 4, type: 'flash', col: '140,210,255', life: 6, size: 70, glow: true });
+  }
+}
+function landFx(F) { landFxAt(F.id, F.x); }
+function landFxAt(id, x) {
+  if (FXQ.on) { FXQ.fx.push(() => landFxAt(id, x)); return; }
+  const k = lite() ? 0.5 : 1;
+  if (id === 'red') {
+    for (let i = 0; i < 6 * k; i++) { const d = i % 2 ? 1 : -1; flame(x + d * rnd(6, 20), GROUND - rnd(2, 8), d * rnd(1.5, 3.5), -rnd(0.4, 1.6), rnd(6, 10), rnd(12, 18) | 0, 0.9); }
+    for (let i = 0; i < 5 * k; i++) ember(x + rnd(-14, 14), GROUND - 4, rnd(-3, 3), -rnd(1, 3.5));
+    groundLight(x, '255,120,50', 150, 12);
+  } else {
+    for (let i = 0; i < 3 * k; i++) { const d = i % 2 ? 1 : -1, L = rnd(35, 70); bolt(() => [x, GROUND - 2, x + d * L, GROUND - rnd(0, 8)], rnd(6, 9) | 0, 1.5); }
+    for (let i = 0; i < 9 * k; i++) vspark(x + rnd(-12, 12), GROUND - 4, Math.PI + rnd(0.25, Math.PI - 0.25), rnd(2.5, 7));
+    groundLight(x, '120,195,255', 150, 12);
+  }
+}
 // 麻痹：天上劈下一道雷，打在头顶，再顺着身体往脚下的地面散开
 function liveSky(def) {
   if (FXQ.on) { FXQ.fx.push(() => liveSky(def)); return; }
@@ -4729,7 +4768,7 @@ class Fighter {
     const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
     this.vy = -17 * this.jmp; this.vx = d * 5.2 * (this.slow > 0 ? 0.6 : 1) * this.spd; this.y = GROUND - 1;
     this.setState('air'); this.airJumps = 1; this.airDash = 1; this.airAtk = 1; this.flipT = -1;
-    sfx('jump'); dust(this.x, GROUND, 4);
+    sfx('jump'); dust(this.x, GROUND, 4); jumpFx(this, false);
     this.physics();
   }
   startUlt() {
@@ -4742,7 +4781,7 @@ class Fighter {
     const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
     if (game.phase === 'fight') {
       if (inp.take('atk') && this.airAtk > 0) { this.airAtk--; this.beginAct('airk'); this.physics(); return; }
-      if (inp.take('jump') && this.airJumps > 0) { this.airJumps--; this.vy = -14 * this.jmp; this.flipT = 0; if (d) this.vx = d * 5.2; sfx('jump'); poofAt(this.x, this.y, 5); }
+      if (inp.take('jump') && this.airJumps > 0) { this.airJumps--; this.vy = -14 * this.jmp; this.flipT = 0; if (d) this.vx = d * 5.2; sfx('jump'); poofAt(this.x, this.y, 5); jumpFx(this, true); }
       if (inp.take('dash') && this.airDash > 0 && this.dashCd <= 0) { this.airDash--; this.beginAct('dash', { back: d === -this.face }); this.physics(true); return; }
       if (inp.take('s2') && this.trySkill('a2')) { this.physics(true); return; }
     }
@@ -4849,7 +4888,7 @@ class Fighter {
     } else if (sp > 5) { this.vx = -side * 2.5; dust(this.x, this.y - 80, 6); }
   }
   onLand() {
-    if (this.state === 'air') { this.setState('land'); this.vx *= 0.3; dust(this.x, GROUND, 4); sfx('land'); this.flipT = -1; this.pose.rot = 0; }
+    if (this.state === 'air') { this.setState('land'); this.vx *= 0.3; dust(this.x, GROUND, 4); landFx(this); sfx('land'); this.flipT = -1; this.pose.rot = 0; }
     else if (this.state === 'launched') {
       if (this.hp <= 0) this.setState('ko'); else { this.setState('down'); this.downT = 40; }
       this.vx *= 0.5; dust(this.x, GROUND, 10); sfx('slam'); game.shake = Math.max(game.shake, 5);
