@@ -172,7 +172,8 @@ function burstFx(id, x, y, mode, F) {
   // 余波：之后几十帧里火 / 电一点点变弱，不会一下子全没；起跳时还有一条跟着脚往上的拖尾
   if (LIVE.em.length > 6) LIVE.em.shift();
   LIVE.em.push({ id, x, y, mode, F: mode === 'land' ? null : F, t: 0, life: mode === 'land' ? 34 : 50 });
-  const k = lite() ? 0.5 : 1, air = mode === 'air', land = mode === 'land', sc = land ? 0.7 : 1, n = v => Math.round(v * k * sc);
+  const JUMP_FX_N = 0.9;   // 跳跃特效粒子总量（用户要求比上一版少 10%）
+  const k = (lite() ? 0.5 : 1) * JUMP_FX_N, air = mode === 'air', land = mode === 'land', sc = land ? 0.7 : 1, n = v => Math.round(v * k * sc);
   const R = (a, b) => rnd(a, b);
   // 暗烟、碎石（地面才有）
   if (!air) {
@@ -322,7 +323,7 @@ function liveStep() {
 // 跳跃 / 落地的余波：强度 k 从 1 慢慢降到 0（平方衰减），每帧按 k 的概率冒小火苗 / 小电弧，越来越少、越来越小；
 // 起跳后前 16 帧脚下拖一条火 / 电的尾巴，把地上的特效和跳起来的人连起来
 function emitAfter(e) {
-  const k = Math.pow(1 - e.t / e.life, 2), q = lite() ? 0.5 : 1, R = rnd, red = e.id === 'red', gy = e.mode === 'air' ? e.y : GROUND;
+  const k = Math.pow(1 - e.t / e.life, 2), q = (lite() ? 0.5 : 1) * 0.9, R = rnd, red = e.id === 'red', gy = e.mode === 'air' ? e.y : GROUND;
   const F = e.F;
   if (F && e.t < 16 && F.state === 'air' && !F.hidden) {
     const tk = 1 - e.t / 16;
