@@ -598,9 +598,7 @@ function show(id) {
 function hideAll() { for (const s of document.querySelectorAll('.scr')) s.classList.remove('show'); updateTouch(); }
 
 const TB = [
-  { id: 'left', lab: '◀', held: 'left', side: 'L', x: 7, y: 9, d: 11 },
-  { id: 'right', lab: '▶', held: 'right', side: 'L', x: 20.5, y: 9, d: 11 },
-  { id: 'down', lab: '防御', held: 'down', side: 'L', x: 13.75, y: 20.5, d: 9 },
+  { id: 'down', lab: '防御', held: 'down', side: 'L', x: 13.85, y: 22.2, d: 9 },   // 摇杆正上方，留一点空隙
   { id: 'atk', lab: '攻击', act: 'atk', side: 'R', x: 9, y: 9, d: 11.5 },
   { id: 'jump', lab: '跳跃', act: 'jump', side: 'R', x: 22.5, y: 5.8, d: 8.5 },
   { id: 'dash', lab: '替身', act: 'dash', side: 'R', x: 5.8, y: 22.5, d: 8.5 },   // 平时是冲刺，被连打时是替身术
@@ -611,11 +609,7 @@ const TB = [
 ];
 const TBEL = {};
 function buildTouch() {
-  // 左手 ◀ ▶ 下面垫一条胶囊底座，像手柄的方向键
-  const pad = document.createElement('div'); pad.className = 'tpad';
-  pad.style.left = 'calc(var(--u) * .6)'; pad.style.bottom = 'calc(var(--u) * 2.6)';
-  pad.style.width = 'calc(var(--u) * 26.5)'; pad.style.height = 'calc(var(--u) * 12.8)';
-  touchEl.appendChild(pad);
+  buildStick();
   for (const b of TB) {
     const el = document.createElement('div');
     el.className = 'tb tb-' + b.id; el.style.setProperty('--d', b.d);
@@ -643,6 +637,42 @@ function buildTouch() {
     }
   }
 }
+// 左手摇杆：按住往左 / 右推就走，松手回中。只看左右（防御还是旁边的「防御」键）
+// 中间一小圈不算（防手指轻微晃动就走动）；推过这一圈才算按住方向。摇杆只改 TOUCH.left / right，和以前的左右键一样走按键
+const STICK = { x: 13.85, y: 9.2, d: 15, dead: 0.28 };
+let stickEl = null;
+function buildStick() {
+  const el = document.createElement('div'); el.className = 'tstick';
+  el.style.left = `calc(var(--u) * ${STICK.x - STICK.d / 2})`; el.style.bottom = `calc(var(--u) * ${STICK.y - STICK.d / 2})`;
+  el.style.width = el.style.height = `calc(var(--u) * ${STICK.d})`;
+  el.innerHTML = `<span class="ar l">${icoSvg('left')}</span><span class="ar r">${icoSvg('right')}</span><span class="knob"></span>`;
+  const knob = el.querySelector('.knob');
+  let id = null;
+  const move = e => {
+    const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2;
+    // 手机竖着拿时整个游戏转了 90°：屏幕往下 = 游戏里往右
+    let dx = ROT ? e.clientY - cy : e.clientX - cx, dy = ROT ? cx - e.clientX : e.clientY - cy;
+    const len = Math.hypot(dx, dy), lim = R * 0.5; if (len > lim) { dx *= lim / len; dy *= lim / len; }
+    const k = dx / lim;
+    TOUCH.left = k < -STICK.dead; TOUCH.right = k > STICK.dead;
+    knob.style.transform = `translate(${(dx / (R * 0.88) * 100).toFixed(1)}%, ${(dy / (R * 0.88) * 100).toFixed(1)}%)`;   // 百分比按摇杆头自己的大小（底座的 44%）算
+    el.classList.toggle('l', TOUCH.left); el.classList.toggle('r', TOUCH.right);
+  };
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault(); AU.init(); id = e.pointerId;
+    try { el.setPointerCapture(id); } catch (er) { /* ignore */ }
+    el.classList.add('on'); move(e);
+  });
+  el.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
+  const up = e => { if (e && e.pointerId !== undefined && e.pointerId !== id) return; id = null; stickReset(); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+  touchEl.appendChild(el); stickEl = el;
+}
+function stickReset() {
+  TOUCH.left = TOUCH.right = false;
+  if (!stickEl) return;
+  stickEl.classList.remove('on', 'l', 'r'); stickEl.querySelector('.knob').style.transform = '';
+}
 function pressLocal(a) { if (game.online) netPress(a); else P1IN.press(a); }
 function updateTouch() {
   const menu = $('scrPause').classList.contains('show');
@@ -653,7 +683,7 @@ function updateTouch() {
   const emoOk = game.mode === 'fight' && !game.paused && !menu && !game.vs;
   $('btnEmo').classList.toggle('show', emoOk);
   if (!emoOk) emoPanel(false);
-  if (!vis) { TOUCH.left = TOUCH.right = TOUCH.down = false; }
+  if (!vis) { TOUCH.down = false; stickReset(); }
   if (game.me && game.mode === 'fight') {
     TBEL.ult.querySelector('i').textContent = String(ULT_COST);
     touchEl.style.setProperty('--c', game.me.ch.col);
