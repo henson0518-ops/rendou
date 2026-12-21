@@ -127,10 +127,25 @@ function n6SlamFx(x, dir) {   // 砸地：地缝里窜出的电光往两边爬�
   groundLight(x, '120,195,255', 420, 40);
   scorch(x, 90, '140,210,255');
 }
-function n6TrailFx(x, y, t) {   // 远程贴地电光月牙一路甩出的电火花
-  if (FXQ.on) { FXQ.fx.push(() => n6TrailFx(x, y, t)); return; }
-  vspark(x + rnd(-20, 20), y - rnd(2, 30), Math.PI + rnd(0.2, Math.PI - 0.2), rnd(2, 7));
-  if (t % 4 === 0) groundLight(x, '120,195,255', 160, 12);
+function n6TrailFx(x, y, t, dir) {   // 远程贴地电光月牙：一路甩出电火花、身后拖一道贴地爬的电弧、照亮地面
+  if (FXQ.on) { FXQ.fx.push(() => n6TrailFx(x, y, t, dir)); return; }
+  const k = lite() ? 1 : 3;
+  for (let i = 0; i < k; i++) vspark(x + rnd(-20, 20), y - rnd(2, 40), Math.PI + rnd(0.2, Math.PI - 0.2), rnd(3, 9));
+  if (t % 2 === 0) bolt(() => [x, GROUND - 3, x - dir * rnd(80, 150), GROUND - rnd(0, 12)], 7, 1.8);
+  if (!lite() && t % 3 === 0) part({ x: x + rnd(-20, 20), y: GROUND - rnd(2, 30), vx: -dir * rnd(0.3, 1), vy: -rnd(0.4, 1.2), type: 'ember', col: '#bfeaff', size: rnd(1.4, 2.4), life: rnd(26, 44) | 0, glow: true, drag: 0.98, rot: rnd(TAU) });
+  if (t % 3 === 0) groundLight(x, '120,195,255', 200, 14);
+}
+function n6StompFx(x, dir) {   // 没抓到人：一脚跺地，脚下炸开电光，电弧顺着地面往前窜
+  if (FXQ.on) { FXQ.fx.push(() => n6StompFx(x, dir)); return; }
+  const k = lite() ? 0.5 : 1;
+  for (let i = 0; i < 5 * k; i++) { const L = rnd(90, 220); bolt(() => [x, GROUND - 3, x + dir * L, GROUND - rnd(0, 12)], rnd(10, 16) | 0, i ? 1.8 : 2.6); }
+  for (let i = 0; i < 2 * k; i++) { const L = rnd(50, 100); bolt(() => [x, GROUND - 3, x - dir * L, GROUND - rnd(0, 10)], rnd(8, 12) | 0, 1.5); }
+  for (let i = 0; i < 22 * k; i++) vspark(x + rnd(-30, 30), GROUND - 4, Math.PI + rnd(0.15, Math.PI - 0.15), rnd(4, 12));
+  for (let i = 0; i < 10 * k; i++) part({ x: x + rnd(-70, 70), y: GROUND - rnd(2, 30), vx: rnd(-0.5, 0.5), vy: -rnd(0.4, 1.2), type: 'ember', col: Math.random() < 0.3 ? '#ffe680' : '#bfeaff', size: rnd(1.4, 2.4), life: rnd(28, 48) | 0, glow: true, drag: 0.98, rot: rnd(TAU) });
+  part({ x, y: GROUND, type: 'gring', col: '#9fdcff', size: 24, grow: 12, life: 16, drag: 1 });
+  part({ x, y: GROUND - 14, type: 'flash', col: '140,210,255', life: 7, size: 110, glow: true });
+  groundLight(x, '120,195,255', 300, 30);
+  scorch(x, 60, '140,210,255');
 }
 function n6ResidueFx(x) {   // 砸完地上还残留一会儿的电：零星的小电弧和火花
   if (FXQ.on) { FXQ.fx.push(() => n6ResidueFx(x)); return; }

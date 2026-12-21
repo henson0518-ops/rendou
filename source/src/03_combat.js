@@ -428,6 +428,7 @@ ACT.gold_n6 = {   // 收尾：过肩摔！把人从头顶抡到身后砸在地�
     }
     if (f === 8 && F.hugF < 0 && !F.hitIds.has('n6')) {   // 没抓到人（离得远）：一脚跺地，电光月牙贴着地面冲出去，远处也能打中
       sfx('thunder'); game.shake = Math.max(game.shake, 8); dust(F.x + F.face * 60, GROUND, 5, F.face);
+      n6StompFx(F.x + F.face * 60, F.face);
       game.ents.push(new N6Bolt(F));
     }
     if (F.hugF >= 0 && f > F.hugF && f < F.hugF + 14 && f % 2 === 0) n6LiftFx(F);   // 抡起来：手上拖着电火花
@@ -1234,7 +1235,7 @@ class N6Bolt extends Ent {
   update() {
     this.t++; this.x += this.vx;
     if (this.t % 3 === 0) boltFx(this.x, this.y - 6, this.x - this.dir * rnd(40, 90), this.y - rnd(20, 80), '#cff6ff', 8, 2);
-    n6TrailFx(this.x, this.y, this.t);   // 一路甩出电火花、照亮地面
+    n6TrailFx(this.x, this.y, this.t, this.dir);   // 一路甩出电火花、照亮地面
     const o = this.owner.opp;
     if (overlap({ x: this.x - 30, y: this.y - 120, w: 60, h: 120 }, o.hurt())) {
       const r = applyHit(this.owner, o, { src: 'n6far', dmg: 30, kb: 6, kbY: -7, type: 'knock', shock: 1, fx: 'gold', heavy: true, sfx: 'heavy', hitstop: 10, shake: 10, dirX: this.dir, hy: this.y - 80 });
