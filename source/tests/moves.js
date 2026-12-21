@@ -693,6 +693,9 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   console.log('极限电脑用过的进阶技:', adv.join(' '));
   console.log('出现过的提示:', Object.keys(used).filter(k => k.startsWith('txt:') && !/^txt:-\d/.test(k)).map(k => k.slice(4)).join(' '));
   ok(adv.length >= 4, '极限电脑会用进阶技（' + adv.length + ' 种）');
+  // 噩梦难度：选人页有这个按钮，电脑带 smart（会接第二轮、抓破绽）。胜率用 versus.js 测
+  q = await ev(() => { const b = document.querySelector('#segDiff [data-v="nightmare"]'); return { btn: b && b.textContent, smart: !!new __ND.AI({}, 'nightmare').L.smart }; });
+  ok(q.btn === '噩梦' && q.smart, '电脑难度有「噩梦」 ' + JSON.stringify(q));
   console.log(errs.join('\n') || 'no errors');
   if (errs.length) process.exitCode = 1;
   await b.close();
