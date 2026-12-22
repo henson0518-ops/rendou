@@ -436,7 +436,7 @@ const AU = {
     const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = L[(Math.random() * L.length) | 0];
     s.playbackRate.value = rnd(r0, r1); g.gain.value = vol; s.connect(g); g.connect(this.sfx); s.start(c.currentTime + delay);
   },
-  // 奥义音效单独走一条线：不跟着语音压低，也不和别的音效挤在同一个压缩器里；一响就把音乐和别的声音往下按一把，这一下才显得重
+  // 奥义音效单独走一条线：不跟着语音压低，也不和别的音效挤在同一个压缩器里；一响就把别的声音往下按一把（音乐在奥义时本来就退掉了），这一下才显得重
   ult(L, v) {
     if (!L || !L.length) return; const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), g = c.createGain(), o = Object.assign({ v: 1, r: 1, duck: 0 }, v);
     if (!this.ultBus) { this.ultBus = c.createGain(); this.ultBus.gain.value = 1.3 * this.volS / 0.9; try { const k = c.createDynamicsCompressor(); k.threshold.value = -2; k.knee.value = 3; k.ratio.value = 12; k.attack.value = 0.003; k.release.value = 0.09; this.ultBus.connect(k); k.connect(this.master); } catch (e) { this.ultBus.connect(this.master); } }
@@ -444,7 +444,7 @@ const AU = {
     // 重击一响，前面还没放完的尾巴全部让开：这一下前面是干净的
     if (o.solo) for (const [q, w] of this.ultOn || []) { try { q.gain.cancelScheduledValues(t); q.gain.setValueAtTime(q.gain.value, t); q.gain.linearRampToValueAtTime(0, t + 0.012); w.stop(t + 0.03); } catch (e) { /* ignore */ } }
     this.ultOn = (o.solo ? [] : (this.ultOn || []).slice(-6)).concat([[g, s]]);
-    if (o.duck) for (let [n, lo, hi] of [[this.mus, 0.15, this.volM], [this.sfx, 0.45, this.volS]]) { n.gain.cancelScheduledValues(t); n.gain.setValueAtTime(n.gain.value, t); lo *= hi; n.gain.linearRampToValueAtTime(lo, t + 0.02); n.gain.setValueAtTime(lo, t + o.duck); n.gain.linearRampToValueAtTime(hi, t + o.duck + 0.7); }
+    if (o.duck) for (let [n, lo, hi] of [[this.sfx, 0.45, this.volS]]) { n.gain.cancelScheduledValues(t); n.gain.setValueAtTime(n.gain.value, t); lo *= hi; n.gain.linearRampToValueAtTime(lo, t + 0.02); n.gain.setValueAtTime(lo, t + o.duck); n.gain.linearRampToValueAtTime(hi, t + o.duck + 0.7); }
   },
   // 系统音效：录好就是最终的响度，走自己的一条线，不和打击声挤在同一个压缩器里。off：从第几秒开始放（按下去要马上有声的，跳过前面吸气的那一段）
   ui(k, o = {}) {
@@ -523,8 +523,8 @@ const AU = {
       g.gain.setValueAtTime(vol, t + Math.max(0.07, d - 0.25)); g.gain.linearRampToValueAtTime(0.0001, t + d);
       s.connect(g); g.connect(this.master); s.start();
       this.vNow = { stop: () => { const n = c.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0.0001, n + 0.08); s.stop(n + 0.1); } };
-      // 说话时把音乐和其他音效压低，免得盖住人声：0.15 秒慢慢压下去，说完 0.8 秒慢慢回来（不再一下子掉没）
-      for (let [node, lo, hi] of [[this.mus, 0.55, this.volM], [this.sfx, 0.6, this.volS]]) {
+      // 说话时把其他音效压低、音乐只轻轻让一点，免得盖住人声：0.15 秒慢慢压下去，说完 0.8 秒慢慢回来（不再一下子掉没）
+      for (let [node, lo, hi] of [[this.mus, 0.8, this.volM], [this.sfx, 0.6, this.volS]]) {
         lo *= hi;
         node.gain.cancelScheduledValues(t); node.gain.setValueAtTime(node.gain.value, t); node.gain.linearRampToValueAtTime(lo, t + (node === this.mus ? 0.4 : 0.15));
         node.gain.setValueAtTime(lo, t + Math.max(0.42, d - 0.2)); node.gain.linearRampToValueAtTime(hi, t + Math.max(0.5, d) + (node === this.mus ? 1.2 : 0.6));
@@ -535,20 +535,17 @@ const AU = {
     if (FXQ.sig) FXQ.sig.push(name);
     if (FXQ.on) { FXQ.sfx.push([name, v]); return; }
     if (!this.ctx || !this.sfxOn || game.demo) return;
-    if (MUS_DIP[name]) this.musDip(MUS_DIP[name][0], MUS_DIP[name][1]);
     const S = SOUNDS[name];
     if (S) try { S(this, v); } catch (e) { /* ignore */ }
   },
   startMusic() {
     if (!this.ctx || this.playing) return;
     this.playing = true;
-    this.timer = setInterval(() => this.sched(), 25);
+    this.timer = setInterval(() => this.sched(), 50);
   },
   stopMusic() { this.playing = false; clearInterval(this.timer); },
   // sched（背景音乐）在 01b_music.js
 };
-// 这些一响，音乐让多少（音量倍数）、让多久（秒）
-const MUS_DIP = { heavy: [0.7, 0.08], crush: [0.6, 0.15], koHit: [0.55, 0.5], parry: [0.65, 0.2], fight: [0.65, 0.8], vs: [0.55, 1.4] };
 const SOUNDS = {
   swing: a => a.n(0.11, 0.22, 'bandpass', 900, 3200, 0, 1.2),
   // 打击音效：三层合一（低频重击 + 中频碎裂 + 高频风声，见 AU.makeImpact），轻 / 中 / 重 / 爆四档；每次随机挑一种、音高偏一点，连着打不会像复读机
