@@ -1465,7 +1465,7 @@ Object.assign(AU, {
     const c = this.ctx, now = c.currentTime; this.musInit();
     if (!this.musOn) { if (this.mOn.length) this.musFade(now, 0.1); this.mList = ''; this.mNext = 0; return; }
     const want = this.musWant(), pz = game.paused && game.mode === 'fight';
-    if (pz !== this.mPz) { this.mPz = pz; this.mg.gain.cancelScheduledValues(now); this.mg.gain.setTargetAtTime(pz ? 0.35 : 1, now, 0.12); }
+    if (pz !== this.mPz) { const a = this.mPz === undefined; this.mPz = pz; if (!a) this.musRamp(now, [[pz ? 0.35 : 1, 0.3]]); }
     if (want !== this.mList) {
       const swap = this.mList && want && this.mList !== 'menu' && want !== 'menu';
       if (swap && now < this.mNext) {   // 对战 ↔ 决胜：等到下一条小节线，那一刻直接接上
@@ -1483,10 +1483,10 @@ Object.assign(AU, {
       this.musSeg(k, this.mNext); this.mBar0 = this.mNext; this.mNext += MUS.bar * MUS.segBars;
     }
   },
+  musRamp(t, pts) { const g = this.mg.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); for (const [v, d] of pts) g.linearRampToValueAtTime(v, t + d); },
   // 重击时音乐让一下，这一下才听得清：很快压下去，半秒内回来
   musDip(v, hold) {
-    if (!this.mg || this.mPz) return; const t = this.ctx.currentTime, g = this.mg.gain;
-    g.cancelScheduledValues(t); g.setTargetAtTime(v, t, 0.008); g.setTargetAtTime(1, t + hold, 0.16);
+    if (!this.mg || this.mPz) return; this.musRamp(this.ctx.currentTime, [[v, 0.02], [v, 0.02 + hold], [1, 0.4 + hold]]);
   }
 });
 

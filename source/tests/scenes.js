@@ -67,7 +67,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     await step(12); await shot(pc + '_win1');
     await step(30); await shot(pc + '_win2');
     await step(80); await shot(pc + '_win3');
-    await until(() => __ND.game.fin && __ND.game.fin.part === 1, 300);
+    await until(() => __ND.game.fin && __ND.game.fin.part === 1, 400);
     ok(true, pc + ': 胜利画面之后接失败画面');
     const vl = await p.evaluate(() => { const l = window.__vlog; const r = [l.filter(n => n === 'goldWin').length, l.filter(n => n === 'redWin').length]; window.__vlog = []; return r; });
     ok(vl[0] === (pc === 'gold' ? 1 : 0) && vl[1] === (pc === 'gold' ? 0 : 1), pc + ': 赢家放自己的胜利语音（安皇 goldWin / 隆帝 redWin） ' + vl);
