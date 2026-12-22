@@ -226,12 +226,14 @@ function applyHit(att, def, p) {
   if (!p.clean) vfxHit(att, def, hx, hy, dmg, big, !!ULT_SRC[p.src], dirX, blood);   // 特效 2.0 + 喷血（纯画面）
   // 打击音效分级：轻 / 中 / 重 / 爆；招式自带音效时再垫一层肉感；连击越多越亮；反击加一声重音
   const tier = dmg >= 90 || (ULT_SRC[p.src] && big) ? 'crush' : dmg >= 55 ? 'heavy' : dmg >= 30 ? 'hitM' : 'hit';
+  if (!p.mute) {   // mute：奥义演出自己放一整套打击声，不叠普通的
   sfx(p.sfx || tier); if (p.sfx && p.sfx !== tier) sfx(tier === 'hit' ? 'thump' : tier);
   sfx('flesh');   // 拳拳到肉：每一下都垫一声闷肉响
   if (att && (att.id === 'red' || att.id === 'gold')) sfx(att.id === 'red' ? 'el_rx' : 'el_gx');   // 打中时的属性音效：隆帝烫一下的「噗嗞」，安皇电一下的「啪滋滋」
   if (blood >= 1) sfx(blood >= 3 ? 'bloodX' : blood >= 2 ? 'bloodL' : 'blood');
   if (blood >= 3) sfx('boneL'); else if (blood === 2) sfx('bone');   // 骨头碎裂声：重击一声“咔嚓”，奥义 / KO / 超重击一长串   // 喷血声：中击“噗”，重击“噗嗤”+ 血落地的啪嗒声
   if (def.combo >= 3) AU.play('combo', def.combo);
+  }
   // 被平A第 6 下（收尾击倒那一下，含没够着时飞出去的远程月牙）打中的瞬间喊一声（隆帝「oi！」、安皇本人录音）：两次之间至少隔 8 秒；冷却按帧数算，联机两边一致
   if (p.type === 'knock' && (p.src === 'n6far' || att.actName === att.id + '_n6') && def.vCd <= 0 && KNOCK_VOICE[def.id]) { def.vCd = 480; AU.voice(KNOCK_VOICE[def.id]); }
   if (counter) sfx('counter');

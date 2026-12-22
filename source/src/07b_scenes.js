@@ -52,7 +52,7 @@ function reactTick() {
   const r = game.react; if (!r) return false;
   if (r.t < 0) {                                          // 等奥义整段放完再播
     r.wait++; r.calm = ultBusy(r.a) ? 0 : (r.calm || 0) + 1;
-    if (r.wait < 420 && r.calm < 30) return false;       // 最后一下打完再停半秒，让击飞看得见
+    if (r.wait < 500 && r.calm < 30) return false;       // 最后一下打完再停半秒，让击飞看得见
     r.t = 0; sfx('heavy'); sfx('splat');
     if (game.koPend) { game.koPend = false; sfx('ko'); }   // 奥义打死：完整的 K.O. 声和受击画面一起出来
   }

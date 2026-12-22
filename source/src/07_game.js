@@ -175,7 +175,7 @@ function render() {
   ctx.setTransform(K, 0, 0, K, VX * K, 0);   // 对战区放在视野正中，两边多出来的部分 x 是负数 / 大于 W
   const g = game;
   if (!g.p1) { ctx.fillStyle = '#0a0810'; ctx.fillRect(-VX, 0, VW, H); return; }
-  const sh = g.shake, ox = sh ? rnd(-sh, sh) : 0, oy = sh ? rnd(-sh, sh) * 0.6 : 0;
+  const sh = ultView() ? 0 : g.shake, ox = sh ? rnd(-sh, sh) : 0, oy = sh ? rnd(-sh, sh) * 0.6 : 0;
   ctx.save(); ctx.translate(ox, oy);
   if (g.zoom > 0) { const z = 1 + g.zoom * 0.05, cx = clamp(g.zx, W * 0.2, W * 0.8), cy = clamp(g.zy, H * 0.3, H * 0.8); ctx.translate(cx, cy); ctx.scale(z, z); ctx.translate(-cx, -cy); }
   const UV = ultView(), base = UV ? ctx.getTransform() : null;   // 奥义演出中：镜头、背景、前景都由演出接管（03f_ult.js）
@@ -190,8 +190,10 @@ function render() {
   for (const e of g.ents) if (e.under) e.draw(ctx);
   const order = g.p2.state === 'held' ? [g.p1, g.p2] : g.p1.state === 'held' ? [g.p2, g.p1] : (g.p2.state === 'action' || g.p1.state === 'hit' || g.p1.state === 'launched') ? [g.p1, g.p2] : [g.p2, g.p1];   // 被抓着抡的人画在前面
   for (const f of order) {
+    const jx = UV && f !== UV && f.state !== 'idle' ? ultJolt(UV) : 0; if (jx) { ctx.save(); ctx.translate(jx, 0); }
     const cy = UV && f !== UV && UV.act.view.clipFoe ? UV.act.view.clipFoe(UV, ultK(UV)) : 0;   // 被栽进地里的人：地面以下不画
     if (cy) { ctx.save(); ctx.beginPath(); ctx.rect(-VX - 900, -4000, VW + 1800, 4000 + cy); ctx.clip(); renderFighter(ctx, f); ctx.restore(); } else renderFighter(ctx, f);
+    if (jx) ctx.restore();
   }
   if (!UV) for (const f of order) drawTrails(ctx, f);
   drawSwings(ctx, order);   // 平A 拳风 / 腿风弧光

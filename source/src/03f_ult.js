@@ -205,12 +205,28 @@ function uRim(ctx, F, col, dx, dy, a = 1) {
 function uFill(ctx, col) { ctx.fillStyle = col; ctx.fillRect(-VX - 60, -60, VW + 120, H + 120); }
 
 // 终结一击的冲击帧：打中后画面停住的那一小段，先白底黑剪影（带放射墨线），再褪开露出爆炸
-const uHitAge = (k, q) => k < q ? -1 : k === q ? Math.max(0, 22 - game.hitstop) : 22 + (k - q);
-function uImpact(ctx, U, k, q, F, x, y, paper, ink, hue = '255,120,40') {
-  const e = uHitAge(k, q); if (e < 0 || e > 26) return;
-  const a = e < 10 ? 1 : 1 - (e - 10) / 16;
+const uHitAge = (k, q, stop = 22) => k < q ? -1 : k === q ? Math.max(0, stop - game.hitstop) : stop + (k - q);
+// 顿帧：奥义每一下停几帧写死（联机两边一样），打中的声音也是照这个长度拼的
+function ultStop(n) { game.hitstop = n; }
+// 震屏：不是乱抖。每一下先顺着打的方向猛推一把，再来回晃着衰减，带一点转动和推近；越重晃得越久。
+// view.hits：[第几帧, 停几帧, 力度, 方向x, 方向y, 推近, 晚几帧]；view.rumble(k)：持续的轰隆（俯冲、太阳变大）
+function ultShake(F, k) {
+  const V = F.act.view, d = F.uf || F.face; let x = 0, y = 0, r = 0, z = 0;
+  for (const [q, stop, amp, dx, dy, zm, late] of V.hits || []) {
+    const a = uHitAge(k, q, stop) - (late || 0); if (a < 0 || a > 70) continue;
+    const e = amp * Math.exp(-a / (4 + amp * 0.16)), c = Math.cos(a * 1.9), n = i => (uHash(a * 3.7 + q + i) - 0.5) * 0.9;
+    x += e * (dx * d * c + n(1)); y += e * (dy * c + n(2)); r += e * 0.0007 * Math.sin(a * 1.5 + 1) * d; z += zm * Math.exp(-a / 7);
+  }
+  const b = V.rumble ? V.rumble(k) : 0; if (b > 0) { x += (uHash(k * 1.3) - 0.5) * 2 * b; y += (uHash(k * 1.7 + 9) - 0.5) * 2 * b; }
+  return { x, y, r, z };
+}
+// 顿帧时挨打的人原地高频发抖（只是画的位置）
+function ultJolt(F) { return game.hitstop > 1 ? (game.hitstop % 2 ? 1 : -1) * Math.min(9, 2 + game.hitstop * 0.5) : 0; }
+function uImpact(ctx, U, k, q, F, x, y, paper, ink, hue = '255,120,40', stop = 22, hold = 10, fade = 16) {
+  const e = uHitAge(k, q, stop); if (e < 0 || e > hold + fade) return;
+  const a = e < hold ? 1 : 0.62 * (1 - (e - hold) / fade);   // 剪影一收就露出后面的爆炸，不留一片空白
   U.screen(() => { ctx.globalAlpha = a; uFill(ctx, paper); });
-  if (e < 10) {
+  if (e < hold) {
     // 底色从爆心往外由亮变深，第二层细线带颜色；地上裂开、碎块飞起，都是剪影
     { const g = ctx.createRadialGradient(x, y, 60, x, y, 900); g.addColorStop(0, `rgba(${hue},0)`); g.addColorStop(0.3, `rgba(${hue},0.16)`); g.addColorStop(1, `rgba(${hue},0.85)`); ctx.fillStyle = g; ctx.fillRect(x - 1800, y - 1400, 3600, 2800); }
     ctx.save(); ctx.translate(x, y); ctx.fillStyle = `rgba(${hue},0.75)`;
@@ -293,9 +309,10 @@ function ultView() {
 const ultK = F => Math.max(0, F.actF - 1 - F.ultLock);   // actF 在这一帧算完后已经 +1，画的是刚算完的那一帧
 let ULT_C = null;   // 这一帧的镜头（只给画面用）
 function ultCam(ctx, F) {
-  const C = F.act.view.cam(F, ultK(F)), z = C.z || 1, r = C.r || 0;
+  const k = ultK(F), C = F.act.view.cam(F, k), S = ultShake(F, k), r = (C.r || 0) + S.r;
+  const z = (C.z || 1) * (1 + S.z) * (C.sky ? 1 : 1 + (Math.max(Math.abs(S.x), Math.abs(S.y) * W / H) + Math.abs(S.r) * 700) / (W / 2));   // 震得越大推得越近，边上不会露出黑边
   const cx = C.sky ? C.x : clamp(C.x, W / 2 / z + (VX / z - VX), W - W / 2 / z - (VX / z - VX)), cy = C.sky ? C.y : clamp(C.y, H / 2 / z, H - H / 2 / z);
-  ctx.translate(W / 2, H / 2); ctx.scale(z, z); if (r) ctx.rotate(r); ctx.translate(-cx, -cy);
+  ctx.translate(W / 2 + S.x, H / 2 + S.y); ctx.scale(z, z); if (r) ctx.rotate(r); ctx.translate(-cx, -cy);
   ULT_C = { x: cx, y: cy, z };
 }
 function ultLayer(ctx, F, name, base) {
