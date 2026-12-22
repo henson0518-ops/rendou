@@ -62,12 +62,14 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     const seen = [], T = await ev(() => window.__N_TIMES[__ND.game.p1.id]);
     for (let f = 0; f < 150; f++) {
       if (T.includes(f)) await ev(() => __ND.P1IN.press('atk'));
-      const r = await ev(() => { const g = __ND.game, f0 = __ND.FRAME; for (let i = 0; i < 40 && __ND.FRAME === f0; i++) __ND.tick(); __ND.render(); return { a: g.p1.actName, b: g.p2.state, arcs: window.__FX.L.length }; });
+      const r = await ev(() => { const g = __ND.game, f0 = __ND.FRAME; for (let i = 0; i < 40 && __ND.FRAME === f0; i++) __ND.tick(); __ND.render(); return { a: g.p1.actName, b: g.p2.state, arcs: window.__FX.L.length, bow: window.__FX.L.some(o => o.bow) }; });
       if (r.a && seen[seen.length - 1] !== r.a) seen.push(r.a);
       if (r.b === 'launched' || r.b === 'down') seen.down = true;
+      if (r.bow) seen.bow = true;
       if (r.a === pc + '_n6' && r.arcs) seen.arcs = Math.max(seen.arcs || 0, r.arcs);
       if (f === T[5] + 4) await shot('combo6_' + pc);
     }
+    if (pc === 'red') ok(seen.bow, '隆帝第六下拳头打中人，火焰月牙照样飞出去（只画画面）');
     s = await st();
     ok(seen.join() === [1, 2, 3, 4, 5, 6].map(i => pc + '_n' + i).join() && seen.down && s.b.hp < 900, `平A 六段连上并把人打倒（${pc}）` + JSON.stringify({ seen, b: s.b }));
     if (pc === 'gold') ok(s.b.x < s.a.x, '安皇过肩摔把人摔到身后 ' + JSON.stringify([s.a.x, s.b.x]));

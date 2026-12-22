@@ -982,7 +982,7 @@ class N6Flame extends FlameWave {
       const r = applyHit(this.owner, o, { src: 'n6far', dmg: 30, kb: 7, kbY: -6, type: 'knock', burn: 1, fx: 'red', heavy: true, sfx: 'fire', hitstop: 9, shake: 10, dirX: this.dir, hy: this.y });
       if (r) { this.dead = true; return; }
     }
-    if (this.t >= this.life || this.x < -60 || this.x > W + 60) this.dead = true;
+    if (this.t >= this.life || this.x < -60 || this.x > W + 60) { this.dead = true; const { x, y, dir, t } = this, k = this.owner.boxT > 0 ? 'crim' : 'fire'; fxq(() => fxBowFly(x + dir * 24, y, dir, t, k, 13, 17)); }   // 飞到头：画面上再飘一小段散掉
   }
   // 画法在 03i_moves.js
 }

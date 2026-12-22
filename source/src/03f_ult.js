@@ -27,7 +27,7 @@ function uKey(k, K) {
 }
 
 // ---------- 序列图：火焰（循环）/ 空中爆炸 / 地面爆炸 ----------
-const FB = { flame: { n: 24, c: 6, w: 128, h: 256, loop: true }, boom: { n: 22, c: 6, w: 256, h: 256 }, ground: { n: 24, c: 6, w: 352, h: 256 }, hit: { n: 15, c: 5, w: 236, h: 192 } };
+const FB = { flame: { n: 24, c: 6, w: 128, h: 256, loop: true }, boom: { n: 22, c: 6, w: 256, h: 256 }, ground: { n: 24, c: 6, w: 352, h: 256 }, hit: { n: 15, c: 5, w: 236, h: 192 }, bow: { n: 8, c: 4, w: 300, h: 240, loop: true } };
 const FB_TINT = {};
 // 换色：把火的颜色整张换成电的蓝白（只算一次）
 function fbImg(name, tint) {
@@ -46,7 +46,7 @@ function fbImg(name, tint) {
 const fbCell = (name, tint, i) => { const S = FB[name]; return tintCell(IMG['fx_' + name], name, tint, (i % S.c) * S.w, Math.floor(i / S.c) * S.h, S.w, S.h); };   // 深红火 / 沙尘的第 i 帧（03e_fx.js）
 // 贴第 i 帧（可以是小数，前后两帧叠着过渡）；(ax, ay) 是图里对准 (x, y) 的点
 function fbDraw(ctx, name, i, x, y, w, h, o = {}) {
-  const S = FB[name], ram = o.tint === 'crim' || o.tint === 'dust', im = ram ? IMG['fx_' + name] : fbImg(name, o.tint); if (!im) return;
+  const S = FB[name], ram = !!FX_RAMP[o.tint], im = ram ? IMG['fx_' + name] : fbImg(name, o.tint); if (!im) return;
   if (S.loop) i = ((i % S.n) + S.n) % S.n; else if (i < 0 || i >= S.n) return;
   const ax = o.ax === undefined ? 0.5 : o.ax, ay = o.ay === undefined ? 0.5 : o.ay, a = o.a === undefined ? 1 : o.a, i0 = Math.floor(i), fr = i - i0;
   if (a <= 0.004) return;

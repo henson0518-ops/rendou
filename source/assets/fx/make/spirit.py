@@ -184,16 +184,29 @@ def scales(w=256,h=96):   # 龙身：一节 256 像素，左右能接上；上�
     n1=np.abs(np.sin(X/256*2*np.pi*2+2.2*np.sin(X/256*2*np.pi*3+1)+v*2.6));L=L+.7*np.clip(1-n1/.10,0,1)**1.5*b
     A=(b|fin).astype(float);L=(L*A).reshape(h,S,w,S).mean((1,3));A=A.reshape(h,S,w,S).mean((1,3));L=L/np.maximum(A,.01)
     return (np.dstack([L,L,L,A]).clip(0,1)*255).astype(np.uint8)
+def eye(w=360,h=220):   # 天眼：睁开的一只眼。眼皮是一圈圈的褶，虹膜是往外放射的丝，竖瞳；外圈往外窜火丝
+    S=2;X,Y=np.meshgrid(((np.arange(w*S)+.5)/S-w/2)/(w*.40),((np.arange(h*S)+.5)/S-h/2)/(w*.40))
+    nz=lambda f,o=0:fbm(np.stack([X*f+o,Y*f,X*0+o],-1).reshape(-1,3).astype(f4)).reshape(X.shape)
+    n1=nz(1.2,3);n2=nz(2.6,9);q=np.clip(1-np.abs(X)**1.9,0,1);up=.40*q**.86;lo=.33*q**.92;sd=np.where(Y<0,-Y-up,Y-lo)+.012*n2   # <0 在眼睛里
+    sd=np.where(np.abs(X)>1,np.maximum(sd,np.abs(X)-1),sd);th=np.arctan2(Y,X);r=np.hypot(X,Y+.01)
+    lid=np.clip(1-np.abs(sd)/.030,0,1)**1.3+.75*np.clip(1-np.abs(sd-.075-.03*n1)/.022,0,1)**1.6*np.clip(1.15-np.abs(X),0,1)+.45*np.clip(1-np.abs(sd-.15-.05*n1)/.018,0,1)**1.6*np.clip(1-np.abs(X),0,1)
+    ra=np.clip(np.sin(th*23+n1*3)*.5+.5,0,1)**5*np.clip(1-sd/.34,0,1)**1.4*(sd>0)*np.clip(.7+n2,0,1)
+    R=.35;ir=np.clip((R-r)/.02,0,1);fib=np.clip(.5+.5*np.sin(th*46+4*n2+6*r),0,1)**2*.5+np.clip(.5+.5*np.sin(th*17+3*n1),0,1)**3*.4
+    slit=np.clip((np.abs(X)-.052*np.sqrt(np.clip(1-(Y/.27)**2,0,1)))/.02,0,1);I=(.16+fib*(.30+.55*(r/R))+.45*np.clip(1-np.abs(r-R*.93)/.035,0,1)+.75*np.clip(1-np.abs(np.abs(X)-.06)/.05,0,1)*(np.abs(Y)<.25))*slit
+    sc=.13+.12*(.5+n1)+.55*np.exp(-((r-R).clip(0)/.10))+.35*np.clip(1-np.abs(nz(1.9,21))/.07,0,1)**2*np.clip(r-.3,0,1)*1.6;ins=np.clip(-sd/.012,0,1);sh=np.clip((-sd+.02)/.16,0,1)
+    L=ins*(sc*(1-ir)+I*ir)*(.25+.75*sh)+lid+.8*ra;A=np.clip(np.maximum(ins,np.clip(lid*1.3,0,1)),0,1);A=np.maximum(A,np.clip(ra*1.2,0,1));A=np.maximum(A,.55*np.clip(1-sd/.22,0,1)**1.5)
+    e=np.clip((1.22-np.abs(X))/.1,0,1)*np.clip((h/w/.8-.02-np.abs(Y))/.08,0,1);A=A*e;L=np.clip(L,0,1)
+    L=(L*A).reshape(h,S,w,S).mean((1,3));A=A.reshape(h,S,w,S).mean((1,3));L=L/np.maximum(A,.01);return (np.dstack([L,L,L,A]).clip(0,1)*255).astype(np.uint8)
 def pack(od,dst):   # 拼成一张 + 位置表
-    N=['bear','bear2','mount','palm','fist','bull','dragon','dragon2','bell','drum','scales'];S={};R=[['bear','bear2','mount','palm'],['bull','dragon','dragon2','drum'],['fist','bell','scales']];y=0;tab={};W=0
+    N=['bear','bear2','mount','palm','fist','bull','dragon','dragon2','bell','drum','scales','eye'];S={};R=[['bear','bear2','mount','palm'],['bull','dragon','dragon2','drum'],['fist','bell','scales','eye']];y=0;tab={};W=0
     for row in R:
         x=0;hh=0
         for n in row:
-            im=Image.fromarray(scales()) if n=='scales' else Image.open(f'{od}/{n}.png');S[n]=(im,x,y);tab[n]=[x,y,im.width,im.height];x+=im.width+2;hh=max(hh,im.height)
+            im=Image.fromarray(globals()[n]()) if n in('scales','eye') else Image.open(f'{od}/{n}.png');S[n]=(im,x,y);tab[n]=[x,y,im.width,im.height];x+=im.width+2;hh=max(hh,im.height)
         W=max(W,x);y+=hh+2
     o=Image.new('RGBA',(W,y));[o.paste(im,(x,yy)) for im,x,yy in S.values()];o.save(dst,'WEBP',quality=52,alpha_quality=50,method=6);print(tab,o.size,os.path.getsize(dst)//1024,'KB')
 if __name__=='__main__':
-    od=sys.argv[1];nm=sys.argv[2:] or list(M)
+    od=sys.argv[1];nm=[n for n in sys.argv[2:] or M if n in M]
     with TP(4) as ex:
         for n,im in ex.map(render,nm):Image.fromarray(im).save(f'{od}/{n}.png')
     pack(od,os.path.join(os.path.dirname(os.path.abspath(__file__)),'../fx_spirit.webp'))
