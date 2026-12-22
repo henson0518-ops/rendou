@@ -1269,10 +1269,10 @@ const AU = {
       s.connect(g); g.connect(this.master); s.start();
       this.vNow = { stop: () => { const n = c.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0.0001, n + 0.08); s.stop(n + 0.1); } };
       // 说话时把音乐和其他音效压低，免得盖住人声：0.15 秒慢慢压下去，说完 0.8 秒慢慢回来（不再一下子掉没）
-      for (let [node, lo, hi] of [[this.mus, 0.4, this.volM], [this.sfx, 0.6, this.volS]]) {
+      for (let [node, lo, hi] of [[this.mus, 0.55, this.volM], [this.sfx, 0.6, this.volS]]) {
         lo *= hi;
-        node.gain.cancelScheduledValues(t); node.gain.setValueAtTime(node.gain.value, t); node.gain.linearRampToValueAtTime(lo, t + 0.15);
-        node.gain.setValueAtTime(lo, t + Math.max(0.16, d - 0.2)); node.gain.linearRampToValueAtTime(hi, t + d + 0.6);
+        node.gain.cancelScheduledValues(t); node.gain.setValueAtTime(node.gain.value, t); node.gain.linearRampToValueAtTime(lo, t + (node === this.mus ? 0.4 : 0.15));
+        node.gain.setValueAtTime(lo, t + Math.max(0.42, d - 0.2)); node.gain.linearRampToValueAtTime(hi, t + Math.max(0.5, d) + (node === this.mus ? 1.2 : 0.6));
       }
     } catch (e) { /* ignore */ }
   },
@@ -1293,7 +1293,7 @@ const AU = {
   // sched（背景音乐）在 01b_music.js
 };
 // 这些一响，音乐让多少（音量倍数）、让多久（秒）
-const MUS_DIP = { heavy: [0.55, 0.12], crush: [0.4, 0.25], koHit: [0.3, 0.6], ko: [0.25, 1.2], parry: [0.45, 0.35], fight: [0.45, 1], vs: [0.3, 1.6], win: [0.35, 1.8], lose: [0.35, 1.8] };
+const MUS_DIP = { heavy: [0.7, 0.08], crush: [0.6, 0.15], koHit: [0.55, 0.5], parry: [0.65, 0.2], fight: [0.65, 0.8], vs: [0.55, 1.4] };
 const SOUNDS = {
   swing: a => a.n(0.11, 0.22, 'bandpass', 900, 3200, 0, 1.2),
   // 打击音效：三层合一（低频重击 + 中频碎裂 + 高频风声，见 AU.makeImpact），轻 / 中 / 重 / 爆四档；每次随机挑一种、音高偏一点，连着打不会像复读机
@@ -1420,7 +1420,7 @@ const KEYMAP = {
 //   menu 主页 / 选人 / 结算：t0～t2，鼓放慢成心跳，尺八慢慢吹
 //   fight 对战：f0～f4，由稀到密，f3 是只有鼓的一段，打击声最清楚
 //   last 决胜局或有人残血：l0～l2，底鼓翻倍、合唱和高八度的旋律；下一条小节线就切过去
-//   '' 不放：胜负画面，留给胜利 / 失败的音乐
+// 音量会跟着场面慢慢走（musLevel）：放奥义时退到没有、打完再回来；K.O. 和胜负画面压低，让给胜负的声音。所有切换都是渐入渐出，不会突然没了、突然冒出来
 const MUS = {
   bar: 60 / 132 * 4, segBars: 4, last: 0.3,
   lists: { menu: ['t0', 't1', 't2', 't1'], fight: ['f0', 'f1', 'f2', 'f3', 'f1', 'f4', 'f2', 'f3'], last: ['l0', 'l1', 'l2', 'l1'] }
@@ -1432,13 +1432,23 @@ Object.assign(AU, {
   // 现在该放哪一组
   musWant() {
     const g = game;
-    if (g.mode === 'finale') return '';
-    if (g.mode !== 'fight') return 'menu';
+    if (g.mode !== 'fight') return 'menu';   // 胜负画面也算：安静的那一组轻轻垫着，接到结算和主页
     if (g.train || !g.p1 || !g.p2) return 'fight';
     // 进了「决胜」就放到这一回合结束，不会因为血量变化来回切
     const hot = (g.p1.wins >= 1 && g.p2.wins >= 1) || Math.min(g.p1.hp / g.p1.maxHp, g.p2.hp / g.p2.maxHp) < MUS.last;
     if (hot) return 'last';
     return this.mList === 'last' && g.phase !== 'intro' ? 'last' : 'fight';
+  },
+  // 现在音乐该有多大声、用几秒走到：[音量, 秒]
+  musLevel(now) {
+    const g = game, f = g.fin;
+    if (g.mode === 'finale' && f) return (f.part === 0 ? f.t > 170 : f.t > 150) ? [0.7, 2.5] : [0.12, 1.2];   // 胜 / 负的声音响完，音乐再慢慢浮上来
+    if (g.mode !== 'fight') return [1, 2];
+    const ult = g.cutin || g.react || [g.p1, g.p2].some(F => F && F.actName === F.id + '_ult'); if (ult) this.mUlt = now;
+    if (ult || (this.mUlt !== undefined && now - this.mUlt < 0.4)) return [0, 0.9];   // 放奥义：音乐全退
+    if (g.paused) return [0.4, 0.6];
+    if (g.phase === 'ko' || g.phase === 'timeup') return [0.45, 1.2];
+    return [1, 2.2];
   },
   loadMusic() {
     if (this.mLoaded || !this.ctx || typeof MUSIC !== 'object' || !MUSIC) return; this.mLoaded = true;
@@ -1458,15 +1468,27 @@ Object.assign(AU, {
   },
   musInit() {
     if (this.mg || !this.ctx) return;
-    this.mg = this.ctx.createGain(); this.mg.connect(this.mus);   // 暂停时压低、重击时让一让，都走这一格，不动玩家调的音量
+    const c = this.ctx; this.mlv = c.createGain(); this.mlv.connect(this.mus); this.mg = c.createGain(); this.mg.connect(this.mlv);   // mlv：跟着场面渐入渐出；mg：重击时让一让。都不动玩家调的音量
+    this.mLv = { a: 0, b: 0, t: 0, d: 1 }; this.mlv.gain.value = 0;
   },
-  musSeg(k, t) {
-    const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = this.mbuf[k]; s.connect(g); g.connect(this.mg); s.start(t);
-    this.mOn = this.mOn.filter(x => x.end > c.currentTime).concat([{ s, g, end: t + s.buffer.duration }]);
+  // 音量在 d 秒里平滑走到 v（两头慢、中间快）；中途改主意就从当时的音量接着走
+  musLvAt(t) { const L = this.mLv, k = clamp((t - L.t) / L.d, 0, 1); return L.a + (L.b - L.a) * k * k * (3 - 2 * k); },
+  musTo(v, d, t) {
+    if (this.mLv.b === v) return; const a = this.musLvAt(t), g = this.mlv.gain; this.mLv = { a, b: v, t, d };
+    g.cancelScheduledValues(t); g.setValueAtTime(a, t); for (let i = 1; i <= 12; i++) g.linearRampToValueAtTime(this.musLvAt(t + d * i / 12), t + d * i / 12);
   },
-  // 正在放的在 t 时刻淡出（fade 秒）
+  musSeg(k, t, fade = 0) {   // fade：这一段用几秒浮上来
+    const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = this.mbuf[k]; s.connect(g); g.connect(this.mg);
+    if (fade) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.7, t + fade * 0.5); g.gain.linearRampToValueAtTime(1, t + fade); } s.start(t);
+    this.mOn = this.mOn.filter(x => x.end > c.currentTime).concat([{ s, g, t, end: t + s.buffer.duration, in: fade }]);
+  },
+  // 正在放的从 t 时刻起用 fade 秒淡出
   musFade(t, fade) {
-    for (const { s, g } of this.mOn) try { g.gain.setValueAtTime(1, t); g.gain.linearRampToValueAtTime(0, t + fade); s.stop(t + fade + 0.02); } catch (e) { /* ignore */ }
+    for (const o of this.mOn) try {
+      if (o.t >= t) { o.s.stop(0); o.g.gain.value = 0; continue; }   // 排好了还没响的那一段：不要了
+      const k = o.in ? clamp((t - o.t) / o.in, 0, 1) : 1, v = k < 0.5 ? k * 1.4 : 0.4 + k * 0.6;   // 还没浮满就要退：从当时的音量退
+      o.g.gain.cancelScheduledValues(t); o.g.gain.setValueAtTime(v, t); o.g.gain.linearRampToValueAtTime(v * 0.35, t + fade * 0.5); o.g.gain.linearRampToValueAtTime(0, t + fade); o.s.stop(t + fade + 0.02);
+    } catch (e) { /* ignore */ }
     this.mOn = [];
   },
   musPick() {   // 这一组里的下一段；还没解码好就跳过
@@ -1476,30 +1498,34 @@ Object.assign(AU, {
   },
   sched() {
     const c = this.ctx, now = c.currentTime; this.musInit();
-    if (!this.musOn) { if (this.mOn.length) this.musFade(now, 0.1); this.mList = ''; this.mNext = 0; return; }
-    const want = this.musWant(), pz = game.paused && game.mode === 'fight';
-    if (pz !== this.mPz) { const a = this.mPz === undefined; this.mPz = pz; if (!a) this.musRamp(now, [[pz ? 0.35 : 1, 0.3]]); }
+    if (!this.musOn) {
+      if (this.mList) { this.musFade(now, 0.6); this.mList = ''; this.mLv = { a: 0, b: 0, t: now, d: 1 }; this.mlv.gain.cancelScheduledValues(now); this.mlv.gain.setValueAtTime(0, now + 0.65); }
+      return;
+    }
+    const want = this.musWant();
     if (want !== this.mList) {
-      const swap = this.mList && want && this.mList !== 'menu' && want !== 'menu';
-      if (swap && now < this.mNext) {   // 对战 ↔ 决胜：等到下一条小节线，那一刻直接接上
+      const swap = this.mList && this.mList !== 'menu' && want !== 'menu';
+      if (swap && now < this.mNext) {   // 对战 ↔ 决胜：等到下一条小节线，新的浮上来、旧的退下去，叠着过半小节
         const n = Math.ceil((now + 0.06 - this.mBar0) / MUS.bar), t = this.mBar0 + n * MUS.bar;
         this.mList = want; this.mIdx = 0; const k = this.musPick();
-        if (k) { this.musFade(t, 0.12); this.musSeg(k, t); this.mBar0 = t; this.mNext = t + MUS.bar * MUS.segBars; }
-      } else {   // 主页 / 对战 / 胜负画面之间：旧的淡出，新的马上起
-        this.musFade(now, 0.6); this.mList = want; this.mIdx = 0; this.mNext = want ? now + 0.25 : 0;
+        if (k) { this.musFade(t, MUS.bar); this.musSeg(k, t, MUS.bar * 0.5); this.mBar0 = t; this.mNext = t + MUS.bar * MUS.segBars; }
+      } else {   // 主页 / 对战 / 胜负画面之间：旧的慢慢退，新的叠着慢慢浮上来
+        const bt = MUS.bar / 4, on = this.mOn.length > 0;   // 新的从旧的下一拍进来，两边鼓点对得上
+        this.mNext = on ? this.mBar0 + Math.ceil((now + 0.1 - this.mBar0) / bt) * bt : now + 0.1;
+        this.musFade(now, 1.8); this.mList = want; this.mIdx = 0; this.mIn = on ? 1.8 : 0;
       }
     }
-    if (!this.mList) return;
     if (this.mNext < now) this.mNext = now + 0.05;   // 切到后台回来，时间早过了：从现在接着放
     if (this.mNext < now + 0.3) {
       const k = this.musPick(); if (!k) { this.mNext = now + 0.2; return; }
-      this.musSeg(k, this.mNext); this.mBar0 = this.mNext; this.mNext += MUS.bar * MUS.segBars;
+      this.musSeg(k, this.mNext, this.mIn || 0); this.mIn = 0; this.mBar0 = this.mNext; this.mNext += MUS.bar * MUS.segBars;
     }
+    const [v, d] = this.musLevel(now); this.musTo(v, d, now);   // 第一段排好了才开始往上走，刚打开时也是慢慢出来
   },
   musRamp(t, pts) { const g = this.mg.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); for (const [v, d] of pts) g.linearRampToValueAtTime(v, t + d); },
-  // 重击时音乐让一下，这一下才听得清：很快压下去，半秒内回来
+  // 重击时音乐轻轻让一下，这一下才听得清：不压到底，回来也慢，听不出断
   musDip(v, hold) {
-    if (!this.mg || this.mPz) return; this.musRamp(this.ctx.currentTime, [[v, 0.02], [v, 0.02 + hold], [1, 0.4 + hold]]);
+    if (!this.mg) return; this.musRamp(this.ctx.currentTime, [[v, 0.05], [v, 0.05 + hold], [1, 0.8 + hold]]);
   }
 });
 

@@ -524,10 +524,10 @@ const AU = {
       s.connect(g); g.connect(this.master); s.start();
       this.vNow = { stop: () => { const n = c.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0.0001, n + 0.08); s.stop(n + 0.1); } };
       // 说话时把音乐和其他音效压低，免得盖住人声：0.15 秒慢慢压下去，说完 0.8 秒慢慢回来（不再一下子掉没）
-      for (let [node, lo, hi] of [[this.mus, 0.4, this.volM], [this.sfx, 0.6, this.volS]]) {
+      for (let [node, lo, hi] of [[this.mus, 0.55, this.volM], [this.sfx, 0.6, this.volS]]) {
         lo *= hi;
-        node.gain.cancelScheduledValues(t); node.gain.setValueAtTime(node.gain.value, t); node.gain.linearRampToValueAtTime(lo, t + 0.15);
-        node.gain.setValueAtTime(lo, t + Math.max(0.16, d - 0.2)); node.gain.linearRampToValueAtTime(hi, t + d + 0.6);
+        node.gain.cancelScheduledValues(t); node.gain.setValueAtTime(node.gain.value, t); node.gain.linearRampToValueAtTime(lo, t + (node === this.mus ? 0.4 : 0.15));
+        node.gain.setValueAtTime(lo, t + Math.max(0.42, d - 0.2)); node.gain.linearRampToValueAtTime(hi, t + Math.max(0.5, d) + (node === this.mus ? 1.2 : 0.6));
       }
     } catch (e) { /* ignore */ }
   },
@@ -548,7 +548,7 @@ const AU = {
   // sched（背景音乐）在 01b_music.js
 };
 // 这些一响，音乐让多少（音量倍数）、让多久（秒）
-const MUS_DIP = { heavy: [0.55, 0.12], crush: [0.4, 0.25], koHit: [0.3, 0.6], ko: [0.25, 1.2], parry: [0.45, 0.35], fight: [0.45, 1], vs: [0.3, 1.6], win: [0.35, 1.8], lose: [0.35, 1.8] };
+const MUS_DIP = { heavy: [0.7, 0.08], crush: [0.6, 0.15], koHit: [0.55, 0.5], parry: [0.65, 0.2], fight: [0.65, 0.8], vs: [0.55, 1.4] };
 const SOUNDS = {
   swing: a => a.n(0.11, 0.22, 'bandpass', 900, 3200, 0, 1.2),
   // 打击音效：三层合一（低频重击 + 中频碎裂 + 高频风声，见 AU.makeImpact），轻 / 中 / 重 / 爆四档；每次随机挑一种、音高偏一点，连着打不会像复读机
