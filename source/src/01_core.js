@@ -569,7 +569,7 @@ const SOUNDS = {
   thump: a => { a.o('sine', 130 * rnd(0.9, 1.1), 50, 0.1, 0.35); a.n(0.07, 0.35, 'lowpass', 1200, 300); },
   // 连击递进：连得越多这一声越高越亮（3 连起，到 12 连封顶）
   combo: (a, n) => { const k = Math.min(12, n || 3) - 3, f = 660 * Math.pow(2, k / 12 * 1.5); a.o('triangle', f, f * 1.02, 0.09, 0.07 + k * 0.006); a.o('sine', f * 2, f * 2, 0.06, 0.035, 0.015); },
-  counter: a => a.ui('counter', { off: 0.09, r: rnd(0.97, 1.03) }),
+  counter: a => a.ui('counter', { v: 0.92, off: 0.09, r: rnd(0.97, 1.03) }),
   cancel: (a, n) => { const f = n >= 3 ? 1.5 : n === 2 ? 1.25 : 1; a.n(0.12, 0.45, 'bandpass', 1500 * f, 6000, 0, 1.6); a.o('triangle', 1250 * f, 2400 * f, 0.1, 0.1); a.o('sine', 2500 * f, 2500 * f, 0.18, 0.05, 0.04); },
   block: a => a.ui('block', { r: rnd(0.93, 1.08) }),
   blockH: a => a.ui('blockH', { r: rnd(0.96, 1.04) }),
@@ -614,10 +614,10 @@ const SOUNDS = {
   // 被 K.O. 的人摔到地上：一声低沉的轰响 + 骨头碎裂声 + 尘土的沙沙声
   koLand: a => { a.n(0.5, 0.85, 'lowpass', 520, 60); a.o('sine', 72, 28, 0.6, 0.6); a.buf('boneL', 1.1, 0.02, 0.9, 1); a.n(0.4, 0.25, 'bandpass', 700, 220, 0.05, 0.8); },
   select: a => a.ui('select', { r: rnd(0.98, 1.03) }),
-  back: a => a.ui('back'), ok: a => a.ui('ok', { off: 0.12 }), vs: a => a.ui('vs', { off: 0.1 }),   // vs / fight 前面有一段“吸”，提前放，砸下来那一下正好对上画面
+  back: a => a.ui('back'), ok: a => a.ui('ok', { off: 0.12 }), vs: a => a.ui('vs', { off: 0.1, v: 0.92 }),   // vs / fight 前面有一段“吸”，提前放，砸下来那一下正好对上画面
   deny: a => { a.ui('back', { r: 1.25, v: 0.9 }); setTimeout(() => a.ui('back', { r: 1.05, v: 0.9 }), 85); },
   round: a => a.ui('round'),
-  fight: a => a.ui('fight'),
+  fight: a => a.ui('fight', { v: 0.88 }),
   charge: a => { a.o('sawtooth', 120, 600, 0.5, 0.08); a.n(0.5, 0.2, 'bandpass', 400, 3000, 0, 3); },
   dragon: a => { a.n(1.2, 0.6, 'lowpass', 400, 1800, 0, 0.8); a.o('sawtooth', 80, 40, 1.2, 0.25); a.o('sawtooth', 120, 60, 1.0, 0.15, 0.1); },
   parry: a => a.ui('parry', { r: rnd(0.98, 1.02) }),
