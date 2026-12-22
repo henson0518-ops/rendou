@@ -1,0 +1,248 @@
+// ================= 奥义演出（纯画面） =================
+// 每个奥义招式带一个 view：{ cam(F, k) 镜头, back(ctx, F, k, U) 人物后面, front(ctx, F, k, U) 人物前面 }。
+// k = 抓住 / 撞上对手之后的第几帧。画什么只由 k 和角色状态算出来（不存粒子），所以联机回滚重算也不会错。
+// 火焰、爆炸、云是先用三维流体算好、烘成的贴图（assets/fx），这里只负责按帧画。
+
+// 被抓住的人的几种姿势（heldPose 由招式每帧设，两边一致）
+const HELD_POSE = {
+  slump: P({ lean: 0.42, bob: 10, hd: 0.45, aF: [0.25, 0.25], aB: [-0.05, 0.3], lF: [0.5, -0.75], lB: [-0.3, -0.5] }),   // 站不住、垂着头
+  jolt: P({ lean: -0.42, bob: 4, hd: -0.5, aF: [1.15, 0.5], aB: [0.7, 0.7], lF: [0.55, -0.3], lB: [-0.35, -0.35] }),     // 挨了一拳往后仰
+  fold: P({ lean: 0.95, bob: 6, hd: 0.35, aF: [1.5, 0.2], aB: [1.3, 0.3], lF: [1.1, -0.5], lB: [0.7, -0.4] }),           // 肚子挨拳折起来
+  limp: P({ lean: -0.3, hd: -0.45, aF: [2.3, 0.35], aB: [-1.0, -0.2], lF: [0.55, -0.8], lB: [-0.35, -0.5] }),            // 飘在空中，四肢松开
+  plant: P({ lean: 0.05, hd: 0, aF: [1.7, 0.7], aB: [-1.6, 0.6], lF: [0.35, -0.55], lB: [-0.4, -0.2] })                  // 倒插在地里
+};
+
+// ---------- 小工具 ----------
+const uEase = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const uIn = t => { t = clamp(t, 0, 1); return t * t * t; };
+const uOut = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+const uSpan = (k, a, b) => clamp((k - a) / (b - a), 0, 1);
+const uHash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+// 关键帧：[[帧, 值, 缓动], …]，缓动写在后一个点上
+function uKey(k, K) {
+  if (k <= K[0][0]) return K[0][1];
+  for (let i = 1; i < K.length; i++) if (k < K[i][0]) return lerp(K[i - 1][1], K[i][1], (K[i][2] || uEase)((k - K[i - 1][0]) / (K[i][0] - K[i - 1][0])));
+  return K[K.length - 1][1];
+}
+
+// ---------- 序列图：火焰（循环）/ 空中爆炸 / 地面爆炸 ----------
+const FB = { flame: { n: 24, c: 6, w: 128, h: 256, loop: true }, boom: { n: 22, c: 6, w: 256, h: 256 }, ground: { n: 24, c: 6, w: 352, h: 256 } };
+const FB_TINT = {};
+// 换色：把火的颜色整张换成电的蓝白（只算一次）
+function fbImg(name, tint) {
+  const im = IMG['fx_' + name]; if (!im || !tint) return im;
+  const id = name + tint; if (FB_TINT[id]) return FB_TINT[id];
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d');
+  x.drawImage(im, 0, 0); x.globalCompositeOperation = 'color';
+  const S = FB[name];
+  for (let i = 0; i < S.n; i++) {   // 有火光的帧是电蓝；后面只剩烟的帧退成灰蓝，不然满屏都是颜料蓝
+    const q = S.loop ? 0 : clamp((i - S.n * 0.42) / (S.n * 0.3), 0, 1), px = [parseInt(tint.slice(1, 3), 16), parseInt(tint.slice(3, 5), 16), parseInt(tint.slice(5, 7), 16)], sm = [92, 104, 132];
+    x.fillStyle = `rgb(${px.map((v, j) => Math.round(lerp(v, sm[j], q))).join(',')})`; x.fillRect((i % S.c) * S.w, Math.floor(i / S.c) * S.h, S.w, S.h);
+  }
+  x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0);
+  return (FB_TINT[id] = c);
+}
+// 贴第 i 帧（可以是小数，前后两帧叠着过渡）；(ax, ay) 是图里对准 (x, y) 的点
+function fbDraw(ctx, name, i, x, y, w, h, o = {}) {
+  const S = FB[name], im = fbImg(name, o.tint); if (!im) return;
+  if (S.loop) i = ((i % S.n) + S.n) % S.n; else if (i < 0 || i >= S.n) return;
+  const ax = o.ax === undefined ? 0.5 : o.ax, ay = o.ay === undefined ? 0.5 : o.ay, a = o.a === undefined ? 1 : o.a, i0 = Math.floor(i), fr = i - i0;
+  if (a <= 0.004) return;
+  ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.flip) ctx.scale(-1, 1);
+  if (o.add) ctx.globalCompositeOperation = 'lighter';
+  const one = (j, al) => { ctx.globalAlpha = al; ctx.drawImage(im, (j % S.c) * S.w + 0.5, Math.floor(j / S.c) * S.h + 0.5, S.w - 1, S.h - 1, -w * ax, -h * ay, w, h); };
+  // 爆炸刚炸开的几帧长得太快，前后两帧叠着会在外圈多出一层灰边：改成只画一帧、跟着往外撑
+  const early = !S.loop && i0 < 9;
+  if (early) { const g = 1 + 0.13 * fr * (1 - i0 / 9); ctx.scale(g, g); }
+  one(i0, a);
+  if (!early && fr > 0.05 && !lite() && (S.loop || i0 + 1 < S.n)) one((i0 + 1) % S.n, a * fr);
+  ctx.restore();
+}
+// 一条火舌：根在 (x, y)，往 rot 方向烧（0 = 往上），长 h
+function uFlame(ctx, x, y, h, t, o = {}) { fbDraw(ctx, 'flame', t, x, y, h * 0.5 * (o.wide || 1), h, Object.assign({ ay: 0.86 }, o)); }
+
+// 一片连着的火（不是一根根排开）：前后两层、间距不等、高矮不一，根部互相盖住，底下一层热光把它们接在一起
+function uFireWall(ctx, x0, x1, y, h, t, o = {}) {
+  const a = o.a === undefined ? 1 : o.a; if (a <= 0.01 || h < 4) return; const step = o.step || 34, n = Math.ceil((x1 - x0) / step), sd = o.seed || 0, env = o.env || (() => 1);
+  ctx.save(); ctx.beginPath(); ctx.rect(x0 - 400, y - 2000, x1 - x0 + 800, 2006); ctx.clip();
+  for (let L = 0; L < 2; L++) for (let i = 0; i <= n; i++) {
+    const s = sd + i * 5.3 + L * 77, x = x0 + (i + (uHash(s) - 0.5) * 1.1 + L * 0.5) * step, e = env((x - x0) / (x1 - x0)); if (e <= 0.02 || (L && lite())) continue;
+    const hh = h * e * (0.45 + 0.75 * uHash(s + 1) * (0.75 + 0.25 * Math.sin(t * 0.13 + s))) * (L ? 0.72 : 1);
+    uFlame(ctx, x, y + hh * 0.16, hh, t * (0.85 + 0.3 * uHash(s + 2)) + s * 3.1, { a: a * (L ? 0.9 : 0.72), flip: uHash(s + 3) > 0.5, wide: 1.5 + 0.9 * uHash(s + 4), rot: (uHash(s + 5) - 0.5) * 0.24 + (o.rot ? o.rot(x) : 0) });
+  }
+  ctx.restore();
+  uGlow(ctx, (x0 + x1) / 2, y - 4, (x1 - x0) * 0.62, '255,110,30', 0.5 * a, 0.09);
+}
+// ---------- 电弧：中点偏移折线，三层描边 ----------
+function uBoltPts(x1, y1, x2, y2, seed, amp, lv = 6) {
+  let P0 = [[x1, y1], [x2, y2]], s = seed * 13.7;
+  for (let l = 0; l < lv; l++) {
+    const Q = [P0[0]];
+    for (let i = 1; i < P0.length; i++) {
+      const a = P0[i - 1], b = P0[i], dx = b[0] - a[0], dy = b[1] - a[1], d = (uHash(s += 1.31) - 0.5) * amp;
+      Q.push([(a[0] + b[0]) / 2 - dy * d, (a[1] + b[1]) / 2 + dx * d], b);
+    }
+    P0 = Q; amp *= 0.92;
+  }
+  return P0;
+}
+function uBolt(ctx, x1, y1, x2, y2, seed, o = {}) {
+  const w = o.w || 6, a = o.a === undefined ? 1 : o.a, rgb = o.rgb || '90,170,255'; if (a <= 0.01) return;
+  const main = uBoltPts(x1, y1, x2, y2, seed, o.amp || 0.42, o.lv || 6), L = [[main, 1]];
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  for (let j = 0; j < (o.br === undefined ? 4 : o.br); j++) {   // 分叉：从主干中段斜着岔出去，越岔越细
+    const i = Math.floor(main.length * (0.12 + 0.7 * uHash(seed + j * 3.3))), p = main[i], q = main[Math.min(main.length - 1, i + 6)];
+    const an = Math.atan2(q[1] - p[1], q[0] - p[0]) + (uHash(seed + j * 7.1) - 0.5) * 1.9, r = len * (0.1 + 0.2 * uHash(seed + j * 5.7));
+    L.push([uBoltPts(p[0], p[1], p[0] + Math.cos(an) * r, p[1] + Math.sin(an) * r, seed + j * 11, 0.5, 4), 0.45]);
+  }
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const [pts, m] of L) {
+    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+    ctx.globalAlpha = a * 0.13; ctx.strokeStyle = `rgb(${rgb})`; ctx.lineWidth = w * 6 * m; ctx.stroke();
+    ctx.globalAlpha = a * 0.4; ctx.lineWidth = w * 2.2 * m; ctx.stroke();
+    ctx.globalAlpha = a; ctx.strokeStyle = m === 1 ? '#f6fbff' : '#cfe6ff'; ctx.lineWidth = Math.max(1, w * 0.7 * m); ctx.stroke();
+  }
+  ctx.restore();
+}
+function uGlow(ctx, x, y, r, rgb, a = 1, sy = 1) {
+  if (a <= 0.004) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a; ctx.translate(x, y); ctx.scale(1, sy); drawGlow(ctx, flashSprite(rgb), 0, 0, r); ctx.restore();
+}
+// ---------- 地裂：一圈锯齿裂缝（压扁成地面透视），里面透光 ----------
+function uCracks(ctx, x, y, R, seed, rgb, k, glow) {
+  if (k <= 0) return;
+  ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.24); ctx.lineJoin = 'miter';
+  const arms = [], arm = (x0, y0, a0, L, w, s, n) => {
+    const pts = []; let a = a0, px = x0, py = y0;
+    for (let j = 0; j <= n; j++) { pts.push([px, py, w * Math.pow(1 - j / n, 1.4) * (0.55 + 0.9 * uHash(s + j)) + 0.5]); a += (uHash(s + j * 2.3 + 9) - 0.5) * 0.85; a += (a0 - a) * 0.35; px += Math.cos(a) * L / n; py += Math.sin(a) * L / n; }
+    arms.push(pts); return pts;
+  };
+  for (let i = 0; i < 13; i++) {
+    const a0 = i / 13 * TAU + (uHash(seed + i) - 0.5) * 0.4, L = R * (0.4 + 0.65 * uHash(seed + i * 3.1)) * k, m = arm(0, 0, a0, L, R * 0.034, seed + i * 5, 13);
+    for (let q = 0; q < 2; q++) { const p = m[3 + Math.floor(uHash(seed + i * 7 + q) * 7)]; arm(p[0], p[1], a0 + (uHash(seed + i + q * 3) > 0.5 ? 0.75 : -0.75), L * (0.18 + 0.25 * uHash(seed + i * 2 + q)), p[2] * 0.55, seed + i * 11 + q * 29, 6); }
+  }
+  const shape = m => { ctx.beginPath(); for (const p of arms) { for (let j = 0; j < p.length; j++) { const q = p[j], n = p[Math.min(j + 1, p.length - 1)], b = p[Math.max(0, j - 1)], t = Math.atan2(n[1] - b[1], n[0] - b[0]) + Math.PI / 2; ctx.lineTo(q[0] + Math.cos(t) * q[2] * m, q[1] + Math.sin(t) * q[2] * m); } for (let j = p.length - 1; j >= 0; j--) { const q = p[j], n = p[Math.min(j + 1, p.length - 1)], b = p[Math.max(0, j - 1)], t = Math.atan2(n[1] - b[1], n[0] - b[0]) + Math.PI / 2; ctx.lineTo(q[0] - Math.cos(t) * q[2] * m, q[1] - Math.sin(t) * q[2] * m); } ctx.closePath(); } };
+  shape(1.35); ctx.fillStyle = 'rgba(8,4,10,0.92)'; ctx.fill();
+  if (glow > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, glow); shape(0.8); ctx.fillStyle = `rgb(${rgb})`; ctx.fill(); shape(0.32); ctx.fillStyle = '#fff'; ctx.globalAlpha = Math.min(1, glow) * 0.7; ctx.fill(); }
+  ctx.restore();
+}
+// ---------- 碎石：小块多、大块少；每块是多面体，按光的方向算每个面的明暗，快的时候顺着飞的方向拖长 ----------
+const uMix = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
+function uRocks(ctx, x, y, n, seed, t, o = {}) {
+  if (t < 0) return;
+  const sp = o.sp || 1, lit = o.lit || [226, 132, 70], dark = o.dark || [26, 17, 18]; if (lite()) n >>= 1;
+  for (let i = 0; i < n; i++) {
+    const h = j => uHash(seed + i * 17.3 + j), a = -Math.PI / 2 + (h(1) - 0.5) * 2.7, v = (8 + h(2) * 22) * sp, g = 0.62, life = 40 + h(3) * 46; if (t > life) continue;
+    const px = x + Math.cos(a) * v * t * 0.92 + (h(4) - 0.5) * 110, py = y + Math.sin(a) * v * t + g * t * t * 0.5; if (py > y + 8 && t > 4) continue;
+    const vx = Math.cos(a) * v * 0.92, vy = Math.sin(a) * v + g * t, spd = Math.hypot(vx, vy), sz = (1.6 + 3.2 * h(5) + 15 * Math.pow(h(8), 5)) * (o.sz || 1), mv = Math.atan2(vy, vx), rot = h(6) * TAU + t * (h(7) - 0.5) * 0.5, k = 1 + Math.min(1.3, spd * 0.045), fade = Math.min(1, (life - t) / 14);
+    const lx = x - px, ly = y - 90 - py, la = Math.atan2(ly, lx), near = clamp(1.25 - Math.hypot(lx, ly) / 620, 0.12, 1) * clamp(1.15 - t / 70, 0.25, 1);
+    ctx.save(); ctx.globalAlpha = fade; ctx.translate(px, py); ctx.rotate(mv); ctx.scale(k, 1 / Math.sqrt(k)); ctx.rotate(rot - mv);
+    const m = sz > 6 ? 8 : 5, pt = []; for (let j = 0; j < m; j++) { const b = (j + 0.5 * h(20 + j)) / m * TAU, r = sz * (0.7 + 0.42 * h(10 + j)); pt.push([Math.cos(b) * r, Math.sin(b) * r]); }
+    const cx = (h(30) - 0.5) * sz * 0.5, cy = (h(31) - 0.5) * sz * 0.5;
+    for (let j = 0; j < m; j++) { const p = pt[j], q = pt[(j + 1) % m], na = Math.atan2(p[1] + q[1], p[0] + q[0]) + rot, l = Math.max(0, Math.cos(na - la)); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(p[0] * 1.03, p[1] * 1.03); ctx.lineTo(q[0] * 1.03, q[1] * 1.03); ctx.closePath(); ctx.fillStyle = uMix(dark, lit, clamp((0.06 + 0.94 * l * l) * near + 0.05 * h(40 + j), 0, 1)); ctx.fill(); }
+    ctx.restore();
+  }
+}
+// ---------- 火星 / 电火花：一条短亮线，顺着飞的方向，慢慢冷却 ----------
+function uSparks(ctx, x, y, n, seed, t, o = {}) {
+  if (t < 0) return; if (lite()) n >>= 1;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  const dir = o.dir === undefined ? -Math.PI / 2 : o.dir, spr = o.spread === undefined ? Math.PI : o.spread, sp = o.sp || 1, blue = o.blue, g = o.g === undefined ? 0.25 : o.g;
+  for (let i = 0; i < n; i++) {
+    const h = j => uHash(seed + i * 9.7 + j), life = (o.life || 40) * (0.4 + 0.9 * h(1)); if (t > life) continue;
+    const a = dir + (h(2) - 0.5) * 2 * spr, v = (4 + 22 * h(3) * h(3)) * sp, dr = 0.93, f = (1 - Math.pow(dr, t)) / (1 - dr), f0 = (1 - Math.pow(dr, Math.max(0, t - 2.2))) / (1 - dr);
+    const r0 = (o.r0 === undefined ? 14 : o.r0) + 46 * h(6) * sp, X = q => x + Math.cos(a) * (v * q + r0) + Math.sin(t * 0.11 + i) * 5, Y = (q, tt) => y + Math.sin(a) * (v * q + r0) + g * tt * tt * 0.5 * (0.3 + h(4)), c = t / life;
+    ctx.globalAlpha = Math.min(1, (1 - c) * 1.6); ctx.lineWidth = (0.8 + 1.9 * h(5) * h(5)) * (1 - c * 0.6) * (o.sz || 1);
+    ctx.strokeStyle = blue ? (c < 0.35 ? '#f4fbff' : c < 0.7 ? '#8fd0ff' : '#3f7bff') : (c < 0.25 ? '#fff3c4' : c < 0.6 ? '#ffab3d' : '#e2400f');
+    ctx.beginPath(); ctx.moveTo(X(f0), Y(f0, Math.max(0, t - 2.2))); ctx.lineTo(X(f), Y(f, t)); ctx.stroke();
+  }
+  ctx.restore();
+}
+// 满屏慢慢往上飘的余烬（屏幕坐标）
+function uEmbers(ctx, n, t, a, blue) {
+  if (a <= 0.01) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < n; i++) {
+    const s = 0.6 + 2.4 * uHash(i + 3), y = H + 30 - ((t * s * 1.6 + uHash(i + 9) * (H + 60)) % (H + 60)), x = -VX + uHash(i) * VW + Math.sin(t * 0.03 * s + i) * 34, tw = 0.55 + 0.45 * Math.sin(t * 0.21 * s + i * 2);
+    ctx.globalAlpha = a * tw; drawGlow(ctx, flashSprite(blue ? '110,180,255' : '255,120,40'), x, y, 4 + s * 4); ctx.fillStyle = blue ? '#e8f6ff' : '#ffe2a0'; ctx.fillRect(x - s * 0.5, y - s * 0.5, s, s);
+  }
+  ctx.restore();
+}
+// 贴地气浪：一圈厚薄不匀的光，外缘柔、里面透，不是一条画出来的线
+function uRing(ctx, x, y, r, th, rgb, a, sy = 0.22) {
+  if (a <= 0.01 || r <= 0) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(x, y); ctx.scale(1, sy);
+  const w = th * 4.5 + r * 0.16, r0 = Math.max(1, r - w), g = ctx.createRadialGradient(0, 0, r0, 0, 0, r + th * 2);
+  g.addColorStop(0, `rgba(${rgb},0)`); g.addColorStop(0.62, `rgba(${rgb},0.22)`); g.addColorStop(0.86, `rgba(${rgb},0.75)`); g.addColorStop(0.93, `rgba(255,250,240,0.55)`); g.addColorStop(1, `rgba(${rgb},0)`);
+  ctx.fillStyle = g;
+  for (let i = 0; i < 24; i++) { const a0 = i / 24 * TAU, k = 0.35 + 0.65 * uHash(i * 3.7 + 1); ctx.globalAlpha = a * k; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r + th * 2, a0, a0 + TAU / 24 + 0.02); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+}
+// 云层：横着铺满、可以平移（tint 是云的颜色，亮部会更亮）
+function uCloudImg(dark, light) {
+  const id = 'cl' + dark + light; if (FB_TINT[id]) return FB_TINT[id];
+  const im = IMG.fx_cloud; if (!im) return null;
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d');
+  x.drawImage(im, 0, 0); x.globalCompositeOperation = 'multiply'; x.fillStyle = light; x.fillRect(0, 0, c.width, c.height);
+  x.globalCompositeOperation = 'lighter'; x.fillStyle = dark; x.fillRect(0, 0, c.width, c.height);
+  x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0);
+  return (FB_TINT[id] = c);
+}
+function uClouds(ctx, y, h, dx, dark, light, a = 1, flip) {
+  const im = uCloudImg(dark, light); if (!im || a <= 0.01) return;
+  const w = im.width * h / im.height; let x = -VX - 60 - (((dx % w) + w) % w);
+  ctx.save(); ctx.globalAlpha = a;
+  for (; x < W + VX + 60; x += w) { if (flip) { ctx.save(); ctx.translate(0, y); ctx.scale(1, -1); ctx.drawImage(im, x, -h, w + 1, h); ctx.restore(); } else ctx.drawImage(im, x, y, w + 1, h); }
+  ctx.restore();
+}
+// 逆光：人物正面压暗、边上一圈亮边（站在月亮 / 火光前面时用）
+function uBacklit(ctx, F, dark, a) { if (a > 0.01) { ctx.save(); ctx.globalAlpha = a; drawFighter(ctx, F, dark); ctx.restore(); } }
+// 人物轮廓光：剪影往一边错开几像素垫在身后（人物本身照常画在上面）
+function uRim(ctx, F, col, dx, dy, a = 1) {
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(dx, dy); drawFighter(ctx, F, col); ctx.restore();
+}
+function uFill(ctx, col) { ctx.fillStyle = col; ctx.fillRect(-VX - 60, -60, VW + 120, H + 120); }
+
+// 终结一击的冲击帧：打中后画面停住的那一小段，先白底黑剪影（带放射墨线），再褪开露出爆炸
+const uHitAge = (k, q) => k < q ? -1 : k === q ? Math.max(0, 22 - game.hitstop) : 22 + (k - q);
+function uImpact(ctx, U, k, q, F, x, y, paper, ink) {
+  const e = uHitAge(k, q); if (e < 0 || e > 26) return;
+  const a = e < 10 ? 1 : 1 - (e - 10) / 16;
+  U.screen(() => { ctx.globalAlpha = a; uFill(ctx, paper); });
+  if (e < 10) {
+    ctx.save(); ctx.translate(x, y); ctx.fillStyle = ink;
+    for (let i = 0; i < 46; i++) { const an = i / 46 * TAU + (uHash(i + (e >> 1) * 7) - 0.5) * 0.12, r = 300 + 260 * uHash(i * 3 + (e >> 1)), w = 0.006 + 0.022 * uHash(i + 8); ctx.beginPath(); ctx.moveTo(Math.cos(an) * r, Math.sin(an) * r); ctx.lineTo(Math.cos(an - w) * 1700, Math.sin(an - w) * 1700); ctx.lineTo(Math.cos(an + w) * 1700, Math.sin(an + w) * 1700); ctx.fill(); }
+    ctx.restore(); drawFighter(ctx, F, ink); drawFighter(ctx, F.opp, ink);
+  }
+}
+// 奥义开场（眼部特写）那一秒里先把这一招要用的大图画一遍：解码、换色都在这时候做完，演出中间不会卡一下
+const ULT_WARM = {};
+function ultWarm(id) {
+  if (ULT_WARM[id]) return; const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d');
+  const L = id === 'red' ? [() => IMG.fx_flame, () => IMG.fx_boom, () => IMG.fx_ground, () => IMG.fx_sun, () => uCloudImg('#1a0509', '#6b2320'), () => uCloudImg('#12040a', '#8a2c22')]
+    : [() => fbImg('ground', BLUE), () => IMG.fx_moon, ...GB_CLOUDS.map(c => () => uCloudImg(c[4], c[5])), () => uCloudImg('#04060e', '#2a3a66'), () => uCloudImg('#03040a', '#33477c'), () => uCloudImg('#000000', '#5f8fe0')];
+  const i = ULT_WARM[id + 'n'] || 0; if (i >= L.length) { ULT_WARM[id] = true; return; }   // 一帧做一张
+  const im = L[i](); if (im) x.drawImage(im, 0, 0, 8, 8); ULT_WARM[id + 'n'] = i + 1;
+}
+
+// ---------- 接到主画面 ----------
+// 演出中，平时那些小粒子（拳风碎光、汗珠、星星、灼烧火点）都不画（喷血也不画：一粒粒红点在演出里像贴上去的）
+function ultView() {
+  for (const F of [game.p1, game.p2]) if (F && F.state === 'action' && F.act && F.act.view && F.ultLock >= 0 && !F.ultMiss) return F;
+  return null;
+}
+const ultK = F => Math.max(0, F.actF - 1 - F.ultLock);   // actF 在这一帧算完后已经 +1，画的是刚算完的那一帧
+let ULT_C = null;   // 这一帧的镜头（只给画面用）
+function ultCam(ctx, F) {
+  const C = F.act.view.cam(F, ultK(F)), z = C.z || 1, r = C.r || 0;
+  const cx = C.sky ? C.x : clamp(C.x, W / 2 / z + (VX / z - VX), W - W / 2 / z - (VX / z - VX)), cy = C.sky ? C.y : clamp(C.y, H / 2 / z, H - H / 2 / z);
+  ctx.translate(W / 2, H / 2); ctx.scale(z, z); if (r) ctx.rotate(r); ctx.translate(-cx, -cy);
+  ULT_C = { x: cx, y: cy, z };
+}
+function ultLayer(ctx, F, name, base) {
+  const V = F.act.view; if (!V[name]) return;
+  // U.screen(fn)：在屏幕坐标里画（不跟镜头动）
+  const U = { c: ULT_C, screen(fn) { ctx.save(); ctx.setTransform(base); fn(); ctx.restore(); } };
+  ctx.save(); V[name](ctx, F, ultK(F), U); ctx.restore();
+}
+function ultHideHud(F) { const k = ultK(F), V = F.act.view; return k >= 0 && k < (V.hudBack || 9999); }

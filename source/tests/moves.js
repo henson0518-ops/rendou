@@ -158,7 +158,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await step(2); await shot('wall');
   // K.O. 声跟着画面走：致命一击只有小声的重击（koHit），停顿结束后才是完整的 K.O. 声，人摔到地上再一声轰响（koLand）
   await place({ ax: 500, bx: 600 });
-  q = await ev(() => { const g = __ND.game, at = {}; g.p2.hp = 10; __ND.FXQ.sig = [];
+  let q = await ev(() => { const g = __ND.game, at = {}; g.p2.hp = 10; __ND.FXQ.sig = [];
     __ND.applyHit(g.p1, g.p2, { dmg: 70, kb: 9, kbY: -8, type: 'knock', fx: 'red', heavy: true });
     for (const n of __ND.FXQ.sig) at[n] = at[n] ?? 0;
     for (let i = 1; i <= 200; i++) { __ND.FXQ.sig = []; __ND.tick(); for (const n of __ND.FXQ.sig) if (at[n] === undefined) at[n] = i; }
@@ -572,20 +572,23 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     await setup(pc); await place({ ax: 350, bx: 750 });
     await ev(() => { __ND.game.p1.en = 100; __ND.P1IN.press('ult'); });
     for (let i = 0; i < 400; i++) { await step(); if (!(await ev(() => !!__ND.game.cutin))) break; }
-    let seen = {}; for (let i = 0; i < 200; i++) { await step(); const r = await ev(() => { const g = __ND.game; return { box: g.p1.boxT, bulk: g.p1.bulkT, held: g.p2.state === 'held', rot: Math.abs(g.p2.pose.rot), hp: g.p2.hp, st: g.p2.state }; }); Object.assign(seen, { box: seen.box || r.box > 0, bulk: seen.bulk || r.bulk > 0, held: (seen.held || 0) + (r.held ? 1 : 0), flip: Math.max(seen.flip || 0, r.held ? r.rot : 0), hp: r.hp, st: r.st }); }
+    let seen = {}; for (let i = 0; i < 520; i++) { await step(); const r = await ev(() => { const g = __ND.game; return { box: g.p1.boxT, bulk: g.p1.bulkT, held: g.p2.state === 'held', rot: Math.abs(g.p2.pose.rot), hp: g.p2.hp, st: g.p2.state, y: Math.min(g.p1.y, g.p2.y), view: !!g.p1.act && !!g.p1.act.view && g.p1.ultLock >= 0, a: g.p1.actName, y1: g.p1.y, x1: g.p1.x }; }); seen.top = Math.min(seen.top || 0, r.y); seen.view = (seen.view || 0) + (r.view ? 1 : 0); seen.end = r.a === null || !/_ult$/.test(r.a); seen.y1 = r.y1; if (i % 60 === 59 && i < 420) await shot('ult_' + pc + '_' + ((i / 60) | 0)); Object.assign(seen, { box: seen.box || r.box > 0, bulk: seen.bulk || r.bulk > 0, held: (seen.held || 0) + (r.held ? 1 : 0), flip: Math.max(seen.flip || 0, r.held ? r.rot : 0), hp: r.hp, st: r.st }); }
     return seen;
   };
-  const mg0 = await ev(() => __ND.VFX2.mangaN || 0);
   await ev(() => { window.__vlog = []; });
   let u = await ultRun('red');
   ok(await ev(() => window.__vlog[0] === 'redUlt'), '隆帝放奥义先喊「做么一直拍我的脸」 ' + await ev(() => window.__vlog.join()));
-  ok((await ev(() => __ND.VFX2.mangaN || 0)) === mg0 + 1, '隆帝奥义最后一击放出漫画分镜');
-  ok(u.box && u.hp < 800, '隆帝奥义：戴上拳套百裂拳 ' + JSON.stringify(u));
+  ok(u.box && u.held > 100 && u.top < -900 && u.view > 200 && u.hp < 760 && u.hp > 600 && u.st !== 'held' && u.end && u.y1 === 615, '隆帝奥义·陨日：戴拳套连打 → 打上夜空 → 砸回地面，最后放手、自己站回地上 ' + JSON.stringify(u));
   await ev(() => { window.__vlog = []; });
   u = await ultRun('gold');
   ok(await ev(() => window.__vlog[0] === 'goldUlt' && !window.__vlog.includes('goldBox')), '安皇放奥义先喊「妈的你」，奥义里爆衣不再喊 ' + await ev(() => window.__vlog.join()));
-  ok((await ev(() => __ND.VFX2.mangaN || 0)) === mg0 + 2, '安皇奥义最后打桩放出漫画分镜');
-  ok(u.bulk && u.held > 60 && u.flip > 3 && u.hp < 850 && u.st !== 'held', '安皇奥义：爆衣 → 擒住 → 前后抡砸 → 倒栽葱，最后放手 ' + JSON.stringify(u));
+  ok(u.bulk && u.held > 100 && u.flip > 3 && u.top < -1300 && u.view > 180 && u.hp < 820 && u.hp > 700 && u.st !== 'held' && u.end && u.y1 === 615, '安皇奥义·天雷坠：爆衣 → 倒提 → 跳上月亮前 → 倒栽葱砸地，最后放手、自己站回地上 ' + JSON.stringify(u));
+  // 奥义中间那几下打不死人，最后一击才 K.O.；靠墙、朝左放也正常收招
+  for (const [pc, ax, bx] of [['red', 1180, 1060], ['gold', 90, 160], ['red', 60, 150], ['gold', 1220, 1130]]) {
+    await setup(pc); await place({ ax, bx }); await ev(() => { __ND.game.p1.en = 100; __ND.game.p2.hp = 60; __ND.P1IN.press('ult'); });
+    let mid = 0, ko = false, bad = false; for (let i = 0; i < 620 && !ko; i++) { await step(); const r = await ev(() => { const g = __ND.game; return { hp: g.p2.hp, st: g.p2.state, x: [g.p1.x, g.p2.x], phase: g.phase }; }); if (r.st === 'held' && r.hp > 0) mid++; if (r.st === 'held' && r.hp <= 0) bad = true; if (r.x.some(v => !(v >= 48 && v <= 1232))) bad = true; if (r.hp <= 0) ko = true; }
+    ok(ko && mid > 100 && !bad, pc + ' 奥义（站位 ' + ax + ' → ' + bx + '）演完最后一击才 K.O. ' + JSON.stringify({ mid, ko, bad }));
+  }
   // 奥义冲空（对手跳起来）：不会抓到人，很快收招
   await setup('gold'); await place({ ax: 350, bx: 750 });
   await ev(() => { __ND.game.p1.en = 100; __ND.P1IN.press('ult'); });
@@ -598,7 +601,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => { __ND.game.p1.en = 74; __ND.P1IN.press('ult'); }); await step(3);
   ok(await ev(() => __ND.game.p1.actName !== 'red_ult' && __ND.game.p1.state !== 'ultwait' && __ND.game.p1.en >= 74), '74 气放不出奥义');
   await setup('red'); await place({ ax: 350, bx: 750 });
-  let q = await ev(() => { const g = __ND.game; g.p1.en = 75; __ND.P1IN.press('ult'); return { cost: __ND.ULT_COST, dmg: __ND.ULT_DMG, max: g.p1.maxHp }; });
+  q = await ev(() => { const g = __ND.game; g.p1.en = 75; __ND.P1IN.press('ult'); return { cost: __ND.ULT_COST, dmg: __ND.ULT_DMG, max: g.p1.maxHp }; });
   await step(3);
   ok(q.cost === 75 && q.dmg === 0.92 && q.max === 1500 && (await ev(() => __ND.game.p1.en)) < 1, '奥义要 75 气、伤害 ×0.92、满血 1500 ' + JSON.stringify(q));
   // 被奥义打中涨的气减半

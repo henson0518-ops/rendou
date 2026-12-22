@@ -178,30 +178,35 @@ function render() {
   const sh = g.shake, ox = sh ? rnd(-sh, sh) : 0, oy = sh ? rnd(-sh, sh) * 0.6 : 0;
   ctx.save(); ctx.translate(ox, oy);
   if (g.zoom > 0) { const z = 1 + g.zoom * 0.05, cx = clamp(g.zx, W * 0.2, W * 0.8), cy = clamp(g.zy, H * 0.3, H * 0.8); ctx.translate(cx, cy); ctx.scale(z, z); ctx.translate(-cx, -cy); }
-  vfxCamera(ctx);
+  const UV = ultView(), base = UV ? ctx.getTransform() : null;   // 奥义演出中：镜头、背景、前景都由演出接管（03f_ult.js）
+  if (UV) ultCam(ctx, UV); else vfxCamera(ctx);
   drawStageBg(ctx, g.stage, K);
-  drawStageAnim(ctx, g.stage);
-  drawStageDim(ctx);
+  if (!UV || UV.y > GROUND - 200) drawStageAnim(ctx, g.stage);   // 飞上天时不画地砖倒影
+  if (!UV) drawStageDim(ctx);
   drawBloodFloor(ctx);
   drawLiveFloor(ctx);   // 雷、火雷留下的焦痕
+  if (UV) ultLayer(ctx, UV, 'back', base);
   drawShadow(ctx, g.p1); drawShadow(ctx, g.p2);
   for (const e of g.ents) if (e.under) e.draw(ctx);
   const order = g.p2.state === 'held' ? [g.p1, g.p2] : g.p1.state === 'held' ? [g.p2, g.p1] : (g.p2.state === 'action' || g.p1.state === 'hit' || g.p1.state === 'launched') ? [g.p1, g.p2] : [g.p2, g.p1];   // 被抓着抡的人画在前面
-  for (const f of order) renderFighter(ctx, f);
-  for (const f of order) drawTrails(ctx, f);
+  for (const f of order) {
+    const cy = UV && f !== UV && UV.act.view.clipFoe ? UV.act.view.clipFoe(UV, ultK(UV)) : 0;   // 被栽进地里的人：地面以下不画
+    if (cy) { ctx.save(); ctx.beginPath(); ctx.rect(-VX - 900, -4000, VW + 1800, 4000 + cy); ctx.clip(); renderFighter(ctx, f); ctx.restore(); } else renderFighter(ctx, f);
+  }
+  if (!UV) for (const f of order) drawTrails(ctx, f);
   drawSwings(ctx, order);   // 平A 拳风 / 腿风弧光
-  drawLive(ctx);   // 实时火焰、电弧（跟着手、身体和飞行道具走）
+  if (!UV) drawLive(ctx);   // 实时火焰、电弧（跟着手、身体和飞行道具走）
   for (const e of g.ents) if (!e.under) e.draw(ctx);
-  drawParts(ctx);
+  if (!UV) drawParts(ctx);
+  if (UV) ultLayer(ctx, UV, 'front', base);
   if (g.mode === 'fight') { drawEmote(ctx, g.p1); drawEmote(ctx, g.p2); }
   ctx.restore();
   vfxPerf(); postFx(ctx, cv);
   drawImpact(ctx);
-  drawScreenBlood(ctx);
+  if (!UV) drawScreenBlood(ctx);
   if (g.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${g.flash})`; ctx.fillRect(-VX, 0, VW, H); }
-  drawManga(ctx);
-  if (g.mode !== 'demo') drawHUD(ctx);
-  if (g.cutin) drawCutin(ctx);
+  if (g.mode !== 'demo' && !(UV && ultHideHud(UV))) drawHUD(ctx);   // 演出中收起血条，画面留给两个人
+  if (g.cutin) { ultWarm(g.cutin.f.id); drawCutin(ctx); }
   if (g.react && g.react.t >= 0) drawReact(ctx);
   if (g.mode === 'fight') drawMessages(ctx);
   if (g.online && g.mode === 'fight' && NET.stall > 400) {

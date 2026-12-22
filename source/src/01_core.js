@@ -192,6 +192,7 @@ function synthJump(id, mode, sr, R = Math.random) {
 //   安皇（电）gj 电掌 / gk 电旋腿 / gg 电摔 / gs 雷电突进 / gw 电鞭 / gl 落雷 / gb 肌肉电流 / gx 电击命中
 //   重的招和命中都垫了真拳头的低频（280Hz 以下），打击感更实
 const ATK_KINDS = ['rj', 'rh', 'ru', 'rb', 'rr', 'rd', 'rm', 'rx', 'gj', 'gk', 'gg', 'gs', 'gw', 'gl', 'gb', 'gx'];
+const ULT_KINDS = ['ult_r1', 'ult_r2', 'ult_r3', 'ult_g1', 'ult_g2', 'ult_g3', 'ult_g4'];   // 奥义的大音效（同一批真实录音拼的，见 make_sfx_ult.py）：上勾冲天 / 太阳 / 砸地爆炸，起跳 / 天雷 / 下坠 / 砸地雷
 const ATK_VOL = { rj: 0.4, rh: 0.45, ru: 0.48, rb: 0.55, rr: 0.42, rd: 0.48, rm: 0.42, rx: 0.45, gj: 0.4, gk: 0.45, gg: 0.52, gs: 0.45, gw: 0.48, gl: 0.55, gb: 0.5, gx: 0.45 };   // 素材都调到差不多的响度（约 -15 LUFS），重招和命中再大一点
 
 // ================= 音效（WebAudio 合成，无需外部文件） =================
@@ -216,7 +217,7 @@ const AU = {
     // 打击 / 喷血 / 骨裂 / 跳跃音效都是逐个采样算出来的，一共要算两三秒（手机上更久）。
     // 放在后台线程（Worker）里算，主线程不卡：画面照常走，联机时也不会因为这一下让对手等。先算每种的第一份，马上就能用；
     // 其余的随后陆续补上。还没算好的那种这次就先不响。浏览器不让开后台线程时，退回主线程一份一份慢慢算。
-    this.impS = {}; this.bloodS = {}; this.boneS = []; this.boneL = []; this.jmpS = {}; this.atkS = {}; for (const k of ATK_KINDS) this.atkS[k] = [];
+    this.impS = {}; this.bloodS = {}; this.boneS = []; this.boneL = []; this.jmpS = {}; this.atkS = {}; for (const k of [...ATK_KINDS, ...ULT_KINDS]) this.atkS[k] = [];
     const jsr = Math.min(c.sampleRate, 32000), first = [], rest = [];   // 跳跃音效用 32kHz，省一半时间
     for (const k in this.IMPACT) { this.impS[k] = []; first.push(['imp', k]); for (let i = 1; i < 4; i++) rest.push(['imp', k]); }
     for (const k in this.BLOOD) { this.bloodS[k] = []; first.push(['blood', k]); for (let i = 1; i < 3; i++) rest.push(['blood', k]); }
@@ -472,7 +473,7 @@ const AU = {
   // 平A / 技能的属性音效：真实录音的 mp3，开声音时解码进 atkS（解码失败的那份就不响）
   loadAtk() {
     if (this.aLoaded || !this.ctx || typeof SFX_ATK !== 'object' || !SFX_ATK) return; this.aLoaded = true;
-    for (const k of ATK_KINDS) for (const uri of (SFX_ATK[k] || [])) {
+    for (const k of [...ATK_KINDS, ...ULT_KINDS]) for (const uri of (SFX_ATK[k] || [])) {
       try {
         const bin = atob(uri.split(',')[1]), u8 = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
@@ -552,6 +553,7 @@ const SOUNDS = {
   jumpred: a => a.buf(a.jmpS.redjump, 0.42, 0, 0.95, 1.05), airred: a => a.buf(a.jmpS.redair, 0.4, 0, 0.95, 1.05), landred: a => a.buf(a.jmpS.redland, 0.34, 0, 0.95, 1.05),
   jumpgold: a => a.buf(a.jmpS.goldjump, 0.38, 0, 0.95, 1.05), airgold: a => a.buf(a.jmpS.goldair, 0.36, 0, 0.95, 1.05), landgold: a => a.buf(a.jmpS.goldland, 0.3, 0, 0.95, 1.05),
   // 平A / 技能的属性音效（真实录音，见 loadAtk）：垫在原来的挥拳 / 打击声上面一层，火是隆帝、电是安皇；出招时由 ELEM_SFX 触发，打中时 el_rx / el_gx
+  ...Object.fromEntries(ULT_KINDS.map(k => [k, a => a.buf(a.atkS[k], 0.95, 0, 1, 1)])),
   ...Object.fromEntries(ATK_KINDS.map(k => [`el_${k}`, a => a.buf(a.atkS[k], ATK_VOL[k] || 0.32, 0, 0.94, 1.06)])),
   dash: a => a.n(0.18, 0.3, 'bandpass', 700, 2600, 0, 1.5),
   land: a => a.n(0.08, 0.22, 'lowpass', 600, 200),

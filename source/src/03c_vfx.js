@@ -205,7 +205,7 @@ function moveStyle(F) {
 }
 
 // ---------- 画质：默认满清晰度；设置里可选 高清 / 均衡 / 省电 / 自动（自动 = 卡了先降清晰度，特效照常） ----------
-const VFX2 = { lite: false, autoLite: false, lastT: 0, slowN: 0, waves: [], ca: 0, caX: 0, rb: 0, rx: 0, ry: 0, cam: 0, cx: 0, cy: 0, tilt: 0, manga: null };
+const VFX2 = { lite: false, autoLite: false, lastT: 0, slowN: 0, waves: [], ca: 0, caX: 0, rb: 0, rx: 0, ry: 0, cam: 0, cx: 0, cy: 0, tilt: 0 };
 // 画布清晰度（只是本机画面的像素多少，不影响对战）。pending：下一帧开头再改画布大小（画到一半改会清空画面）
 const RES = { lv: 0, steps: [1, 0.82, 0.68, 0.56], pending: false };
 const RES_FIXED = { high: 1, mid: 0.82, low: 0.68 };
@@ -431,13 +431,6 @@ function vibrateHit(ms) {
   const now = performance.now(); if (now - VIB_T < 60) return; VIB_T = now;   // 连打时别一直嗡嗡
   try { navigator.vibrate(ms); } catch (e) { /* 有的浏览器不让震 */ }
 }
-// 奥义最后一击：漫画分镜收尾
-function vfxUltFinish(att, x, y) {
-  if (FXQ.on) { FXQ.fx.push(() => vfxUltFinish(att, x, y)); return; }
-  const S = moveStyle(att);
-  VFX2.mangaN = (VFX2.mangaN || 0) + 1;
-  VFX2.manga = { t0: null, t: 0, x, y, S, snap: null, side: att.side, att, name: att.id === 'red' ? '冠军上勾!!' : '断骨摔!!' };
-}
 // 拟声字（漫画的“砰!”“轰!”）
 function onoText(x, y, text, S, sc = 1) {
   part({ x, y, vy: -0.6, type: 'ono', text, col: S.rgb, col2: S.edge, size: 64 * sc, life: 30, rot: rnd(-0.28, 0.28), drag: 0.95 });
@@ -624,14 +617,8 @@ function pbuf(name) {
   return PB[name];
 }
 function postFx(ctx, canvas) {
-  const need = VFX2.waves.length || VFX2.ca > 0 || VFX2.rb > 0 || VFX2.manga;
+  const need = VFX2.waves.length || VFX2.ca > 0 || VFX2.rb > 0;
   if (!need) return;
-  const M = VFX2.manga;
-  if (M && !M.snap) {   // 奥义收尾：打中那一刻的干净画面存一张（只存一次，全分辨率，在闪光之前）
-    const c = PB.snap || (PB.snap = document.createElement('canvas')); c.width = W; c.height = H;
-    const kx = canvas.width / VW;   // 只截中间 1280 宽的对战区
-    c.getContext('2d').drawImage(canvas, VX * kx, 0, W * kx, canvas.height, 0, 0, W, H); M.snap = c;
-  }
   if (!VFX2.lite && (VFX2.waves.length || VFX2.ca > 0 || VFX2.rb > 0)) {
     const buf = pbuf('buf'), bx = buf.getContext('2d');
     bx.drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, buf.width, buf.height);
@@ -676,67 +663,6 @@ function halftone() {
   const c = document.createElement('canvas'); c.width = c.height = 12;
   const x = c.getContext('2d'); x.fillStyle = 'rgba(0,0,0,0.55)'; x.beginPath(); x.arc(3, 3, 2.1, 0, TAU); x.arc(9, 9, 2.1, 0, TAU); x.fill();
   return (GLOW.ht = c);
-}
-
-// ---------- 奥义收尾的漫画分镜 ----------
-const MANGA_LEN = 60;
-function drawManga(ctx) {
-  const M = VFX2.manga; if (!M) return;
-  if (game.react && game.react.t >= 0) { VFX2.manga = null; return; }   // 受击画面开始了就让位
-  if (!M.snap) return;
-  // 按真实时间走（60Hz / 120Hz 屏幕一样长）；录屏测试可以用 VFX2.clock 指定时间
-  const now = VFX2.clock !== undefined ? VFX2.clock : performance.now();
-  if (M.t0 === null) M.t0 = now;
-  const t = M.t = (now - M.t0) / (1000 / 60), out = t > MANGA_LEN - 12 ? (MANGA_LEN - t) / 12 : 1;
-  if (t >= MANGA_LEN) { VFX2.manga = null; return; }
-  const S = M.S, dir = M.side === 0 ? 1 : -1;
-  // 三格斜分镜：左格人物特写、中格打击点大特写、右格全景
-  const panels = [
-    { pts: [[-VX, 0], [470, 0], [380, H], [-VX, H]], z: 1.9, who: M.att, d: 0 },   // 两边的格子伸到视野边上
-    { pts: [[490, 0], [880, 0], [790, H], [400, H]], z: 2.5, who: M.att.opp, head: true, d: 3 },
-    { pts: [[900, 0], [W + VX, 0], [W + VX, H], [810, H]], z: 1.05, fx: M.x, fy: M.y - 40, d: 6 },
-  ];
-  ctx.save(); ctx.globalAlpha = out;
-  ctx.fillStyle = '#fff'; ctx.fillRect(-VX, 0, VW, H);   // 白色格间
-  for (const P of panels) {
-    const tt = t - P.d; if (tt < 0) continue;
-    const ink = Math.min(1, tt / 5), slide = (1 - ink) * 160 * dir;
-    ctx.save(); ctx.translate(slide, 0);
-    ctx.beginPath(); P.pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath();
-    ctx.save(); ctx.clip();
-    const cx = (P.pts[0][0] + P.pts[1][0] + P.pts[2][0] + P.pts[3][0]) / 4, z = P.z * (1 + tt * 0.004);
-    const lines = (col, a0) => { ctx.globalAlpha = a0 * out; ctx.strokeStyle = col; for (let i = 0; i < 30; i++) { const a = i / 30 * TAU + i * 0.37 + tt * 0.01, r0 = 110 + (i * 37) % 90; ctx.lineWidth = 1 + (i % 3) * 1.5; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, H / 2 + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * 900, H / 2 + Math.sin(a) * 900); ctx.stroke(); } ctx.globalAlpha = out; };
-    if (P.who) {   // 人物特写：把这个人重新画一遍（镜头跟着他走），背后是集中线
-      const F = P.who, hw = P.head ? headWorld(F) : null, fx = P.head ? hw[0] : F.x, fy = P.head ? hw[1] + 30 : F.y - 150;
-      const g = ctx.createRadialGradient(cx, H / 2, 20, cx, H / 2, 520);
-      g.addColorStop(0, P.head ? '#fff4e8' : `rgb(${S.edge})`); g.addColorStop(0.5, `rgb(${S.rgb})`); g.addColorStop(1, '#1a0610');
-      ctx.fillStyle = g; ctx.fillRect(-VX, 0, VW, H);
-      ctx.fillStyle = ctx.createPattern(halftone(), 'repeat'); ctx.globalAlpha = 0.3 * out; ctx.fillRect(-VX, 0, VW, H); ctx.globalAlpha = out;
-      lines(P.head ? '#1a0610' : '#ffffff', 0.75);
-      ctx.save(); ctx.translate(cx, H / 2); ctx.scale(z, z); ctx.translate(-fx, -fy);
-      if (P.head) { ctx.translate(rnd(-1.5, 1.5), rnd(-1.5, 1.5)); }   // 挨打那格微微抖
-      drawFighter(ctx, F); ctx.restore();
-    } else {   // 全景格：打中那一刻的画面
-      ctx.drawImage(M.snap, cx - P.fx * z, H / 2 - P.fy * z, W * z, H * z);
-      ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgba(${S.rgb},0.25)`; ctx.fillRect(-VX, 0, VW, H);
-      ctx.globalCompositeOperation = 'source-over'; lines('#ffffff', 0.6);
-    }
-    ctx.restore();
-    ctx.beginPath(); P.pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath();
-    ctx.globalAlpha = out; ctx.lineWidth = 8; ctx.strokeStyle = '#0c0610'; ctx.lineJoin = 'miter'; ctx.stroke();
-    ctx.restore();
-  }
-  // 横穿三格的大字
-  if (t > 10) {
-    const k = Math.min(1, (t - 10) / 6), sc = 2.2 - 1.2 * k;
-    ctx.globalAlpha = out; ctx.translate(W / 2, H - 150); ctx.rotate(-0.06 * dir); ctx.scale(sc, sc);
-    ctx.font = '900 84px "Arial Black","PingFang SC","Microsoft YaHei",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    ctx.fillStyle = `rgb(${S.rgb})`; ctx.fillText(M.name, 10, 10);
-    ctx.lineWidth = 16; ctx.strokeStyle = '#0c0610'; ctx.strokeText(M.name, 0, 0);
-    const g = ctx.createLinearGradient(0, -56, 0, 56); g.addColorStop(0, '#fff'); g.addColorStop(0.5, `rgb(${S.edge})`); g.addColorStop(1, `rgb(${S.rgb})`);
-    ctx.fillStyle = g; ctx.fillText(M.name, 0, 0);
-  }
-  ctx.restore();
 }
 
 // 技能取消：残影 + 一圈光 + 「取消!」字样 + 一声"唰"（纯画面和声音；n：这段连击第几次取消，3 = 接奥义）

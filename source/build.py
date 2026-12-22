@@ -5,13 +5,15 @@
 在普通网站上联机走浏览器直连（PeerJS），游戏会自己判断。
 用法：python3 source/build.py
 """
-import json, glob, os
+import base64, json, glob, os
 here = os.path.dirname(os.path.abspath(__file__))
 out = os.path.dirname(here)  # 仓库根目录
 
 tpl = open(os.path.join(here, 'src/template.html'), encoding='utf-8').read()
 code = '\n'.join(open(f, encoding='utf-8').read() for f in sorted(glob.glob(os.path.join(here, 'src/0*.js'))))
 assets = json.load(open(os.path.join(here, 'assets/assets.json')))
+for f in sorted(glob.glob(os.path.join(here, 'assets/fx/*.webp'))):   # 奥义用的火焰 / 爆炸 / 云 / 太阳 / 月亮（见 assets/fx/make/）
+    assets[os.path.splitext(os.path.basename(f))[0]] = 'data:image/webp;base64,' + base64.b64encode(open(f, 'rb').read()).decode()
 voice = json.load(open(os.path.join(here, 'assets/voice.json')))   # 角色语音（mp3 的 data URI）
 sfxatk = json.load(open(os.path.join(here, 'assets/sfx_atk.json')))   # 平A / 技能属性音效（CC0 真实录音拼的 mp3 data URI，见 assets/sfx_atk/）
 fonts = json.load(open(os.path.join(here, 'assets/fonts.json')))   # 界面字体（只含用到的字，见 assets/fonts/make_fonts.py）
