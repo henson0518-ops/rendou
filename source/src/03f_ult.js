@@ -54,7 +54,7 @@ function fbDraw(ctx, name, i, x, y, w, h, o = {}) {
   if (a <= 0.004) return;
   ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.flip) ctx.scale(-1, 1); if (o.flipY) ctx.scale(1, -1);
   if (o.add) ctx.globalCompositeOperation = 'lighter';
-  const one = (j, al) => { ctx.globalAlpha = al; ctx.drawImage(ram ? fbCell(name, o.tint, j) : im, (j % S.c) * S.w + 0.5, Math.floor(j / S.c) * S.h + 0.5, S.w - 1, S.h - 1, -w * ax, -h * ay, w, h); };
+  const one = (j, al) => { ctx.globalAlpha = al; const q = ram && TINT_S[name] || 1; ctx.drawImage(ram ? fbCell(name, o.tint, j) : im, (j % S.c) * S.w * q + 0.5, Math.floor(j / S.c) * S.h * q + 0.5, S.w * q - 1, S.h * q - 1, -w * ax, -h * ay, w, h); };
   // 爆炸刚炸开的几帧长得太快，前后两帧叠着会在外圈多出一层灰边：改成只画一帧、跟着往外撑
   const early = !S.loop && i0 < 9 && S.n > 10;
   if (early) { const g = 1 + 0.13 * fr * (1 - i0 / 9); ctx.scale(g, g); }

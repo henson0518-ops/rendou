@@ -294,13 +294,13 @@ function drawScreenBlood(ctx) {
 }
 // 地上的血：画在人物脚下（比人物先画），压扁成透视；刚落下时几帧内摊开
 function drawBloodFloor(ctx) {
-  let any = false;
+  let any = false, fl = 1;
   for (const p of game.parts) {
     if (p.type !== 'bsplat') continue;
     if (!any) { any = true; bloodSprites(); ctx.save(); }
     const age = p.max - p.life, sc = Math.min(1, 0.3 + age / 14), w = p.size * 2 * sc, h = w * 0.3;
     ctx.globalAlpha = Math.min(1, p.life / 70) * 0.95;
-    ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.flip, 1); ctx.drawImage(BS.floor[p.tex], -w / 2, -h / 2, w, h); ctx.restore();
+    if (p.flip !== fl) { ctx.scale(-1, 1); fl = p.flip; } ctx.drawImage(BS.floor[p.tex], p.x * fl - w / 2, p.y - h / 2, w, h);
   }
   if (any) ctx.restore();
 }

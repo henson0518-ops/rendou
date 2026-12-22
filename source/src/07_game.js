@@ -228,10 +228,17 @@ function render() {
 // 血条颜色：满血象牙金 → 半血琥珀 → 残血朱红（上、中、下三段渐变）
 function hpColor(fr) { return fr > 0.5 ? ['#fff7df', '#ecd08e', '#b98a3e'] : fr > 0.25 ? ['#ffe2b0', '#f0a24a', '#b4601c'] : ['#ffb39e', '#e0473a', '#8e1c16']; }
 // 带阴影的字（代替粗黑描边，更干净）
+// 画一次存成小图，之后直接贴：手机上每帧重新算模糊阴影很费，血条上的字又几乎不变
+const TXT = new Map();
 function softText(ctx, t, x, y, fill, blur = 4, a = 0.85) {
-  ctx.shadowColor = `rgba(0,0,0,${a})`; ctx.shadowBlur = blur; ctx.shadowOffsetY = 1;
-  ctx.fillStyle = fill; ctx.fillText(t, x, y);
-  ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  const m = ctx.getTransform(), s = Math.hypot(m.a, m.b) || 1, key = [t, ctx.font, fill, blur, a, ctx.textAlign, ctx.textBaseline, s.toFixed(3)].join('|'); let c = TXT.get(key);
+  if (!c) {
+    const w = ctx.measureText(t).width, h = (parseFloat((/([\d.]+)px/.exec(ctx.font) || [0, 20])[1]) || 20) * 1.7, pad = blur + 4, al = ctx.textAlign, cx = al === 'center' ? w / 2 : al === 'right' || al === 'end' ? w : 0;
+    c = document.createElement('canvas'); c.width = Math.ceil((w + pad * 2) * s); c.height = Math.ceil((h + pad * 2) * s); c.ox = Math.round((cx + pad) * s); c.oy = Math.round((h / 2 + pad) * s);
+    const q = c.getContext('2d'); q.setTransform(s, 0, 0, s, c.ox, c.oy); q.font = ctx.font; q.textAlign = al; q.textBaseline = ctx.textBaseline; q.shadowColor = `rgba(0,0,0,${a})`; q.shadowBlur = blur; q.shadowOffsetY = 1; q.fillStyle = fill; q.fillText(t, 0, 0);
+    if (TXT.size > 160) TXT.clear(); TXT.set(key, c);
+  }
+  ctx.save(); if (Math.abs(m.b) < 1e-4 && m.a > 0 && m.d > 0) { ctx.setTransform(1, 0, 0, 1, Math.round(m.a * x + m.e), Math.round(m.d * y + m.f)); ctx.drawImage(c, -c.ox, -c.oy); } else ctx.drawImage(c, x - c.ox / s, y - c.oy / s, c.width / s, c.height / s); ctx.restore();
 }
 function drawHUD(ctx) {
   const g = game;
@@ -368,6 +375,12 @@ function drawTrainPanel(ctx, cx) {
   ctx.fillText(touchOn() ? '点暂停键改假人和训练设置' : 'R 重置位置 · P 训练设置', cx, y + h + 14);
   ctx.restore();
 }
+// 奥义就绪那块牌子外面的一圈光：模糊只算一次，之后只改浓淡
+const UPG = {};
+function ultPlateGlow(rgb, w, h) {
+  const k = rgb + K; if (UPG[k]) return UPG[k]; const c = document.createElement('canvas'), x = c.getContext('2d'); c.w = w + 58; c.h = h + 52; c.width = Math.ceil(c.w * K); c.height = Math.ceil(c.h * K); x.setTransform(K, 0, 0, K, 26 * K, 26 * K);
+  x.shadowColor = `rgba(${rgb},0.95)`; x.shadowBlur = 14 * K; x.fillStyle = `rgb(${rgb})`; for (let i = 0; i < 2; i++) { x.beginPath(); x.moveTo(6, 0); x.lineTo(w + 6, 0); x.lineTo(w, h); x.lineTo(0, h); x.closePath(); x.fill(); } return (UPG[k] = c);
+}
 function hudSide(ctx, F, right) {
   ctx.save();
   if (right) { ctx.translate(W, 0); ctx.scale(-1, 1); }
@@ -431,7 +444,7 @@ function hudSide(ctx, F, right) {
   // 奥义就绪：气条尾巴上一块斜牌
   if (full) {
     const bx = ex + ew + 12, bw2 = 62;
-    ctx.save(); ctx.shadowColor = `rgba(${ch.rgb},0.9)`; ctx.shadowBlur = 10 + 5 * Math.sin(FRAME * 0.2);
+    ctx.save(); { const gl = ultPlateGlow(ch.rgb, bw2, eh + 10), q = 0.72 + 0.28 * Math.sin(FRAME * 0.2); ctx.globalAlpha = q; ctx.drawImage(gl, bx - 26, ey - 5 - 26, gl.w, gl.h); ctx.globalAlpha = 1; }
     ctx.beginPath(); ctx.moveTo(bx + 6, ey - 5); ctx.lineTo(bx + bw2 + 6, ey - 5); ctx.lineTo(bx + bw2, ey + eh + 5); ctx.lineTo(bx, ey + eh + 5); ctx.closePath();
     const bg2 = ctx.createLinearGradient(0, ey - 5, 0, ey + eh + 5); bg2.addColorStop(0, '#fff1d0'); bg2.addColorStop(1, ch.col); ctx.fillStyle = bg2; ctx.fill(); ctx.restore();
   }

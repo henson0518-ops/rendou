@@ -10,12 +10,12 @@ const fxFoot = (F, dir, n = 4) => fxPuff(F.x - F.face * 14, F.y - 2, n, { dir: d
 function fxPunch(F, nm, f0, len, w, up, o = {}) { const q = fxPt(F, nm), a = AG(F, up); fxLance(q[0] - Math.cos(a) * 14, q[1] - Math.sin(a) * 14, a, len, w, o.kind || fireK(F), Object.assign({ grow: 2.4, life: 12 }, o)); if (o.ring !== 0) fxRingPop(q[0] + Math.cos(a) * 16, q[1] + Math.sin(a) * 16, a, 5, o.ring || 26, 7, F.boxT > 0 ? '255,150,130' : '255,206,150', 3, 1, 0.28, 0.65); fxSparks(q[0], q[1], o.sp || 5, a, 0.3, { sp: 0.6, life: 16 }); }
 
 // ---------- 隆帝 平A：每一拳形状不同，火跟着拳走 ----------
-FXM.red_n1 = { cues: [[1, (F, M) => { fxFire(M, 'hdF', 0.9); fxTrail(F, 'hdF', fireK(F), 11, 6, { life: 11 }); }], [3, F => fxPunch(F, 'hdF', 3, 122, 13, 0.02)], [4, F => fxFoot(F, -1, 2)]] };   // 刺拳：一条直火刺
-FXM.red_n2 = { cues: [[1, (F, M) => { fxFire(M, 'hdF', 1); fxTrail(F, 'hdF', fireK(F), 11, 6, { life: 11 }); }], [3, F => { fxPunch(F, 'hdF', 3, 128, 12, 0.1); const q = fxPt(F, 'hdF'); fxLance(q[0] - F.face * 20, q[1] + 16, AG(F, 0.2), 96, 7, fireK(F), { grow: 3, delay: 1, bend: 0.1 }); }]] };   // 第二下：双股，微微上挑
+FXM.red_n1 = { cues: [[1, (F, M) => { fxFire(M, 'hdF', 0.9); fxTrail(F, 'hdF', fireK(F), 11, 6, { life: 11 }); }], [3, F => fxPunch(F, 'hdF', 3, 98, 13, 0.02)], [4, F => fxFoot(F, -1, 2)]] };   // 刺拳：一条直火刺
+FXM.red_n2 = { cues: [[1, (F, M) => { fxFire(M, 'hdF', 1); fxTrail(F, 'hdF', fireK(F), 11, 6, { life: 11 }); }], [3, F => { fxPunch(F, 'hdF', 3, 102, 12, 0.1); const q = fxPt(F, 'hdF'); fxLance(q[0] - F.face * 20, q[1] + 16, AG(F, 0.2), 96, 7, fireK(F), { grow: 3, delay: 1, bend: 0.1 }); }]] };   // 第二下：双股，微微上挑
 FXM.red_n3 = {   // 后手直拳：拧腰，后手从身后穿出来，火更粗，绕着手臂拧一圈
-  cues: [[1, (F, M) => { fxFire(M, 'hdB', 1.1); fxTrail(F, 'hdB', fireK(F), 15, 7, { life: 14 }); }], [4, F => { fxPunch(F, 'hdB', 4, 168, 19, -0.02, { ring: 40, sp: 10 }); const q = fxPt(F, 'hdB'); fxRingPop(q[0] + F.face * 62, q[1], A0(F), 6, 30, 9, '255,190,120', 3, 1, 0.28, 0.5); fxFoot(F, -1, 5); }]] };
+  cues: [[1, (F, M) => { fxFire(M, 'hdB', 1.1); fxTrail(F, 'hdB', fireK(F), 15, 7, { life: 14 }); }], [4, F => { fxPunch(F, 'hdB', 4, 134, 20, -0.02, { ring: 40, sp: 10 }); const q = fxPt(F, 'hdB'); fxRingPop(q[0] + F.face * 62, q[1], A0(F), 6, 30, 9, '255,190,120', 3, 1, 0.28, 0.5); fxFoot(F, -1, 5); }]] };
 FXM.red_n4 = {   // 勾拳：火从身后绕到身前，兜住对手再甩到后面去
-  cues: [[1, (F, M) => { fxFire(M, 'hdF', 1.1); }], [2, F => { const q = fxPt(F, 'hdF'); fxArc(F, fireK(F), { cx: 40, cy: q[1] - F.y - 18, rx: 92, ry: 27, tilt: -0.1, a0: Math.PI * 1.12, sw: -4.5, w: 16, len: 5, life: 15, split: true }, { st: 1.5, rise: 26 }); }], [5, F => { const q = fxPt(F, 'hdF'); fxSparks(q[0] + F.face * 20, q[1], 12, AG(F, 0.5), 0.6, { sp: 0.8 }); }]] };
+  cues: [[1, (F, M) => { fxFire(M, 'hdF', 1.1); }], [2, F => { const q = fxPt(F, 'hdF'); fxArc(F, fireK(F), { cx: 40, cy: q[1] - F.y - 18, rx: 82, ry: 27, tilt: -0.1, a0: Math.PI * 1.12, sw: -4.5, w: 16, len: 5, life: 15, split: true }, { st: 1.5, rise: 26 }); }], [5, F => { const q = fxPt(F, 'hdF'); fxSparks(q[0] + F.face * 20, q[1], 12, AG(F, 0.5), 0.6, { sp: 0.8 }); }]] };
 FXM.red_n5 = {   // 上勾：贴地起火，竖着掀上去，拳头顶上再蹿一截
   cues: [[1, (F, M) => { fxFire(M, 'hdF', 1.2); }], [2, F => { fxArc(F, fireK(F), { cx: 34, cy: -150, rx: 58, ry: 140, tilt: 0.06, a0: 1.75, sw: -3.1, w: 17, len: 5, life: 16 }, { st: 1.6, rise: 40 }); fxFloorLight(F.x + F.face * 50, 120, fireRgb(F), 0.6, 14); }],
     [6, F => { const q = fxPt(F, 'hdF'); fxLance(q[0], q[1] + 20, -Math.PI / 2 + F.face * 0.12, 130, 15, fireK(F), { grow: 3, push: 0.2 }); fxSparks(q[0], q[1], 14, -Math.PI / 2, 0.5, { sp: 0.9 }); }]] };
@@ -30,7 +30,7 @@ FXM.red_n6 = {   // 双拳劈出 X，收拳蓄火，再一记炎·重拳：一�
   run(F, M, f) { if (M.m.w || f < 11) return; if (F.hitIds.has('n6')) { M.m.w = 1; fxBowFly(F.x + F.face * 150, F.y - 140, F.face, 1, fireK(F), 26, 19); } else if (f >= 14) M.m.w = 1; } };   // 拳头打中了：月牙照样从拳面飞出去
 FXM.airk = {
   cues: [[1, (F, M) => { if (F.id === 'red') { fxFire(M, 'ftF', 1.1); fxTrail(F, 'ftF', fireK(F), 14, 16, { life: 14 }); } else { fxZap(M, 'ftF', 1.1); fxTrail(F, 'ftF', voltK(F), 15, 16, { life: 11 }); } }],
-    [3, F => { const q = fxPt(F, 'ftF'), a = AG(F, -0.3); if (F.id === 'red') fxPunch(F, 'ftF', 3, 104, 14, -0.3); else { fxZapLine([q[0], q[1]], [q[0] + Math.cos(a) * 110, q[1] + Math.sin(a) * 110], 3, 9, { br: 3 }); fxRingPop(q[0], q[1], a, 6, 34, 8, '190,226,255', 3); } }]],
+    [3, F => { const q = fxPt(F, 'ftF'), a = AG(F, -0.3); if (F.id === 'red') fxPunch(F, 'ftF', 3, 80, 14, -0.3); else { fxZapLine([q[0], q[1]], [q[0] + Math.cos(a) * 110, q[1] + Math.sin(a) * 110], 3, 9, { br: 3 }); fxRingPop(q[0], q[1], a, 6, 34, 8, '190,226,255', 3); } }]],
   run(F, M) { if (F.id === 'red') fxFire(M, 'ftF', 0.8); else fxZap(M, 'ftF', 0.7); }
 };
 
@@ -109,7 +109,7 @@ function drawFireBow(ctx, x, y, dir, t, R, k, kind, wide) {   // x 是前沿；R
   for (let i = 0; i < (lite() ? 5 : 12); i++) { const u = (t * 0.085 + uHash(i)) % 1, v = uHash(i + 9 + Math.floor(t * 0.085 + uHash(i)) * 3) - 0.5, X = x - dir * (R * 0.3 + u * w), Y = y + v * R * 2 * (1 + u * 0.4) - u * u * 30; ctx.globalAlpha = (1 - u) * k; ctx.strokeStyle = u < 0.4 ? '#fff0c0' : '#ff9a3a'; ctx.lineWidth = 2.2 - 1.2 * u; ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X - dir * 15, Y - 2); ctx.stroke(); }
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
-// 只有画面的一道月牙：拳头已经打中人时照样飞出去、穿过对手（不再打第二下）；真的那道飞到头以后也接着飞一小段散掉
+// 只有画面的一道月牙：拳头已经打中人时照样飞出去、穿过对手（不再打第二下）；真的那道飞到头以后在原地散掉
 const n6R = t => 58 + 46 * uOut(t / 7);
 function fxBowFly(x, y, dir, t0, kind, life, v) { return fxAdd({ z: 0, bow: true, life, draw(c, t) { const s = v * t + 0.18 * t * t, k = 1 - uIn(clamp((t - life * 0.45) / (life * 0.55), 0, 1)); drawFireBow(c, x + dir * s, y, dir, t0 + t, n6R(t0 + t) * (1 + 0.12 * t / life), k, kind, Math.min(1, 0.5 + (t0 + t) * 0.08) + 0.35 * t / life); } }); }
 N6Flame.prototype.draw = function (ctx) { ctx.save(); drawFireBow(ctx, this.x + this.dir * 24, this.y, this.dir, this.t, n6R(this.t), 1, this.owner.boxT > 0 ? 'crim' : 'fire', Math.min(1.1, 0.5 + this.t * 0.1)); ctx.restore(); };

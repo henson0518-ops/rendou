@@ -401,6 +401,9 @@ class Fighter {
   }
 }
 
+// 气满时身后那团光：渐变只画一次，之后只改浓淡
+const HALO = {};
+function ultHalo(rgb) { if (HALO[rgb]) return HALO[rgb]; const c = document.createElement('canvas'); c.width = c.height = 150; const x = c.getContext('2d'), g = x.createRadialGradient(75, 75, 5, 75, 75, 75); g.addColorStop(0, `rgba(${rgb},1)`); g.addColorStop(1, `rgba(${rgb},0)`); x.fillStyle = g; x.fillRect(0, 0, 150, 150); return (HALO[rgb] = c); }
 function renderFighter(ctx, F) {
   for (const g of F.ghosts.slice(-3)) { ctx.globalAlpha = g.life / 14 * 0.26; drawFighter(ctx, g, F.ch.col); }
   ctx.globalAlpha = 1;
@@ -410,9 +413,7 @@ function renderFighter(ctx, F) {
   if (!UV && F.en >= ULT_COST && F.hp > 0 && F.state !== 'ko') {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     const a = 0.22 + 0.1 * Math.sin(FRAME * 0.15);
-    const g = ctx.createRadialGradient(F.x, F.y - 110, 10, F.x, F.y - 110, 150);
-    g.addColorStop(0, `rgba(${F.ch.rgb},${a})`); g.addColorStop(1, `rgba(${F.ch.rgb},0)`);
-    ctx.fillStyle = g; ctx.fillRect(F.x - 150, F.y - 260, 300, 300); ctx.restore();
+ctx.globalAlpha = a; ctx.drawImage(ultHalo(F.ch.rgb), F.x - 150, F.y - 260, 300, 300); ctx.restore();
   }
   const blink = F.inv > 0 && (F.state === 'idle' || F.state === 'walk' || F.state === 'air' || F.state === 'land') && FRAME % 6 < 3;
   ctx.globalAlpha = blink ? 0.55 : 1;

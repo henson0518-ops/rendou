@@ -116,11 +116,17 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     ok(sw, `弧光只画画面，不改对战状态（${pc}）`);
     // 第六下：对手站在远处也能打中（隆帝火焰月牙脱手飞出、安皇没抓到就跺出贴地电光月牙）；近身打中时不再多放一发
     const far = { red: 'N6Flame', gold: 'N6Bolt' }[pc];
-    for (const [gap, want] of [[320, true], [400, true], [560, false]]) {
-      await place({ ax: 400, bx: 400 + gap });
+    for (const [gap, want] of pc === 'red' ? [[320, true], [560, true], [800, true], [1000, false]] : [[320, true], [400, true], [560, false]]) {
+      await place({ ax: 150, bx: 150 + gap });
       await ev(pc => __ND.game.p1.beginAct(pc + '_n6'), pc);
       let saw = false; for (let i = 0; i < 60; i++) { await step(); s = await st(); if (s.ents.includes(far)) saw = true; }
       ok(saw && (s.b.hp < 1000) === want, `平A 第六下隔 ${gap} 远${want ? '也能打中' : '打不到（射程有限）'}（${pc}）` + JSON.stringify({ saw, b: s.b }));
+    }
+    // 看得到的火 / 雷碰到人就要打中：每一下在火头够得到的距离都有伤害，再远一截就没有；一下只算一次
+    for (const [mv, near, off] of pc === 'red' ? [['n1', 190, 240], ['n2', 190, 240], ['n3', 235, 290], ['n4', 155, 210], ['n5', 120, 170]] : [['n1', 100, 160], ['n3', 125, 190], ['n5', 130, 180]]) for (const [gap, want] of [[near, true], [off, false]]) {
+      await place({ ax: 400, bx: 400 + gap }); await ev(([p, m]) => __ND.game.p1.beginAct(p + '_' + m), [pc, mv]);
+      let hits = 0, hp = 1000; for (let i = 0; i < 24; i++) { await step(); s = await st(); if (s.b.hp < hp - 5) hits++; hp = s.b.hp; }
+      ok(hits === (want ? 1 : 0), `平A ${mv} 隔 ${gap}${want ? '：火头碰到人，打中一下' : '：够不到，没伤害'}（${pc}）` + JSON.stringify({ hits, hp }));
     }
     await place({ ax: 500, bx: 590 });
     if (pc === 'gold') await ev(() => { __ND.game.p2.setState('hit'); __ND.game.p2.hitstun = 30; });

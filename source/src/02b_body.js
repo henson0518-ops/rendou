@@ -346,7 +346,23 @@ D.gold = {
 };
 // ---------- 总入口 ----------
 const def = F => { const B = D[F.ch.id]; return F.bulkT > 0 && B.bulk ? B.bulk : B; };
+// 站着不动时身体两帧重画一次（两个人错开），中间那帧直接贴上一张：呼吸的起伏看不出差别，手机省一半的活
+const BUF = new WeakMap(), BW = 300, BH = 370, BX = 150, BY = 330;
+function still(F) { return F.state === 'idle' && F.y >= GROUND - 1 && !F.act && !F.squash && F.hurtT <= 0; }
 function draw(ctx, F0, tint) {
+  if (tint || !F0.opp) return draw0(ctx, F0, tint);
+  const m = ctx.getTransform(), s = m.a, st = still(F0); if (!st && m.d > 0) return draw0(ctx, F0, tint);   // m.d < 0 是商场地砖上的倒影：整个人先画好再淡淡贴上去，关节处才不会叠出一块块深浅
+  if (!(s > 0.3) || Math.abs(m.b) > 1e-4 || Math.abs(m.c) > 1e-4 || Math.abs(Math.abs(m.d) - s) > 1e-3) return draw0(ctx, F0, tint);
+  let b = BUF.get(F0); if (!b) { const c = document.createElement('canvas'); BUF.set(F0, b = { c, x: c.getContext('2d'), f: -9, k: '', s: 0 }); }
+  if (m.d > 0 && b.s !== s) { b.s = s; return draw0(ctx, F0, tint); }   // 镜头正在推拉：大小每帧都变，存了也用不上
+  const k = [s.toFixed(4), F0.face, F0.boxT > 0, F0.bulkT > 0, F0.liveT > 0, F0.ch.id, lite()].join(), d = FRAME - b.f;
+  if (k !== b.k || d < 0 || d > (st ? 1 : 0)) {
+    const w = Math.ceil(BW * s), h = Math.ceil(BH * s); if (b.c.width !== w || b.c.height !== h) { b.c.width = w; b.c.height = h; } else { b.x.setTransform(1, 0, 0, 1, 0, 0); b.x.clearRect(0, 0, w, h); }
+    b.x.setTransform(s, 0, 0, s, BX * s - F0.x * s, BY * s - F0.y * s); b.x.globalAlpha = 1; draw0(b.x, F0, null); b.f = b.k ? FRAME : FRAME - (F0.side ? 1 : 0); b.k = st ? k : '-';
+  }
+  ctx.save(); ctx.setTransform(1, 0, 0, Math.sign(m.d), Math.round(m.a * F0.x + m.e), Math.round(m.d * F0.y + m.f)); ctx.drawImage(b.c, -BX * s, -BY * s); ctx.restore();
+}
+function draw0(ctx, F0, tint) {
   const F = MOTION.view(F0);
   const X = def(F), p = F.pose, k = bSkel(F, X);
   ctx.save();
