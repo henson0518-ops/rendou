@@ -30,7 +30,7 @@ class Fighter {
     this.state = 'intro'; this.st = 0; this.act = null; this.actName = null; this.actF = 0; this.actSerial = 0;
     this.hitstun = 0; this.inv = 0; this.blockstun = 0; this.stunT = 0; this.slow = 0; this.downT = 0;
     this.cd = { s1: 0, s2: 0, s3: 0, d1: 0, d2: 0, d3: 0, a2: 0, tf: 0 };   // tf：变身单独冷却，变身期间 O 键的招式不受影响 this.dashCd = 0; this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
-    this.combo = 0; this.comboDmg = 0; this.cancelN = 0; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.n6Pop = false; this.palmS = -1; this.heldRot = 0; this.heldPose = ''; this.holdTh = -Math.PI / 2; this.ultLock = -1; this.ultLand = -1; this.ultMiss = false; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0; this.vCd = 0;
+    this.combo = 0; this.comboDmg = 0; this.cancelN = 0; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.n6Pop = false; this.n6Snd = 0; this.oiP = 0; this.palmS = -1; this.heldRot = 0; this.heldPose = ''; this.holdTh = -Math.PI / 2; this.ultLock = -1; this.ultLand = -1; this.ultMiss = false; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0; this.vCd = 0;
     this.ghosts = []; this.hitIds = new Set(); this.hitConfirm = false; this.qSk = null; this.link = null;
     this.noBelt = false; this.beltLen = 0; this.beltAmp = 0; this.flipT = -1; this.dashBack = false; this.walkDir = 1;
     this.denyT = 0;
@@ -46,6 +46,7 @@ class Fighter {
     if (this.state === 'action' && this.act && this.act.end && s !== 'action') this.act.end(this);
     if (s !== 'action') { this.act = null; this.actName = null; }
     this.state = s; this.st = 0;
+    if (s !== 'hit' && s !== 'launched' && s !== 'down' && s !== 'held' && s !== 'stun') this.oiP = 0;   // 站稳了：这套连招没把人打倒，那声「oi！」就不喊了
   }
   beginAct(name, opts) {
     const A = ACT[name];
@@ -89,7 +90,7 @@ class Fighter {
     if (this.jgWin > 0) this.jgWin--; if (this.jgLock > 0) this.jgLock--; if (this.paraT > 0) this.paraT--; if (this.shockImm > 0) this.shockImm--;
     if (this.shock > 0 && --this.shockT <= 0) this.shock = 0;
     if (this.burn > 0) this.burnTick();
-    if ((this.shock > 0 || this.paraT > 0) && this.hp > 0 && FRAME % (this.paraT > 0 ? 3 : 10 - this.shock * 2) === 0) {
+    if (this.shock > 0 && this.paraT <= 0 && this.hp > 0 && FRAME % (10 - this.shock * 2) === 0) {
       const a = rnd(TAU), r = rnd(28, 58), cy = this.y - 120, pa = this.paraT > 0;
       boltFx(this.x + Math.cos(a) * r, cy + Math.sin(a) * r * 1.6, this.x + rnd(-20, 20), cy + rnd(-70, 70), pa ? '#cff6ff' : '#fff3a0', pa ? 8 : 6, pa ? 2.6 : 1.5);
     }
@@ -121,7 +122,7 @@ class Fighter {
       if (this.combo >= 4 && game.mode !== 'demo') game.comboRate = { side: this.opp.side, n: this.combo, t: 90 };
       this.combo = 0; this.juggle = 0; this.wallUsed = false; this.n6Pop = false;
     }
-    if (this.hpGhost > this.hp && this.combo === 0) this.hpGhost = Math.max(this.hp, this.hpGhost - Math.max(2, (this.hpGhost - this.hp) * 0.05));
+    if (this.hpGhost > this.hp && (this.combo === 0 || this.hp <= 0)) this.hpGhost = Math.max(this.hp, this.hpGhost - Math.max(2, (this.hpGhost - this.hp) * 0.05));
     if (this.hpGhost < this.hp) this.hpGhost = this.hp;
     for (const g of this.ghosts) g.life--;
     this.ghosts = this.ghosts.filter(g => g.life > 0);
@@ -133,9 +134,7 @@ class Fighter {
   bulkTick() {
     if (this.hp > 0 && FRAME % 5 === 0) {   // 油汗往下滴
       part({ x: this.x + rnd(-30, 30), y: this.y - rnd(90, 230), vx: rnd(-0.6, 0.6), vy: rnd(-1.5, 0), grav: 0.32, drag: 0.99, life: 34, size: rnd(2.5, 4), type: 'dot', col: '#d8f1ff' });
-      if (FRAME % 20 === 0) part({ x: this.x + rnd(-34, 34), y: this.y - rnd(90, 230), type: 'star', col: '#fffbe8', size: rnd(5, 9), life: 14, vr: 0.2, glow: true });
     }
-    if (this.hp > 0 && FRAME % 9 === 0) part({ x: this.x + rnd(-26, 26), y: this.y - rnd(120, 200), vx: rnd(-0.4, 0.4), vy: rnd(-1.6, -0.8), life: 30, size: rnd(5, 9), type: 'smoke', col: 'rgba(255,245,235,', grow: 0.4, drag: 0.97 });
     if (--this.bulkT === 0) {
       poofAt(this.x, this.y - 120, 16); sfx('poof');
       popText(this.x, this.y - 290, '变身解除', '#e8dcc0', 22, 40);
@@ -303,7 +302,7 @@ class Fighter {
     return false;
   }
   doSub() {
-    const o = this.opp; this.en -= 25;
+    const o = this.opp; this.en -= 25; this.n6Snd = 0;
     game.ents.push(new Log(this.x, this.y - 100)); poofAt(this.x, this.y - 100, 16); sfx('poof');
     const away = sgn(this.x - o.x);
     let nx = o.x + away * 260;
@@ -339,8 +338,8 @@ class Fighter {
     if (this.state === 'air') { this.setState('land'); this.vx *= 0.3; landFx(this); sfx('land' + this.id); this.flipT = -1; this.pose.rot = 0; }
     else if (this.state === 'launched') {
       if (this.hp <= 0) this.setState('ko'); else { this.setState('down'); this.downT = 40; }
-      this.vx *= 0.5; dust(this.x, GROUND, 10);
-      if (this.hp <= 0) { sfx('koLand'); game.shake = Math.max(game.shake, 12); } else { sfx('slam'); game.shake = Math.max(game.shake, 5); }   // 被 K.O. 的人摔到地上：低沉的轰响 + 骨头声
+      this.vx *= 0.5; dust(this.x, GROUND, 10); if (this.hp > 0 && !this.opp.qSk && !this.opp.link) knockCry(this);   // 连招最后真的倒地：补喊那声「oi！」；对面马上又要接技能的话再等等
+      if (this.hp <= 0) { sfx(game.koUlt ? 'slam' : 'koland_' + game.koBy); game.shake = Math.max(game.shake, 12); } else { sfx(this.n6Snd ? 'n6down' : 'slam'); this.n6Snd = 0; game.shake = Math.max(game.shake, 5); }   // 被 K.O. 的人摔到地上：低沉的轰响 + 骨头声
     } else if (this.state === 'action' && this.act && this.act.landEnd) { this.endAct(); this.setState('land'); dust(this.x, GROUND, 4); }
     this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
   }
@@ -403,8 +402,11 @@ class Fighter {
   }
 }
 
+// 气满时身后那团光：渐变只画一次，之后只改浓淡
+const HALO = {};
+function ultHalo(rgb) { if (HALO[rgb]) return HALO[rgb]; const c = document.createElement('canvas'); c.width = c.height = 150; const x = c.getContext('2d'), g = x.createRadialGradient(75, 75, 5, 75, 75, 75); g.addColorStop(0, `rgba(${rgb},1)`); g.addColorStop(1, `rgba(${rgb},0)`); x.fillStyle = g; x.fillRect(0, 0, 150, 150); return (HALO[rgb] = c); }
 function renderFighter(ctx, F) {
-  for (const g of F.ghosts) { ctx.globalAlpha = g.life / 14 * 0.4; drawFighter(ctx, g, F.ch.col); }
+  for (const g of F.ghosts.slice(-3)) { ctx.globalAlpha = g.life / 14 * 0.26; drawFighter(ctx, g, F.ch.col); }
   ctx.globalAlpha = 1;
   if (F.hidden > 0) return;
   const UV = ultView();   // 奥义演出里不画平时的气场光
@@ -412,9 +414,7 @@ function renderFighter(ctx, F) {
   if (!UV && F.en >= ULT_COST && F.hp > 0 && F.state !== 'ko') {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     const a = 0.22 + 0.1 * Math.sin(FRAME * 0.15);
-    const g = ctx.createRadialGradient(F.x, F.y - 110, 10, F.x, F.y - 110, 150);
-    g.addColorStop(0, `rgba(${F.ch.rgb},${a})`); g.addColorStop(1, `rgba(${F.ch.rgb},0)`);
-    ctx.fillStyle = g; ctx.fillRect(F.x - 150, F.y - 260, 300, 300); ctx.restore();
+ctx.globalAlpha = a; ctx.drawImage(ultHalo(F.ch.rgb), F.x - 150, F.y - 260, 300, 300); ctx.restore();
   }
   const blink = F.inv > 0 && (F.state === 'idle' || F.state === 'walk' || F.state === 'air' || F.state === 'land') && FRAME % 6 < 3;
   ctx.globalAlpha = blink ? 0.55 : 1;

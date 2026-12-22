@@ -2,15 +2,15 @@
 const game = {
   mode: 'boot', phase: 'none', p1: null, p2: null, ai1: null, ai2: null, ents: [], parts: [],
   hitstop: 0, shake: 0, slow: 0, flash: 0, cutin: null, react: null, reactKey: null, fin: null, vs: null, round: 1, timer: 99 * 60, phaseT: 0,
-  stage: 'roof', paused: false, demo: false, train: null, online: false, me: null, comboPop: null, comboRate: null, koWinner: null, koPend: false, winSet: false, last: null,
+  stage: 'roof', paused: false, demo: false, train: null, online: false, me: null, comboPop: null, comboRate: null, koWinner: null, koPend: false, koUlt: false, koBy: 'red', winSet: false, last: null, log: [], koMv: null,   // log：每回合怎么赢的（胜负画面上列出来），koMv：最后打死人的那一招
   zoom: 0, zx: 0, zy: 0,
-  onKO(def, att) {
+  onKO(def, att, ult) {
     if (this.phase !== 'fight') return;
-    this.phase = 'ko'; this.phaseT = 0; this.koWinner = att.hp > 0 ? att : null; this.winSet = false;
+    this.phase = 'ko'; this.phaseT = 0; this.koMv = att.actName; this.koWinner = att.hp > 0 ? att : null; this.winSet = false;
     this.slow = 60; this.hitstop = 18; this.flash = 0.7;
-    // K.O. 声分三段，跟着画面走：致命一击先来一下小声的重击；完整的 K.O. 声等画面停顿结束、开始慢镜头时再响
-    // （奥义打死的等奥义放完、受击画面出来那一下，见 reactTick）；人摔到地上再一声低沉的轰响（Fighter.onLand）
-    sfx('koHit'); this.koPend = true;
+    // K.O. 声「连环炸」分三段，跟着画面走：致命一拳炸开（kohit_）→ 画面停顿结束、开始慢镜头时连着三声（kogo_）→ 人摔到地上最重的一下（koland_，Fighter.onLand）
+    // 声音按谁赢分两套；奥义打死的：致命一击和落地都是奥义自己的收尾声，K.O. 的等奥义放完再响
+    this.koUlt = !!ult; this.koBy = att.id; if (!ult) sfx('kohit_' + att.id); this.koPend = true;
   }
 };
 const SETTINGS = { pc: 'red', diff: 'normal', stage: 'roof', names: { red: CHARS.red.defName, gold: CHARS.gold.defName }, touch: null, res: 'high', mus: true, sfx: true, volM: 100, volS: 100, layout: {}, train: { dummy: 'stand', meter: 'inf', cd: 'off', hp: 'auto' } };
@@ -30,7 +30,7 @@ function startMatch(o) {
     g.stage = mt.st;
     g.p1 = new Fighter(mt.hc, 0, mt.hn); g.p2 = new Fighter(mt.gc, 1, mt.gn);
     g.ai1 = g.ai2 = null; g.me = NET.side === 0 ? g.p1 : g.p2;
-    FRAME = 0; UID = 1; SRND.seed(mt.seed); swingReset();
+    FRAME = 0; UID = 1; SRND.seed(mt.seed); fxReset();
   } else {
     g.stage = o.stage === 'random' ? (Math.random() < 0.5 ? 'roof' : 'mall') : o.stage;
     const other = o.pc === 'red' ? 'gold' : 'red';
@@ -42,7 +42,7 @@ function startMatch(o) {
   g.p1.opp = g.p2; g.p2.opp = g.p1;
   // 训练场：不计时、不分回合、打不死，选项（假人动作 / 气 / 冷却 / 回血）从 SETTINGS.train 拷一份到对局上
   g.train = o.train && !o.online ? Object.assign({ last: 0, hits: 0, dmg: 0, best: 0, calm: 0 }, SETTINGS.train) : null;
-  g.round = 1; g.parts = []; g.fin = null; g.reactKey = null; g.mode = o.demo ? 'demo' : 'fight';
+  g.round = 1; g.log = []; g.koMv = null; g.parts = []; g.fin = null; g.reactKey = null; g.mode = o.demo ? 'demo' : 'fight';
   g.paused = false; g.last = o;
   g.vs = o.demo || g.train ? null : { t: 0 };   // 开场 VS 画面（训练场不播）
   startRound(); updateTouch();
@@ -52,7 +52,7 @@ function startDemo() {
 }
 function startRound() {
   const g = game;
-  g.p1.reset(); g.p2.reset(); g.ents = []; g.phase = 'intro'; g.phaseT = 0; g.timer = 99 * 60;
+  g.p1.reset(); g.p2.reset(); g.ents = []; g.phase = 'intro'; g.phaseT = 0; g.timer = 99 * 60; g.koMv = null;
   g.cutin = null; g.react = null; g.koPend = false; g.hitstop = 0; g.slow = 0; g.flash = 0; g.koWinner = null; g.winSet = false; g.comboPop = null; g.comboRate = null; g.zoom = 0;
   P1IN.clear(); NIN[0].clear(); NIN[1].clear();
   if (g.train) { g.phase = 'fight'; for (const f of [g.p1, g.p2]) { f.setState('idle'); f.en = 100; } }   // 训练场直接开打
@@ -78,6 +78,7 @@ function refreshTrain() {
 }
 function endRound() {
   const w = game.koWinner; if (w) w.wins++;
+  game.log.push({ w: w ? w.side : -1, mv: game.phase === 'timeup' ? 'time' : game.koMv, hp: w ? Math.max(0, w.hp / w.maxHp) : 0, s: 99 - Math.ceil(game.timer / 60) });
   if (game.p1.wins >= 2 || game.p2.wins >= 2 || game.round >= 5) return endMatch();
   game.round++; startRound();
 }
@@ -108,17 +109,17 @@ function phaseLogic() {
   g.phaseT++;
   if (g.phase === 'intro') {
     if (g.phaseT === 2) sfx('round');
-    if (g.phaseT === 60) sfx('fight');
+    if (g.phaseT === 35) sfx('fight');   // 前面有 0.4 秒的“吸”，「开战」两个字出来时正好砸下来
     if (g.phaseT >= 78) { g.phase = 'fight'; g.phaseT = 0; for (const f of [g.p1, g.p2]) if (f.state === 'intro') f.setState('idle'); }
   } else if (g.phase === 'fight') {
     if (g.timer > 0 && !g.train) g.timer--;
     if (g.timer <= 0) { g.phase = 'timeup'; g.phaseT = 0; sfx('round'); g.koWinner = g.p1.hp === g.p2.hp ? null : (g.p1.hp > g.p2.hp ? g.p1 : g.p2); g.winSet = false; }
   } else if (g.phase === 'ko' || g.phase === 'timeup') {
-    if (g.koPend && !g.react) { g.koPend = false; sfx('ko'); }   // 奥义打死时有受击画面，等它出来再响
+    if (g.koPend && !g.react) { g.koPend = false; sfx((g.koUlt ? 'koland_' : 'kogo_') + g.koBy); }   // 奥义打死时有受击画面，等它出来再响
     if (g.phaseT >= 100 && !g.winSet) {
       const w = g.koWinner;
       if (!w || g.phaseT > 200) g.winSet = true;
-      else if (NEUTRAL.has(w.state)) { w.setState('win'); g.winSet = true; if (!g.demo) sfx(w === g.me ? 'win' : 'lose'); }
+      else if (NEUTRAL.has(w.state)) { w.setState('win'); g.winSet = true; if (!g.demo && w.wins < 1) sfx(w === g.me ? 'win' : 'lose'); }
     }
     if (g.phaseT >= 230 && !g.react) endRound();
   }
@@ -180,13 +181,16 @@ function render() {
   if (g.zoom > 0) { const z = 1 + g.zoom * 0.05, cx = clamp(g.zx, W * 0.2, W * 0.8), cy = clamp(g.zy, H * 0.3, H * 0.8); ctx.translate(cx, cy); ctx.scale(z, z); ctx.translate(-cx, -cy); }
   const UV = ultView(), base = UV ? ctx.getTransform() : null;   // 奥义演出中：镜头、背景、前景都由演出接管（03f_ult.js）
   if (UV) ultCam(ctx, UV); else vfxCamera(ctx);
+  fxFrame();   // 特效推进一格
   drawStageBg(ctx, g.stage, K);
   if (!UV || UV.y > GROUND - 200) drawStageAnim(ctx, g.stage);   // 飞上天时不画地砖倒影
   if (!UV) drawStageDim(ctx);
   drawBloodFloor(ctx);
   drawLiveFloor(ctx);   // 雷、火雷留下的焦痕
   if (UV) ultLayer(ctx, UV, 'back', base);
+  if (!UV) fxDraw(ctx, -1);   // 地裂、地上的光
   drawShadow(ctx, g.p1); drawShadow(ctx, g.p2);
+  if (!UV) fxDraw(ctx, 0);   // 平A / 跳跃 / 技能特效：人后面那层（03e_fx.js）
   for (const e of g.ents) if (e.under) e.draw(ctx);
   const order = g.p2.state === 'held' ? [g.p1, g.p2] : g.p1.state === 'held' ? [g.p2, g.p1] : (g.p2.state === 'action' || g.p1.state === 'hit' || g.p1.state === 'launched') ? [g.p1, g.p2] : [g.p2, g.p1];   // 被抓着抡的人画在前面
   for (const f of order) {
@@ -195,11 +199,9 @@ function render() {
     if (cy) { ctx.save(); ctx.beginPath(); ctx.rect(-VX - 900, -4000, VW + 1800, 4000 + cy); ctx.clip(); renderFighter(ctx, f); ctx.restore(); } else renderFighter(ctx, f);
     if (jx) ctx.restore();
   }
-  if (!UV) for (const f of order) drawTrails(ctx, f);
-  drawSwings(ctx, order);   // 平A 拳风 / 腿风弧光
-  if (!UV) drawLive(ctx);   // 实时火焰、电弧（跟着手、身体和飞行道具走）
+  if (!UV) drawLive(ctx);   // 灼烧、感电（身上的火苗和电流）
   for (const e of g.ents) if (!e.under) e.draw(ctx);
-  if (!UV) drawParts(ctx);
+  if (!UV) { fxDraw(ctx, 1); drawParts(ctx); }   // 平A / 跳跃 / 技能特效：人前面那层
   if (UV) ultLayer(ctx, UV, 'front', base);
   if (g.mode === 'fight') { drawEmote(ctx, g.p1); drawEmote(ctx, g.p2); }
   ctx.restore();
@@ -226,10 +228,17 @@ function render() {
 // 血条颜色：满血象牙金 → 半血琥珀 → 残血朱红（上、中、下三段渐变）
 function hpColor(fr) { return fr > 0.5 ? ['#fff7df', '#ecd08e', '#b98a3e'] : fr > 0.25 ? ['#ffe2b0', '#f0a24a', '#b4601c'] : ['#ffb39e', '#e0473a', '#8e1c16']; }
 // 带阴影的字（代替粗黑描边，更干净）
+// 画一次存成小图，之后直接贴：手机上每帧重新算模糊阴影很费，血条上的字又几乎不变
+const TXT = new Map();
 function softText(ctx, t, x, y, fill, blur = 4, a = 0.85) {
-  ctx.shadowColor = `rgba(0,0,0,${a})`; ctx.shadowBlur = blur; ctx.shadowOffsetY = 1;
-  ctx.fillStyle = fill; ctx.fillText(t, x, y);
-  ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  const m = ctx.getTransform(), s = Math.hypot(m.a, m.b) || 1, key = [t, ctx.font, fill, blur, a, ctx.textAlign, ctx.textBaseline, s.toFixed(3)].join('|'); let c = TXT.get(key);
+  if (!c) {
+    const w = ctx.measureText(t).width, h = (parseFloat((/([\d.]+)px/.exec(ctx.font) || [0, 20])[1]) || 20) * 1.7, pad = blur + 4, al = ctx.textAlign, cx = al === 'center' ? w / 2 : al === 'right' || al === 'end' ? w : 0;
+    c = document.createElement('canvas'); c.width = Math.ceil((w + pad * 2) * s); c.height = Math.ceil((h + pad * 2) * s); c.ox = Math.round((cx + pad) * s); c.oy = Math.round((h / 2 + pad) * s);
+    const q = c.getContext('2d'); q.setTransform(s, 0, 0, s, c.ox, c.oy); q.font = ctx.font; q.textAlign = al; q.textBaseline = ctx.textBaseline; q.shadowColor = `rgba(0,0,0,${a})`; q.shadowBlur = blur; q.shadowOffsetY = 1; q.fillStyle = fill; q.fillText(t, 0, 0);
+    if (TXT.size > 160) TXT.clear(); TXT.set(key, c);
+  }
+  ctx.save(); if (Math.abs(m.b) < 1e-4 && m.a > 0 && m.d > 0) { ctx.setTransform(1, 0, 0, 1, Math.round(m.a * x + m.e), Math.round(m.d * y + m.f)); ctx.drawImage(c, -c.ox, -c.oy); } else ctx.drawImage(c, x - c.ox / s, y - c.oy / s, c.width / s, c.height / s); ctx.restore();
 }
 function drawHUD(ctx) {
   const g = game;
@@ -366,6 +375,12 @@ function drawTrainPanel(ctx, cx) {
   ctx.fillText(touchOn() ? '点暂停键改假人和训练设置' : 'R 重置位置 · P 训练设置', cx, y + h + 14);
   ctx.restore();
 }
+// 奥义就绪那块牌子外面的一圈光：模糊只算一次，之后只改浓淡
+const UPG = {};
+function ultPlateGlow(rgb, w, h) {
+  const k = rgb + K; if (UPG[k]) return UPG[k]; const c = document.createElement('canvas'), x = c.getContext('2d'); c.w = w + 58; c.h = h + 52; c.width = Math.ceil(c.w * K); c.height = Math.ceil(c.h * K); x.setTransform(K, 0, 0, K, 26 * K, 26 * K);
+  x.shadowColor = `rgba(${rgb},0.95)`; x.shadowBlur = 14 * K; x.fillStyle = `rgb(${rgb})`; for (let i = 0; i < 2; i++) { x.beginPath(); x.moveTo(6, 0); x.lineTo(w + 6, 0); x.lineTo(w, h); x.lineTo(0, h); x.closePath(); x.fill(); } return (UPG[k] = c);
+}
 function hudSide(ctx, F, right) {
   ctx.save();
   if (right) { ctx.translate(W, 0); ctx.scale(-1, 1); }
@@ -429,7 +444,7 @@ function hudSide(ctx, F, right) {
   // 奥义就绪：气条尾巴上一块斜牌
   if (full) {
     const bx = ex + ew + 12, bw2 = 62;
-    ctx.save(); ctx.shadowColor = `rgba(${ch.rgb},0.9)`; ctx.shadowBlur = 10 + 5 * Math.sin(FRAME * 0.2);
+    ctx.save(); { const gl = ultPlateGlow(ch.rgb, bw2, eh + 10), q = 0.72 + 0.28 * Math.sin(FRAME * 0.2); ctx.globalAlpha = q; ctx.drawImage(gl, bx - 26, ey - 5 - 26, gl.w, gl.h); ctx.globalAlpha = 1; }
     ctx.beginPath(); ctx.moveTo(bx + 6, ey - 5); ctx.lineTo(bx + bw2 + 6, ey - 5); ctx.lineTo(bx + bw2, ey + eh + 5); ctx.lineTo(bx, ey + eh + 5); ctx.closePath();
     const bg2 = ctx.createLinearGradient(0, ey - 5, 0, ey + eh + 5); bg2.addColorStop(0, '#fff1d0'); bg2.addColorStop(1, ch.col); ctx.fillStyle = bg2; ctx.fill(); ctx.restore();
   }
@@ -569,7 +584,8 @@ function loop(now) {
   // 省一半的活，手机不容易过热降频，也不会因为多画一遍挤掉下一帧
   if (!stepped && !needDraw) return;
   needDraw = false; LOOPN.draws++;
-  updateTouchCd(); updateEmoCd();
+  if (selOpen()) { drawSelect(); return; }   // 选人页把后面全盖住了，不用再画对战
+  updateTouchCd(); updateEmoCd(); updateCine(); updateThru();
   render();
 }
 
@@ -658,9 +674,11 @@ function placeOne(b) {
   el.style[b.side === 'L' ? 'left' : 'right'] = `calc(var(--u) * ${(cx - d / 2).toFixed(2)})`;
   el.style.bottom = `calc(var(--u) * ${(cy - d / 2).toFixed(2)})`;
   el.style.setProperty('--d', d.toFixed(2)); el.style.setProperty('--s', L.s.toFixed(2));
+  TBPOS[b.id] = { x: (b.side === 'L' ? cx : SW - cx) * W / 100 - VX, y: H - cy * W / 100, r: d * W / 200 };   // 同一个位置换成对战区坐标，给 updateThru 用
   if (b.id === 'stick') el.style.width = el.style.height = `calc(var(--u) * ${d.toFixed(2)})`;
   if (b.id === 'ult' && TBEL.glow) { const g = TBEL.glow; g.style.width = g.style.height = `calc(var(--u) * ${d.toFixed(2)})`; g.style.right = el.style.right; g.style.bottom = el.style.bottom; }
 }
+const TBPOS = {};
 function placeTouch() { for (const b of touchSlots()) placeOne(b); }
 // 左手摇杆：按住往左 / 右推就走，松手回中。只看左右（防御还是旁边的「防御」键）
 // 中间一小圈不算（防手指轻微晃动就走动）；推过这一圈才算按住方向。摇杆只改 TOUCH.left / right，和以前的左右键一样走按键
@@ -714,6 +732,28 @@ function updateTouch() {
   }
 }
 const lastCd = {};
+// 奥义眼睛条 / 照片 / 整段奥义 / 受击画面 / K.O. 之后：触屏按键、暂停、表情全部淡出，别盖住演出；演出一完马上淡回来（纯界面，只读对战状态）
+let cineOn = false;
+function updateCine() {
+  const g = game, UV = ultView(), on = g.mode === 'fight' && !LE.on && !!(g.cutin || (g.react && g.react.t >= 0) || (UV && ultHideHud(UV)) || ((g.phase === 'ko' || g.phase === 'timeup') && g.phaseT > 20));
+  if (on === cineOn) return; cineOn = on; rootEl.classList.toggle('cine', on);
+}
+// 有人站到触屏按键后面：盖住他的那几个键变淡，看得见人；人走开就恢复。只改透明度，位置和能按的范围不变（纯界面，只读对战状态）
+// 用对战区坐标算，不量网页元素，所以手机竖着拿（整页转 90°）、宽屏、玩家自己拖过的按键都一样准
+const THRU = {};
+function updateThru() {
+  const g = game, on = g.mode === 'fight' && !LE.on && g.p1 && touchEl.classList.contains('show');
+  for (const id in TBPOS) {
+    const b = TBPOS[id]; let hit = false;
+    if (on) for (const F of [g.p1, g.p2]) {
+      const low = F.state === 'down' || F.state === 'ko' || (F.state === 'launched' && F.pose.ly > 0.5), hw = low ? 105 : F.bulkT > 0 ? 66 : 52, hh = low ? 70 : F.bulkT > 0 ? 255 : 235;   // 人在画面上大概占多大
+      const dx = Math.max(0, Math.abs(b.x - F.x) - hw), dy = Math.max(0, F.y - hh - b.y, b.y - F.y);
+      if (Math.hypot(dx, dy) < b.r + (THRU[id] ? 10 : -4)) { hit = true; break; }   // 变淡以后要多走开一点才恢复，站在边上不会一闪一闪
+    }
+    if (hit === !!THRU[id]) continue; THRU[id] = hit;
+    const el = id === 'stick' ? stickEl : TBEL[id]; if (el) el.classList.toggle('thru', hit);
+  }
+}
 // 触屏技能键：按住「防」时显示进阶技，空中显示空中技
 function updateTouchCd() {
   if (!touchEl.classList.contains('show') || !game.me) return;
@@ -733,58 +773,19 @@ function updateTouchCd() {
   });
 }
 
-function buildSelect() {
-  const wrap = $('cards'); wrap.innerHTML = '';
-  const KL = touchOn() ? ['攻', '技1', '技2', '技3', '奥义'] : ['J', 'U', 'I', 'O', '空格'];
-  const KA = touchOn() ? ['防+技1', '防+技2', '防+技3', '空中技2'] : ['S+U', 'S+I', 'S+O', '空中I'];
-  for (const id of ['red', 'gold']) {
-    const ch = CHARS[id], s = ch.skills;
-    const card = document.createElement('div');
-    card.className = 'card'; card.dataset.id = id; card.style.setProperty('--c', ch.col);
-    card.innerHTML = `
-      <div class="pic"><img src="${IMG[ch.head] ? IMG[ch.head].src : ''}" alt=""><span class="badge">已选择</span></div>
-      <div class="info">
-        <input class="nm" maxlength="6" value="${SETTINGS.names[id]}" aria-label="角色名">
-        <div class="tag">${ch.tag}</div>
-        <div class="desc">${ch.desc}</div>
-        <ul class="sk">
-          <li><kbd>${KL[0]}</kbd><b>普攻三连</b><span>${id === 'red' ? '拳·拳·火焰回旋踢' : '拳·拳·雷鸣飞膝'}</span></li>
-          <li><kbd>${KL[1]}</kbd><b>${s.s1.name}</b><span>${s.s1.desc}</span></li>
-          <li><kbd>${KL[2]}</kbd><b>${s.s2.name}</b><span>${s.s2.desc}</span></li>
-          <li><kbd>${KL[3]}</kbd><b>${s.s3.name}</b><span>${s.s3.desc}</span></li>
-          <li class="u"><kbd>${KL[4]}</kbd><b>${s.ult.name}</b><span>${s.ult.desc}</span></li>
-        </ul>
-        <div class="adv">
-          <div><kbd>${KA[0]}</kbd>${s.d1.name}</div><div><kbd>${KA[1]}</kbd>${s.d2.name}</div>
-          <div><kbd>${KA[2]}</kbd>${s.d3.name}</div><div><kbd>${KA[3]}</kbd>${s.a2.name}</div>
-        </div>
-        <div class="trait"><b>特性·${ch.trait.name}</b> ${ch.trait.desc}</div>
-      </div>`;
-    card.addEventListener('click', e => { if (e.target.tagName === 'INPUT') return; SETTINGS.pc = id; saveSettings(); sfx('select'); refreshSelect(); });
-    const inp = card.querySelector('input');
-    inp.addEventListener('input', () => { SETTINGS.names[id] = inp.value.trim() || ch.defName; saveSettings(); });
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); e.stopPropagation(); });
-    wrap.appendChild(card);
-  }
-  refreshSelect();
-}
-function refreshSelect() {
-  for (const c of document.querySelectorAll('.card')) c.classList.toggle('on', c.dataset.id === SETTINGS.pc);
-  for (const b of document.querySelectorAll('#segDiff button')) b.classList.toggle('on', b.dataset.v === SETTINGS.diff);
-  for (const b of document.querySelectorAll('#segStage button, #onStage button')) b.classList.toggle('on', b.dataset.v === SETTINGS.stage);
-}
+// 选人页的卡片和招式栏在 07f_select.js
 // 选人页有两种用法：人机对战、训练场（训练场把「电脑难度」换成「假人」选项）
 let SEL_TRAIN = false;
 function openSelect(train) {
   SEL_TRAIN = !!train;
   document.querySelector('.sel').classList.toggle('train', SEL_TRAIN);
   $('selTitle').textContent = SEL_TRAIN ? '训练场 · 选择角色' : '选择你的角色';
-  $('selSub').textContent = SEL_TRAIN ? '假人打不死、不计时 · 气和冷却可以在暂停里改' : '点击卡片选择，另一位由电脑操控 · 名字可以直接改';
+  $('selSub').textContent = SEL_TRAIN ? '假人打不死、不计时 · 气和冷却可以在暂停里改' : '点人物选择，另一位交给电脑 · 点名字可以改';
   $('btnGo').textContent = SEL_TRAIN ? '进入训练' : '开 战 !';
   refreshTrain(); show('scrSelect');
 }
 function go() {
-  AU.init(); AU.startMusic(); sfx('select');
+  AU.init(); AU.startMusic(); sfx('ok');
   hideAll();
   startMatch({ pc: SETTINGS.pc, diff: SETTINGS.diff, stage: SETTINGS.stage, train: SEL_TRAIN });
   updateTouch();
@@ -806,7 +807,7 @@ function togglePause(force) {
 }
 // 返回主页：单机直接回标题；联机先离开房间（对手那边会看到「对手已离开」，回到联机大厅）
 function goHome() {
-  sfx('select');
+  sfx('back');
   if (game.online || NET.role) { netLeave(); game.online = false; }
   game.paused = false; startDemo(); show('scrTitle'); syncToggles();
 }
@@ -852,9 +853,9 @@ function bindUI() {
   $('btnTrain').onclick = () => { AU.init(); AU.startMusic(); sfx('select'); tryLandscape(); openSelect(true); };
   for (const b of document.querySelectorAll('.segTrain button')) b.onclick = () => { sfx('select'); setTrain(b.parentNode.dataset.k, b.dataset.v); };
   $('btnOnline').onclick = () => { AU.init(); AU.startMusic(); sfx('select'); tryLandscape(); NET.note = ''; showOnline(); };
-  $('btnOnBack').onclick = () => { sfx('select'); netLeave(); show('scrTitle'); };
+  $('btnOnBack').onclick = () => { sfx('back'); netLeave(); show('scrTitle'); };
   $('btnHost').onclick = () => { AU.init(); sfx('select'); NET.note = ''; netHost(); };
-  $('btnCancel').onclick = () => { sfx('select'); netLeave(); netUI(); };
+  $('btnCancel').onclick = () => { sfx('back'); netLeave(); netUI(); };
   $('btnCopy').onclick = () => { sfx('select'); copyInvite(); };
   $('btnWxShare').onclick = () => { sfx('select'); shareInvite(); };
   $('btnWxOk').onclick = () => { sfx('select'); wxGuide(false); };
@@ -879,7 +880,7 @@ function bindUI() {
   };
   document.addEventListener('fullscreenchange', fullSync); document.addEventListener('webkitfullscreenchange', fullSync);
   $('btnGo').onclick = go;
-  $('btnSelBack').onclick = () => { sfx('select'); $('help').classList.remove('show'); show('scrTitle'); };
+  $('btnSelBack').onclick = () => { sfx('back'); $('help').classList.remove('show'); show('scrTitle'); };
   $('btnHelp').onclick = () => $('help').classList.toggle('show');
   for (const b of document.querySelectorAll('#segDiff button')) b.onclick = () => { SETTINGS.diff = b.dataset.v; saveSettings(); sfx('select'); refreshSelect(); };
   for (const b of document.querySelectorAll('#segStage button, #onStage button')) b.onclick = () => { if (NET.role) return; SETTINGS.stage = b.dataset.v; saveSettings(); sfx('select'); refreshSelect(); };
@@ -902,8 +903,8 @@ function bindUI() {
     el.onclick = () => { AU.init(); sfx('select'); bub.textContent = SAY[id][n++ % SAY[id].length]; bub.classList.add('show'); clearTimeout(tm); tm = setTimeout(() => bub.classList.remove('show'), 1500); };
   }
   $('btnTHelp').onclick = () => { sfx('select'); $('help2').innerHTML = $('help').innerHTML; $('titleHelp').classList.add('show'); };
-  $('btnTHelpOk').onclick = () => { sfx('select'); $('titleHelp').classList.remove('show'); };
-  $('btnAgain').onclick = () => { if (game.online) { sfx('select'); netAgain(); return; } hideAll(); startMatch(game.last); };
+  $('btnTHelpOk').onclick = () => { sfx('back'); $('titleHelp').classList.remove('show'); };
+  $('btnAgain').onclick = () => { sfx('ok'); if (game.online) { netAgain(); return; } hideAll(); startMatch(game.last); };
   $('btnBack').onclick = () => {
     if (game.online) { netLeave(); game.online = false; startDemo(); showOnline(); return; }
     startDemo(); show('scrSelect');

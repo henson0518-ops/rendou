@@ -27,19 +27,9 @@ function poofAt(x, y, n = 18) {
 function hitFx(x, y, kind, heavy) {
   // 被防住：只留几点白火星，其余（光弧、冲击波、回弹火花）由防守特效 drawGuard 画，避免卡通爆星显得廉价
   if (kind === 'block') { sparkAt(x, y, heavy ? 8 : 5, '#eaf6ff'); part({ x, y, type: 'flash', col: '200,225,255', life: 6, size: heavy ? 70 : 45, glow: true }); return; }
-  part({ x, y, type: 'ring', col: kind === 'block' ? '#8fd8ff' : '#fff', life: heavy ? 16 : 11, size: heavy ? 18 : 12, grow: heavy ? 6 : 4.5, glow: true });
-  part({ x, y, type: 'flash', col: kind === 'red' ? '255,140,60' : kind === 'gold' ? '255,230,120' : kind === 'block' ? '120,200,255' : '255,255,255', life: 8, size: heavy ? 110 : 70, glow: true });
-  sparkAt(x, y, heavy ? 14 : 8, kind === 'block' ? '#bfeaff' : '#fff2a8');
-  if (kind === 'red') fireAt(x, y, heavy ? 12 : 6, heavy ? 1.4 : 1);
-  if (kind === 'gold') { for (let i = 0; i < (heavy ? 5 : 3); i++) { const a = rnd(TAU), r = rnd(30, 70); boltFx(x, y, x + Math.cos(a) * r, y + Math.sin(a) * r, '#fff3a0', 8, 2.5); } sparkAt(x, y, 5, '#8fe3ff'); }
-  if (kind === 'ember') { fireAt(x, y, 8, 1.2); burst(x, y, 14, { type: 'dot', col: '#ffb347', grav: 0.3, smin: 3, smax: 10, lmin: 16, lmax: 30, zmin: 2, zmax: 4 }); }
-  if (kind === 'bulk') { burst(x, y, heavy ? 14 : 8, { type: 'dot', col: '#cfeaff', grav: 0.35, smin: 3, smax: 9, lmin: 14, lmax: 26, zmin: 2, zmax: 4 }); part({ x, y, type: 'ring', col: '#ffcf8a', life: 12, size: 16, grow: 7, glow: true }); }
-  if (kind === 'flash') { part({ x, y, type: 'flash', col: '255,255,255', life: 18, size: 220, glow: true }); }
-  // 漫画式打击火花 + 重击集中线
-  const bc = { red: '#ff7a3a', gold: '#ffd84a', bulk: '#ffc070', ember: '#ff8a3a', flash: '#ffffff', block: '#7fd0ff' }[kind] || '#ffffff';
-  hitBurst(x, y, bc, heavy ? 84 : 40, heavy ? 12 : 7);
-  if (heavy && kind !== 'block') { focusFx(x, y, '#ffffff', 9, 30); embers(x, y, 6, kind === 'gold' ? '#fff3a0' : '#ffb347', 30); }
-  if (heavy && kind !== 'block') { for (let i = 0; i < 9; i++) part({ x, y, type: 'streak', rot: rnd(TAU), size: rnd(60, 130), life: rnd(8, 13) | 0, col: kind === 'gold' ? '#fff3a0' : kind === 'red' ? '#ffd2a0' : '#ffffff', glow: true, drag: 1 }); }
+  // 命中的火、电、气浪都在 03e_fx.js 的 fxImpact 里画（由 vfxHit 触发）；这里只管飞行道具被打散、硬吃
+  if (kind === 'ember') fxq(() => { fxBoom(x, y, 170, 24, { z: 1 }); fxSparks(x, y, 24, -Math.PI / 2, 3, { sp: 0.9 }); fxRingPop(x, y, 0, 10, 70, 10, '255,206,150', 5); });
+  if (kind === 'bulk') fxq(() => { fxPuff(x, y, 5, { sp: 1.3, sz: 1.2, a: 0.5, rgb: '206,186,168' }); fxGlowPop(x, y, 90, RGB.gold, 0.6, 10, 0); fxSparks(x, y, 14, 0, 3, { sp: 0.8 }); });
 }
 // 完美防御的护盾光
 function shieldFx(x, y) {
@@ -132,6 +122,7 @@ function star(ctx, x, y, r, rot) {
 // ================= 命中判定 =================
 // 返回 false（没打到）/ 'hit' / 'block'（被防住）/ 'parry'（被安皇看破）
 const KNOCK_VOICE = { red: 'redOi', gold: 'goldOi' };   // 被平A第 6 下击倒时喊的语音
+function knockCry(F) { if (!F.oiP) return; F.oiP = 0; if (F.vCd > 0) return; F.vCd = 480; AU.voice(KNOCK_VOICE[F.id]); }   // oiP：该喊还没喊（站稳了就清掉，见 Fighter.setState）
 function applyHit(att, def, p) {
   if (def.state === 'ko' || def.inv > 0 || def.hp <= 0) return false;
   const linked = att.link && att.state === 'action' && att.actSerial === att.link.ser;   // 平A接出来的技能：倒地也打得到
@@ -189,7 +180,7 @@ function applyHit(att, def, p) {
   const airborne = !def.grounded;
   if (def.hp <= 0) {
     def.hp = 0; def.setState('launched'); def.vy = -12; def.vx = dirX * 7; def.y = Math.min(def.y, GROUND - 1);
-    game.onKO(def, att);
+    game.onKO(def, att, !!ULT_SRC[p.src]);
   } else if (p.type === 'stun') {
     def.setState('stun'); def.stunT = p.stunT || 80; def.vx = 0;
   } else if (def.state === 'down') {
@@ -206,9 +197,6 @@ function applyHit(att, def, p) {
     if (boom) {
       def.burn = 0; def.burnT = 0;
       liveBoom(def.x, def.y - 120, 1.3, false);   // 火焰炸开
-      for (let i = 0; i < 26; i++) fireAt(def.x + rnd(-60, 60), def.y - rnd(0, 220), 1, 2);
-      part({ x: def.x, y: def.y - 120, type: 'ring', col: '#ffb347', life: 18, size: 30, grow: 10, glow: true });
-      part({ x: def.x, y: def.y - 120, type: 'flash', col: '255,150,60', life: 16, size: 260, glow: true });
       popText(def.x, def.y - 300, '爆燃!!', '#ff7a2a', 36, 56); sfx('fire'); game.shake = Math.max(game.shake, 16);
     } else if (burn) {
       const was = def.burn; def.burn = Math.min(3, def.burn + burn); def.burnT = 300;
@@ -225,9 +213,15 @@ function applyHit(att, def, p) {
   const blood = def.hp <= 0 || dmg >= 90 || (ULT_SRC[p.src] && big) ? 3 : dmg >= 55 ? 2 : dmg >= 30 ? 1 : 0;
   if (!p.clean) vfxHit(att, def, hx, hy, dmg, big, !!ULT_SRC[p.src], dirX, blood);   // 特效 2.0 + 喷血（纯画面）
   // 打击音效分级：轻 / 中 / 重 / 爆；招式自带音效时再垫一层肉感；连击越多越亮；反击加一声重音
+  const six = p.type === 'knock' && (p.src === 'n6far' || att.actName === att.id + '_n6');   // 平A第六下（近身或飞出去的月牙）
+  def.n6Snd = six && att.id === 'red' && def.hp > 0 ? 1 : 0;   // 被隆帝第六下打倒：落地或弹起的那一帧要响一声低沉的火爆（只用来挑声音）
   const tier = dmg >= 90 || (ULT_SRC[p.src] && big) ? 'crush' : dmg >= 55 ? 'heavy' : dmg >= 30 ? 'hitM' : 'hit';
   if (!p.mute) {   // mute：奥义演出自己放一整套打击声，不叠普通的
   sfx(p.sfx || tier); if (p.sfx && p.sfx !== tier) sfx(tier === 'hit' ? 'thump' : tier);
+  // 加厚：按招式本来的伤害分（连到后面伤害打折，声音不打折）。平A前五下和空中踢不加；第六下、技能按中 / 重 / 爆加
+  if (def.hp <= 0) { /* K.O. 有自己的一整套，不再加厚 */ }
+  else if (six) { if (att.id === 'red') sfx('n6hit'); else if (p.src) sfx('thH'); }   // 安皇过肩摔的那一声留到砸地那一帧（ACT.gold_n6）
+  else if (!ULT_SRC[p.src] && !(att.act && att.act.normal && !p.src) && !/airk$|_ult$/.test(att.actName || '')) { const b = p.dmg || 0; if (b >= 90) sfx('thX'); else if (b >= 55) sfx('thH'); else if (b >= 25) sfx('thM'); }
   sfx('flesh');   // 拳拳到肉：每一下都垫一声闷肉响
   if (att && (att.id === 'red' || att.id === 'gold')) sfx(att.id === 'red' ? 'el_rx' : 'el_gx');   // 打中时的属性音效：隆帝烫一下的「噗嗞」，安皇电一下的「啪滋滋」
   if (blood >= 1) sfx(blood >= 3 ? 'bloodX' : blood >= 2 ? 'bloodL' : 'blood');
@@ -235,7 +229,10 @@ function applyHit(att, def, p) {
   if (def.combo >= 3) AU.play('combo', def.combo);
   }
   // 被平A第 6 下（收尾击倒那一下，含没够着时飞出去的远程月牙）打中的瞬间喊一声（隆帝「oi！」、安皇本人录音）：两次之间至少隔 8 秒；冷却按帧数算，联机两边一致
-  if (p.type === 'knock' && (p.src === 'n6far' || att.actName === att.id + '_n6') && def.vCd <= 0 && KNOCK_VOICE[def.id]) { def.vCd = 480; AU.voice(KNOCK_VOICE[def.id]); }
+  // 「oi！」（两个人各一句）要喊完就倒地：近身挨第六下先记着（oiP），真的倒到地上那一刻才喊（ACT.gold_n6 砸地那帧、Fighter.onLand）；被弹起来接着连就继续记着，等这套连招最后把人打倒
+  // 远处的月牙直接把人打飞，当场就喊；被 K.O. 或挨奥义时有自己的声音，不喊
+  if (def.hp <= 0 || ULT_SRC[p.src]) def.oiP = 0;
+  else if (six && KNOCK_VOICE[def.id]) { def.oiP = 1; if (p.src) knockCry(def); }
   if (counter) sfx('counter');
   // 打击感：停顿和震屏按伤害分级（重击停得更久、震得更狠，反击再多停一点）
   const hs0 = p.hitstop !== undefined ? p.hitstop : (dmg >= 55 ? 10 : 6);
@@ -243,7 +240,8 @@ function applyHit(att, def, p) {
   game.shake = Math.max(game.shake, p.shake || 0, ULT_SRC[p.src] && big ? 22 : dmg >= 90 ? 18 : dmg >= 55 ? 13 : dmg >= 30 ? 7 : 4);
   if (big && !p.clean) { game.zoom = 1; game.zx = hx; game.zy = hy; }
   if (!p.clean && (dmg >= 70 || (ULT_SRC[p.src] && big))) impactFrame(hx, hy, { red: '255,120,60', gold: '255,220,120' }[att.id]);
-  if (!p.clean) popText(def.x + rnd(-14, 14), def.y - 250, '-' + dmg, dmg >= 55 ? '#ffd23a' : '#fff', dmg >= 55 ? 30 : 24, 36);
+  if (!p.clean) { const n = def.combo % 5;   // 连着打的伤害数字左右错开、上下错开，不叠成一团（纯画面）
+    popText(def.x + [0, 46, -46, 78, -78][n] + rnd(-4, 4), def.y - 246 - [0, 16, 16, -8, -8][n], '-' + dmg, dmg >= 55 ? '#ffd23a' : '#fff', dmg >= 55 ? 30 : 24, 36); }
   if (def.combo >= 2) game.comboPop = { side: att.side, n: def.combo, dmg: def.comboDmg, t: 70 };
   if (att.state === 'action') { att.hitSer = att.actSerial; att.hitAt = att.actF; }
   if (linked) att.link = null;   // 接上了   // 记下这一招打中了（技能取消用）
@@ -276,9 +274,6 @@ function addShock(def) {
     popText(def.x, def.y - 300, '麻痹!!', '#bfefff', 40, 60); popText(def.x + 30, def.y - 250, '-' + (h0 - def.hp), '#bfefff', 26, 36); sfx('para'); sfx('thunder');
     game.hitstop = Math.max(game.hitstop, 12); game.shake = Math.max(game.shake, 12); game.flash = Math.max(game.flash, 0.18);
     liveSky(def);   // 天雷劈下来（实时生成的电弧）
-    lightPillar(def.x, '150,220,255', 22, 50); impactFrame(def.x, def.y - 120, '160,225,255');
-    for (let i = 0; i < 7; i++) { const a = rnd(TAU); boltFx(def.x, def.y - 120, def.x + Math.cos(a) * 110, def.y - 120 + Math.sin(a) * 140, '#cff6ff', 14, 3); }
-    part({ x: def.x, y: def.y - 120, type: 'flash', col: '150,220,255', life: 14, size: 200, glow: true });
   }
 }
 
@@ -287,17 +282,18 @@ const ACT = {};
 // 平A 六段（借鉴刀光连段：一下接一下不停，角度不断变，最后交叉 X 再一记大月牙收尾）。两人风格分开：
 //   隆帝：快拳连打的拳击风格（火）——刺拳、刺拳、直拳、勾拳、上勾、交叉双拳 + 炎·重拳，出手快、单下轻
 //   安皇：慢而重、带抓摔的蛮力风格（电）——重掌、反手掌、回旋鞭腿、跳劈、交叉锁抱、过肩摔，出手慢、单下重
-// arcs：纯画面用的拳风 / 腿风弧光（03e_swing.js 按出招帧画），只是数据，不影响对战。
+// 每一招的火 / 电 / 气浪在 03i_moves.js 的 FXM 里编排（纯画面），这里只有对战。
 // 平A 自己不往前冲：按住前进就边打边往前走（NORM_WALK），不按就站在原地打，按住后退边打边退（见 04_fighter.js）。
-//   f 第几帧开始划，len 划几帧；cx/cy 椭圆中心（相对脚下，朝右为正），rx/ry 半径，tilt 倾斜，a0 起始角，sw 划过的角度，w 粗细，big 大月牙
 const N6_LOOP = 18, N6_POP_STUN = 30, RED_POP = 5, RED_LOOP = 9;
 // 第六下打中时再按过平A：对手弹起来站着踉跄（N6_POP_STUN 帧硬直，每段连招只弹一次），然后自动转身从第一下接着打。
 // N6_LOOP：安皇从抓住算第几帧接第一下；RED_POP / RED_LOOP：隆帝炎·重拳打中后第几帧弹起 / 接第一下
 function n6PopOpp(F, pullX) {
   const o = F.opp;
-  if (!(o.hp > 0 && !o.n6Pop && (o.state === 'launched' || o.state === 'down'))) return;
+  if (!(o.hp > 0 && !o.n6Pop && (o.state === 'launched' || o.state === 'down'))) return false;
+  if (F.id === 'red') sfx('n6down'); o.n6Snd = 0;   // 隆帝：弹起来的这一帧一声低沉的火爆；安皇的那一声是砸地的雷
   o.n6Pop = true; o.setState('hit'); o.hitstun = N6_POP_STUN; o.y = GROUND; o.vy = 0; o.vx = 0; o.pullX = pullX;
   popText(o.x, o.y - 260, '弹起!', F.id === 'red' ? '#ffb36b' : '#ffe680', 24, 36);
+  return true;
 }
 function n6Loop(F, next) { if (Math.abs(F.opp.x - F.x) > 20) F.face = sgn(F.opp.x - F.x); F.beginAct(next); }
 // 第六下远程月牙（N6Flame / N6Bolt）还在飞：平A途中按的技能先等它打中（或飞完）再出，打中了就带 link 接得上
@@ -317,45 +313,35 @@ const ELEM_SFX = {
 };
 
 // ---------- 隆帝：拳击连打 ----------
-ACT.red_n1 = {   // 刺拳：起手一闪
-  dur: 13, chain: 6, next: 'red_n2', normal: true, hitF: 3, threat: { range: 130, kind: 'melee' },
-  arcs: [{ f: 1, len: 3, cx: 75, cy: -150, rx: 95, ry: 50, tilt: -0.08, a0: -2.3, sw: 2.6, w: 24 }],   // 刺拳：从后上方甩到前面的一道扁火月牙
-  run(F, f) { if (f === 1) sfx('swing'); if (f >= 3 && f <= 5) F.strike('n1', { x0: 18, x1: 96, y0: -175, y1: -100 }, { dmg: 20, stun: 16, kb: 2, fx: 'red', hitstop: 7, shake: 6 }); },
+ACT.red_n1 = {   // 刺拳：起手一闪。火是实体：打得到的距离跟着看得见的火走（改了 03i_moves.js 里火的长度，这里的 x1 要一起改）
+  dur: 13, chain: 6, next: 'red_n2', normal: true, hitF: 3, threat: { range: 215, kind: 'melee' },
+  run(F, f) { if (f === 1) sfx('swing'); if (f >= 3 && f <= 5) F.strike('n1', { x0: 18, x1: 185, y0: -175, y1: -100 }, { dmg: 20, stun: 16, kb: 2, fx: 'red', hitstop: 7, shake: 6 }); },
   pose(F, f) { return f < 2 ? P({ lean: 0.15, aF: [0.6, 1.9], aB: [0.5, 1.85] }) : f < 8 ? P({ lean: 0.28, bob: 3, aF: [1.57, 0.05], aB: [0.4, 1.95], lF: [0.6, -0.45], lB: [-0.45, 0] }) : P({}); }
 };
 ACT.red_n2 = {   // 第二记刺拳，更快
-  dur: 13, chain: 6, next: 'red_n3', normal: true, hitF: 3, threat: { range: 130, kind: 'melee' },
-  arcs: [{ f: 1, len: 3, cx: 75, cy: -142, rx: 95, ry: 50, tilt: 0.08, a0: 2.3, sw: -2.6, w: 24 }],   // 第二下刺拳：从后下方翻上来，和第一下上下对着
-  run(F, f) { if (f === 1) sfx('swing'); if (f >= 3 && f <= 5) F.strike('n2', { x0: 18, x1: 98, y0: -175, y1: -100 }, { dmg: 20, stun: 16, kb: 2, fx: 'red', hitstop: 7, shake: 6 }); },
+  dur: 13, chain: 6, next: 'red_n3', normal: true, hitF: 3, threat: { range: 215, kind: 'melee' },
+  run(F, f) { if (f === 1) sfx('swing'); if (f >= 3 && f <= 5) F.strike('n2', { x0: 18, x1: 188, y0: -175, y1: -100 }, { dmg: 20, stun: 16, kb: 2, fx: 'red', hitstop: 7, shake: 6 }); },
   pose(F, f) { return f < 2 ? P({ lean: 0.2, aF: [0.9, 1.6], aB: [0.5, 1.85] }) : f < 8 ? P({ lean: 0.32, bob: 4, aF: [1.6, 0.02], aB: [0.45, 1.9], lF: [0.65, -0.45], lB: [-0.5, 0] }) : P({}); }
 };
 ACT.red_n3 = {   // 后手直拳：拧腰送肩
-  dur: 15, chain: 7, next: 'red_n4', normal: true, hitF: 4, threat: { range: 140, kind: 'melee' },
-  arcs: [{ f: 2, len: 3, cx: 85, cy: -140, rx: 115, ry: 60, tilt: 0, a0: -2.4, sw: 2.7, w: 28 }],   // 后手直拳：更长更宽的火月牙
-  run(F, f) { if (f === 1) sfx('swing'); if (f >= 4 && f <= 6) F.strike('n3', { x0: 18, x1: 106, y0: -172, y1: -95 }, { dmg: 24, stun: 18, kb: 2.6, fx: 'red', hitstop: 8, shake: 8, sfx: 'hitM' }); },
+  dur: 15, chain: 7, next: 'red_n4', normal: true, hitF: 4, threat: { range: 255, kind: 'melee' },
+  run(F, f) { if (f === 1) sfx('swing'); if (f >= 4 && f <= 6) F.strike('n3', { x0: 18, x1: 225, y0: -172, y1: -95 }, { dmg: 24, stun: 18, kb: 2.6, fx: 'red', hitstop: 8, shake: 8, sfx: 'hitM' }); },
   pose(F, f) { return f < 3 ? P({ lean: 0.05, aB: [0.2, 1.2], aF: [0.9, 1.7] }) : f < 10 ? P({ lean: 0.4, bob: 4, aB: [1.6, 0.04], aF: [0.4, 1.9], lF: [0.72, -0.5], lB: [-0.6, 0] }) : P({}); }
 };
 ACT.red_n4 = {   // 左勾拳：横着兜一大圈
-  dur: 16, chain: 8, next: 'red_n5', normal: true, hitF: 5, threat: { range: 135, kind: 'melee' },
-  arcs: [{ f: 2, len: 3, cx: 65, cy: -150, rx: 95, ry: 62, tilt: -0.05, a0: -2.5, sw: 3.0, w: 28 }],   // 勾拳：横着兜一大圈
-  run(F, f) { if (f === 1) sfx('swing'); if (f >= 5 && f <= 7) F.strike('n4', { x0: 10, x1: 104, y0: -180, y1: -95 }, { dmg: 24, stun: 20, kb: 2.8, fx: 'red', hitstop: 8, shake: 8, sfx: 'hitM' }); },
+  dur: 16, chain: 8, next: 'red_n5', normal: true, hitF: 5, threat: { range: 180, kind: 'melee' },
+  run(F, f) { if (f === 1) sfx('swing'); if (f >= 5 && f <= 7) F.strike('n4', { x0: 10, x1: 150, y0: -180, y1: -95 }, { dmg: 24, stun: 20, kb: 2.8, fx: 'red', hitstop: 8, shake: 8, sfx: 'hitM' }); },
   pose(F, f) { return f < 3 ? P({ lean: -0.1, bob: 4, aF: [0.3, 2.2], aB: [0.6, 1.8] }) : f < 11 ? P({ lean: 0.38, bob: 6, aF: [1.35, 1.35], aB: [0.6, 1.9], lF: [0.6, -0.6], lB: [-0.55, -0.1], hd: 0.05 }) : P({}); }
 };
 ACT.red_n5 = {   // 上勾拳：从下往上竖着掀
-  dur: 18, chain: 9, next: 'red_n6', normal: true, hitF: 5, threat: { range: 125, kind: 'melee' },
-  arcs: [{ f: 2, len: 4, cx: 75, cy: -130, rx: 60, ry: 125, tilt: 0.1, a0: 1.8, sw: -3.3, w: 28 }],   // 上勾：从下往上掀的竖月牙
-  run(F, f) { if (f === 1) sfx('swing'); if (f >= 5 && f <= 7) F.strike('n5', { x0: 10, x1: 96, y0: -215, y1: -70 }, { dmg: 26, stun: 22, kb: 2.4, fx: 'red', hitstop: 9, shake: 10, sfx: 'hitM' }); },
+  dur: 18, chain: 9, next: 'red_n6', normal: true, hitF: 5, threat: { range: 140, kind: 'melee' },
+  run(F, f) { if (f === 1) sfx('swing'); if (f >= 5 && f <= 7) F.strike('n5', { x0: 10, x1: 110, y0: -215, y1: -70 }, { dmg: 26, stun: 22, kb: 2.4, fx: 'red', hitstop: 9, shake: 10, sfx: 'hitM' }); },
   pose(F, f) { return f < 3 ? P({ lean: 0.25, bob: 16, aF: [0.2, 2.3], aB: [0.6, 1.9], lF: [0.8, -1.1], lB: [-0.5, -0.9] }) : f < 12 ? P({ lean: -0.12, bob: -4, aF: [2.6, 0.5], aB: [0.6, 1.9], lF: [0.45, -0.2], lB: [-0.35, -0.1], hd: -0.15 }) : P({}); }
 };
 ACT.red_n6 = {   // 收尾：双拳交叉打出 X，再一记炎·重拳，火焰月牙横着推出去
   dur: 34, chain: 17, normal: true, n6: true, hitF: 4, threat: { range: 420, kind: 'melee' },
   cancelF: F => !F.hitIds.has('n6') && n6ProjAlive(F) ? 999 : 14,   // 重拳打中后才能接技能（交叉双拳那下不行）；火焰月牙脱手飞出去了就等它打中
   start(F) { F.n6Again = false; },
-  arcs: [
-    { f: 2, len: 2, cx: 85, cy: -145, rx: 40, ry: 105, tilt: 0.7, a0: -1.5, sw: 3.0, w: 22 },    // 交叉双拳：两道短而直的斜线
-    { f: 4, len: 2, cx: 85, cy: -145, rx: 40, ry: 105, tilt: -0.7, a0: -1.5, sw: 3.0, w: 22 },
-    { f: 10, len: 4, cx: 120, cy: -142, rx: 220, ry: 60, tilt: 0, a0: -2.9, sw: 3.0, w: 34, big: true },   // 炎·重拳：一道又长又宽的火焰月牙推出去
-  ],
   run(F, f, inp) {
     if (f === 1) sfx('swing');
     if (f === 4) sfx('swing');
@@ -364,12 +350,11 @@ ACT.red_n6 = {   // 收尾：双拳交叉打出 X，再一记炎·重拳，火�
       if (f === F.hitAt + RED_POP) n6PopOpp(F, F.x + F.face * 85);
       if (f === F.hitAt + RED_LOOP && F.opp.state === 'hit' && F.opp.n6Pop) { n6Loop(F, 'red_n1'); return; }
     }
-    if (f >= 5 && f <= 6) F.strike('n6x', { x0: 15, x1: 112, y0: -205, y1: -80 }, { dmg: 18, stun: 20, kb: 1.2, fx: 'red', hitstop: 7, shake: 8 });
-    if (f === 9) { sfx('fire'); dust(F.x, F.y, 4, F.face); }
+    if (f >= 5 && f <= 6) F.strike('n6x', { x0: 15, x1: 150, y0: -205, y1: -80 }, { dmg: 18, stun: 20, kb: 1.2, fx: 'red', hitstop: 7, shake: 8 });
+    if (f === 9) { sfx('fire'); }
     if (f >= 11 && f <= 14) {
-      const r = F.strike('n6', { x0: 10, x1: 160, y0: -185, y1: -80 }, { dmg: 44, kb: 9, kbY: -8, type: 'knock', fx: 'red', heavy: true, burn: 1, hitstop: 10 });
+      const r = F.strike('n6', { x0: 10, x1: 160, y0: -185, y1: -80 }, { dmg: 44, kb: 9, kbY: -8, type: 'knock', fx: 'red', heavy: true, burn: 1, hitstop: 10, sfx: 'heavy' });
       if (r === 'hit') game.shake = Math.max(game.shake, 12);   // 收尾这一下要沉
-      const q = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); fireAt(q[0], q[1], 2, 1);
     }
     if (f === 14 && !F.hitIds.has('n6')) game.ents.push(new N6Flame(F));   // 拳头没够着：火焰月牙脱手飞出去，远处也能打中
   },
@@ -385,19 +370,16 @@ ACT.red_n6 = {   // 收尾：双拳交叉打出 X，再一记炎·重拳，火�
 // ---------- 安皇：慢而重的蛮力 + 抓摔 ----------
 ACT.gold_n1 = {   // 重掌：推出去的一巴掌，起手一闪
   dur: 19, chain: 9, next: 'gold_n2', normal: true, hitF: 5, threat: { range: 135, kind: 'melee' },
-  arcs: [{ f: 1, len: 5, cx: 30, cy: -118, rx: 100, ry: 118, tilt: 0.15, a0: -2.5, sw: 3.0, w: 24 }],   // 从头顶劈下来的大弧
   run(F, f) { if (f === 1) sfx('swing'); if (f >= 5 && f <= 7) F.strike('n1', { x0: 18, x1: 100, y0: -175, y1: -95 }, { dmg: 19, stun: 22, kb: 1.6 }); },
   pose(F, f) { return f < 4 ? P({ lean: -0.15, bob: 2, aF: [2.9, 0.25], aB: [0.6, 1.6] }) : f < 12 ? P({ lean: 0.38, bob: 10, aF: [1.15, 0.1], aB: [0.3, 1.8], lF: [0.7, -0.6], lB: [-0.6, -0.1] }) : P({}); }   // 举掌过头 → 劈下
 };
 ACT.gold_n2 = {   // 反手掌：抡回来
   dur: 22, chain: 10, next: 'gold_n3', normal: true, hitF: 7, threat: { range: 135, kind: 'melee' },
-  arcs: [{ f: 2, len: 6, cx: 30, cy: -115, rx: 145, ry: 70, tilt: 0.75, a0: -2.8, sw: 3.0, w: 26 }],   // 从斜上方抡下来砸
   run(F, f) { if (f === 1) sfx('swing'); if (f >= 7 && f <= 9) F.strike('n2', { x0: 15, x1: 104, y0: -175, y1: -90 }, { dmg: 20, stun: 24, kb: 1.8, fx: 'gold' }); },
   pose(F, f) { return f < 5 ? P({ lean: -0.3, bob: 2, aF: [3.3, 0.5], aB: [3.0, 0.6] }) : f < 14 ? P({ lean: 0.5, bob: 14, aF: [0.85, 0.1], aB: [0.7, 0.2], lF: [0.8, -0.8], lB: [-0.65, -0.2], hd: 0.08 }) : P({}); }   // 双手抡到脑后 → 往斜下砸
 };
 ACT.gold_n3 = {   // 回旋鞭腿：转一整圈，腿风拉出一个圈
   dur: 26, chain: 12, next: 'gold_n4', normal: true, hitF: 8, threat: { range: 145, kind: 'melee' },
-  arcs: [{ f: 3, len: 8, cx: 12, cy: -135, rx: 140, ry: 62, tilt: -0.42, a0: -3.0, sw: 6.5, w: 27 }],
   run(F, f) {
     if (f === 2) sfx('swing');
     if (f === 6) sfx('swing');
@@ -412,11 +394,9 @@ ACT.gold_n3 = {   // 回旋鞭腿：转一整圈，腿风拉出一个圈
 };
 ACT.gold_n4 = {   // 跳起来竖着下劈腿
   dur: 28, chain: 13, next: 'gold_n5', normal: true, hitF: 9, threat: { range: 140, kind: 'melee' },
-  arcs: [{ f: 5, len: 6, cx: 48, cy: -128, rx: 70, ry: 135, tilt: 0.1, a0: -2.9, sw: 4.2, w: 27 }],
   run(F, f) {
     if (f === 2) { F.vy = -6.5; sfx('swing'); }   // 原地小跳，往前不往前由玩家按方向决定
     if (f >= 9 && f <= 11) F.strike('n4', { x0: 12, x1: 112, y0: -210, y1: -45 }, { dmg: 28, stun: 30, kb: 1.8, fx: 'gold' });
-    if (f === 11 && F.grounded) { sparkAt(F.x + F.face * 70, F.y - 6, 5, '#cff6ff'); dust(F.x + F.face * 60, F.y, 4); }
   },
   pose(F, f) {
     return f < 6 ? P({ lean: -0.2, lF: [2.7, -0.15], lB: [-0.3, -0.7], aF: [-1.4, 0.4], aB: [-1.0, 0.5] })
@@ -425,14 +405,10 @@ ACT.gold_n4 = {   // 跳起来竖着下劈腿
 };
 ACT.gold_n5 = {   // 交叉锁抱：双手交叉打出 X，打中就一把揪过来（下一下过肩摔）
   dur: 26, chain: 13, next: 'gold_n6', normal: true, hitF: 6, threat: { range: 130, kind: 'melee' },
-  arcs: [
-    { f: 2, len: 5, cx: 50, cy: -165, rx: 100, ry: 34, tilt: 0.15, a0: -3.0, sw: 2.8, w: 20 },   // 双臂一上一下合抱：两道大弧往中间收
-    { f: 4, len: 5, cx: 50, cy: -100, rx: 100, ry: 34, tilt: -0.15, a0: 3.0, sw: -2.8, w: 20 },
-  ],
   run(F, f) {
     if (f === 1) sfx('swing');
     if (f >= 6 && f <= 8) {
-      const r = F.strike('n5', { x0: 10, x1: 100, y0: -205, y1: -70 }, { dmg: 18, stun: 32, kb: 0, fx: 'gold' });
+      const r = F.strike('n5', { x0: 10, x1: 120, y0: -205, y1: -70 }, { dmg: 18, stun: 32, kb: 0, fx: 'gold' });
       if (r === 'hit') { F.opp.pullX = F.x + F.face * 62; sfx('zap'); popText(F.x, F.y - 300, '抓!', '#ffe680', 26, 36); }
     }
   },
@@ -445,10 +421,6 @@ ACT.gold_n5 = {   // 交叉锁抱：双手交叉打出 X，打中就一把揪过
 ACT.gold_n6 = {   // 收尾：过肩摔！把人从头顶抡到身后砸在地上，落点炸开一道贴地的电光月牙
   dur: 46, chain: 24, normal: true, n6: true, hitF: 6, threat: { range: 120, kind: 'grab' },
   cancelF: F => F.hugF >= 0 ? F.hugF + 16 : n6ProjAlive(F) ? 999 : 0,   // 摔中了要等砸到地上才能接技能；跺出去的电光月牙还在飞就等它打中
-  arcs: [
-    { f: 5, len: 12, cx: -5, cy: -120, rx: 100, ry: 140, tilt: 0, a0: -0.2, sw: -2.9, w: 22 },
-    { f: 18, len: 6, cx: -70, cy: -22, rx: 235, ry: 44, tilt: 0, a0: 0.2, sw: 3.3, w: 30, big: true },
-  ],
   start(F) { F.hugF = -1; F.n6Again = false; },
   lockMove: F => F.hugF >= 0,   // 摔中了站稳不动，方向键不管用
   run(F, f, inp) {
@@ -460,24 +432,18 @@ ACT.gold_n6 = {   // 收尾：过肩摔！把人从头顶抡到身后砸在地�
     if (f >= 4 && f <= 7 && F.hugF < 0) {
       const held = F.opp.state === 'hit';
       const r = F.strike('n6', { x0: 0, x1: 100, y0: -210, y1: -20 }, { dmg: 42, kb: 7, kbY: 3, type: 'knock', unblock: held, fx: 'gold', heavy: true, shock: 1, sfx: 'heavy', hitstop: 12, dirX: held ? -F.face : undefined, hy: F.y - 160 });
-      if (r === 'hit') { F.hugF = f; F.vx = 0; n6GrabFx(F); popText(F.x, F.y - 300, '过肩摔!', '#ffe680', 30, 46); if (held) { F.opp.y = Math.min(F.opp.y, F.y - 165); F.opp.x = F.x + F.face * 20; } }   // 举过头顶（高过 150 才不会被挤回前面）
+      if (r === 'hit') { F.hugF = f; F.vx = 0; popText(F.x, F.y - 300, '过肩摔!', '#ffe680', 30, 46); if (held) { F.opp.y = Math.min(F.opp.y, F.y - 165); F.opp.x = F.x + F.face * 20; } }   // 举过头顶（高过 150 才不会被挤回前面）
     }
     if (f === 8 && F.hugF < 0 && !F.hitIds.has('n6')) {   // 没抓到人（离得远）：一脚跺地，电光月牙贴着地面冲出去，远处也能打中
-      sfx('thunder'); game.shake = Math.max(game.shake, 8); dust(F.x + F.face * 60, GROUND, 5, F.face);
-      n6StompFx(F.x + F.face * 60, F.face);
+      sfx('thunder'); game.shake = Math.max(game.shake, 8);
       game.ents.push(new N6Bolt(F));
     }
-    if (F.hugF >= 0 && f > F.hugF && f < F.hugF + 14 && f % 2 === 0) n6LiftFx(F);   // 抡起来：手上拖着电火花
     if (F.hugF >= 0 && f === F.hugF + 14) {   // 砸地（对手大约这时落地）
-      sfx('thunder'); game.shake = Math.max(game.shake, 15);
-      const bx = F.x - F.face * 90;
-      shards(bx, GROUND, 12); dust(bx, GROUND, 12); sparkAt(bx, GROUND - 10, 12, '#cff6ff');
-      for (let i = 0; i < 4; i++) boltFx(bx, GROUND - 4, bx + rnd(-140, 140), GROUND - rnd(10, 60), '#e8f8ff', 10, 2.5);
-      n6SlamFx(bx, -F.face);
+      sfx('thunder'); if (F.opp.hp > 0) sfx('thH'); game.shake = Math.max(game.shake, 15);
       // 继续连招：被砸的人弹起来踉跄一下（站着的硬直），可以转身接回平A第一下或技能；每段连招只弹一次，防止无限连
-      if (F.n6Again) n6PopOpp(F, null);
+      const pop = F.n6Again && n6PopOpp(F, null);
+      if (!pop && !F.qSk) knockCry(F.opp);   // 没弹起来 = 这一下就倒地：隆帝「oi！」和砸地的画面、雷声同一帧；弹起来或已经按了技能的先不喊
     }
-    if (F.hugF >= 0 && f > F.hugF + 16 && f <= F.hugF + 32 && f % 3 === 0) n6ResidueFx(F.x - F.face * 90);   // 地上残留的电
   },
   pose(F, f) {
     if (f < 4) return P({ lean: 0.35, bob: 12, aF: [1.3, 0.6], aB: [1.1, 0.7], lF: [0.8, -1.0], lB: [-0.6, -0.5] });
@@ -490,7 +456,7 @@ ACT.gold_n6 = {   // 收尾：过肩摔！把人从头顶抡到身后砸在地�
 };
 ACT.airk = {
   dur: 30, air: true, normal: true, chain: 9, landEnd: true, hitF: 3, threat: { range: 150, kind: 'melee' },
-  run(F, f) { if (f === 1) sfx('swing'); if (f >= 3) F.strike('ak', { x0: 0, x1: 82, y0: -85, y1: 12 }, { dmg: 42, stun: 20, kb: 4, kbY: -5, fx: F.id }); },
+  run(F, f) { if (f === 1) sfx('swing'); if (f >= 3) F.strike('ak', { x0: 0, x1: F.id === 'red' ? 118 : 82, y0: -85, y1: 12 }, { dmg: 42, stun: 20, kb: 4, kbY: -5, fx: F.id }); },
   pose(F, f) { return f < 3 ? P({ lean: 0, lF: [0.8, -1.5], lB: [-0.3, -1.2] }) : P({ lean: -0.25, lF: [1.05, -0.05], lB: [-0.1, -1.7], aF: [1.9, 0.6], aB: [-1.2, 0.5] }); }
 };
 ACT.dash = {
@@ -505,7 +471,6 @@ ACT.red_s1 = {   // 烈焰拳风：拉拳蓄火，一记直拳打出月牙形的
   dur: 26,
   run(F, f) {
     if (f === 2) sfx('fire');
-    if (f < 10 && f % 2 === 0) { const h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); fireAt(h[0], h[1], 1, 0.9); }
     if (f === 10) { sfx('swing'); sfx('fire'); game.ents.push(new FlameWave(F)); }
   },
   pose(F, f) { return f < 10 ? P({ lean: -0.15, aF: [-0.6, 2.4], aB: [1.2, 1.6], lF: [0.6, -0.3], lB: [-0.6, 0] }) : f < 18 ? P({ lean: 0.4, aF: [1.6, 0.0], aB: [-0.5, 0.9], lF: [0.8, -0.55], lB: [-0.65, 0] }) : P({}); }
@@ -515,19 +480,15 @@ ACT.red_s2 = {
   run(F, f) {
     const o = F.opp, rel = (o.x - F.x) * F.face;
     if (f === 0) sfx('fire');
-    if (f < 6) { F.vx = 0; fireAt(F.x, F.y - 60, 2, 1.2); }
+    if (f < 6) F.vx = 0;
     else if (f < 40) {
       F.vx = (rel > 72 || rel < 0) ? F.face * 9 : F.face * 0.5;
       if ((f - 10) % 6 === 0 && f >= 10) sfx('swing');
       if (f >= 10 && (f - 10) % 6 < 2) F.strike('r' + Math.floor((f - 10) / 6), { x0: 15, x1: 102, y0: -185, y1: -70 }, { dmg: 22, stun: 18, kb: 1.5, fx: 'red', hitstop: 3 });
-      const h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]), h2 = toWorld(F, F.sk.hdB[0], F.sk.hdB[1]);
-      fireAt(h[0], h[1], 1, 0.8); fireAt(h2[0], h2[1], 1, 0.7);
-      if (f % 2 === 0) F.addGhost();
     } else {
       F.vx *= 0.7;
-      if (f === 41) { F.vy = -5; sfx('fire'); for (let i = 0; i < 14; i++) fireAt(F.x + F.face * 30, F.y - i * 14, 1, 1.4); }
-      if (f >= 41 && f <= 45) F.strike('up', { x0: 5, x1: 92, y0: -235, y1: -60 }, { dmg: 50, kb: 3.5, kbY: -15, type: 'launch', fx: 'red', heavy: true, unblock: true, burn: 1 });
-      if (f > 41 && f < 50) { const h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); fireAt(h[0], h[1], 2, 1.2); }
+      if (f === 41) { F.vy = -5; sfx('fire'); }
+      if (f >= 41 && f <= 45) F.strike('up', { x0: 5, x1: 125, y0: -235, y1: -60 }, { dmg: 50, kb: 3.5, kbY: -15, type: 'launch', fx: 'red', heavy: true, unblock: true, burn: 1 });
     }
   },
   pose(F, f) {
@@ -546,17 +507,11 @@ ACT.red_s3 = {   // 拳王附身：先喊「真是的」，喊到「的」字拳
   start(F) { F.inv = Math.max(F.inv, BOX_CHG + 6); F.vx = 0; sfx('charge'); AU.voice('redBox'); },   // 蓄力全程无敌，不会被打断
   run(F, f) {
     F.vx *= 0.6;
-    if (f < BOX_CHG) { const a = f * 0.6, k = 0.6 + 0.6 * f / BOX_CHG; fireAt(F.x + Math.cos(a) * 55, F.y - 120 + Math.sin(a) * 70, f > BOX_CHG - 30 ? 3 : 2, k); }
     if (f === BOX_CHG) {
       F.boxT = BOX_DUR; F.atkAcc = 0;
-      for (const hd of [F.sk.hdF, F.sk.hdB]) { const q = toWorld(F, hd[0], hd[1]); part({ x: q[0], y: q[1], type: 'ring', col: '#ff5a4a', life: 14, size: 8, grow: 6, glow: true }); fireAt(q[0], q[1], 6, 1.2); }
-      part({ x: F.x, y: F.y - 130, type: 'flash', col: '255,110,70', life: 16, size: 260, glow: true });
-      part({ x: F.x, y: F.y - 130, type: 'ring', col: '#ffd2a0', life: 16, size: 30, grow: 10, glow: true });
       game.shake = Math.max(game.shake, 10); game.flash = Math.max(game.flash, 0.2);
       sfx('fire'); sfx('heavy'); sfx('ting');
       popText(F.x, F.y - 300, '拳王附身!!', '#ff6a4a', 36, 60);
-      lightRays(F.x, F.y - 130, '255,110,60', 34, 360); lightPillar(F.x, '255,90,40', 24, 60);
-      embers(F.x, F.y - 120, 20, '#ffb347', 60); impactFrame(F.x, F.y - 130, '255,120,60');
     }
   },
   pose(F, f) {
@@ -570,12 +525,10 @@ ACT.gold_s1 = {   // 雷电连掌：带电冲到面前（冲刺距离和隆帝�
   start(F) { F.palmS = -1; },
   run(F, f) {
     const o = F.opp, rel = (o.x - F.x) * F.face;
-    const hand = () => toWorld(F, F.sk.hdF[0], F.sk.hdF[1]);
     if (f === 0) { sfx('charge'); sfx('zap'); }
-    if (f < 6) { F.vx = 0; if (f % 2 === 0) { const h = hand(); sparkAt(h[0], h[1], 2, '#cff6ff'); } return; }
+    if (f < 6) { F.vx = 0; return; }
     if (F.palmS < 0) {   // 冲刺：贴上去或冲满 18 帧就开拍
-      F.vx = F.face * 12; if (f % 2 === 0) F.addGhost();
-      if (f % 3 === 0) { const h = hand(); sparkAt(h[0], h[1], 1, '#cff6ff'); }
+      F.vx = F.face * 12;
       if ((rel > 0 && rel <= 90) || f >= 24) F.palmS = f; else return;
     }
     // 带电的手掌能拍散迎面飞来的火焰拳风
@@ -585,12 +538,10 @@ ACT.gold_s1 = {   // 雷电连掌：带电冲到面前（冲刺距离和隆帝�
       F.vx = (rel > 76 || rel < 0) ? F.face * 4 : F.face * 0.5;
       if (k % 5 === 0) sfx('zap');
       if (k % 5 < 2) { const i = Math.floor(k / 5); F.strike('p' + i, { x0: 15, x1: 105, y0: -180, y1: -70 }, { dmg: 8, stun: 18, kb: 1.2, fx: 'gold', hitstop: 3, shock: i === 0 || i === 2 ? 1 : 0 }); }
-      if (k % 3 === 0) { const h = hand(); boltFx(h[0], h[1], h[0] + F.face * rnd(30, 70), h[1] + rnd(-30, 30), '#cff6ff', 6, 2); }
-      if (k % 2 === 0) F.addGhost();
     } else {
       F.vx *= 0.7;
-      if (k === 26) { sfx('thunder'); const h = hand(); for (let i = 0; i < 5; i++) boltFx(h[0] + rnd(-20, 20), h[1] - 200, h[0], h[1], '#e8fbff', 10, 3); }
-      if (k >= 26 && k <= 29) F.strike('fin', { x0: 10, x1: 110, y0: -200, y1: -60 }, { dmg: 44, stun: 40, kb: 9, kbY: -8, type: 'knock', fx: 'gold', heavy: true, shock: 1, hitstop: 9, sfx: 'thunder' });
+      if (k === 26) sfx('thunder');
+      if (k >= 26 && k <= 29) F.strike('fin', { x0: 10, x1: 135, y0: -200, y1: -60 }, { dmg: 44, stun: 40, kb: 9, kbY: -8, type: 'knock', fx: 'gold', heavy: true, shock: 1, hitstop: 9, sfx: 'thunder' });
       if (k >= 42) F.endAct();
     }
   },
@@ -612,7 +563,7 @@ ACT.gold_s2 = {
     if (f >= 10 && f <= 16) {
       F.beltLen = Math.min(360, (f - 9) * 58); F.beltAmp = 10;
       if (f === 10) sfx('whip'); if (f === 15) sfx('crack');
-      F.strike('wh', { x0: 20, x1: 30 + F.beltLen, y0: -145, y1: -60 }, { dmg: 40, stun: 46, kb: 0, unblock: true, pull: true, fx: 'gold', sfx: 'crack', hitstop: 7, shock: 1 });
+      F.strike('wh', { x0: 20, x1: 55 + F.beltLen, y0: -145, y1: -60 }, { dmg: 40, stun: 46, kb: 0, unblock: true, pull: true, fx: 'gold', sfx: 'crack', hitstop: 7, shock: 1 });
     } else if (f > 16 && f <= 30) { F.beltLen = Math.max(0, F.beltLen - 26); F.beltAmp = 22; }
     else if (f > 30) F.beltLen = 0;
   },
@@ -623,22 +574,13 @@ ACT.gold_s3 = {   // 爆衣变身：先喊变身语音（蓄力），喊到最�
   start(F) { F.inv = Math.max(F.inv, BULK_CHG + 6); F.vx = 0; sfx('charge'); AU.voice('goldBox'); },   // 安皇本人的变身语音；蓄力全程无敌
   run(F, f) {
     F.vx *= 0.6;
-    if (f < BULK_CHG) {
-      if (f % 3 === 0) part({ x: F.x + rnd(-40, 40), y: F.y - rnd(20, 200), vy: -rnd(2, 4), type: 'spark', col: '#ffd9a0', size: 2.5, life: 14, glow: true, drag: 0.95 });
-      if (f % 6 === 0) part({ x: F.x, y: F.y - 120, type: 'ring', col: '#ffcf8a', life: 10, size: 90 - 60 * f / BULK_CHG, grow: -3, glow: true });
-    }
     if (f === BULK_CHG) {
       F.bulkT = BULK_DUR;
       const cols = ['#efe2c4', '#f4f1e8', '#6b3519', '#1e1714', '#efe2c4', '#f4f1e8'];
       for (let i = 0; i < 26; i++) part({ x: F.x + rnd(-24, 24), y: F.y - rnd(80, 190), vx: rnd(-10, 10), vy: rnd(-13, -3), grav: 0.45, drag: 0.98, vr: rnd(-0.35, 0.35), rot: rnd(TAU), life: rnd(50, 80) | 0, size: rnd(7, 13), type: 'leaf', col: cols[i % cols.length] });
-      part({ x: F.x, y: F.y - 130, type: 'ring', col: '#fff', life: 16, size: 30, grow: 11, glow: true });
-      part({ x: F.x, y: F.y - 130, type: 'flash', col: '255,200,140', life: 16, size: 260, glow: true });
-      for (let i = 0; i < 10; i++) part({ x: F.x, y: F.y - 130, type: 'streak', rot: rnd(TAU), size: rnd(70, 140), life: rnd(9, 14) | 0, col: '#ffe0b0', glow: true, drag: 1 });
       game.shake = Math.max(game.shake, 14); game.flash = Math.max(game.flash, 0.25);
       sfx('crack'); sfx('heavy');
       popText(F.x, F.y - 300, '爆衣变身!!', '#ffb36b', 36, 60);
-      lightRays(F.x, F.y - 130, '255,210,140', 36, 380); lightPillar(F.x, '255,205,130', 26, 60);
-      embers(F.x, F.y - 130, 16, '#ffe6a8', 60); impactFrame(F.x, F.y - 130, '255,215,150');
       // 衣服炸开的冲击把贴身的对手震开
       F.strike('burst', { x0: -110, x1: 130, y0: -230, y1: 0 }, { dmg: 30, kb: 9, kbY: -7, type: 'knock', fx: 'bulk', hitstop: 6, dirX: sgn(F.opp.x - F.x) || F.face });
     }
@@ -697,10 +639,6 @@ ACT.red_d2 = {   // 升龙炎拳：起手无敌的对空技，打空了落地有
       const r = F.strike('dp', { x0: -5, x1: 84, y0: -260, y1: -40 }, { dmg: 36, kb: 3.2, kbY: -15.5, type: 'launch', fx: 'red', heavy: true, burn: 1, hitstop: 11, sfx: 'heavy' });
       if (r === 'hit' && air) popText(F.opp.x, F.opp.y - 330, '对空!', '#ffcf5a', 30, 46);
     }
-    if (f >= 2 && f <= 24 && F.landF < 0) {
-      const h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); fireAt(h[0], h[1], 3, 1.35);
-      if (f % 2 === 0) { F.addGhost(); fireAt(F.x, F.y - 40, 1, 1); }
-    }
     if (f > 4 && F.grounded && F.landF < 0) { F.landF = f; F.vx = 0; dust(F.x, GROUND, 8); sfx('land'); }
     if (F.landF >= 0 && f >= F.landF + 14) F.endAct();
   },
@@ -730,19 +668,17 @@ ACT.red_a2 = {   // 流星火踵：空中斜向俯冲，踢中弹起
   dur: 90, air: true, noGrav: true, hitF: 7, threat: { range: 320, kind: 'melee' },
   start(F) { F.vx *= 0.2; F.vy = Math.min(F.vy, 0) * 0.3 - 2; F.landF = -1; F.flipT = -1; F.pose.rot = 0; sfx('fire'); },
   run(F, f) {
-    if (f < 6) { F.vy *= 0.6; F.vx *= 0.7; fireAt(F.x, F.y - 70, 2, 1); }
+    if (f < 6) { F.vy *= 0.6; F.vx *= 0.7; }
     if (f === 6) { F.vx = F.face * 12.5; F.vy = 12.5; sfx('dash'); }
     if (f >= 6 && F.landF < 0) {
-      const q = toWorld(F, F.sk.ftF[0], F.sk.ftF[1]); fireAt(q[0], q[1], 3, 1.25); if (f % 2 === 0) F.addGhost();
-      const r = F.strike('fk', { x0: -10, x1: 80, y0: -75, y1: 18 }, { dmg: 58, kb: 6.5, kbY: -7, type: 'knock', fx: 'red', burn: 1, hitstop: 8 });
+      const r = F.strike('fk', { x0: -10, x1: 104, y0: -75, y1: 18 }, { dmg: 58, kb: 6.5, kbY: -7, type: 'knock', fx: 'red', burn: 1, hitstop: 8 });
       if (r === 'hit' || r === 'block') {   // 踢中（或被挡）就弹起来，可以接着打
         F.endAct(); F.vy = -11; F.vx = -F.face * 2.5; F.airAtk = 1; F.flipT = 0;
         return;
       }
     }
     if (f > 6 && F.grounded && F.landF < 0) {
-      F.landF = f; F.vx *= 0.3; dust(F.x, GROUND, 10); sfx('land');
-      for (let i = 0; i < 10; i++) fireAt(F.x + F.face * rnd(0, 70), GROUND - rnd(0, 16), 1, 1.2);
+      F.landF = f; F.vx *= 0.3; sfx('land');
     }
     if (F.landF >= 0) { F.vx *= 0.7; if (f >= F.landF + 16) F.endAct(); }
   },
@@ -757,7 +693,6 @@ ACT.gold_d1 = {   // 对空激光
   dur: 42, threat: { range: 520, kind: 'beam' },
   run(F, f) {
     if (f === 5) sfx('ting');
-    if (f >= 5 && f < 13) eyeGlow(F, (f - 5) / 8);
     if (f === 13) { sfx('laser'); game.ents.push(new BeamUp(F)); }
     if (f >= 13 && f < 30) F.vx = -F.face * 0.4;
   },
@@ -770,14 +705,9 @@ ACT.gold_d2 = {   // 皮带看破：架势中被打会化解并反击
   onParry(F, att, p) {
     game.hitstop = Math.max(game.hitstop, 14); game.flash = Math.max(game.flash, 0.22);
     F.inv = Math.max(F.inv, 24); F.en = Math.min(100, F.en + 10);
-    const y = F.y - 130;
-    part({ x: F.x, y, type: 'ring', col: '#ffe680', life: 18, size: 24, grow: 10, glow: true });
-    part({ x: F.x, y, type: 'flash', col: '255,230,120', life: 14, size: 220, glow: true });
-    for (let i = 0; i < 6; i++) { const a = rnd(TAU); boltFx(F.x, y, F.x + Math.cos(a) * 130, y + Math.sin(a) * 130, '#fff3a0', 12, 3); }
     popText(F.x, F.y - 290, '看破!', '#ffe14d', 36, 52); sfx('parry');
     F.beginAct('gold_d2c');
   },
-  run(F, f) { if (f <= 28 && f % 5 === 0) { const q = toWorld(F, (F.sk.hdF[0] + F.sk.hdB[0]) / 2, (F.sk.hdF[1] + F.sk.hdB[1]) / 2); sparkAt(q[0] + rnd(-20, 20), q[1], 1, '#fff3a0'); } },
   pose(F, f) { return f < 30 ? P({ lean: -0.05, bob: 8, aF: [1.5, 0.3], aB: [1.15, 0.85], lF: [0.6, -0.8], lB: [-0.5, -0.35], prop: 'taut', hd: 0.05 }) : P({ prop: 'coil' }); }
 };
 ACT.gold_d2c = {   // 看破后的反击鞭
@@ -789,7 +719,7 @@ ACT.gold_d2c = {   // 看破后的反击鞭
     if (f >= 2 && f <= 8) {
       F.beltLen = Math.min(380, (f - 1) * 70); F.beltAmp = 8;
       if (f === 4) sfx('crack');
-      F.strike('ctr', { x0: 20, x1: 30 + F.beltLen, y0: -180, y1: -40 }, { dmg: 70, kb: 9, kbY: -9, type: 'knock', unblock: true, fx: 'gold', shock: 1, heavy: true, hitstop: 10, sfx: 'thunder' });
+      F.strike('ctr', { x0: 20, x1: 55 + F.beltLen, y0: -180, y1: -40 }, { dmg: 70, kb: 9, kbY: -9, type: 'knock', unblock: true, fx: 'gold', shock: 1, heavy: true, hitstop: 10, sfx: 'thunder' });
     } else if (f > 8 && f <= 22) { F.beltLen = Math.max(0, F.beltLen - 30); F.beltAmp = 20; } else F.beltLen = 0;
   },
   pose(F, f) { return f < 23 ? P({ lean: 0.3, aF: [1.55, 0.05], aB: [-0.3, 0.9], lF: [0.75, -0.5], lB: [-0.6, 0], prop: 'belt' }) : P({ prop: 'coil' }); }
@@ -798,7 +728,7 @@ ACT.gold_d3 = {   // 奶牛铃铛：插铃
   dur: 26,
   run(F, f) {
     if (f === 3) sfx('swing');
-    if (f === 10) { const b = F.bell(); if (b) b.dead = true; game.ents.push(new Bell(F)); sfx('bell'); dust(F.x, GROUND, 5); }
+    if (f === 10) { const b = F.bell(); if (b) b.dead = true; game.ents.push(new Bell(F)); sfx('bell'); }
   },
   pose(F, f) { return f < 18 ? P({ lean: 0.4, bob: 16, aF: [0.5, 0.2], aB: [0.6, 1.4], lF: [0.95, -1.3], lB: [-0.5, -0.7], hd: 0.2 }) : P({}); }
 };
@@ -807,13 +737,11 @@ ACT.gold_d3w = {  // 铃铛瞬雷：瞬移回铃铛，路上留雷
   start(F) { F.inv = Math.max(F.inv, 14); sfx('charge'); },
   run(F, f) {
     const b = F.bell();
-    if (f < 6 && b) { boltFx(b.x + rnd(-20, 20), GROUND - rnd(40, 160), b.x, GROUND - 60, '#fff3a0', 5, 2); const a = rnd(TAU); boltFx(F.x + Math.cos(a) * 60, F.y - 110 + Math.sin(a) * 60, F.x, F.y - 110, '#fff3a0', 5, 2); }
     if (f === 6 && b) {
       const ox = F.x, nx = b.x; b.dead = true;
       F.x = nx; F.y = GROUND; F.vx = 0; F.vy = 0; F.hidden = 3;
       if (Math.abs(F.opp.x - F.x) > 4) F.face = sgn(F.opp.x - F.x);
-      for (let i = 0; i < 3; i++) boltFx(ox, GROUND - 60 - i * 50, nx, GROUND - 60 - (2 - i) * 50, i === 1 ? '#9fe6ff' : '#fff3a0', 18, 4 - i * 0.5);
-      poofAt(ox, GROUND - 100, 8); sfx('teleport'); game.flash = Math.max(game.flash, 0.18);
+      sfx('teleport'); game.flash = Math.max(game.flash, 0.18);
       const o = F.opp, lo = Math.min(ox, nx) - 30, hi = Math.max(ox, nx) + 30;
       if (Math.abs(nx - ox) > 60 && o.x > lo && o.x < hi)
         applyHit(F, o, { src: 'warp', dmg: 55, kb: 6, kbY: -10, type: 'knock', unblock: true, fx: 'gold', shock: 1, heavy: true, dirX: sgn(nx - ox) || F.face, sfx: 'thunder', hitstop: 10, hy: o.y - 120 });
@@ -825,20 +753,15 @@ ACT.gold_a2 = {   // 雷霆落：垂直砸地 + 冲击波
   dur: 90, air: true, noGrav: true, hitF: 8, threat: { range: 230, kind: 'melee' },
   start(F) { F.vx = 0; F.vy = 0; F.landF = -1; F.flipT = -1; F.pose.rot = 0; sfx('charge'); },
   run(F, f) {
-    if (f < 7) { F.vy = -1.2; if (f % 2 === 0) boltFx(F.x + rnd(-60, 60), 0, F.x, F.y - 110, '#fff3a0', 6, 3); }
+    if (f < 7) F.vy = -1.2;
     if (f === 7) { F.vy = 23; F.vx = F.face * 1.5; sfx('zap'); }
     if (f >= 7 && F.landF < 0) {
-      if (f % 2 === 0) { F.addGhost(); boltFx(F.x + rnd(-14, 14), F.y - 260, F.x, F.y - 40, '#fff3a0', 5, 2.5); }
       F.strike('td', { x0: -44, x1: 48, y0: -150, y1: 20 }, { dmg: 42, kb: 3, kbY: -6, fx: 'gold', shock: 1, hitstop: 6 });
     }
     if (f > 7 && F.grounded && F.landF < 0) {
       F.landF = f; F.vx = 0; sfx('thunder'); game.shake = Math.max(game.shake, 12); game.flash = Math.max(game.flash, 0.16);
       F.strike('sw', { x0: -175, x1: 175, y0: -90, y1: 10 }, { dmg: 48, kb: 4, kbY: -11, type: 'launch', fx: 'gold', shock: 1, heavy: true, hitstop: 9, sfx: 'heavy', hy: GROUND - 50 });
       for (const e of game.ents) if (e instanceof FireMine && !e.dead && Math.abs(e.x - F.x) < 200) { e.dead = true; hitFx(e.x, GROUND - 10, 'ember', false); }
-      part({ x: F.x, y: GROUND, type: 'wave', col: '#fff3a0', life: 20, size: 20, grow: 9, glow: true, drag: 1 });
-      part({ x: F.x, y: GROUND, type: 'wave', col: '#9fe6ff', life: 16, size: 10, grow: 7, glow: true, drag: 1 });
-      for (let i = 0; i < 4; i++) boltFx(F.x + rnd(-170, 170), GROUND - rnd(90, 200), F.x + rnd(-40, 40), GROUND, '#fff6b0', 14, 4);
-      dust(F.x - 60, GROUND, 8, -1); dust(F.x + 60, GROUND, 8, 1); shards(F.x, GROUND, 10, '#6b6070');
     }
     if (F.landF >= 0 && f >= F.landF + 16) F.endAct();
   },
@@ -868,9 +791,8 @@ ACT.red_b2 = {   // 疾风连打
     if (f < 6) F.vx = 0;
     else if (f < 38) {
       F.vx = (rel > 74 || rel < 0) ? F.face * 8 : F.face * 0.4;
-      if (f >= 8 && (f - 8) % 4 === 0) { sfx('swing'); const h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); fireAt(h[0], h[1], 1, 0.7); }
+      if (f >= 8 && (f - 8) % 4 === 0) { sfx('swing'); }
       if (f >= 8 && (f - 8) % 4 < 2) F.strike('p' + Math.floor((f - 8) / 4), { x0: 15, x1: 104, y0: -190, y1: -95 }, { dmg: 13, stun: 16, kb: 1.2, fx: 'red', hitstop: 2 });
-      if (f % 3 === 0) F.addGhost();
     } else {
       F.vx *= 0.7;
       if (f === 39) sfx('heavy');
@@ -884,13 +806,12 @@ ACT.red_b2 = {   // 疾风连打
   }
 };
 ACT.red_b3 = {   // 致命勾拳：起手慢，无法防御
-  dur: 46, hitF: 13, threat: { range: 170, kind: 'melee', unblock: true },
+  dur: 46, hitF: 13, threat: { range: 215, kind: 'melee', unblock: true },
   start(F) { sfx('charge'); },
   run(F, f) {
-    if (f < 13) { const h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); fireAt(h[0], h[1], 2, 1.1); }
     if (f === 13) { F.vx = F.face * 7; sfx('swing'); sfx('fire'); }
     if (f >= 13 && f <= 17) {
-      const r = F.strike('hook', { x0: 10, x1: 115, y0: -205, y1: -90 }, { dmg: 78, kb: 13, kbY: -9, type: 'knock', unblock: true, fx: 'red', heavy: true, burn: 1, hitstop: 13, sfx: 'heavy' });
+      const r = F.strike('hook', { x0: 10, x1: 165, y0: -205, y1: -90 }, { dmg: 78, kb: 13, kbY: -9, type: 'knock', unblock: true, fx: 'red', heavy: true, burn: 1, hitstop: 13, sfx: 'heavy' });
       if (r === 'hit') popText(F.opp.x, F.opp.y - 320, '致命一击!', '#ff6a4a', 30, 48);
     }
     if (f > 17) F.vx *= 0.75;
@@ -901,12 +822,12 @@ ACT.red_b3 = {   // 致命勾拳：起手慢，无法防御
   }
 };
 ACT.red_bd1 = {  // 摇闪反击：低头往前钻（无敌），钻到身前打腹部
-  dur: 42, hitF: 18, threat: { range: 220, kind: 'melee' },
+  dur: 42, hitF: 18, threat: { range: 290, kind: 'melee' },
   start(F) { F.inv = Math.max(F.inv, 17); F.vx = F.face * 10; sfx('dash'); },
   run(F, f) {
-    if (f < 16) { F.vx *= 0.94; if (f % 2 === 0) F.addGhost(); } else F.vx *= 0.6;
+    if (f < 16) F.vx *= 0.94; else F.vx *= 0.6;
     if (f === 17) sfx('swing');
-    if (f >= 17 && f <= 21) F.strike('body', { x0: 10, x1: 112, y0: -150, y1: -60 }, { dmg: 55, kb: 7, kbY: -7, type: 'knock', fx: 'red', heavy: true, burn: 1, hitstop: 10, sfx: 'heavy' });
+    if (f >= 17 && f <= 21) F.strike('body', { x0: 10, x1: 185, y0: -150, y1: -60 }, { dmg: 55, kb: 7, kbY: -7, type: 'knock', fx: 'red', heavy: true, burn: 1, hitstop: 10, sfx: 'heavy' });
   },
   pose(F, f) {
     if (f < 16) { const w = Math.sin(f * 0.5) * 0.25; return P({ lean: 0.75 + w, bob: 34, aF: [0.9, 2.2], aB: [0.7, 2.3], lF: [1.1, -1.4], lB: [-0.6, -0.9], hd: 0.3 }); }
@@ -917,14 +838,13 @@ ACT.red_ba2 = {  // 天降重拳：空中斜向俯冲一拳，打中弹起
   dur: 90, air: true, noGrav: true, hitF: 7, threat: { range: 320, kind: 'melee' },
   start(F) { F.vx *= 0.2; F.vy = Math.min(F.vy, 0) * 0.3 - 2; F.landF = -1; F.flipT = -1; F.pose.rot = 0; sfx('fire'); },
   run(F, f) {
-    if (f < 6) { F.vy *= 0.6; F.vx *= 0.7; const h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); fireAt(h[0], h[1], 2, 1); }
+    if (f < 6) { F.vy *= 0.6; F.vx *= 0.7; }
     if (f === 6) { F.vx = F.face * 11; F.vy = 13; sfx('dash'); }
     if (f >= 6 && F.landF < 0) {
-      const h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); fireAt(h[0], h[1], 2, 1.2); if (f % 2 === 0) F.addGhost();
-      const r = F.strike('dpunch', { x0: -5, x1: 90, y0: -110, y1: 15 }, { dmg: 56, kb: 6, kbY: -8, type: 'knock', fx: 'red', burn: 1, hitstop: 8 });
+      const r = F.strike('dpunch', { x0: -5, x1: 118, y0: -110, y1: 15 }, { dmg: 56, kb: 6, kbY: -8, type: 'knock', fx: 'red', burn: 1, hitstop: 8 });
       if (r === 'hit' || r === 'block') { F.endAct(); F.vy = -11; F.vx = -F.face * 2.5; F.airAtk = 1; F.flipT = 0; return; }
     }
-    if (f > 6 && F.grounded && F.landF < 0) { F.landF = f; F.vx *= 0.3; dust(F.x, GROUND, 10); sfx('land'); }
+    if (f > 6 && F.grounded && F.landF < 0) { F.landF = f; F.vx *= 0.3; sfx('land'); }
     if (F.landF >= 0) { F.vx *= 0.7; if (f >= F.landF + 14) F.endAct(); }
   },
   pose(F, f) {
@@ -942,7 +862,6 @@ ACT.gold_m1 = {   // 蛮牛冲撞：冲刺中能硬吃一下攻击
     if (f === 6) { sfx('dash'); sfx('swing'); }
     if (f >= 6 && f < 26 && !F.rushHit) {
       F.vx = F.face * 13;
-      if (f % 2 === 0) F.addGhost(); if (f % 3 === 0) dust(F.x, GROUND, 2, -F.face);
       const r = F.strike('rush', { x0: 0, x1: 82, y0: -205, y1: -40 }, { dmg: 72, kb: 11, kbY: -7, type: 'knock', fx: 'bulk', heavy: true, sfx: 'heavy', hitstop: 9 });
       if (r === 'hit' || r === 'block') F.rushHit = true;
     } else F.vx *= 0.72;
@@ -960,7 +879,7 @@ ACT.gold_m2 = {   // 熊抱背摔：扑上去抱住往身后砸，无法防御
     if (f === 7) { F.vx = F.face * 9; sfx('swing'); }
     if (f >= 7 && f <= 14 && F.hugF < 0) {
       const r = F.strike('hug', { x0: 0, x1: 96, y0: -205, y1: -30 }, { dmg: 95, kb: 7, kbY: -15, type: 'knock', unblock: true, fx: 'bulk', heavy: true, sfx: 'heavy', hitstop: 14, dirX: -F.face, hy: F.y - 150 });
-      if (r === 'hit') { F.hugF = f; F.vx = 0; game.shake = Math.max(game.shake, 16); shards(F.x - F.face * 60, GROUND, 12); focusFx(F.x, F.y - 120, '#fff', 10, 34); popText(F.x, F.y - 300, '背摔!', '#ffb36b', 32, 48); dust(F.x - F.face * 60, GROUND, 12); }
+      if (r === 'hit') { F.hugF = f; F.vx = 0; game.shake = Math.max(game.shake, 16); popText(F.x, F.y - 300, '背摔!', '#ffb36b', 32, 48); }
     }
     if (f > 14 || F.hugF >= 0) F.vx *= 0.7;
   },
@@ -977,11 +896,7 @@ ACT.gold_m3 = {   // 震地踏：跺地放出沿地面冲出去的地裂冲击�
     if (f === 2) sfx('charge');
     if (f === 14) {
       sfx('heavy'); sfx('thunder'); game.shake = Math.max(game.shake, 13);
-      const fx = F.x + F.face * 30;
-      part({ x: fx, y: GROUND, type: 'wave', col: '#ffd9a0', life: 20, size: 20, grow: 8, glow: true, drag: 1 });
-      part({ x: fx, y: GROUND, type: 'crack', rot: 1, size: 60, life: 60, col: '#2a2230', drag: 1 });
-      dust(fx - 30, GROUND, 8, -1); dust(fx + 30, GROUND, 8, 1);
-      game.ents.push(new Quake(F)); shards(fx, GROUND, 10); focusFx(fx, GROUND - 60, '#fff', 8, 26);
+      game.ents.push(new Quake(F));
       F.strike('stomp', { x0: -50, x1: 100, y0: -70, y1: 10 }, { dmg: 35, kb: 4, kbY: -10, type: 'launch', fx: 'bulk', hitstop: 6, hy: GROUND - 40 });
     }
   },
@@ -997,10 +912,9 @@ ACT.gold_md1 = {  // 擎天上勾：起手无敌的对空上勾拳
     if (f === 3) { F.vy = -14.5; F.vx = F.face * 2.4; F.y = Math.min(F.y, GROUND - 1); sfx('swing'); }
     if (f >= 3 && f <= 13) {
       const air = !F.opp.grounded;
-      const r = F.strike('up', { x0: -5, x1: 88, y0: -265, y1: -40 }, { dmg: 76, kb: 3, kbY: -15.5, type: 'launch', fx: 'bulk', heavy: true, hitstop: 11, sfx: 'heavy' });
+      const r = F.strike('up', { x0: -5, x1: 105, y0: -265, y1: -40 }, { dmg: 76, kb: 3, kbY: -15.5, type: 'launch', fx: 'bulk', heavy: true, hitstop: 11, sfx: 'heavy' });
       if (r === 'hit' && air) popText(F.opp.x, F.opp.y - 330, '对空!', '#ffcf5a', 30, 46);
     }
-    if (f >= 3 && f <= 20 && F.landF < 0 && f % 2 === 0) F.addGhost();
     if (f > 5 && F.grounded && F.landF < 0) { F.landF = f; F.vx = 0; dust(F.x, GROUND, 8); sfx('land'); }
     if (F.landF >= 0 && f >= F.landF + 14) F.endAct();
   },
@@ -1017,13 +931,9 @@ ACT.gold_md2 = {  // 金刚硬气功：绷紧肌肉硬吃一下（只掉三成�
     const d = Math.max(1, Math.round(p.dmg * 0.3));
     F.hp = Math.max(1, F.hp - d); noteDmg(att, F, d, 'parry');
     game.hitstop = Math.max(game.hitstop, 12); F.inv = Math.max(F.inv, 22); F.flash = 5;
-    const y = F.y - 130;
-    part({ x: F.x, y, type: 'ring', col: '#ffd9a0', life: 16, size: 26, grow: 9, glow: true });
-    part({ x: F.x, y, type: 'flash', col: '255,210,150', life: 12, size: 200, glow: true });
     popText(F.x, F.y - 290, '硬气功!', '#ffb36b', 34, 50); popText(F.x + 30, F.y - 250, '-' + d, '#fff', 22, 34); sfx('block'); sfx('heavy');
     F.beginAct('gold_md2c');
   },
-  run(F, f) { if (f <= 28 && f % 4 === 0) part({ x: F.x + rnd(-30, 30), y: F.y - rnd(60, 200), vy: -1.5, type: 'spark', col: '#ffd9a0', size: 2, life: 12, glow: true }); },
   pose(F, f) { return f < 30 ? P({ lean: -0.05, bob: 6, aF: [2.0, 1.5], aB: [2.3, 1.35], lF: [0.5, -0.5], lB: [-0.45, -0.25], hd: -0.05 }) : P({}); }
 };
 ACT.gold_md2c = { // 硬气功后的回敬重拳
@@ -1042,16 +952,12 @@ ACT.gold_ma2 = {  // 泰山压顶：空中斜着用身体压下去，落地震�
     if (f < 8) F.vy = -1.4;
     if (f === 8) { F.vx = F.face * 8.5; F.vy = 17; sfx('dash'); }
     if (f >= 8 && F.landF < 0) {
-      if (f % 2 === 0) F.addGhost();
       F.strike('bf', { x0: -40, x1: 80, y0: -150, y1: 20 }, { dmg: 45, kb: 4, kbY: -6, fx: 'bulk', hitstop: 6 });
     }
     if (f > 8 && F.grounded && F.landF < 0) {
       F.landF = f; F.vx = 0; sfx('heavy'); sfx('land'); game.shake = Math.max(game.shake, 15);
       F.strike('quake', { x0: -180, x1: 200, y0: -90, y1: 10 }, { dmg: 52, kb: 5, kbY: -12, type: 'launch', fx: 'bulk', heavy: true, hitstop: 9, sfx: 'heavy', hy: GROUND - 50 });
       for (const e of game.ents) if (e instanceof FireMine && !e.dead && Math.abs(e.x - F.x) < 200) { e.dead = true; hitFx(e.x, GROUND - 10, 'ember', false); }
-      part({ x: F.x + F.face * 20, y: GROUND, type: 'wave', col: '#ffd9a0', life: 22, size: 24, grow: 9, glow: true, drag: 1 }); shards(F.x, GROUND, 14);
-      part({ x: F.x + F.face * 20, y: GROUND, type: 'crack', rot: 1, size: 70, life: 60, col: '#2a2230', drag: 1 });
-      dust(F.x - 70, GROUND, 10, -1); dust(F.x + 70, GROUND, 10, 1);
     }
     if (F.landF >= 0 && f >= F.landF + 18) F.endAct();
   },
@@ -1069,54 +975,35 @@ class FlameWave extends Ent {
   constructor(F) { super(F); this.dir = F.face; this.x = F.x + F.face * 60; this.y = F.y - 140; this.vx = F.face * 14; this.threat = { range: 400, kind: 'proj' }; }
   update() {
     this.t++; this.x += this.vx;
-    if (this.t % 2 === 0) fireAt(this.x - this.dir * 18, this.y + rnd(-26, 26), 1, 0.9);
     const o = this.owner.opp;
     if (overlap({ x: this.x - 22, y: this.y - 22, w: 44, h: 44 }, o.hurt())) {
       const r = applyHit(this.owner, o, { src: 'flame', dmg: 60, stun: 28, kb: 5, kbY: -6, burn: 1, fx: 'red', sfx: 'fire', dirX: this.dir, hy: this.y });
-      if (r) this.dead = true;
+      if (r) { this.dead = true; const { x, y, dir, t } = this; fxq(() => fxPhxOut(x, y, dir, t)); }   // 打中：火凤凰穿过对手，拐上天散掉
     }
     if (this.x < -60 || this.x > W + 60) this.dead = true;
   }
-  draw(ctx) {
-    const t = this.t, fl = 1 + Math.sin(t * 1.3) * 0.08;
-    ctx.save(); ctx.translate(this.x, this.y); ctx.scale(this.dir * 1.3, 1.3); ctx.globalCompositeOperation = 'lighter';
-    // 拖尾火舌
-    for (let i = 1; i <= 4; i++) { ctx.globalAlpha = 0.28 - i * 0.05; ctx.fillStyle = '#ff5a1e'; ctx.beginPath(); ctx.ellipse(-i * 22, 0, 16, 34 - i * 5, 0, 0, TAU); ctx.fill(); }
-    ctx.globalAlpha = 1;
-    // 月牙：外层橙红、内层亮黄、芯白
-    for (const [w, c] of [[1.0, 'rgba(255,70,20,0.75)'], [0.72, 'rgba(255,170,60,0.9)'], [0.42, 'rgba(255,245,210,1)']]) {
-      ctx.fillStyle = c; ctx.beginPath();
-      ctx.moveTo(-6, -46 * w * fl); ctx.quadraticCurveTo(34 * w + 8, 0, -6, 46 * w * fl); ctx.quadraticCurveTo(12 * w, 0, -6, -46 * w * fl); ctx.fill();
-    }
-    ctx.restore();
-  }
+  // 画法在 03i_moves.js
 }
-// 平A第六下的远程余波：近身那一下没打中才放出来，飞一小段就散（射程约 420），伤害比近身低
-// 隆帝：炎·重拳的火焰月牙脱手飞出
+// 平A第六下的远程余波：近身那一下没打中才放出来，飞一小段就散，伤害比近身低；两个人差不多远：站在 440 左右以内打得中
+// 隆帝：炎·重拳的火焰月牙脱手飞出，看得见的时候一直打得中人（最后几帧边散边打），打中一次就没了
 class N6Flame extends FlameWave {
-  constructor(F) { super(F); this.x = F.x + F.face * 150; this.y = F.y - 140; this.vx = F.face * 17; this.life = 16; this.threat = { range: 300, kind: 'proj' }; }
+  constructor(F) { super(F); this.x = F.x + F.face * 150; this.y = F.y - 140; this.vx = F.face * 17; this.life = 14; this.threat = { range: 300, kind: 'proj' }; }
   update() {
     this.t++; this.x += this.vx;
-    if (this.t % 2 === 0) fireAt(this.x - this.dir * 18, this.y + rnd(-30, 30), 1, 0.8);
     const o = this.owner.opp;
     if (overlap({ x: this.x - 28, y: this.y - 55, w: 56, h: 110 }, o.hurt())) {
       const r = applyHit(this.owner, o, { src: 'n6far', dmg: 30, kb: 7, kbY: -6, type: 'knock', burn: 1, fx: 'red', heavy: true, sfx: 'fire', hitstop: 9, shake: 10, dirX: this.dir, hy: this.y });
       if (r) { this.dead = true; return; }
     }
-    if (this.t >= this.life || this.x < -60 || this.x > W + 60) this.dead = true;
+    if (this.t >= this.life || this.x < -60 || this.x > W + 60) { this.dead = true; const { x, y, dir } = this; fxq(() => fxBowOut(x, y, dir)); }   // 飞到头：只剩几点火星，不留打不到人的火
   }
-  draw(ctx) {
-    const k = Math.min(1, (this.life - this.t + 2) / 6);   // 快到头时淡掉
-    ctx.save(); ctx.globalAlpha = k; super.draw(ctx); ctx.restore();
-  }
+  // 画法在 03i_moves.js
 }
 // 安皇：贴地的电光月牙
 class N6Bolt extends Ent {
   constructor(F) { super(F); this.dir = F.face; this.x = F.x + F.face * 90; this.y = GROUND; this.vx = F.face * 15; this.life = 20; this.threat = { range: 300, kind: 'proj' }; }
   update() {
     this.t++; this.x += this.vx;
-    if (this.t % 3 === 0) boltFx(this.x, this.y - 6, this.x - this.dir * rnd(40, 90), this.y - rnd(20, 80), '#cff6ff', 8, 2);
-    n6TrailFx(this.x, this.y, this.t, this.dir);   // 一路甩出电火花、照亮地面
     const o = this.owner.opp;
     if (overlap({ x: this.x - 30, y: this.y - 120, w: 60, h: 120 }, o.hurt())) {
       const r = applyHit(this.owner, o, { src: 'n6far', dmg: 30, kb: 6, kbY: -7, type: 'knock', shock: 1, fx: 'gold', heavy: true, sfx: 'heavy', hitstop: 10, shake: 10, dirX: this.dir, hy: this.y - 80 });
@@ -1124,56 +1011,7 @@ class N6Bolt extends Ent {
     }
     if (this.t >= this.life || this.x < -60 || this.x > W + 60) this.dead = true;
   }
-  draw(ctx) {   // 华丽版：外圈光晕 + 两道残影 + 三层月牙（蓝 → 白芯）+ 金色描边 + 沿边窜的细电弧 + 尖端星光 + 贴地电光
-    const k = Math.min(1, (this.life - this.t + 2) / 6), pulse = 1 + 0.08 * Math.sin(this.t * 1.7), lite = VFX2.lite;
-    const moon = (w) => { ctx.beginPath(); ctx.moveTo(-30, 0); ctx.quadraticCurveTo(26 * w + 10, -60 * w, -4, -112 * w); ctx.quadraticCurveTo(6 * w, -50 * w, -30, 0); };
-    ctx.save(); ctx.translate(this.x, this.y); ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.45 * k; drawGlow(ctx, flashSprite('110,180,255'), -10 * this.dir, -70, 120 * pulse);   // 外圈光晕
-    ctx.globalAlpha = 0.5 * k; ctx.fillStyle = 'rgba(140,210,255,1)'; ctx.beginPath(); ctx.ellipse(-30 * this.dir, -2, 120, 8, 0, 0, TAU); ctx.fill();   // 地面一道电光
-    ctx.scale(this.dir * 1.5 * pulse, 1.5);
-    if (!lite) for (const [dx, a] of [[-46, 0.18], [-24, 0.32]]) { ctx.save(); ctx.translate(dx, 0); ctx.globalAlpha = a * k; ctx.fillStyle = 'rgba(160,215,255,1)'; moon(0.8); ctx.fill(); ctx.globalAlpha = a * 1.6 * k; ctx.strokeStyle = 'rgba(235,248,255,1)'; ctx.lineWidth = 1; ctx.stroke(); ctx.restore(); }   // 残影
-    for (const [w, c] of [[1.0, 'rgba(90,170,255,0.5)'], [0.72, 'rgba(180,230,255,0.85)'], [0.42, 'rgba(250,253,255,1)']]) { ctx.globalAlpha = k; ctx.fillStyle = c; moon(w); ctx.fill(); }
-    ctx.globalAlpha = 0.8 * k; ctx.strokeStyle = 'rgba(255,215,110,1)'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-30, 0); ctx.quadraticCurveTo(36, -60, -4, -112); ctx.stroke();   // 金色描边（安皇的金）
-    ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(220,245,255,1)';   // 沿外缘乱窜的细电弧
-    for (let b = 0; b < (lite ? 2 : 5); b++) {
-      let t0 = Math.random() * 0.8, x = 0, y = 0; ctx.beginPath();
-      for (let j = 0; j < 5; j++) { const t = t0 + j * 0.05, u = 1 - t; x = u * u * -30 + 2 * u * t * 40 + t * t * -4 + rnd(-6, 10); y = 2 * u * t * -60 + t * t * -112 + rnd(-6, 6); j ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-      ctx.globalAlpha = rnd(0.5, 1) * k; ctx.stroke();
-    }
-    ctx.globalAlpha = (0.6 + 0.4 * Math.sin(this.t * 2.3)) * k; drawGlow(ctx, flashSprite('255,255,255'), -4, -112, 16); drawGlow(ctx, flashSprite('255,225,140'), 8, -30, 12);   // 尖端星光
-    ctx.restore();
-  }
-}
-// 安皇蓄力时双眼发红光
-function eyeGlow(F, k) {
-  for (const e of eyesWorld(F)) part({ x: e[0], y: e[1], type: 'flash', col: '255,40,30', life: 3, size: 14 + 22 * k, glow: true });
-}
-// 双眼红色热视线：画两条从眼睛出发的光束
-function drawHeatBeams(ctx, eyes, dx, dy, len, k, t) {
-  const wob = 1 + Math.sin(t * 1.7) * 0.15;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-  for (const [w, c] of [[30, 'rgba(255,20,10,0.22)'], [16, 'rgba(255,40,30,0.7)'], [7, 'rgba(255,150,130,0.95)'], [2.5, '#fff']]) {
-    ctx.strokeStyle = c; ctx.lineWidth = w * k * wob;
-    for (const e of eyes) { ctx.beginPath(); ctx.moveTo(e[0], e[1]); ctx.lineTo(e[0] + dx * len, e[1] + dy * len); ctx.stroke(); }
-  }
-  // 热浪：沿光束抖动的细线
-  ctx.strokeStyle = 'rgba(255,120,90,0.35)'; ctx.lineWidth = 2 * k;
-  for (const e of eyes) {
-    const nx = -dy, ny = dx; ctx.beginPath();
-    for (let s = 0; s <= len; s += 40) { const w = Math.sin(s * 0.05 + t * 1.3) * 9; const px = e[0] + dx * s + nx * w, py = e[1] + dy * s + ny * w; s ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
-    ctx.stroke();
-  }
-  // 眼部镜头光晕：横向一道亮光
-  for (const e of eyes) {
-    const fl = (0.75 + 0.25 * Math.sin(t * 2.1)) * k;
-    ctx.fillStyle = `rgba(255,90,70,${(0.55 * fl).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(e[0], e[1], 90 * fl, 4 * fl, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = `rgba(255,255,255,${(0.8 * fl).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(e[0], e[1], 40 * fl, 1.8 * fl, 0, 0, TAU); ctx.fill();
-  }
-  for (const e of eyes) {
-    const g = ctx.createRadialGradient(e[0], e[1], 0, e[0], e[1], 34 * k); g.addColorStop(0, 'rgba(255,255,240,1)'); g.addColorStop(0.35, 'rgba(255,60,40,0.85)'); g.addColorStop(1, 'rgba(255,0,0,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(e[0], e[1], 34 * k, 0, TAU); ctx.fill();
-  }
-  ctx.restore();
+  // 画法在 03i_moves.js
 }
 // 火焰地雷：埋在地上的一块烧红铁片，对手踩到会被火柱掀上天
 class FireMine extends Ent {
@@ -1187,33 +1025,13 @@ class FireMine extends Ent {
       const r = applyHit(this.owner, o, { src: 'trap', dmg: 30, type: 'launch', kb: 2.5, kbY: -13, unblock: true, fx: 'red', sfx: 'fire', hitstop: 9, dirX: sgn(o.x - this.owner.x) || 1, hy: GROUND - 40 });
       if (r) {
         this.dead = true;
-        for (let i = 0; i < 12; i++) fireAt(this.x + rnd(-20, 20), GROUND - i * 16, 1, 1.5);
-        lightPillar(this.x, '255,120,40', 18, 60); liveBoom(this.x, GROUND - 10, 1.1, true);
+        liveBoom(this.x, GROUND - 10, 1.1, true);
         if (r === 'hit') popText(o.x, o.y - 300, '踩到火雷了!', '#ff8a3a', 28, 50);
       }
     }
-    if (this.armed && this.t % 7 === 0) fireAt(this.x + rnd(-24, 24), GROUND - 6, 1, 0.5);
     if (this.t > this.life) { this.dead = true; poofAt(this.x, GROUND - 10, 6); }
   }
-  draw(ctx) {
-    const k = Math.min(1, this.t / 8), fade = this.t > this.life - 40 ? (this.life - this.t) / 40 : 1, hot = this.armed ? 0.75 + 0.25 * Math.sin(this.t * 0.25) : 0.3;
-    ctx.save(); ctx.translate(this.x, GROUND + 2); ctx.globalAlpha = fade; ctx.scale(k, k);
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(2, 2, 40, 9, 0, 0, TAU); ctx.fill();
-    // 铁片：黑边 + 烧红的芯
-    ctx.fillStyle = '#2a1a16'; ctx.beginPath(); ctx.ellipse(0, -3, 34, 9, 0, 0, TAU); ctx.fill();
-    const g = ctx.createRadialGradient(0, -4, 2, 0, -4, 30); g.addColorStop(0, `rgba(255,230,150,${hot})`); g.addColorStop(0.45, `rgba(255,90,20,${hot})`); g.addColorStop(1, 'rgba(120,20,0,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, -4, 28, 7, 0, 0, TAU); ctx.fill();
-    // 裂纹
-    ctx.strokeStyle = `rgba(255,200,90,${hot})`; ctx.lineWidth = 1.5; ctx.beginPath();
-    ctx.moveTo(-20, -3); ctx.lineTo(-8, -6); ctx.lineTo(2, -2); ctx.lineTo(14, -6); ctx.lineTo(24, -3); ctx.stroke();
-    if (this.armed) {
-      ctx.globalCompositeOperation = 'lighter';
-      const a = 0.2 + 0.12 * Math.sin(this.t * 0.25), h = ctx.createRadialGradient(0, -6, 6, 0, -6, 60);
-      h.addColorStop(0, `rgba(255,110,30,${a})`); h.addColorStop(1, 'rgba(255,50,10,0)');
-      ctx.fillStyle = h; ctx.beginPath(); ctx.ellipse(0, -6, 60, 24, 0, 0, TAU); ctx.fill();
-    }
-    ctx.restore();
-  }
+  // 画法在 03i_moves.js
 }
 // 斜向上的激光
 class BeamUp extends Ent {
@@ -1229,7 +1047,6 @@ class BeamUp extends Ent {
       const o = F.opp, q = this.hitPt(o.hurt(), 26);
       if (q && applyHit(F, o, { dmg: 24, stun: 18, kb: 2.2, kbY: -9, fx: 'red', dirX: F.face, hy: q[1], shock: this.shocked ? 0 : 1 }) === 'hit') this.shocked = true;
     }
-    if (this.t % 2 === 0) { const s = rnd(40, 700); sparkAt(this.x + this.dx * s, this.y + this.dy * s, 1, '#ff6a5a'); }
   }
   draw(ctx) {
     const k = this.t < 3 ? this.t / 3 : this.t > this.life - 3 ? Math.max(0, (this.life - this.t) / 3) : 1;
@@ -1241,57 +1058,35 @@ class FistWave extends Ent {
   constructor(F) { super(F); this.dir = F.face; this.x = F.x + F.face * 110; this.y = F.y - 150; this.vx = F.face * 16; this.threat = { range: 380, kind: 'proj' }; }
   update() {
     this.t++; this.x += this.vx;
-    if (this.t % 2 === 0) fireAt(this.x - this.dir * 20, this.y, 1, 0.8);
     const o = this.owner.opp;
     if (overlap({ x: this.x - 26, y: this.y - 22, w: 52, h: 44 }, o.hurt())) {
       if (applyHit(this.owner, o, { src: 'fistwave', dmg: 34, stun: 18, kb: 4, fx: 'red', dirX: this.dir, hy: this.y })) { this.dead = true; return; }
     }
     if (this.t > 22) this.dead = true;
   }
-  draw(ctx) {
-    const k = this.t > 16 ? (22 - this.t) / 6 : 1;
-    ctx.save(); ctx.globalAlpha = 0.75 * k; ctx.globalCompositeOperation = 'lighter';
-    ctx.translate(this.x, this.y); ctx.scale(this.dir, 1);
-    for (let i = 1; i <= 3; i++) { ctx.strokeStyle = 'rgba(255,170,90,0.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-20 - i * 14, -14 + i * 7); ctx.lineTo(-48 - i * 14, -14 + i * 7); ctx.stroke(); }
-    const g = ctx.createRadialGradient(4, 0, 2, 4, 0, 26); g.addColorStop(0, 'rgba(255,245,200,1)'); g.addColorStop(0.5, 'rgba(255,90,50,0.9)'); g.addColorStop(1, 'rgba(200,20,10,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(4, 0, 26, 22, 0, 0, TAU); ctx.fill();
-    ctx.restore();
-  }
+  // 画法在 03i_moves.js
 }
 // 震地踏的地裂冲击波：沿地面往前冲，打站在地上的人
 class Quake extends Ent {
   constructor(F) { super(F); this.dir = F.face; this.x = F.x + F.face * 70; this.vx = F.face * 11; this.under = true; this.threat = { range: 700, kind: 'proj' }; }
   update() {
     this.t++; this.x += this.vx;
-    if (this.t % 2 === 0) burst(this.x, GROUND - 4, 2, { type: 'dot', col: '#a8988a', grav: 0.6, ang: -Math.PI / 2, spread: 0.7, smin: 4, smax: 9, lmin: 16, lmax: 26, zmin: 3, zmax: 6 });
-    if (this.t % 4 === 0) { dust(this.x, GROUND, 2, this.dir); shards(this.x, GROUND, 1); }
+    if (this.t % 7 === 2) { const x = this.x, k = this.t; fxq(() => spPeak(x, 280 + Math.min(k, 28) * 5, 36)); }
+    if (this.t % 5 === 0) { const x = this.x, d = this.dir; fxq(() => { fxPuff(x, GROUND - 2, 3, { dir: d > 0 ? Math.PI : 0, spread: 0.6, sp: 1.6 }); fxRocks(x, GROUND, 4, { sp: 0.4, lit: [255, 214, 140] }); }); }
     const o = this.owner.opp;
     if (o.grounded && overlap({ x: this.x - 40, y: GROUND - 70, w: 80, h: 70 }, o.hurt())) {
       const r = applyHit(this.owner, o, { src: 'quake', dmg: 75, kb: 3, kbY: -14, type: 'launch', fx: 'bulk', heavy: true, dirX: this.dir, hitstop: 8, sfx: 'heavy', hy: GROUND - 60 });
-      if (r) { this.dead = true; return; }
+      if (r) { this.dead = true; const x = o.x, d = this.dir; fxq(() => { spPeak(x + d * 10, 560, 50); spPeak(x - d * 120, 330, 42, { delay: 2 }); spPeak(x + d * 140, 300, 42, { delay: 4 }); }); return; }
     }
     if (this.x < ARENA_L - 40 || this.x > ARENA_R + 40 || this.t > 120) this.dead = true;
   }
-  draw(ctx) {
-    const x = this.x, h = 46 + Math.sin(this.t * 0.9) * 8;
-    ctx.save();
-    ctx.fillStyle = '#6b5a4c'; ctx.strokeStyle = '#2a2230'; ctx.lineWidth = 2;
-    for (let i = 0; i < 4; i++) {   // 翘起来的地砖
-      const bx = x - this.dir * i * 22, bh = h * (1 - i * 0.22);
-      ctx.beginPath(); ctx.moveTo(bx - 12, GROUND + 2); ctx.lineTo(bx - 4 * this.dir, GROUND - bh); ctx.lineTo(bx + 12, GROUND + 2); ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-    ctx.globalCompositeOperation = 'lighter';
-    const g = ctx.createRadialGradient(x, GROUND - 20, 0, x, GROUND - 20, 70); g.addColorStop(0, 'rgba(255,210,150,0.45)'); g.addColorStop(1, 'rgba(255,170,90,0)');
-    ctx.fillStyle = g; ctx.fillRect(x - 70, GROUND - 90, 140, 100);
-    ctx.restore();
-  }
+  // 画法在 03i_moves.js
 }
 // 奶牛铃铛：安皇的瞬移标记
 class Bell extends Ent {
   constructor(F) { super(F); this.x = clamp(F.x - F.face * 55, ARENA_L + 10, ARENA_R - 10); this.y = GROUND; this.life = 900; this.under = true; }
   update() {
     if (this.dead) return; this.t++;
-    if (this.t % 14 === 0) sparkAt(this.x + 12 + rnd(-12, 12), GROUND - 60 + rnd(-6, 20), 1, '#fff3a0');
     if (this.t > this.life) { this.dead = true; poofAt(this.x, GROUND - 40, 6); }
   }
   draw(ctx) {
@@ -1299,11 +1094,8 @@ class Bell extends Ent {
     ctx.save(); ctx.globalAlpha = fade;
     // 地上的雷纹
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const pr = 46 + Math.sin(t * 0.12) * 5;
-    ctx.strokeStyle = `rgba(255,225,90,${0.35 + 0.2 * Math.sin(t * 0.2)})`; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.ellipse(this.x, GROUND + 3, pr, pr * 0.22, 0, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = 'rgba(150,225,255,0.35)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(this.x, GROUND + 3, pr * 0.62, pr * 0.14, 0, 0, TAU); ctx.stroke();
+    uGlow(ctx, this.x, GROUND + 4, 80, RGB.gold, 0.5 + 0.15 * Math.sin(t * 0.12), 0.18);
+    for (let i = 0; i < 3; i++) { const q = Math.floor(t / 3) + i * 40, a = uHash(q) * TAU, r = 26 + 34 * uHash(q + 1); if (uHash(q + 2) < 0.5) fxBolt(ctx, this.x + 6, GROUND - 4, this.x + Math.cos(a) * r, GROUND + 4 + Math.sin(a) * 9, q, { w: 1.4, a: 0.8 * fade, gold: i !== 1, br: 1 }); }
     ctx.restore();
     // 小木桩 + 奶牛纹挂带 + 铃铛（以底部为中心放大一点）
     ctx.translate(this.x, GROUND); ctx.scale(1.35, 1.35); ctx.translate(-this.x, -GROUND);

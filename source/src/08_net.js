@@ -250,7 +250,7 @@ function rbRedo(from) {
     if (sig === old) continue;
     for (const p of FXQ.parts) game.parts.push(p);
     const had = old ? old.split(',') : [];
-    for (const [n, v] of FXQ.sfx) { const i = had.indexOf(n); if (i >= 0) had.splice(i, 1); else AU.play(n, v); }
+    for (const [n, v] of FXQ.sfx) { const i = had.indexOf(n); if (i >= 0) had.splice(i, 1); else if (n.startsWith('v:')) AU.voice(n.slice(2), v); else AU.play(n, v); }
     for (const fn of FXQ.fx) { try { fn(); } catch (e) { /* 纯画面 */ } }
   }
   FXQ.parts = []; FXQ.sfx = []; FXQ.fx = [];

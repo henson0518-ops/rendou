@@ -69,26 +69,12 @@ function drawImpact(ctx) {
   if (VFX.impactT <= 0) return;
   const k = VFX.impactT / 4; VFX.impactT--;
   ctx.save();
-  ctx.fillStyle = `rgba(10,4,18,${(0.55 * k).toFixed(3)})`; ctx.fillRect(-VX, 0, VW, H);
-  ctx.globalCompositeOperation = 'lighter';
-  drawGlow(ctx, flashSprite(VFX.icol), VFX.ix, VFX.iy, 260 + (1 - k) * 200);
-  drawGlow(ctx, flashSprite('255,255,255'), VFX.ix, VFX.iy, 120);
+  ctx.fillStyle = `rgba(10,4,18,${(0.34 * k).toFixed(3)})`; ctx.fillRect(-VX, 0, VW, H);   // 只压暗，不再盖一大团白光挡住人
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6 * k;
+  drawGlow(ctx, flashSprite(VFX.icol), VFX.ix, VFX.iy, 130 + (1 - k) * 90);
   ctx.restore();
 }
 
-// ---------- 粒子：新类型 ----------
-// burst：漫画式打击火花（锯齿星形）
-function hitBurst(x, y, col, size, life = 9) {
-  const pts = []; const n = 12;
-  for (let i = 0; i < n * 2; i++) pts.push(i % 2 ? rnd(0.28, 0.45) : rnd(0.8, 1.15));
-  part({ x, y, type: 'burst', col, size, life, rot: rnd(TAU), pts, drag: 1 });
-}
-// focus：集中线（从四周往打击点收的细线）
-function focusFx(x, y, col = '#ffffff', life = 10, n = 34) {
-  n = Math.round(n * 1.8);
-  const ls = []; for (let i = 0; i < n; i++) ls.push([rnd(TAU), rnd(0.7, 1), rnd(0.5, 1.6)]);
-  part({ x, y, type: 'focus', col, life, ls, drag: 1 });
-}
 // shard：飞溅的碎石块
 function shards(x, y, n, col = '#7a6656', up = 1) {
   for (let i = 0; i < n; i++) {
@@ -96,99 +82,25 @@ function shards(x, y, n, col = '#7a6656', up = 1) {
     part({ x: x + rnd(-20, 20), y, vx: Math.cos(a) * rnd(3, 10), vy: Math.sin(a) * rnd(5, 14), grav: 0.6, drag: 0.99, type: 'shard', col, size: rnd(4, 10), life: rnd(28, 46) | 0, rot: rnd(TAU), vr: rnd(-0.3, 0.3) });
   }
 }
-// pillar：竖直光柱 / 火柱
-function lightPillar(x, rgb, life = 22, w = 90) { part({ x, y: 0, type: 'pillar', col: rgb, life, size: w, drag: 1 }); }
-// rays：围着一点转的放射光芒
-function lightRays(x, y, rgb, life = 30, size = 320) { part({ x, y, type: 'rays', col: rgb, life, size, rot: rnd(TAU), vr: 0.03, drag: 1 }); }
-// ember：往上飘、会闪的火星 / 光点
-function embers(x, y, n, col = '#ffb347', spread = 40) {
-  for (let i = 0; i < n; i++) part({ x: x + rnd(-spread, spread), y: y + rnd(-spread, spread) * 0.6, vx: rnd(-0.8, 0.8), vy: rnd(-3, -1), type: 'ember', col, size: rnd(1.5, 3.2), life: rnd(24, 44) | 0, glow: true, drag: 0.97, rot: rnd(TAU) });
-}
-
 function drawPartX(ctx, p, k) {
-  switch (p.type) {
-    case 'burst': {
-      const t = 1 - k, r = p.size * (0.55 + 0.6 * Math.min(1, t * 3));
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
-      const poly = (s) => { ctx.beginPath(); const n = p.pts.length; for (let i = 0; i < n; i++) { const a = i / n * TAU, rr = r * s * p.pts[i]; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.closePath(); };
-      ctx.globalAlpha = Math.min(1, k * 2.2);
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = p.col; poly(1.15); ctx.fill();
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = '#fff'; poly(0.72); ctx.fill();
-      ctx.strokeStyle = 'rgba(20,8,20,0.55)'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.restore(); break;
-    }
-    case 'focus': {
-      ctx.save(); ctx.globalAlpha = Math.min(1, k * 1.6) * 0.55; ctx.fillStyle = p.col;
-      const R0 = 230 + (1 - k) * 50, R1 = 1000;
-      for (const [a, s, w] of p.ls) {
-        const r0 = R0 / s, c = Math.cos(a), sn = Math.sin(a), nx = -sn * w, ny = c * w;
-        ctx.beginPath(); ctx.moveTo(p.x + c * r0, p.y + sn * r0);
-        ctx.lineTo(p.x + c * R1 + nx * 3, p.y + sn * R1 + ny * 3); ctx.lineTo(p.x + c * R1 - nx * 3, p.y + sn * R1 - ny * 3); ctx.closePath(); ctx.fill();
-      }
-      ctx.restore(); break;
-    }
-    case 'shard': {
-      ctx.globalAlpha = Math.min(1, k * 3);
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.col; ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(-p.size, p.size * 0.6); ctx.lineTo(p.size * 0.2, -p.size); ctx.lineTo(p.size, p.size * 0.5); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.restore(); break;
-    }
-    case 'pillar': {
-      const t = 1 - k, w = p.size * (0.4 + 0.8 * Math.min(1, t * 4)) * (0.6 + 0.4 * k);
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, k * 1.8);
-      const g = ctx.createLinearGradient(p.x - w, 0, p.x + w, 0);
-      g.addColorStop(0, `rgba(${p.col},0)`); g.addColorStop(0.3, `rgba(${p.col},0.35)`); g.addColorStop(0.5, 'rgba(255,250,235,0.6)'); g.addColorStop(0.7, `rgba(${p.col},0.35)`); g.addColorStop(1, `rgba(${p.col},0)`);
-      ctx.fillStyle = g; ctx.fillRect(p.x - w, 0, w * 2, GROUND + 10);
-      drawGlow(ctx, flashSprite(p.col), p.x, GROUND - 10, w * 1.6);
-      ctx.restore(); break;
-    }
-    case 'rays': {
-      const t = 1 - k, a0 = p.rot + t * 0.9, R = p.size * (0.6 + 0.5 * Math.min(1, t * 3));
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, k * 2) * 0.7;
-      ctx.translate(p.x, p.y);
-      const g = ctx.createRadialGradient(0, 0, 10, 0, 0, R); g.addColorStop(0, `rgba(${p.col},0.85)`); g.addColorStop(1, `rgba(${p.col},0)`);
-      ctx.fillStyle = g;
-      for (let i = 0; i < 14; i++) { const a = a0 + i / 14 * TAU, d = 0.07 + (i % 3) * 0.025; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R * (i % 2 ? 0.8 : 1), a - d, a + d); ctx.closePath(); ctx.fill(); }
-      ctx.restore(); break;
-    }
-    case 'ember': {
-      const fl = 0.6 + 0.4 * Math.sin(p.rot + p.life * 0.8);
-      ctx.globalAlpha = Math.min(1, k * 2) * fl; ctx.fillStyle = p.col;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, TAU); ctx.fill();
-      ctx.globalAlpha *= 0.35; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 2.6, 0, TAU); ctx.fill();
-      break;
-    }
-  }
+  if (p.type !== 'shard') return;
+  ctx.globalAlpha = Math.min(1, k * 3);
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.col; ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-p.size, p.size * 0.6); ctx.lineTo(p.size * 0.2, -p.size); ctx.lineTo(p.size, p.size * 0.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
 }
 
 // ---------- 变身气场 ----------
+// 隆帝附身的火在 03e_fx.js 的 fxBodyBack；安皇：背后一层暖光 + 身上偶尔窜过一道金色电弧
 function drawAura(ctx, F) {
-  if (F.hp <= 0 || F.state === 'ko') return;
-  const cx = F.x, cy = F.y - 115;
-  if (F.bulkT > 0) {   // 安皇：油亮的金色光晕 + 一圈热气
-    const a = 0.3 + 0.12 * Math.sin(FRAME * 0.12);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a;
-    drawGlow(ctx, flashSprite('255,205,120'), cx, cy, 140);
-    ctx.globalAlpha = a * 0.6;
-    for (let i = 0; i < 3; i++) { const ph = (FRAME * 0.02 + i / 3) % 1; ctx.strokeStyle = `rgba(255,230,170,${(1 - ph) * 0.6})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(cx, F.y - 4, 50 + ph * 70, 10 + ph * 12, 0, 0, TAU); ctx.stroke(); }
-    ctx.restore();
-  }
-  if (F.boxT > 0) {   // 隆帝：背后跳动的火焰气场 + 拳套发光
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 7; i++) {
-      const ph = (FRAME * 0.05 + i / 7) % 1, x = cx + Math.sin(i * 2.3 + FRAME * 0.07) * 34, y = F.y - 30 - ph * 210, r = (1 - ph) * 34 + 10;
-      ctx.globalAlpha = (1 - ph) * 0.55; drawGlow(ctx, ph < 0.4 ? FIRE_HOT() : FIRE_WARM(), x, y, r);
-    }
-    ctx.globalAlpha = 0.5 + 0.2 * Math.sin(FRAME * 0.4);
-    for (const hd of [F.sk.hdF, F.sk.hdB]) { const q = toWorld(F, hd[0], hd[1]); drawGlow(ctx, flashSprite('255,80,50'), q[0], q[1], 30); }
-    ctx.restore();
-  }
+  if (F.hp <= 0 || F.state === 'ko' || F.bulkT <= 0) return;
+  uGlow(ctx, F.x, F.y - 115, 140, '255,205,120', 0.26 + 0.08 * Math.sin(FRAME * 0.12)); uGlow(ctx, F.x, F.y + 2, 110, '255,205,120', 0.45, 0.17);
+  const q = Math.floor(FRAME / 3) + F.side * 50, N = ['neck', 'hdF', 'hdB', 'knF', 'knB', 'elF', 'elB'];
+  if (uHash(q) < 0.45) { const a = fxPt(F, N[uHash(q + 1) * 7 | 0]), b = fxPt(F, N[uHash(q + 2) * 7 | 0]); ctx.save(); fxBolt(ctx, a[0], a[1], b[0], b[1], q, { w: 1.3, a: 0.75, gold: true, br: 1 }); ctx.restore(); }
 }
 
 // =====================================================================
-// 特效 2.0：刀光拖尾、冲击波扭曲、色差、径向模糊、镜头推拉、拟声字、漫画分镜收尾
+// 特效 2.0：冲击波扭曲、色差、径向模糊、镜头推拉、漫画分镜收尾
 // 全部只在画面层：状态放在 VFX / TRAIL 里，从不写对战状态。
 // =====================================================================
 
@@ -197,11 +109,11 @@ function drawAura(ctx, F) {
 function moveStyle(F) {
   const n = F.actName || '';
   if (F.id === 'red') {
-    if (F.boxT > 0 || n.startsWith('red_b') || n === 'red_ult') return { kind: 'box', rgb: '255,40,64', edge: '255,140,60', w: 20, ono: ['砰!', '嘭!', '咚!'] };
-    return { kind: 'fire', rgb: '255,110,30', edge: '255,220,90', w: 17, ono: ['轰!', '砰!', '喝!'] };
+    if (F.boxT > 0 || n.startsWith('red_b') || n === 'red_ult') return { kind: 'box' };
+    return { kind: 'fire' };
   }
-  if (F.bulkT > 0 || n.startsWith('gold_m') || n === 'gold_ult') return { kind: 'bulk', rgb: '255,170,50', edge: '255,236,170', w: 30, ono: ['咚!!', '轰!!', '啪叽!'] };
-  return { kind: 'volt', rgb: '255,222,70', edge: '130,220,255', w: 15, ono: ['啪!', '滋啦!', '砰!'] };
+  if (F.bulkT > 0 || n.startsWith('gold_m') || n === 'gold_ult') return { kind: 'bulk' };
+  return { kind: 'volt' };
 }
 
 // ---------- 画质：默认满清晰度；设置里可选 高清 / 均衡 / 省电 / 自动（自动 = 卡了先降清晰度，特效照常） ----------
@@ -246,44 +158,13 @@ function vfxHit(att, def, x, y, dmg, big, ult, dirX, blood) {
     if (VFX2.waves.length > 4) VFX2.waves.shift();
     VFX2.ca = Math.max(VFX2.ca, ult ? 10 : 5); VFX2.caX = dirX || 1;
     if (dmg >= 70 || ult) { VFX2.rb = Math.max(VFX2.rb, ult ? 14 : 9); VFX2.rx = x; VFX2.ry = y; }
-    if (!ult) onoText(x + (dirX || 1) * 60, y - 90, S.ono[(Math.random() * S.ono.length) | 0], S, 1);
   }
-  // 爆炸：重击炸开一团火球 + 烟 + 碎片，奥义收尾更大
-  if (big) explodeFx(x, y, S, ult && dmg >= 60 ? 2 : dmg >= 70 ? 1.4 : 1, dirX || 1);
   // 手机震动（只是本机的感觉，不影响对战）
   vibrateHit(ult && big ? 90 : big ? 40 : dmg >= 25 ? 18 : 0);
-  // 形状语言：每种风格自己的火花
-  // 隆帝平A：命中的火只点到为止（和安皇平A的电火花差不多多），不糊住对手
-  const soft = S.kind === 'fire' && /^red_n/.test(att.actName || '');
-  const n = (big ? 1 : 0.5) * (soft ? 0.4 : 1);
-  if (S.kind === 'fire') {
-    for (let i = 0; i < 10 * n; i++) { const a = rnd(TAU), sp = rnd(4, 11); part({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, type: 'petal', col: Math.random() < 0.5 ? '#ffd25a' : '#ff6a20', size: rnd(10, 20), life: rnd(12, 20) | 0, drag: 0.9, glow: true }); }
-  } else if (S.kind === 'box') {
-    part({ x, y, type: 'cone', rot: (dirX || 1) > 0 ? 0 : Math.PI, col: S.rgb, size: big ? 230 : 140, life: big ? 12 : 8, drag: 1 });
-    part({ x, y, type: 'ring2', col: '#ff3a4a', size: 14, grow: big ? 11 : 7, life: 12, drag: 1 });
-    if (big) part({ x, y, type: 'ring2', col: '#ffe0d0', size: 6, grow: 15, life: 10, drag: 1 });
-  } else if (S.kind === 'volt') {
-    for (let i = 0; i < 6 * n + 2; i++) { const a = rnd(TAU), sp = rnd(6, 14); part({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, type: 'spk', col: Math.random() < 0.5 ? '#bff0ff' : '#fff27a', size: rnd(2, 3.5), life: rnd(10, 18) | 0, drag: 0.88, glow: true }); }
-  } else {
-    for (let i = 0; i < 12 * n; i++) { const a = -Math.PI / 2 + rnd(-1.4, 1.4), sp = rnd(5, 13); part({ x, y, vx: Math.cos(a) * sp + (dirX || 0) * 3, vy: Math.sin(a) * sp, grav: 0.55, type: 'drop', col: Math.random() < 0.6 ? '#ffe7a8' : '#fff8e6', size: rnd(4, 8), life: rnd(22, 34) | 0, drag: 0.98 }); }
-    if (big) part({ x: def.x, y: GROUND, type: 'gring', col: '#ffd08a', size: 30, grow: 12, life: 18, drag: 1 });
-  }
-  // 实时火焰 / 电弧（03d_live.js）：顺着受击方向喷出
-  liveHit(S, x, y, dmg, big, dirX, soft);
-  // 通用：沿速度方向拉长的高速火星（多层粒子的最外层）
-  for (let i = 0; i < (big ? 14 : 6); i++) { const a = rnd(TAU), sp = rnd(8, 18); part({ x, y, vx: Math.cos(a) * sp + (dirX || 0) * 4, vy: Math.sin(a) * sp, grav: 0.3, type: 'spk', col: `rgb(${S.edge})`, size: rnd(1.5, 3), life: rnd(10, 20) | 0, drag: 0.9, glow: true }); }
+  // 火 / 电 / 气浪：从对手身后喷出去（03e_fx.js）
+  fxImpact(att, def, x, y, dirX || 1, big ? (dmg >= 70 || ult ? 3 : 2) : dmg >= 25 ? 1 : 0, S);
   // 喷血最后发，画在火光上面，不会被爆炸的亮光盖掉
   if (blood !== undefined) bloodFx(x, y, dirX, blood);
-}
-// 爆炸：白热核心 → 彩色火球 → 外圈火团 → 往上翻的烟 → 飞溅碎片 → 地面冲击波
-const BOOM_COL = { fire: ['255,170,60', '#ff7a1a', '#ffd25a'], box: ['255,60,70', '#ff2a3a', '#ffb0a0'], volt: ['150,220,255', '#8fdcff', '#fff6a0'], bulk: ['255,190,90', '#ffb347', '#fff0c0'] };
-function explodeFx(x, y, S, sc, dir) {
-  const C = BOOM_COL[S.kind] || BOOM_COL.fire;
-  part({ x, y, type: 'boom', col: C[0], size: 120 * sc, life: 18, drag: 1 });
-  for (let i = 0; i < 9 * sc; i++) { const a = rnd(TAU), sp = rnd(2.5, 7) * sc; part({ x: x + Math.cos(a) * 12, y: y + Math.sin(a) * 12, vx: Math.cos(a) * sp + dir * 1.5, vy: Math.sin(a) * sp - 1, type: 'fball', col: i % 2 ? C[1] : C[2], size: rnd(26, 44) * sc, life: rnd(14, 22) | 0, drag: 0.88 }); }
-  for (let i = 0; i < 6 * sc; i++) { const a = rnd(TAU); part({ x: x + Math.cos(a) * 20 * sc, y: y + Math.sin(a) * 14 * sc, vx: Math.cos(a) * rnd(0.5, 2) + dir * 0.6, vy: rnd(-2.2, -0.8), type: 'smk', col: S.kind === 'volt' ? '70,80,110' : '60,40,45', size: rnd(22, 36) * sc, grow: rnd(1.2, 2), life: rnd(36, 56) | 0, drag: 0.97 }); }
-  shards(x, y, Math.round(8 * sc), S.kind === 'bulk' ? '#c9a06a' : '#6a5050');
-  if (y > GROUND - 260) { part({ x, y: GROUND, type: 'gring', col: C[2], size: 40, grow: 16 * sc, life: 20, drag: 1 }); dust(x - 60, GROUND, Math.round(6 * sc), -1); dust(x + 60, GROUND, Math.round(6 * sc), 1); }
 }
 // ---------- 喷血（纯画面）：顺着挨打方向喷出血珠、细雾，落地成一摊血，重击还会溅到屏幕上 ----------
 // 写实的关键：血是深红不是大红、有光泽（高光 + 边缘更暗）、大小差别大（少量大滴 + 大量细沫）、飞的时候是拖尾的水滴形。
@@ -413,13 +294,13 @@ function drawScreenBlood(ctx) {
 }
 // 地上的血：画在人物脚下（比人物先画），压扁成透视；刚落下时几帧内摊开
 function drawBloodFloor(ctx) {
-  let any = false;
+  let any = false, fl = 1;
   for (const p of game.parts) {
     if (p.type !== 'bsplat') continue;
     if (!any) { any = true; bloodSprites(); ctx.save(); }
     const age = p.max - p.life, sc = Math.min(1, 0.3 + age / 14), w = p.size * 2 * sc, h = w * 0.3;
     ctx.globalAlpha = Math.min(1, p.life / 70) * 0.95;
-    ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.flip, 1); ctx.drawImage(BS.floor[p.tex], -w / 2, -h / 2, w, h); ctx.restore();
+    if (p.flip !== fl) { ctx.scale(-1, 1); fl = p.flip; } ctx.drawImage(BS.floor[p.tex], p.x * fl - w / 2, p.y - h / 2, w, h);
   }
   if (any) ctx.restore();
 }
@@ -431,11 +312,6 @@ function vibrateHit(ms) {
   const now = performance.now(); if (now - VIB_T < 60) return; VIB_T = now;   // 连打时别一直嗡嗡
   try { navigator.vibrate(ms); } catch (e) { /* 有的浏览器不让震 */ }
 }
-// 拟声字（漫画的“砰!”“轰!”）
-function onoText(x, y, text, S, sc = 1) {
-  part({ x, y, vy: -0.6, type: 'ono', text, col: S.rgb, col2: S.edge, size: 64 * sc, life: 30, rot: rnd(-0.28, 0.28), drag: 0.95 });
-}
-
 // ---------- 新粒子的画法 ----------
 function drawPartV2(ctx, p, k) {
   switch (p.type) {
@@ -458,41 +334,10 @@ function drawPartV2(ctx, p, k) {
       ctx.drawImage(B.burst[p.tex || 0], -R * 0.7, -R, R * 2, R * 2); ctx.restore(); return true;
     }
     case 'bsplat': return true;   // 地上血迹在 drawBloodFloor 里画
-    case 'petal': {   // 火焰花瓣：沿运动方向的尖水滴
-      const a = Math.atan2(p.vy, p.vx), L = p.size * (0.6 + k * 0.6);
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, k * 1.6);
-      ctx.translate(p.x, p.y); ctx.rotate(a); ctx.fillStyle = p.col;
-      ctx.beginPath(); ctx.moveTo(L, 0); ctx.quadraticCurveTo(0, L * 0.38, -L * 0.6, 0); ctx.quadraticCurveTo(0, -L * 0.38, L, 0); ctx.fill();
-      ctx.fillStyle = '#fff6d0'; ctx.scale(0.45, 0.45); ctx.beginPath(); ctx.moveTo(L, 0); ctx.quadraticCurveTo(0, L * 0.38, -L * 0.6, 0); ctx.quadraticCurveTo(0, -L * 0.38, L, 0); ctx.fill();
-      ctx.restore(); return true;
-    }
     case 'spk': {   // 高速火星：拉成线
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, k * 1.8);
       ctx.strokeStyle = p.col; ctx.lineWidth = p.size; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 2.2, p.y - p.vy * 2.2); ctx.stroke();
-      ctx.restore(); return true;
-    }
-    case 'drop': {   // 油花：水滴形，高光
-      const a = Math.atan2(p.vy, p.vx), sp = Math.min(2.4, 1 + Math.hypot(p.vx, p.vy) * 0.08);
-      ctx.save(); ctx.globalAlpha = Math.min(1, k * 2.5); ctx.translate(p.x, p.y); ctx.rotate(a); ctx.scale(sp, 1);
-      ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(0, 0, p.size, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(120,70,10,0.5)'; ctx.lineWidth = 1.2; ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.size * 0.3, -p.size * 0.35, p.size * 0.32, 0, TAU); ctx.fill();
-      ctx.restore(); return true;
-    }
-    case 'cone': {   // 拳风：顺着出拳方向喷出去的扇形冲击
-      const t = 1 - k, R = p.size * (0.35 + 0.75 * Math.min(1, t * 2.2));
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(p.x, p.y); ctx.rotate(p.rot);
-      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, R); g.addColorStop(0, `rgba(255,240,230,${0.9 * k})`); g.addColorStop(0.5, `rgba(${p.col},${0.55 * k})`); g.addColorStop(1, `rgba(${p.col},0)`);
-      ctx.fillStyle = g;
-      for (let i = -3; i <= 3; i++) { const a = i * 0.14, d = 0.05; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R * (1 - Math.abs(i) * 0.1), a - d, a + d); ctx.closePath(); ctx.fill(); }
-      ctx.restore(); return true;
-    }
-    case 'ring2': {   // 粗细变化的冲击环
-      const r = p.size + (p.max - p.life) * p.grow;
-      ctx.save(); ctx.globalAlpha = k; ctx.strokeStyle = p.col; ctx.lineWidth = 10 * k + 1;
-      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.stroke();
-      ctx.globalAlpha = k * 0.5; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.8, 0, TAU); ctx.stroke();
       ctx.restore(); return true;
     }
     case 'gring': {   // 地面冲击波（压扁的椭圆）
@@ -500,104 +345,8 @@ function drawPartV2(ctx, p, k) {
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = k * 0.9; ctx.strokeStyle = p.col; ctx.lineWidth = 6 * k + 1;
       ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * 0.16, 0, 0, TAU); ctx.stroke(); ctx.restore(); return true;
     }
-    case 'boom': {   // 火球核心：一帧比一帧大，白热转彩色
-      const t = 1 - k, r = p.size * (0.35 + 0.9 * Math.min(1, t * 2.4));
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = Math.min(1, k * 1.6); drawGlow(ctx, flashSprite(p.col), p.x, p.y, r * 1.9);
-      ctx.globalAlpha = Math.min(1, k * 2.2); drawGlow(ctx, FIRE_HOT(), p.x, p.y, r);
-      if (t < 0.35) { ctx.globalAlpha = 1 - t / 0.35; drawGlow(ctx, flashSprite('255,255,255'), p.x, p.y, r * 0.7); }
-      ctx.restore(); return true;
-    }
-    case 'fball': {   // 外圈火团
-      const r = p.size * (0.5 + (1 - k) * 0.8);
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, k * 1.8) * 0.85;
-      drawGlow(ctx, k > 0.5 ? FIRE_HOT() : FIRE_WARM(), p.x, p.y, r);
-      ctx.globalAlpha *= 0.5; drawGlow(ctx, flashSprite(p.col === '#8fdcff' ? '140,210,255' : '255,120,60'), p.x, p.y, r * 1.4);
-      ctx.restore(); return true;
-    }
-    case 'smk': {   // 翻滚的烟团：慢慢变大变淡
-      const r = p.size + (p.max - p.life) * p.grow;
-      ctx.save(); ctx.globalAlpha = Math.min(0.55, k * 0.9) * (k > 0.85 ? (1 - k) / 0.15 : 1);
-      drawGlow(ctx, smokeSprite(p.col), p.x, p.y, r);   // 偏心渐变的烟团，贴图缓存，不再每个粒子新建渐变
-      ctx.restore(); return true;
-    }
-    case 'ono': {   // 拟声字：弹出放大再回落，粗黑描边 + 渐变填色 + 斜向错位影
-      const t = 1 - k, pop = t < 0.15 ? 1.8 - t / 0.15 * 0.8 : 1 + Math.max(0, 0.1 - (t - 0.15)) * 0.5;
-      ctx.save(); ctx.globalAlpha = Math.min(1, k * 3); ctx.translate(p.x + (t < 0.2 ? rnd(-3, 3) : 0), p.y); ctx.rotate(p.rot); ctx.scale(pop, pop);
-      ctx.font = `900 ${p.size | 0}px "Arial Black","PingFang SC","Microsoft YaHei",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineJoin = 'round';
-      ctx.fillStyle = `rgba(${p.col},0.9)`; ctx.fillText(p.text, 7, 7);   // 错位影
-      ctx.lineWidth = p.size * 0.2; ctx.strokeStyle = '#120812'; ctx.strokeText(p.text, 0, 0);
-      const g = ctx.createLinearGradient(0, -p.size / 2, 0, p.size / 2); g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, `rgb(${p.col2})`); g.addColorStop(1, `rgb(${p.col})`);
-      ctx.fillStyle = g; ctx.fillText(p.text, 0, 0);
-      ctx.restore(); return true;
-    }
   }
   return false;
-}
-
-// ---------- 刀光拖尾：记录出招时手脚的轨迹，画成渐细的光带 ----------
-const TRAIL = new WeakMap();
-const TRAIL_LEN = 10;
-function trailOf(F) {
-  let T = TRAIL.get(F);
-  if (!T) { T = { f: -1, last: [null, null, null], pts: [[], [], []] }; TRAIL.set(F, T); }
-  if (T.f === FRAME) return T;
-  T.f = FRAME;
-  const on = F.state === 'action' && F.act && !F.act.arcs && !F.hidden && F.hp > 0 && F.actName !== 'dash';   // 平A 有自己的弧光（03e_swing.js）
-  const limbs = [F.sk.hdF, F.sk.ftF, F.sk.hdB];
-  for (let i = 0; i < 3; i++) {
-    const w = toWorld(F, limbs[i][0], limbs[i][1]), L = T.last[i];
-    const fast = L && Math.hypot(w[0] - L[0], w[1] - L[1]) > (i === 1 ? 11 : 9);
-    const P = T.pts[i];
-    for (const q of P) q[2]++;
-    while (P.length && P[0][2] > TRAIL_LEN) P.shift();
-    if (on && fast) { if (!P.length && L) P.push([L[0], L[1], 1]); P.push([w[0], w[1], 0]); }
-    T.last[i] = w;
-  }
-  return T;
-}
-// Catmull-Rom 细分，让刀光变成圆滑弧线
-function smoothPts(P) {
-  if (P.length < 3) return P.map(q => [q[0], q[1], q[2]]);
-  const out = [];
-  for (let i = 0; i < P.length - 1; i++) {
-    const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
-    for (let s = 0; s < 3; s++) {
-      const t = s / 3, t2 = t * t, t3 = t2 * t;
-      const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
-      out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1]), p1[2] + (p2[2] - p1[2]) * t]);
-    }
-  }
-  const e = P[P.length - 1]; out.push([e[0], e[1], e[2]]);
-  return out;
-}
-function ribbon(ctx, Q, w, jag) {
-  const n = Q.length; if (n < 2) return;
-  const L = [], R = [];
-  for (let i = 0; i < n; i++) {
-    const a = Q[Math.max(0, i - 1)], b = Q[Math.min(n - 1, i + 1)];
-    let dx = b[0] - a[0], dy = b[1] - a[1]; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
-    const k = i / (n - 1), ww = w * Math.pow(k, 0.8) * (1 - Q[i][2] / (TRAIL_LEN + 1)) + (jag ? (i % 2 ? jag : -jag) * k : 0);
-    L.push([Q[i][0] - dy * ww, Q[i][1] + dx * ww]); R.push([Q[i][0] + dy * ww * 0.35, Q[i][1] - dx * ww * 0.35]);
-  }
-  ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]);
-  for (let i = 1; i < n; i++) ctx.lineTo(L[i][0], L[i][1]);
-  for (let i = n - 1; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]);
-  ctx.closePath(); ctx.fill();
-}
-function drawTrails(ctx, F) {
-  const T = trailOf(F), S = moveStyle(F);
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 3; i++) {
-    const P = T.pts[i]; if (P.length < 2) continue;
-    const Q = smoothPts(P), head = Q[Q.length - 1];
-    ctx.globalAlpha = 0.55; ctx.fillStyle = `rgb(${S.rgb})`; ribbon(ctx, Q, S.w * 2, S.kind === 'volt' ? 6 : 0);
-    ctx.globalAlpha = 0.85; ctx.fillStyle = `rgb(${S.edge})`; ribbon(ctx, Q, S.w * 1.05, 0);
-    ctx.globalAlpha = 1; ctx.fillStyle = '#fffaf0'; ribbon(ctx, Q, S.w * 0.4, 0);
-    if (head[2] === 0) { ctx.globalAlpha = 0.7; drawGlow(ctx, flashSprite(S.rgb), head[0], head[1], S.w * 2.6); }
-  }
-  ctx.restore();
 }
 
 // ---------- 镜头：推近 + 倾斜（在世界坐标变换里套一层） ----------
@@ -637,8 +386,6 @@ function postFx(ctx, canvas) {
       // 只取环外接方块那一块（省得每帧画整屏）：目标方块 [w.x-R, w.y-R, 2R]，对应源图里缩小 s 倍的方块
       const sx = clamp(w.x - R / s, -VX, W + VX), sy = clamp(w.y - R / s, 0, H), sx2 = clamp(w.x + R / s, -VX, W + VX), sy2 = clamp(w.y + R / s, 0, H);
       if (sx2 > sx && sy2 > sy) ctx.drawImage(buf, (sx + VX) / 2, sy / 2, (sx2 - sx) / 2, (sy2 - sy) / 2, w.x + (sx - w.x) * s, w.y + (sy - w.y) * s, (sx2 - sx) * s, (sy2 - sy) * s);
-      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 * k; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(w.x, w.y, r + th * 0.6, 0, TAU); ctx.stroke();
       ctx.restore();
     }
     // 3) 色差：红、青两层错开

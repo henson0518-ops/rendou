@@ -411,7 +411,7 @@ function drawStageAnim(ctx, id) {
   ctx.beginPath(); ctx.rect(-VX, GROUND, VW, H - GROUND); ctx.clip();
   for (const F of [g.p1, g.p2]) {
     if (!F || F.hidden > 0 || !F.sk) continue;
-    ctx.save(); ctx.globalAlpha = 0.16 * Math.max(0, 1 - (GROUND - F.y) / 240);
+    ctx.save(); ctx.globalAlpha = 0.24 * Math.max(0, 1 - (GROUND - F.y) / 240);
     ctx.translate(0, GROUND * 2 + 6); ctx.scale(1, -1);
     drawFighter(ctx, F);
     ctx.restore();

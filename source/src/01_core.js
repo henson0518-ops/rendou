@@ -193,23 +193,36 @@ function synthJump(id, mode, sr, R = Math.random) {
 //   重的招和命中都垫了真拳头的低频（280Hz 以下），打击感更实
 const ATK_KINDS = ['rj', 'rh', 'ru', 'rb', 'rr', 'rd', 'rm', 'rx', 'gj', 'gk', 'gg', 'gs', 'gw', 'gl', 'gb', 'gx'];
 const ULT_KINDS = ['ult_rp', 'ult_rx', 'ult_rc', 'ult_r1', 'ult_r2', 'ult_r3', 'ult_gp', 'ult_gs', 'ult_gb', 'ult_gm', 'ult_gc', 'ult_g1', 'ult_g2', 'ult_g3', 'ult_g4', 'ult_gh', 'ult_g5'];   // 奥义的大音效（同一批真实录音拼的，见 make_sfx_ult.py）。隆帝：贴身重拳 / 第十拳 / 蓄力往里吸 / 上勾冲天 / 太阳和俯冲 / 砸地爆炸；安皇：抓住 / 蓄电 / 起跳 / 天雷 / 下坠 / 砸地雷
+// 系统音效「电影重击」（用户从三套里选的）：select 点菜单 / back 返回 / ok 开战按钮 / vs 双方登场 / round 第几回合 / fight 开战 / block 防御 / blockH 防住重击 / parry 完美防御 / counter 反击 / win / lose
+const UI_KINDS = ['select', 'back', 'ok', 'vs', 'round', 'fight', 'block', 'blockH', 'parry', 'counter', 'win', 'lose'].map(k => 'ui_' + k);
+// 打击加厚：重击、第六下、技能在原来的打击声上再加一层「咚」+ 一声脆裂，手机喇叭也听得出轻重（轻拳不加）。m 中 / h 重 / x 爆；r 隆帝第六下打中（重拳 + 火爆开）/ d 被隆帝第六下打倒的人落地（低沉的火爆）
+const HIT_KINDS = ['m', 'h', 'x', 'r', 'd'].map(k => 'hit_' + k);
+// K.O. 声「连环炸」（用户从三版里选的），按谁赢分两套：hit 致命一拳炸开、停顿时往里吸 / go 停顿放开，连着三声 / land 人砸到地上（隆帝：连击大鼓 + 锣 + 火；安皇：三声大钟 + 雷）
+const KO_KINDS = ['red', 'gold'].flatMap(c => ['hit', 'go', 'land'].map(k => `ko_${c}_${k}`));
 const ATK_VOL = { rj: 0.4, rh: 0.45, ru: 0.48, rb: 0.55, rr: 0.42, rd: 0.48, rm: 0.42, rx: 0.45, gj: 0.4, gk: 0.45, gg: 0.52, gs: 0.45, gw: 0.48, gl: 0.55, gb: 0.5, gx: 0.45 };   // 素材都调到差不多的响度（约 -15 LUFS），重招和命中再大一点
 
 // ================= 音效（WebAudio 合成，无需外部文件） =================
 const AU = {
   ctx: null, master: null, sfx: null, mus: null, nb: null,
-  sfxOn: true, musOn: true, playing: false, timer: null, step: 0, nextT: 0,
+  volM: 0.8, volS: 0.9,   // 平时的音量（= 上限 × 玩家在设置里调的百分比，applyVolume 里改）；语音 / 奥义压低别的声音后回到这里，不会把玩家调小的音量弹回最大
+  sfxOn: true, musOn: true, playing: false, timer: null,
   init() {
     if (this.ctx) { this.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try { this.ctx = new AC(); } catch (e) { return; }
     const c = this.ctx, t0 = performance.now();
-    this.master = c.createGain(); this.master.gain.value = 0.7; this.master.connect(c.destination);
+    this.master = c.createGain(); this.master.gain.value = 0.7;
+    // 最后一道：好几样声音叠到顶时（奥义砸地 + 音乐）圆滑地收住，不会削成“咔啦”的爆音；平时（0.85 以下）原样通过，也不增加延迟
+    try {
+      const pre = c.createGain(), sh = c.createWaveShaper(), cv = new Float32Array(4097); pre.gain.value = 0.5;
+      for (let i = 0; i < 4097; i++) { const x = (i / 2048 - 1) * 2, a = Math.abs(x); cv[i] = Math.sign(x) * (a < 0.85 ? a : 0.85 + 0.14 * Math.tanh((a - 0.85) / 0.14)); }
+      sh.curve = cv; this.master.connect(pre); pre.connect(sh); sh.connect(c.destination);
+    } catch (e) { this.master.connect(c.destination); }
     // 音效先过一个压缩器再进总音量：打击音效叠了好几层，压一下免得爆音（语音压低音效用的是 this.sfx 的音量，不受影响）
     this.sfx = c.createGain(); this.sfx.gain.value = 0.9;
     try { const k = c.createDynamicsCompressor(); k.threshold.value = -14; k.knee.value = 10; k.ratio.value = 5; k.attack.value = 0.002; k.release.value = 0.12; this.sfx.connect(k); k.connect(this.master); } catch (e) { this.sfx.connect(this.master); }
-    this.mus = c.createGain(); this.mus.gain.value = 0.2; this.mus.connect(this.master);
+    this.mus = c.createGain(); this.mus.gain.value = 0.8; this.mus.connect(this.master);
     const len = c.sampleRate * 1.5;
     this.nb = c.createBuffer(1, len, c.sampleRate);
     const d = this.nb.getChannelData(0);
@@ -217,7 +230,7 @@ const AU = {
     // 打击 / 喷血 / 骨裂 / 跳跃音效都是逐个采样算出来的，一共要算两三秒（手机上更久）。
     // 放在后台线程（Worker）里算，主线程不卡：画面照常走，联机时也不会因为这一下让对手等。先算每种的第一份，马上就能用；
     // 其余的随后陆续补上。还没算好的那种这次就先不响。浏览器不让开后台线程时，退回主线程一份一份慢慢算。
-    this.impS = {}; this.bloodS = {}; this.boneS = []; this.boneL = []; this.jmpS = {}; this.atkS = {}; for (const k of [...ATK_KINDS, ...ULT_KINDS]) this.atkS[k] = [];
+    this.impS = {}; this.bloodS = {}; this.boneS = []; this.boneL = []; this.jmpS = {}; this.atkS = {}; for (const k of [...UI_KINDS, ...ATK_KINDS, ...ULT_KINDS, ...HIT_KINDS, ...KO_KINDS]) this.atkS[k] = [];
     const jsr = Math.min(c.sampleRate, 32000), first = [], rest = [];   // 跳跃音效用 32kHz，省一半时间
     for (const k in this.IMPACT) { this.impS[k] = []; first.push(['imp', k]); for (let i = 1; i < 4; i++) rest.push(['imp', k]); }
     for (const k in this.BLOOD) { this.bloodS[k] = []; first.push(['blood', k]); for (let i = 1; i < 3; i++) rest.push(['blood', k]); }
@@ -225,7 +238,7 @@ const AU = {
     for (const id of ['red', 'gold']) for (const m of ['jump', 'land', 'air']) { this.jmpS[id + m] = []; first.push(['jmp', [id, m]]); }
     this.genSfx(first.concat(rest), jsr);
     this.initMs = performance.now() - t0;   // 测试用：开声音这一下主线程花了多久
-    this.resume(); this.loadVoice(); this.loadAtk();
+    this.resume(); this.loadVoice(); this.loadAtk(); this.loadMusic();
   },
   // 收到一份算好的音效：做成 AudioBuffer，放进对应的那一组（播放时从组里随机挑一份）
   putSfx(job, ch, sr) {
@@ -433,15 +446,41 @@ const AU = {
     const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = L[(Math.random() * L.length) | 0];
     s.playbackRate.value = rnd(r0, r1); g.gain.value = vol; s.connect(g); g.connect(this.sfx); s.start(c.currentTime + delay);
   },
-  // 奥义音效单独走一条线：不跟着语音压低，也不和别的音效挤在同一个压缩器里；一响就把音乐和别的声音往下按一把，这一下才显得重
+  // 奥义音效单独走一条线：不跟着语音压低，也不和别的音效挤在同一个压缩器里；一响就把别的声音往下按一把（音乐不按，它在奥义时本来就轻一点），这一下才显得重
   ult(L, v) {
     if (!L || !L.length) return; const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), g = c.createGain(), o = Object.assign({ v: 1, r: 1, duck: 0 }, v);
-    if (!this.ultBus) { this.ultBus = c.createGain(); this.ultBus.gain.value = 1.3; try { const k = c.createDynamicsCompressor(); k.threshold.value = -2; k.knee.value = 3; k.ratio.value = 12; k.attack.value = 0.003; k.release.value = 0.09; this.ultBus.connect(k); k.connect(this.master); } catch (e) { this.ultBus.connect(this.master); } }
+    if (!this.ultBus) { this.ultBus = c.createGain(); this.ultBus.gain.value = 1.3 * this.volS / 0.9; try { const k = c.createDynamicsCompressor(); k.threshold.value = -2; k.knee.value = 3; k.ratio.value = 12; k.attack.value = 0.003; k.release.value = 0.09; this.ultBus.connect(k); k.connect(this.master); } catch (e) { this.ultBus.connect(this.master); } }
     s.buffer = L[(Math.random() * L.length) | 0]; s.playbackRate.value = o.r; g.gain.value = o.v; s.connect(g); g.connect(this.ultBus); s.start(t);
     // 重击一响，前面还没放完的尾巴全部让开：这一下前面是干净的
     if (o.solo) for (const [q, w] of this.ultOn || []) { try { q.gain.cancelScheduledValues(t); q.gain.setValueAtTime(q.gain.value, t); q.gain.linearRampToValueAtTime(0, t + 0.012); w.stop(t + 0.03); } catch (e) { /* ignore */ } }
     this.ultOn = (o.solo ? [] : (this.ultOn || []).slice(-6)).concat([[g, s]]);
-    if (o.duck) for (const [n, lo, hi] of [[this.mus, 0.03, 0.2], [this.sfx, 0.4, 0.9]]) { n.gain.cancelScheduledValues(t); n.gain.setValueAtTime(n.gain.value, t); n.gain.linearRampToValueAtTime(lo, t + 0.02); n.gain.setValueAtTime(lo, t + o.duck); n.gain.linearRampToValueAtTime(hi, t + o.duck + 0.7); }
+    if (o.duck) for (let [n, lo, hi] of [[this.sfx, 0.45, this.volS], [this.hitBus, 0.45, this.volS]]) { if (!n) continue; n.gain.cancelScheduledValues(t); n.gain.setValueAtTime(n.gain.value, t); lo *= hi; n.gain.linearRampToValueAtTime(lo, t + 0.02); n.gain.setValueAtTime(lo, t + o.duck); n.gain.linearRampToValueAtTime(hi, t + o.duck + 0.7); }
+  },
+  // 打击加厚的那一层：走自己的一条线，不进打击声的压缩器（进去的话轻重又被压成一样响）；原来的打击声照旧
+  hit(k, v = 1) { this.punch(this.atkS['hit_' + k], v, rnd(0.96, 1.04)); },
+  // K.O. 声：同一条线，另外把别的打击声压低 d 秒，这一下前面是干净的（音乐不动，不会突然断）
+  ko(k, v, d) {
+    this.punch(this.atkS['ko_' + k], v, 1, true); if (!d) return; const t = this.ctx.currentTime;
+    for (const n of [this.sfx, this.hitBus]) if (n) { const g = n.gain, lo = 0.5 * this.volS; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(lo, t + 0.03); g.setValueAtTime(lo, t + d); g.linearRampToValueAtTime(this.volS, t + d + 0.5); }
+  },
+  // 胜 / 负的音乐声进来：K.O. 没放完的尾巴 0.6 秒内让到三成，不和它叠成一团
+  koTail() { const n = this.koBus, t = this.ctx.currentTime; if (!n) return; const g = n.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0.3 * this.volS, t + 0.6); g.setValueAtTime(0.3 * this.volS, t + 2.5); g.linearRampToValueAtTime(this.volS, t + 3); },
+  punch(L, v, r, ko) { if (!L || !L.length) return;
+    const c = this.ctx, b = L[(Math.random() * L.length) | 0], s = c.createBufferSource(), g = c.createGain();
+    if (!this.koBus) { this.koBus = c.createGain(); this.koBus.gain.value = this.volS; this.koBus.connect(this.master); }
+    if (!this.hitBus) { this.hitBus = c.createGain(); this.hitBus.gain.value = this.volS; this.hitBus.connect(this.master); }
+    if (b.lag === undefined) { const x = b.getChannelData(0); let p = 0, i = 0; for (const q of x) p = Math.max(p, Math.abs(q)); while (i < x.length && Math.abs(x[i]) < p * 0.06) i++; b.lag = Math.min(0.06, Math.max(0, i / b.sampleRate - 0.001)); }   // mp3 开头的空白跳过，这一下才和画面、和原来的打击声对齐
+    s.buffer = b; s.playbackRate.value = r; g.gain.value = v; s.connect(g); g.connect(ko ? this.koBus : this.hitBus); s.start(c.currentTime, b.lag);
+  },
+  // 系统音效：录好就是最终的响度，走自己的一条线，不和打击声挤在同一个压缩器里。off：从第几秒开始放（按下去要马上有声的，跳过前面吸气的那一段）
+  ui(k, o = {}) {
+    const L = this.atkS['ui_' + k], w = o.w || 0;
+    if (!L || !L.length) { if (w < 6) setTimeout(() => this.ui(k, Object.assign({}, o, { w: w + 1 })), 60); return; }   // 第一次点屏幕时声音还没解码好：稍等一下再响
+    // mp3 开头有的浏览器会留二三十毫秒空白：用「点菜单」那一声量出来，每个都跳过，按下去马上有声
+    if (this.uiLag === undefined) { const S = this.atkS.ui_select[0]; if (S) { const x = S.getChannelData(0); let p = 0, i = 0; for (const v of x) p = Math.max(p, Math.abs(v)); while (i < x.length && Math.abs(x[i]) < p * 0.08) i++; this.uiLag = Math.min(0.06, Math.max(0, i / S.sampleRate - 0.001)); } }
+    const c = this.ctx, s = c.createBufferSource(), g = c.createGain();
+    if (!this.uiBus) { this.uiBus = c.createGain(); this.uiBus.gain.value = this.volS / 0.9 / 0.7; this.uiBus.connect(this.master); }
+    s.buffer = L[0]; s.playbackRate.value = o.r || 1; g.gain.value = o.v || 1; s.connect(g); g.connect(this.uiBus); s.start(c.currentTime, (o.off || 0) + (this.uiLag || 0));
   },
   resume() { try { if (this.ctx && this.ctx.state === 'suspended') { const r = this.ctx.resume(); if (r && r.catch) r.catch(() => {}); } } catch (e) { /* ignore */ } },
   o(type, f0, f1, dur, vol, delay = 0, dest) {
@@ -483,7 +522,7 @@ const AU = {
   // 平A / 技能的属性音效：真实录音的 mp3，开声音时解码进 atkS（解码失败的那份就不响）
   loadAtk() {
     if (this.aLoaded || !this.ctx || typeof SFX_ATK !== 'object' || !SFX_ATK) return; this.aLoaded = true;
-    for (const k of [...ATK_KINDS, ...ULT_KINDS]) for (const uri of (SFX_ATK[k] || [])) {
+    for (const k of [...UI_KINDS, ...ATK_KINDS, ...ULT_KINDS, ...HIT_KINDS, ...KO_KINDS]) for (const uri of (SFX_ATK[k] || [])) {
       try {
         const bin = atob(uri.split(',')[1]), u8 = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
@@ -494,26 +533,29 @@ const AU = {
   },
   voice(name, vol = 1.25) {
     if (FXQ.sig) FXQ.sig.push('v:' + name);
-    if (FXQ.on) { FXQ.fx.push(() => this.voice(name, vol)); return; }
+    if (FXQ.on) { FXQ.sfx.push(['v:' + name, vol]); return; }   // 和音效一起按名字对账：回滚前已经喊过的那句不会再喊一遍
     if (!this.ctx || !this.sfxOn || game.demo) return;
-    this.resume();
+    this.resume(); vol *= this.volS / 0.9;
     const b = this.vbuf[name];
     if (this.vNow) { try { this.vNow.stop(); } catch (e) { /* ignore */ } this.vNow = null; }   // 上一句还没说完：fadeStop 让它 0.08 秒内淡出
     if (!b) {   // 还没解码好或解码失败：退回用 <audio> 播
-      try { const a = new Audio(VOICE[name]); a.volume = 1; const pr = a.play(); if (pr && pr.catch) pr.catch(() => {}); this.vNow = { stop: () => a.pause() }; } catch (e) { /* ignore */ }
+      try { const a = new Audio(VOICE[name]); a.volume = Math.min(1, this.volS / 0.9); const pr = a.play(); if (pr && pr.catch) pr.catch(() => {}); this.vNow = { stop: () => a.pause() }; } catch (e) { /* ignore */ }
       return;
     }
     try {
-      const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), g = c.createGain(), d = b.duration; s.buffer = b;
+      const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), g = c.createGain(), oi = /Oi$/.test(name); let d = b.duration, off = 0; s.buffer = b;
+      // 「oi！」要和画面同一帧出声：录音开头有 0.13 秒空白，从真正出声的地方放起，淡入也缩短
+      if (oi) { if (b.lag === undefined) { const x = b.getChannelData(0); let p = 0, i = 0; for (const q of x) p = Math.max(p, Math.abs(q)); while (i < x.length && Math.abs(x[i]) < p * 0.05) i++; b.lag = Math.max(0, i / b.sampleRate - 0.008); } off = b.lag; d -= off; if (name === 'goldOi') vol *= 1.45; }   // 安皇那句录得轻，补到和隆帝一样响
       // 音量包络：开头 0.06 秒淡入、结尾 0.25 秒淡出，不会“啪”地出现、“咔”地断掉
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.06);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + (oi ? 0.006 : 0.06));
       g.gain.setValueAtTime(vol, t + Math.max(0.07, d - 0.25)); g.gain.linearRampToValueAtTime(0.0001, t + d);
-      s.connect(g); g.connect(this.master); s.start();
+      s.connect(g); g.connect(this.master); s.start(t, off);
       this.vNow = { stop: () => { const n = c.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0.0001, n + 0.08); s.stop(n + 0.1); } };
-      // 说话时把音乐和其他音效压低，免得盖住人声：0.15 秒慢慢压下去，说完 0.8 秒慢慢回来（不再一下子掉没）
-      for (const [node, lo, hi] of [[this.mus, 0.08, 0.2], [this.sfx, 0.55, 0.9]]) {
-        node.gain.cancelScheduledValues(t); node.gain.setValueAtTime(node.gain.value, t); node.gain.linearRampToValueAtTime(lo, t + 0.15);
-        node.gain.setValueAtTime(lo, t + Math.max(0.16, d - 0.2)); node.gain.linearRampToValueAtTime(hi, t + d + 0.6);
+      // 说话时把其他音效压低、音乐只轻轻让一点，免得盖住人声：0.15 秒慢慢压下去，说完 0.8 秒慢慢回来（不再一下子掉没）
+      for (let [node, lo, hi] of [[this.mus, 0.8, this.volM], [this.sfx, oi ? 0.5 : 0.6, this.volS], [this.hitBus, oi ? 0.4 : 0.7, this.volS], [this.koBus, 0.4, this.volS]]) { if (!node) continue;
+        lo *= hi;
+        node.gain.cancelScheduledValues(t); node.gain.setValueAtTime(node.gain.value, t); node.gain.linearRampToValueAtTime(lo, t + (node === this.mus ? 0.4 : oi ? 0.07 : 0.15));
+        node.gain.setValueAtTime(lo, t + Math.max(0.42, d - 0.2)); node.gain.linearRampToValueAtTime(hi, t + Math.max(0.5, d) + (node === this.mus ? 1.2 : 0.6));
       }
     } catch (e) { /* ignore */ }
   },
@@ -526,11 +568,11 @@ const AU = {
   },
   startMusic() {
     if (!this.ctx || this.playing) return;
-    this.playing = true; this.step = 0; this.nextT = this.ctx.currentTime + 0.1;
-    this.timer = setInterval(() => this.sched(), 25);
+    this.playing = true;
+    this.timer = setInterval(() => this.sched(), 50);
   },
   stopMusic() { this.playing = false; clearInterval(this.timer); },
-  // sched / musStep（背景音乐）在 01b_music.js
+  // sched（背景音乐）在 01b_music.js
 };
 const SOUNDS = {
   swing: a => a.n(0.11, 0.22, 'bandpass', 900, 3200, 0, 1.2),
@@ -539,6 +581,8 @@ const SOUNDS = {
   hitM: a => a.buf(a.impS.hitM, 0.7, 0, 0.94, 1.06),
   heavy: a => a.buf(a.impS.heavy, 0.8, 0, 0.95, 1.05),
   crush: a => { a.buf(a.impS.crush, 0.9, 0, 0.96, 1.04); a.o('sine', 52, 30, 0.6, 0.35, 0.01); },   // 爆击再垫一层很低的余震
+  // 加厚的那一层（见 AU.hit）：中 / 重 / 爆；隆帝第六下打中、打倒后落地
+  thM: a => a.hit('m', 0.9), thH: a => a.hit('h'), thX: a => a.hit('x'), n6hit: a => a.hit('r'), n6down: a => a.hit('d'),
   // 肉响：低频闷击 + 皮肉拍击的“啪”
   flesh: a => { const p = rnd(0.85, 1.15); a.o('sine', 115 * p, 42, 0.11, 0.5); a.n(0.08, 0.55, 'lowpass', 900 * p, 150, 0, 1); a.n(0.03, 0.4, 'bandpass', 1500 * p, 900, 0, 1.4); },
   // 喷血：湿击“噗嗤” + 喷射“嘶——” + 溅落“啪嗒”三层（见 AU.makeBlood），中击 / 重击 / 爆击三档；比打击声晚 25 毫秒，音量比打击声小一点点，听得出见血但不抢打击声
@@ -552,10 +596,10 @@ const SOUNDS = {
   thump: a => { a.o('sine', 130 * rnd(0.9, 1.1), 50, 0.1, 0.35); a.n(0.07, 0.35, 'lowpass', 1200, 300); },
   // 连击递进：连得越多这一声越高越亮（3 连起，到 12 连封顶）
   combo: (a, n) => { const k = Math.min(12, n || 3) - 3, f = 660 * Math.pow(2, k / 12 * 1.5); a.o('triangle', f, f * 1.02, 0.09, 0.07 + k * 0.006); a.o('sine', f * 2, f * 2, 0.06, 0.035, 0.015); },
-  counter: a => { a.o('sawtooth', 220, 110, 0.18, 0.12); a.o('square', 440, 440, 0.07, 0.08); a.n(0.1, 0.45, 'bandpass', 1500, 600, 0, 2); },
+  counter: a => a.ui('counter', { v: 0.92, off: 0.09, r: rnd(0.97, 1.03) }),
   cancel: (a, n) => { const f = n >= 3 ? 1.5 : n === 2 ? 1.25 : 1; a.n(0.12, 0.45, 'bandpass', 1500 * f, 6000, 0, 1.6); a.o('triangle', 1250 * f, 2400 * f, 0.1, 0.1); a.o('sine', 2500 * f, 2500 * f, 0.18, 0.05, 0.04); },
-  block: a => { const p = rnd(0.92, 1.08); a.o('triangle', 1100 * p, 700, 0.08, 0.25); a.o('sine', 2300 * p, 2100, 0.12, 0.06); a.n(0.05, 0.3, 'highpass', 3000, 3000); a.o('sine', 170, 90, 0.06, 0.2); },
-  blockH: a => { SOUNDS.block(a); a.o('square', 520, 380, 0.14, 0.08); a.n(0.16, 0.5, 'lowpass', 1400, 250); a.o('sine', 110, 50, 0.18, 0.4); },
+  block: a => a.ui('block', { r: rnd(0.93, 1.08) }),
+  blockH: a => a.ui('blockH', { r: rnd(0.96, 1.04) }),
   slam: a => { a.n(0.22, 0.7, 'lowpass', 900, 120); a.o('sine', 95, 35, 0.28, 0.6); a.n(0.3, 0.2, 'bandpass', 600, 200, 0.05, 0.8); },
   wall: a => { a.n(0.2, 0.6, 'bandpass', 500, 180, 0, 1.2); a.o('square', 75, 40, 0.2, 0.15); a.n(0.05, 0.5, 'highpass', 2500, 2500, 0.01); },
   jump: a => a.o('square', 260, 620, 0.1, 0.06),
@@ -591,24 +635,22 @@ const SOUNDS = {
   poof: a => { a.n(0.3, 0.45, 'lowpass', 1600, 250); a.o('sine', 600, 200, 0.15, 0.1); },
   teleport: a => { a.o('sine', 300, 2600, 0.14, 0.14); SOUNDS.zap(a); },
   cutin: a => { a.n(0.6, 0.35, 'bandpass', 300, 4200, 0, 1.2); a.o('sawtooth', 110, 110, 0.7, 0.12); a.o('sawtooth', 165, 165, 0.7, 0.09); a.o('sine', 55, 55, 0.8, 0.4); },
-  ko: a => { SOUNDS.heavy(a); a.o('sawtooth', 500, 50, 1.1, 0.25); a.n(1.0, 0.4, 'lowpass', 2000, 100, 0.05); },
-  // K.O. 的致命一击：小声一点的重击（这一下本来的打击声照样响），完整的 K.O. 声随后跟着画面来
-  koHit: a => { a.buf(a.impS.heavy, 0.45, 0, 0.95, 1.05); a.o('sine', 80, 40, 0.18, 0.2); },
-  // 被 K.O. 的人摔到地上：一声低沉的轰响 + 骨头碎裂声 + 尘土的沙沙声
-  koLand: a => { a.n(0.5, 0.85, 'lowpass', 520, 60); a.o('sine', 72, 28, 0.6, 0.6); a.buf('boneL', 1.1, 0.02, 0.9, 1); a.n(0.4, 0.25, 'bandpass', 700, 220, 0.05, 0.8); },
-  select: a => { a.o('square', 660, 660, 0.06, 0.08); a.o('square', 990, 990, 0.09, 0.08, 0.06); },
-  deny: a => { a.o('square', 220, 220, 0.07, 0.08); a.o('square', 160, 160, 0.09, 0.08, 0.08); },
-  round: a => { a.o('sawtooth', 220, 220, 0.35, 0.12); a.o('sawtooth', 330, 330, 0.35, 0.1); a.o('sine', 110, 110, 0.5, 0.3); },
-  fight: a => { a.n(0.4, 0.5, 'bandpass', 500, 3000, 0, 1); a.o('sawtooth', 440, 440, 0.5, 0.12); a.o('sawtooth', 660, 660, 0.5, 0.1); a.o('sine', 110, 55, 0.6, 0.4); },
+  // K.O. 三段，跟着画面走（见 game.onKO）：kohit_ 致命一击 → kogo_ 停顿放开 → koland_ 人砸到地上；后面是赢的人。奥义打死的只在受击画面出来时放 koland_
+  ...Object.fromEntries(['red', 'gold'].flatMap(c => [[`kohit_${c}`, a => a.ko(c + '_hit', 1.1, 0.3)], [`kogo_${c}`, a => a.ko(c + '_go', 1.35, 0.5)], [`koland_${c}`, a => a.ko(c + '_land', 1.2, 0.9)]])),
+  select: a => a.ui('select', { r: rnd(0.98, 1.03) }),
+  back: a => a.ui('back'), ok: a => a.ui('ok', { off: 0.12 }), vs: a => a.ui('vs', { off: 0.1, v: 0.92 }),   // vs / fight 前面有一段“吸”，提前放，砸下来那一下正好对上画面
+  deny: a => { a.ui('back', { r: 1.25, v: 0.9 }); setTimeout(() => a.ui('back', { r: 1.05, v: 0.9 }), 85); },
+  round: a => a.ui('round'),
+  fight: a => a.ui('fight', { v: 0.88 }),
   charge: a => { a.o('sawtooth', 120, 600, 0.5, 0.08); a.n(0.5, 0.2, 'bandpass', 400, 3000, 0, 3); },
   dragon: a => { a.n(1.2, 0.6, 'lowpass', 400, 1800, 0, 0.8); a.o('sawtooth', 80, 40, 1.2, 0.25); a.o('sawtooth', 120, 60, 1.0, 0.15, 0.1); },
-  parry: a => { a.o('triangle', 2400, 1800, 0.25, 0.14); a.o('sine', 3600, 3000, 0.3, 0.08, 0.02); a.n(0.08, 0.5, 'highpass', 4000, 4000); a.o('square', 600, 300, 0.06, 0.08); },
+  parry: a => a.ui('parry', { r: rnd(0.98, 1.02) }),
   bell: a => { a.o('square', 540, 540, 0.5, 0.06); a.o('triangle', 810, 790, 0.6, 0.1); a.o('sine', 1350, 1300, 0.4, 0.05, 0.01); a.n(0.04, 0.4, 'bandpass', 2500, 2500); },
   emote: a => { a.o('triangle', 660, 990, 0.1, 0.09); a.o('sine', 990, 1320, 0.14, 0.07, 0.07); },   // 发表情：轻轻两声上扬
   live: a => { [880, 1175, 1568].forEach((f, i) => a.o('sine', f, f, 0.18, 0.12, i * 0.07)); },
   para: a => { a.o('sawtooth', 70, 60, 0.5, 0.16); for (let i = 0; i < 6; i++) a.o('square', rnd(800, 2400), rnd(300, 900), 0.03, 0.06, i * 0.06); },
-  win: a => { [523, 659, 784, 1046].forEach((f, i) => a.o('square', f, f, 0.16, 0.08, i * 0.12)); },
-  lose: a => { [392, 330, 262, 196].forEach((f, i) => a.o('triangle', f, f, 0.25, 0.1, i * 0.18)); }
+  win: a => { a.koTail(); a.ui('win'); },
+  lose: a => { a.koTail(); a.ui('lose'); }
 };
 // 出招过程中（招式的 start / run 里）谁在放音效：用来按招式垫一层属性音效（ELEM_SFX 在 03_combat.js）。只读对战状态，只出声
 let SFX_F = null;

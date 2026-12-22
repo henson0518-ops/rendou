@@ -141,33 +141,48 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 .btn.back{position:absolute;left:0;top:0;z-index:1;font-size:calc(var(--u)*1.15);padding:calc(var(--u)*.4) calc(var(--u)*1.1);letter-spacing:.05em}
 .sel h2{font-family:var(--fd);font-size:calc(var(--u)*2.4);font-weight:900;text-align:center;letter-spacing:.35em;color:var(--paper)}
 .sel h2 small{display:block;font-family:"PingFang SC","Microsoft YaHei",sans-serif;font-size:calc(var(--u)*1.05);font-weight:400;letter-spacing:.14em;opacity:.55;margin-top:calc(var(--u)*.4)}
-#cards{display:flex;gap:calc(var(--u)*2);flex:1;min-height:0}
-.card{flex:1;display:flex;gap:calc(var(--u)*1.2);padding:calc(var(--u)*1.1);border-radius:0;cursor:pointer;
-  background:linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.012) 60%);box-shadow:inset 0 0 0 1px rgba(243,236,223,.1);transition:box-shadow .15s,background .15s;position:relative;overflow:hidden}
-.card:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 15% 45%,var(--c),transparent 55%);opacity:.12;pointer-events:none;transition:opacity .2s}
-.card.on{box-shadow:inset 0 0 0 1px var(--c),0 calc(var(--u)*1) calc(var(--u)*3) rgba(0,0,0,.6);background:linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.02) 60%)}
-.card.on:before{opacity:.26}
-.pic{width:32%;flex:none;display:flex;align-items:center;justify-content:center;position:relative}
-.pic img{position:relative;width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 calc(var(--u)*.6) calc(var(--u)*.8) rgba(0,0,0,.85))}
-.badge{position:absolute;top:0;left:0;font-family:var(--fd);font-size:calc(var(--u)*1);font-weight:900;letter-spacing:.15em;background:var(--c);color:#120e0a;padding:calc(var(--u)*.2) calc(var(--u)*.7);border-radius:0;display:none}
-.card.on .badge{display:block}
-.info{flex:1;min-width:0;display:flex;flex-direction:column;gap:calc(var(--u)*.35);position:relative}
-.nm{font-family:var(--fd);font-size:calc(var(--u)*2.3);font-weight:900;letter-spacing:.12em;color:var(--c);background:transparent;border:none;border-bottom:1px solid rgba(243,236,223,.16);
-  border-radius:0;padding:calc(var(--u)*.05) calc(var(--u)*.1);width:100%;-webkit-user-select:text;user-select:text;outline:none}
+/* 两块斜切的人物画面：选中的宽一点、亮起来，外沿一圈角色色；没选的压暗 */
+#scrSelect{background:linear-gradient(180deg,#0d0a10,#08060a)}
+#cards{display:flex;flex:1;min-height:0;margin:0 calc(var(--u)*-1);gap:0}
+.fc{position:relative;flex:1;cursor:pointer;overflow:hidden;transition:flex .28s cubic-bezier(.2,.9,.3,1);clip-path:polygon(0 0,100% 0,calc(100% - var(--u)*5) 100%,0 100%);margin-right:calc(var(--u)*-2)}
+.fc.gold{clip-path:polygon(calc(var(--u)*5) 0,100% 0,100% 100%,0 100%);margin:0 0 0 calc(var(--u)*-2)}
+.fc.on{flex:1.32}
+.fc canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.fc:before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,transparent 30%,rgba(6,4,8,.72) 74%,rgba(6,4,8,.5))}
+.fc.gold:before{transform:scaleX(-1)}
+.fc:after{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--u)*.3);z-index:2;background:linear-gradient(90deg,var(--c),transparent);opacity:0;transition:opacity .2s}
+.fc.gold:after{transform:scaleX(-1)}
+.fc.on:after{opacity:1}
+.fi{position:absolute;z-index:2;top:calc(var(--u)*3);bottom:calc(var(--u)*1.6);width:46%;right:calc(var(--u)*7);display:flex;flex-direction:column;align-items:flex-end;text-align:right;gap:calc(var(--u)*.4);transition:opacity .2s;opacity:.5}
+.fc.gold .fi{right:auto;left:calc(var(--u)*7);align-items:flex-start;text-align:left}
+.fc.on .fi{opacity:1}
+.nm{font-family:var(--fd);font-size:calc(var(--u)*4.6);line-height:1.15;font-weight:900;letter-spacing:.1em;color:#f4e7c8;text-shadow:0 calc(var(--u)*.2) calc(var(--u)*.8) rgba(0,0,0,.8);background:transparent;border:none;border-bottom:1px solid rgba(201,165,102,.4);
+  border-radius:0;padding:0 0 calc(var(--u)*.2);width:100%;text-align:inherit;-webkit-user-select:text;user-select:text;outline:none}
 .nm:focus{border-bottom-color:var(--c)}
-.tag{font-size:calc(var(--u)*1.1);font-weight:600;letter-spacing:.06em;color:var(--brass2);opacity:.9}
-.desc{font-size:calc(var(--u)*1.15);opacity:.72;line-height:1.4}
-.sk{list-style:none;display:flex;flex-direction:column;gap:calc(var(--u)*.55);margin-top:calc(var(--u)*.5)}
-.sk li{font-size:calc(var(--u)*1.12);line-height:1.3;display:grid;grid-template-columns:calc(var(--u)*3) 1fr;column-gap:calc(var(--u)*.6);align-items:baseline}
-.sk kbd{grid-row:span 2;text-align:center;font-family:var(--fn);font-weight:600;font-size:calc(var(--u)*.95);letter-spacing:.04em;background:transparent;border:1px solid rgba(243,236,223,.28);border-radius:0;padding:0 calc(var(--u)*.3)}
-.sk b{font-family:var(--fd);font-weight:900;letter-spacing:.06em;color:var(--paper)}
-.sk span{grid-column:2;opacity:.62;font-size:calc(var(--u)*1.02)}
-.sk li.u b{color:var(--c)}
-.adv{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*.3) calc(var(--u)*.7);margin-top:calc(var(--u)*.2)}
-.adv div{font-size:calc(var(--u)*1.02);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.adv kbd{font-family:var(--fn);font-weight:600;font-size:calc(var(--u)*.85);background:var(--c);color:#14100a;border-radius:0;padding:0 calc(var(--u)*.35);margin-right:calc(var(--u)*.4)}
-.trait{font-size:calc(var(--u)*.98);opacity:.85;line-height:1.35;border-left:2px solid var(--c);padding-left:calc(var(--u)*.6);margin-top:calc(var(--u)*.15)}
-.trait b{color:var(--c)}
+.tag{font-size:calc(var(--u)*1.3);font-weight:600;letter-spacing:.12em;color:var(--brass2)}
+.trait{margin-top:auto;font-size:calc(var(--u)*1.15);line-height:1.5;color:rgba(243,236,223,.78);max-width:calc(var(--u)*26);display:none}
+.fc.on .trait{display:block}
+.trait b{display:inline-block;font-family:var(--fd);font-weight:900;letter-spacing:.12em;color:#140d08;background:var(--c);padding:0 calc(var(--u)*.6);margin-right:calc(var(--u)*.7)}
+.pick{position:absolute;z-index:2;top:calc(var(--u)*1.4);left:calc(var(--u)*1.6);font-style:normal;font-family:var(--fd);font-weight:900;font-size:calc(var(--u)*1.5);line-height:1.1;writing-mode:vertical-rl;letter-spacing:.1em;color:#f6eee0;background:#b8321f;padding:calc(var(--u)*.6) calc(var(--u)*.45) calc(var(--u)*.5);
+  box-shadow:inset 0 0 0 calc(var(--u)*.14) #b8321f,inset 0 0 0 calc(var(--u)*.22) rgba(246,238,224,.75);transform:rotate(3deg) scale(1.6);opacity:0;transition:none}
+.fc.gold .pick{left:auto;right:calc(var(--u)*1.6)}
+.fc.on .pick{opacity:.95;transform:rotate(3deg);transition:transform .22s cubic-bezier(.3,1.5,.5,1),opacity .1s}
+/* 招式栏：一排图标 + 右边只讲点中的那一招 */
+#selMoves{flex:none;height:calc(var(--u)*8);display:flex;align-items:center;gap:calc(var(--u)*2.4);padding:0 calc(var(--u)*1.4);background:linear-gradient(90deg,rgba(243,236,223,.05),rgba(243,236,223,.015));box-shadow:inset 0 1px 0 rgba(201,165,102,.28),inset 0 -1px 0 rgba(201,165,102,.12)}
+#selMoves .ms{display:flex;gap:calc(var(--u)*.7);flex:none}
+#selMoves button{width:calc(var(--u)*4.7);height:calc(var(--u)*4.7);padding:0;transform:skewX(-8deg);background:linear-gradient(180deg,#1d1822,#100c14);box-shadow:inset 0 0 0 1px rgba(243,236,223,.16);color:rgba(243,236,223,.78);transition:box-shadow .12s,color .12s,background .12s}
+#selMoves button svg{width:66%;height:66%;display:block;margin:auto;transform:skewX(8deg)}
+#selMoves button .f{fill:currentColor}#selMoves button .s{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}#selMoves button .d{fill:#120d14}#selMoves button .s.d{fill:none;stroke:#120d14}
+#selMoves button.ad{width:calc(var(--u)*4);height:calc(var(--u)*4);align-self:center;color:rgba(243,236,223,.55)}
+#selMoves button.u{color:var(--brass2)}
+#selMoves button.u+.ad{margin-left:calc(var(--u)*1.2)}
+#selMoves button.on{color:#fff8ea;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04));box-shadow:inset 0 0 0 1px var(--c),inset 0 calc(var(--u)*-.35) 0 var(--c)}
+#selMoves .md{flex:1;min-width:0;display:flex;flex-direction:column;gap:calc(var(--u)*.5)}
+#selMoves .md p{display:flex;align-items:baseline;gap:calc(var(--u)*1)}
+#selMoves .md b{font-family:var(--fd);font-weight:900;font-size:calc(var(--u)*2);letter-spacing:.08em;color:var(--paper)}
+#selMoves .md kbd{font-family:var(--fd);font-weight:900;font-size:calc(var(--u)*1.15);color:var(--brass2);box-shadow:inset 0 0 0 1px rgba(201,165,102,.5);padding:calc(var(--u)*.1) calc(var(--u)*.7)}
+#selMoves .md em{font-style:normal;font-size:calc(var(--u)*1.15);color:rgba(216,189,136,.8)}
+#selMoves .md span{font-size:calc(var(--u)*1.3);line-height:1.45;color:rgba(243,236,223,.75)}
 .opts{display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*2);flex-wrap:wrap}
 .seg{display:flex;align-items:center;gap:calc(var(--u)*.25);background:rgba(12,10,15,.55);box-shadow:inset 0 0 0 1px rgba(243,236,223,.1);padding:calc(var(--u)*.3);border-radius:0}
 .seg span{font-size:calc(var(--u)*1.1);letter-spacing:.08em;opacity:.55;padding:0 calc(var(--u)*.6)}
@@ -264,6 +279,15 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 #btnFullF svg{width:56%;height:56%;display:block;margin:auto}
 #btnFullF.show{display:block}
 .btn.fullsel{position:absolute;right:0;top:0;z-index:1;font-size:calc(var(--u)*1.15);padding:calc(var(--u)*.4) calc(var(--u)*1.1);letter-spacing:.05em}
+
+/* 演出时（奥义、受击画面、K.O.）按键淡出，不盖住画面；按键还在原处，按住摇杆不会断 */
+#touch .tb,#touch .tstick,#touch .tglow,#btnPause,#btnFullF,#btnEmo{transition:opacity .16s}
+#root.cine #touch .tb,#root.cine #touch .tstick,#root.cine #touch .tglow,#root.cine #btnPause,#root.cine #btnFullF,#root.cine #btnEmo,#root.cine #emoPanel{opacity:0!important;animation:none}
+
+/* 有人站在按键后面（updateThru）：那几个键变淡，按下去时亮一点，看得出按到了 */
+#touch .tb.thru,#touch .tstick.thru{opacity:.26}
+#touch .tb.thru.on,#touch .tstick.thru.on{opacity:.55}
+#touch .tb-ult.thru+.tglow{opacity:.2;animation:none}
 
 /* 触屏按键：深色玻璃底 + 彩色光圈，按下发光 */
 #touch{position:absolute;inset:0;z-index:4;display:none;pointer-events:none}
@@ -579,8 +603,9 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
     <div class="sel">
       <button class="btn small ghost back" id="btnSelBack">‹ 返回主页</button>
       <button class="btn small ghost fullsel fsbtn" id="btnFullSel">全屏</button>
-      <h2><span id="selTitle">选择你的角色</span><small id="selSub">点击卡片选择，另一位由电脑操控 · 名字可以直接改</small></h2>
+      <h2><span id="selTitle">选择你的角色</span><small id="selSub">点人物选择，另一位交给电脑 · 点名字可以改</small></h2>
       <div id="cards"></div>
+      <div id="selMoves"></div>
       <div class="opts">
         <div class="seg" id="segDiff"><span>电脑难度</span><button data-v="easy">简单</button><button data-v="normal">普通</button><button data-v="hard">困难</button><button data-v="hell">极限</button><button data-v="nightmare" class="dnm">噩梦<i class="nmf"><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i></button></div>
         <div class="seg segTrain" id="segDummy" data-k="dummy"><span>假人</span><button data-v="stand">站着挨打</button><button data-v="guard">一直防御</button><button data-v="jump">来回跳</button><button data-v="cpu">会还手</button></div>
@@ -589,12 +614,12 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
         <button class="btn" id="btnGo">开 战 !</button>
       </div>
       <div class="help" id="help">
-        <b>键盘：</b>A/D 移动 · W 或 K 跳（空中再按可二段跳）· S 按住防御 · J 普攻（连按打出三段）· L 冲刺（按住后退键为后撤步）· U / I / O 技能 · 空格 奥义（气到60）· P 暂停<br>
+        <b>键盘：</b>A/D 移动 · W 或 K 跳（空中再按可二段跳）· S 按住防御 · J 普攻（连按打出六段）· L 冲刺（按住后退键为后撤步）· U / I / O 技能 · 空格 奥义（气到 75）· P 暂停<br>
         <b>手机：</b>左下摇杆往左 / 右推动移动、「防御」按住防御；右下「攻击」普攻、「跳跃」「替身」（平时是冲刺，被连打时发动替身术）和三个技能键，「奥义」气满后发光可用<br>
-        <b>进阶技：</b>按住 S（手机按住「防」）再按 U / I / O 出进阶技；跳到空中按 I（手机「技2」）出空中技。按住「防」时技能键会换成进阶技的名字<br>
+        <b>进阶技：</b>按住 S（手机按住「防」）再按 U / I / O 出进阶技；跳到空中按 I（手机按第二个技能键）出空中技。按住「防」时技能键会换成进阶技的名字<br>
         <b>完美防御：</b>攻击打到前一瞬间才按下防御 → 不掉血、马上能动、回8气，近身出招的对手会露出「破绽」。一直乱按防御不算<br>
         <b>反击：</b>趁对手出招时打中他，伤害和硬直更高 · <b>撞墙：</b>重击把人打到场地边缘会弹回来，可以继续追打<br>
-        <b>隆帝·灼烧：</b>火焰招式叠灼烧（最多3层，持续掉血），叠满后用火焰回旋踢、升龙炎拳等重击打中 → 「爆燃」追加60伤害<br>
+        <b>隆帝·灼烧：</b>火焰招式叠灼烧（最多3层，持续掉血），叠满后用炎·重拳、升龙炎拳等重击打中 → 「爆燃」追加20伤害<br>
         <b>安皇·感电：</b>雷电招式叠感电，叠满3层后在地面被打中 → 「麻痹」1秒左右动不了。皮带看破能化解任何非奥义攻击，奶牛铃铛可以先插好再瞬移回去<br>
         <b>其他：</b>被连打时按「替身 / L」消耗25气发动替身术脱身 · 普攻打中后可以直接接技能（也能接进阶技）· 电脑难度「极限」会对空、看破和完美防御，「噩梦」更难：对手出招打空就马上反打，平A打中会再接一段，最后接奥义 · 3局2胜，每局99秒<br>
         <b>联机：</b>标题页点「联机对战」，一人创建房间，另一人加入（或者直接点开邀请链接）即可实时对打
@@ -719,6 +744,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
 const ASSETS = /*__ASSETS__*/null;
 const VOICE = /*__VOICE__*/null;
 const SFX_ATK = /*__SFXATK__*/null;
+const MUSIC = /*__MUSIC__*/null;
 </script>
 <script>
 (function(){

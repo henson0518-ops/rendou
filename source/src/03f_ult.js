@@ -27,7 +27,9 @@ function uKey(k, K) {
 }
 
 // ---------- 序列图：火焰（循环）/ 空中爆炸 / 地面爆炸 ----------
-const FB = { flame: { n: 24, c: 6, w: 128, h: 256, loop: true }, boom: { n: 22, c: 6, w: 256, h: 256 }, ground: { n: 24, c: 6, w: 352, h: 256 } };
+const FB = { flame: { n: 24, c: 6, w: 128, h: 256, loop: true }, boom: { n: 22, c: 6, w: 256, h: 256 }, ground: { n: 24, c: 6, w: 352, h: 256 }, hit: { n: 15, c: 5, w: 236, h: 192 }, bow: { n: 8, c: 4, w: 300, h: 240, loop: true },
+  phx: { n: 8, c: 4, w: 300, h: 264, loop: true }, ffist: { n: 8, c: 4, w: 300, h: 156, loop: true }, twf: { n: 8, c: 4, w: 224, h: 312, loop: true }, twb: { n: 8, c: 4, w: 224, h: 312, loop: true }, meteor: { n: 8, c: 4, w: 320, h: 160, loop: true }, lava: { n: 10, c: 2, w: 340, h: 96 }, jab: { n: 9, c: 3, w: 300, h: 256 }, hook: { n: 9, c: 3, w: 300, h: 256 }, rise: { n: 9, c: 3, w: 300, h: 256 }, slam: { n: 9, c: 3, w: 300, h: 256 },   // 隆帝：会烧出形状的火（assets/fx/make/flame.py）
+};
 const FB_TINT = {};
 // 换色：把火的颜色整张换成电的蓝白（只算一次）
 function fbImg(name, tint) {
@@ -43,18 +45,20 @@ function fbImg(name, tint) {
   x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0);
   return (FB_TINT[id] = c);
 }
+const fbCell = (name, tint, i) => { const S = FB[name]; return tintCell(IMG['fx_' + name], name, tint, (i % S.c) * S.w, Math.floor(i / S.c) * S.h, S.w, S.h); };   // 深红火 / 沙尘的第 i 帧（03e_fx.js）
 // 贴第 i 帧（可以是小数，前后两帧叠着过渡）；(ax, ay) 是图里对准 (x, y) 的点
 function fbDraw(ctx, name, i, x, y, w, h, o = {}) {
-  const S = FB[name], im = fbImg(name, o.tint); if (!im) return;
+  const S = FB[name], ram = !!FX_RAMP[o.tint], im = ram ? IMG['fx_' + name] : fbImg(name, o.tint); if (!im) return;
   if (S.loop) i = ((i % S.n) + S.n) % S.n; else if (i < 0 || i >= S.n) return;
   const ax = o.ax === undefined ? 0.5 : o.ax, ay = o.ay === undefined ? 0.5 : o.ay, a = o.a === undefined ? 1 : o.a, i0 = Math.floor(i), fr = i - i0;
   if (a <= 0.004) return;
-  ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.flip) ctx.scale(-1, 1);
+  ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.flip) ctx.scale(-1, 1); if (o.flipY) ctx.scale(1, -1);
   if (o.add) ctx.globalCompositeOperation = 'lighter';
-  const one = (j, al) => { ctx.globalAlpha = al; ctx.drawImage(im, (j % S.c) * S.w + 0.5, Math.floor(j / S.c) * S.h + 0.5, S.w - 1, S.h - 1, -w * ax, -h * ay, w, h); };
+  const one = (j, al) => { ctx.globalAlpha = al; const q = ram && TINT_S[name] || 1; ctx.drawImage(ram ? fbCell(name, o.tint, j) : im, (j % S.c) * S.w * q + 0.5, Math.floor(j / S.c) * S.h * q + 0.5, S.w * q - 1, S.h * q - 1, -w * ax, -h * ay, w, h); };
   // 爆炸刚炸开的几帧长得太快，前后两帧叠着会在外圈多出一层灰边：改成只画一帧、跟着往外撑
-  const early = !S.loop && i0 < 9;
+  const early = !S.loop && i0 < 9 && S.n > 10;
   if (early) { const g = 1 + 0.13 * fr * (1 - i0 / 9); ctx.scale(g, g); }
+  if (S.n <= 10 && w * h > 40000) { const j = fr > 0.7 && (S.loop || i0 + 1 < S.n) ? (i0 + 1) % S.n : i0; one(j, a); if (j === i0 && fr > 0.3 && !lite() && (S.loop || i0 + 1 < S.n)) one((i0 + 1) % S.n, a * (fr - 0.3) * 1.6); ctx.restore(); return; }   // 大块的火：前后两帧靠近时只画一帧，省一半
   one(i0, a);
   if (!early && fr > 0.05 && !lite() && (S.loop || i0 + 1 < S.n)) one((i0 + 1) % S.n, a * fr);
   ctx.restore();
