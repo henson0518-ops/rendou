@@ -42,7 +42,7 @@ function fxClock() {
   FX.f = FRAME; FX.hs = hs; return dt;
 }
 function fxFrame() {   // render 开头调用一次
-  const dt = fxClock();
+  const dt = fxClock(); if (!FX.spw && game.p1 && (game.p1.id === 'gold' || game.p2.id === 'gold')) { FX.spw = true; spWarm(true); }
   if (dt > 0) {
     FX.T += dt;
     for (const F of [game.p1, game.p2]) if (F) fxWatch(F, dt);
@@ -323,7 +323,7 @@ function fxImpact(att, def, x, y, dir, lv, S) {
   } else {   // 肉山：气浪 + 尘土 + 金色电弧，重
     fxGlowPop(ex, y, 80 + lv * 34, RGB.gold, 0.5, 10, 0);
     fxRingPop(x + d * 14, y, ang, 14, 78 + lv * 26, 9, '255,240,214', 7, 0, 0.32, 0.6);
-    fxFan(ex, y, ang, 0.5, 3 + lv, 96 + lv * 40, 11 + lv * 4, 'air', { life: 14 }); if (big) fxBlast(ex + d * 4, y, ang, 240 + lv * 56, 30, { tint: 'dust', a: 0.85, tall: 1.1 });
+    fxFan(ex, y, ang, 0.5, 3 + lv, 96 + lv * 40, 11 + lv * 4, 'air', { life: 14 }); if (big && att.actName !== 'gold_m2') fxBlast(ex + d * 4, y, ang, 240 + lv * 56, 30, { tint: 'dust', a: 0.85, tall: 1.1 });
     for (let i = 0; i < 2 + lv; i++) { const an = ang + fxRnd(-0.9, 0.9), l = fxRnd(80, 150) + lv * 20; fxZapLine([x + d * 10, y], [x + Math.cos(an) * l, y + Math.sin(an) * l], 2 + lv * 0.5, fxRnd(7, 12), { z: 0, gold: true, br: 2 }); }
     fxPuff(ex, y, 6 + lv * 2, { dir: ang, spread: 0.6, sp: 2 + lv * 0.4, sz: 1.3, a: 0.6, life: 32, rgb: '206,186,168' }); fxRocks(x, Math.min(GROUND, y + 30), 6 + lv * 4, { sp: 0.42 + lv * 0.07, z: 0 });
     fxSparks(x, y, 10 + lv * 6, ang, 0.8, { sp: 0.9 });

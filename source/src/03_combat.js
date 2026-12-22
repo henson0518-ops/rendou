@@ -1058,6 +1058,7 @@ class Quake extends Ent {
   constructor(F) { super(F); this.dir = F.face; this.x = F.x + F.face * 70; this.vx = F.face * 11; this.under = true; this.threat = { range: 700, kind: 'proj' }; }
   update() {
     this.t++; this.x += this.vx;
+    if (this.t % 7 === 2) { const x = this.x, k = this.t; fxq(() => spPeak(x, 270 + (k % 3) * 46, 36)); }
     if (this.t % 5 === 0) { const x = this.x, d = this.dir; fxq(() => { fxPuff(x, GROUND - 2, 3, { dir: d > 0 ? Math.PI : 0, spread: 0.6, sp: 1.6 }); fxRocks(x, GROUND, 4, { sp: 0.4, lit: [255, 214, 140] }); }); }
     const o = this.owner.opp;
     if (o.grounded && overlap({ x: this.x - 40, y: GROUND - 70, w: 80, h: 70 }, o.hurt())) {
