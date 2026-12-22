@@ -214,17 +214,24 @@ function ultShake(F, k) {
   const V = F.act.view, d = F.uf || F.face; let x = 0, y = 0, r = 0, z = 0;
   for (const [q, stop, amp, dx, dy, zm, late] of V.hits || []) {
     const a = uHitAge(k, q, stop) - (late || 0); if (a < 0 || a > 70) continue;
-    const e = amp * Math.exp(-a / (4 + amp * 0.16)), c = Math.cos(a * 1.9), n = i => (uHash(a * 3.7 + q + i) - 0.5) * 0.9;
-    x += e * (dx * d * c + n(1)); y += e * (dy * c + n(2)); r += e * 0.0007 * Math.sin(a * 1.5 + 1) * d; z += zm * Math.exp(-a / 7);
+    const e = amp * Math.exp(-a / (5 + amp * 0.13)), c = Math.cos(a * 1.9), n = i => (uHash(a * 3.7 + q + i) - 0.5) * 0.9;
+    x += e * (dx * d * c + n(1)); y += e * (dy * c + n(2)); r += e * 0.0007 * Math.sin(a * 1.5 + 1) * d; z += zm * (late ? Math.exp(-a / 9) : a < stop ? 0.72 + 0.28 * a / stop + 0.5 * Math.exp(-a / 3) : Math.exp(-(a - stop) / 7));   // 顿帧时镜头猛地顶上去、还在慢慢往里压，一放开就弹回来
   }
   const b = V.rumble ? V.rumble(k) : 0; if (b > 0) { x += (uHash(k * 1.3) - 0.5) * 2 * b; y += (uHash(k * 1.7 + 9) - 0.5) * 2 * b; }
   return { x, y, r, z };
 }
 // 顿帧时挨打的人原地高频发抖（只是画的位置）
-function ultJolt(F) { return game.hitstop > 1 ? (game.hitstop % 2 ? 1 : -1) * Math.min(9, 2 + game.hitstop * 0.5) : 0; }
+function ultJolt(F) { return game.hitstop > 1 ? (game.hitstop % 2 ? 1 : -1) * Math.min(20, 5 + game.hitstop * 0.6) : 0; }
+// 重击时整个画面的冲击：放射模糊、红青错开、空气被挤开的一圈（流畅特效下自动不画）
+function ultPunch(x, y, k, dir) {
+  if (FXQ.on) { FXQ.fx.push(() => ultPunch(x, y, k, dir)); return; }
+  VFX2.ca = Math.max(VFX2.ca, 16 * k); VFX2.caX = dir || 1; VFX2.rb = Math.max(VFX2.rb, 22 * k); VFX2.rx = x; VFX2.ry = y; VFX2.waves.push({ x, y, t: 0, life: 26, str: 1.6 * k }); if (VFX2.waves.length > 4) VFX2.waves.shift();
+}
 function uImpact(ctx, U, k, q, F, x, y, paper, ink, hue = '255,120,40', stop = 22, hold = 10, fade = 16) {
   const e = uHitAge(k, q, stop); if (e < 0 || e > hold + fade) return;
   const a = e < hold ? 1 : 0.62 * (1 - (e - hold) / fade);   // 剪影一收就露出后面的爆炸，不留一片空白
+  const neg = e >= 4 && e < Math.min(9, hold - 3);   // 剪影反一次色：亮底黑影 → 黑底亮影 → 再翻回来，像被闪了一下
+  if (neg) { const t = paper; paper = ink; ink = t; }
   U.screen(() => { ctx.globalAlpha = a; uFill(ctx, paper); });
   if (e < hold) {
     // 底色从爆心往外由亮变深，第二层细线带颜色；地上裂开、碎块飞起，都是剪影

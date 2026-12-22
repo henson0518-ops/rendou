@@ -7,7 +7,7 @@ function goldRush(F, f) {
   if (f >= 12 && f < 36 && F.ultLock < 0 && !F.ultMiss) {
     const rel = (o.x - F.x) * F.face; F.vx = rel > 70 ? F.face * 21 : F.face * 2; if (f % 2 === 0) F.addGhost();
     const r = F.strike('ugrab', { x0: 0, x1: 100, y0: -215, y1: -25 }, { src: 'bulk', dmg: 15, type: 'stun', stunT: 200, unblock: true, noScale: true, otg: true, keep: 1, clean: 1, mute: 1, hitstop: 8 });
-    if (r === 'hit') { F.ultLock = f; ultGrab(F, o, ''); F.uf = F.face; F.ux = F.x; ultStop(12); AU.play('ult_gp', { duck: 0.2 }); }
+    if (r === 'hit') { F.ultLock = f; ultGrab(F, o, ''); F.uf = F.face; F.ux = F.x; ultStop(18); AU.play('ult_gp', { duck: 0.2 }); }
   }
   if (f === 36 && F.ultLock < 0) F.ultMiss = true;
   if (F.ultMiss) { F.vx *= 0.8; if (f >= 50) F.endAct(); return -1; }
@@ -44,7 +44,7 @@ function uPillar(ctx, x, y0, y1, w, k, a) {
 function uGroundArcs(ctx, x, n, R, k, a) { for (let i = 0; i < n; i++) { const s = i * 7.7 + (k >> 1) * 2.3, d = i % 2 ? 1 : -1, r = R * (0.4 + 0.6 * uHash(s)); uBolt(ctx, x + d * 14, GROUND + 4, x + d * r, GROUND + (uHash(s + 1) - 0.4) * 26, s, { w: 3.4, a: a * (0.5 + 0.5 * uHash(s + 2)), amp: 0.24, br: 3, lv: 5 }); } }
 
 // 安皇 · 天雷坠：倒提对手 → 一跃冲破云层 → 月亮前定格 → 引雷上身，旋转着倒栽葱砸回地面 → 对手倒插在坑里
-const GB_JMP = 30, GB_TOP = 66, GB_BOLT = 98, GB_DIVE = 110, GB_LAND = 134, GB_POP = 196, GB_END = 240, GB_Y = -1500, GB_BSTOP = 16, GB_LSTOP = 26;   // 后两个是顿帧
+const GB_JMP = 30, GB_TOP = 66, GB_BOLT = 98, GB_DIVE = 110, GB_LAND = 134, GB_POP = 196, GB_END = 240, GB_Y = -1500, GB_BSTOP = 28, GB_LSTOP = 44;   // 后两个是顿帧
 // 三层云海：[高度, 厚度, 视差, 漂移速度, 暗部, 亮部]
 const GB_CLOUDS = [[430, 300, 0.28, 0.5, '#0a1430', '#7d9cd6'], [520, 360, 0.5, 0.9, '#070f26', '#5a7cbd'], [620, 420, 0.85, 1.6, '#040916', '#34508a']];
 ACT.gold_ult = {
@@ -58,22 +58,23 @@ ACT.gold_ult = {
     if (k === 4) sfx('swing'); 
     if (k < GB_JMP) F.y = GROUND; else if (k < GB_DIVE) F.y = lerp(GROUND, GB_Y, uOut((k - GB_JMP) / (GB_TOP - GB_JMP))) + (k > GB_TOP ? Math.sin((k - GB_TOP) * 0.07) * 8 : 0);
     if (k > GB_JMP) F.x = lerp(F.x, F.uc, 0.1);
-    if (k === GB_JMP) { ultStop(7); AU.play('ult_g1', { duck: 0.4 }); }
+    if (k === GB_JMP) { ultStop(10); AU.play('ult_g1', { duck: 0.4 }); }
     if (k === GB_BOLT - 18) AU.play('ult_gc');
-    if (k === GB_BOLT) { ultHit(F, o, { src: 'bulk', dmg: 22, vib: [90, 30, 90] }); ultStop(GB_BSTOP); AU.play('ult_g2', { duck: 0.8 }); }
+    if (k === GB_BOLT) { ultHit(F, o, { src: 'bulk', dmg: 22, vib: [90, 30, 90] }); ultStop(GB_BSTOP); ultPunch(W / 2, H / 2, 0.8, d); AU.play('ult_g2', { duck: 0.8 }); }
     if (k >= GB_DIVE && k < GB_LAND) { const q = uIn((k - GB_DIVE) / (GB_LAND - GB_DIVE)); F.y = lerp(GB_Y, GROUND, q); F.face = Math.floor((k - GB_DIVE) / 3) % 2 ? -d : d; }
     if (k === GB_DIVE) AU.play('ult_g3');
     if (k >= 14 && k < GB_LAND) { holdPile(F, clamp((k - 14) / 12, 0, 1), 0, uKey(k, [[26, 48], [46, 88], [GB_DIVE, 88], [GB_DIVE + 8, 66], [GB_LAND, 48]])); if (k > 24) o.heldPose = 'hang'; }   // 升空后把人往前提开，两个人看得清楚
     if (k === GB_LAND) {
       F.face = d; F.y = GROUND; F.x = F.uc;
-      ultHit(F, o, { src: 'bulk', dmg: 112, heavy: true, vib: [120, 60, 260] }); ultStop(GB_LSTOP); AU.play('ult_g4', { v: 1.1, duck: 1.6 }); sfx('boneL');
+      ultHit(F, o, { src: 'bulk', dmg: 112, heavy: true, vib: [120, 60, 260] }); ultStop(GB_LSTOP); ultPunch(W / 2, H * 0.7, 1, d); AU.play('ult_g4', { v: 1.1, duck: 1.6 }); sfx('boneL');
     }
+    if (k === GB_LAND + 1) ultPunch(W / 2, H * 0.7, 1, d);
     if (k >= GB_LAND && k < GB_POP) {   // 倒插在坑里抽两下；安皇往后撤一步起身
       o.heldPose = 'plant'; o.heldRot = Math.PI + Math.sin(k * 0.9) * 0.05 * (1 - uSpan(k, 160, 185)); o.x = clamp(F.uc + d * 48, ARENA_L, ARENA_R); o.y = GROUND - 78 + o.sk.hipH;
       if (k > 158) F.x = lerp(F.uc, F.uc - d * 130, uEase((k - 158) / 22));
       o.face = -d;
     }
-    if (k === GB_POP) { ultHit(F, o, { src: 'bulk', dmg: 16, keep: 0, type: 'launch', kb: 3, kbY: -11, vib: 40 }); ultStop(8); AU.play('ult_gp', { r: 1.12 }); sfx('el_gx'); if (o.state === 'held') holdRelease(F); }
+    if (k === GB_POP) { ultHit(F, o, { src: 'bulk', dmg: 16, keep: 0, type: 'launch', kb: 3, kbY: -11, vib: 40 }); ultStop(12); AU.play('ult_gp', { r: 1.12 }); sfx('el_gx'); if (o.state === 'held') holdRelease(F); }
     if (k >= GB_END) F.endAct();
   },
   pose(F, f) {
@@ -87,14 +88,14 @@ ACT.gold_ult = {
   },
   view: {
     hudBack: GB_END - 12,
-    hits: [[0, 12, 22, 1, 0.2, 0.06], [GB_JMP, 7, 24, 0, 1, 0.05], [GB_BOLT, GB_BSTOP, 38, 0.2, 1, 0.1], [GB_LAND, GB_LSTOP, 60, 0.15, 1, 0.12], [GB_LAND, GB_LSTOP, 46, 0, 1, 0.05, GB_LSTOP], [GB_POP, 8, 16, 0.3, -1, 0.04]],
-    rumble: k => k < GB_BOLT ? 3 * uSpan(k, GB_BOLT - 18, GB_BOLT) : k >= GB_DIVE && k < GB_LAND ? 10 * uSpan(k, GB_DIVE, GB_LAND) : k >= GB_LAND ? 7 * (1 - uSpan(k, GB_LAND + 10, GB_LAND + 60)) : 0,
+    hits: [[0, 18, 45, 1, 0.2, 0.12], [GB_JMP, 10, 50, 0, 1, 0.1], [GB_BOLT, GB_BSTOP, 85, 0.2, 1, 0.2], [GB_LAND, GB_LSTOP, 120, 0.15, 1, 0.3], [GB_LAND, GB_LSTOP, 110, 0, 1, 0.14, GB_LSTOP], [GB_POP, 12, 36, 0.3, -1, 0.08]],
+    rumble: k => k < GB_BOLT ? 3 * uSpan(k, GB_BOLT - 18, GB_BOLT) : k >= GB_DIVE && k < GB_LAND ? 15 * uSpan(k, GB_DIVE, GB_LAND) : k >= GB_LAND ? 14 * (1 - uSpan(k, GB_LAND + 10, GB_LAND + 60)) : 0,
     clipFoe(F, k) { return k >= GB_LAND && k < GB_POP ? GROUND + 8 : 0; },
     cam(F, k) {
       const d = F.uf;
       if (k < GB_JMP + 2) return { x: F.x, y: uKey(k, [[0, 420], [12, 360], [28, 430]]), z: uKey(k, [[0, 1.15], [12, 1.35, uOut], [29, 1.6]]), r: d * uKey(k, [[0, 0], [28, 0.04]]) };
       if (k < GB_LAND) { const q = uIn((k - GB_DIVE - 1) / (GB_LAND - GB_DIVE - 1)); return { sky: 1, x: lerp(F.x, W / 2, k > GB_DIVE ? q : 0), y: k < GB_DIVE ? F.y - 130 + uKey(k, [[32, 90], [46, 160], [GB_TOP, 0], [GB_DIVE, 10]]) : lerp(GB_Y - 120, H / 2, q), z: uKey(k, [[32, 1.6], [46, 1.1], [GB_TOP, 1.15], [GB_BOLT - 2, 1.45], [GB_DIVE, 1.3], [GB_LAND, 1.02]]), r: d * uKey(k, [[32, 0.04], [GB_TOP, -0.06], [GB_BOLT, 0.03], [GB_DIVE, 0.0], [GB_LAND - 4, -0.05]]) }; }
-      return { x: uKey(k, [[GB_LAND, W / 2], [GB_LAND + 22, F.uc]]), y: uKey(k, [[GB_LAND, 360], [GB_LAND + 24, 420], [186, 440]]), z: uKey(k, [[GB_LAND, 1.02], [GB_LAND + 24, 1.15], [186, 1.55], [GB_END - 26, 1.5], [GB_END, 1]]), r: 0 };
+      return { x: F.uc, y: uKey(k, [[GB_LAND, 640], [GB_LAND + 24, 430], [186, 440]]), z: uKey(k, [[GB_LAND, 1.02], [GB_LAND + 24, 1.15], [186, 1.55], [GB_END - 26, 1.5], [GB_END, 1]]), r: 0 };
     },
     back(ctx, F, k, U) {
       const d = F.uf, x0 = clamp(F.uc + d * 40, ARENA_L, ARENA_R);
@@ -152,10 +153,10 @@ ACT.gold_ult = {
         uEmbers(ctx, 34, k, 0.6 * uSpan(k, GB_LAND, GB_LAND + 10) * (1 - uSpan(k, GB_END - 24, GB_END)), true);
         const dv = uSpan(k, GB_JMP + 2, GB_JMP + 6) * (1 - uSpan(k, GB_TOP - 18, GB_TOP - 6)) + (k >= GB_DIVE && k < GB_LAND ? uSpan(k, GB_DIVE + 3, GB_DIVE + 8) : 0);
         if (dv > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 44; i++) { const x = -VX + uHash(i + k * 3) * VW, L = 160 + 420 * uHash(i + 9 + k), y = uHash(i + 30 + k * 7) * (H + L) - L; ctx.globalAlpha = 0.16 * dv; ctx.fillStyle = i % 3 ? '#7fb0ff' : '#f0f7ff'; ctx.fillRect(x, y, 1 + 2.4 * uHash(i + 2), L); } ctx.restore(); }
-        const f1 = k >= GB_BOLT ? 0.75 - Math.max(0, uHitAge(k, GB_BOLT, GB_BSTOP) - 8) / 9 : 0; if (f1 > 0) { ctx.globalAlpha = f1; ctx.fillStyle = '#e9f3ff'; ctx.fillRect(-VX - 60, -60, VW + 120, H + 120); ctx.globalAlpha = 1; }
+        const f1 = k >= GB_BOLT ? 0.75 - Math.max(0, uHitAge(k, GB_BOLT, GB_BSTOP) - 13) / 12 : 0; if (f1 > 0) { ctx.globalAlpha = f1; ctx.fillStyle = '#e9f3ff'; ctx.fillRect(-VX - 60, -60, VW + 120, H + 120); ctx.globalAlpha = 1; }
       });
-      uImpact(ctx, U, k, GB_LAND, F, x0, GROUND - 60, '#e9f3ff', '#060a1c', '60,130,255', GB_LSTOP, 15, 14);
-      if (k < GB_BOLT + 2) uImpact(ctx, U, k, GB_BOLT, F, F.x, cy, '#e9f3ff', '#060a1c', '60,130,255', GB_BSTOP, 6, 6);
+      uImpact(ctx, U, k, GB_LAND, F, x0, GROUND - 60, '#e9f3ff', '#060a1c', '60,130,255', GB_LSTOP, 26, 18);
+      if (k < GB_BOLT + 2) uImpact(ctx, U, k, GB_BOLT, F, F.x, cy, '#e9f3ff', '#060a1c', '60,130,255', GB_BSTOP, 12, 10);
     }
   }
 };

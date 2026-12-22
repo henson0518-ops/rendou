@@ -9,7 +9,7 @@ function ultGrab(F, o, pose) { F.vx = 0; F.vy = 0; o.setState('held'); o.heldRot
 
 // 隆帝 · 陨日：贴身重拳 → 上勾打上夜空 → 举起一颗太阳 → 连人带太阳砸回地面
 const RA_HIT = [0, 10, 19, 27, 34, 40, 45, 49, 53, 57], RA_UP = 78, RA_SKY = 112, RA_DOWN = 164, RA_LAND = 180, RA_END = 262, RA_TOP = -1180;
-const RA_STOP = [10, 5, 5, 5, 5, 4, 4, 4, 4, 13], RA_USTOP = 20, RA_LSTOP = 26;   // 顿帧：连拳短促，第十拳、上勾、砸地一下比一下久
+const RA_STOP = [14, 7, 7, 7, 6, 6, 5, 5, 5, 20], RA_USTOP = 32, RA_LSTOP = 44;   // 顿帧：连拳短促，第十拳、上勾、砸地一下比一下久
 const raN = k => { let n = 0; for (const h of RA_HIT) if (k >= h) n++; return n; };
 const raSun = (F, k) => { const g = uKey(k, [[118, 0], [150, 215, uOut], [RA_DOWN, 262]]), h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); return { r: g, x: F.x + F.face * 14, y: F.y - 236 - g * 0.93 }; };
 ACT.red_ult = {
@@ -40,7 +40,7 @@ ACT.red_ult = {
       o.x = F.x + d * (84 + 16 * Math.exp(-since * 0.3)); o.y = GROUND;
     }
     if (k === RA_UP - 19) AU.play('ult_rc');
-    if (k === RA_UP) { ultHit(F, o, { src: 'fist', dmg: 45, vib: [70, 40, 120] }); ultStop(RA_USTOP); AU.play('ult_r1', { duck: 0.9 }); o.heldPose = 'limp'; }
+    if (k === RA_UP) { ultHit(F, o, { src: 'fist', dmg: 45, vib: [70, 40, 120] }); ultStop(RA_USTOP); ultPunch(W / 2, H / 2, 0.8, d); AU.play('ult_r1', { duck: 0.9 }); o.heldPose = 'limp'; }
     if (k > RA_UP && k < RA_DOWN) {   // 打上天
       const t = uOut((k - RA_UP) / (RA_SKY - RA_UP)), cx = clamp(F.ux + d * 90, 300, W - 300);
       o.x = lerp(F.ux + d * 84, cx + d * 95, t); o.y = lerp(GROUND, RA_TOP + 96, t) + Math.sin(k * 0.06) * 6; o.heldRot = -d * (0.35 + (k - RA_UP) * 0.013);
@@ -52,11 +52,11 @@ ACT.red_ult = {
       if (k < RA_LAND) { F.x = lerp(cx - d * 120, cx, Math.min(1, q * 3)); F.y = lerp(RA_TOP - 80, GROUND, q); o.x = lerp(cx + d * 95, cx + d * 30, Math.min(1, q * 3)); o.y = Math.min(GROUND, F.y + 150 * (1 - q)); o.heldRot = -d * 1.4; }
       if (k === RA_LAND) {
         F.x = cx; F.y = GROUND; o.x = cx + d * 60; o.y = GROUND - 1; o.heldRot = 0;
-        ultHit(F, o, { src: 'fist', dmg: 144, keep: 0, type: 'launch', kb: 7, kbY: -17, burn: 1, heavy: true, vib: [120, 60, 260] }); ultStop(RA_LSTOP);
+        ultHit(F, o, { src: 'fist', dmg: 144, keep: 0, type: 'launch', kb: 7, kbY: -17, burn: 1, heavy: true, vib: [120, 60, 260] }); ultStop(RA_LSTOP); ultPunch(W / 2, H * 0.7, 1, d);
         if (o.state === 'held') holdRelease(F);
         game.shake = 12; AU.play('ult_r3', { v: 1.1, duck: 1.6 });
       }
-      if (k > RA_LAND) { F.y = GROUND; if (k >= RA_END) F.endAct(); }
+      if (k > RA_LAND) { if (k === RA_LAND + 1) ultPunch(W / 2, H * 0.7, 1, d); F.y = GROUND; if (k >= RA_END) F.endAct(); }
     }
   },
   pose(F, f) {
@@ -78,14 +78,14 @@ ACT.red_ult = {
   },
   view: {
     hudBack: RA_END - 12,
-    hits: [...RA_HIT.map((q, i) => [q, RA_STOP[i], i === 9 ? 26 : i ? 9 + i : 15, 1, i % 2 ? 0.25 : -0.2, i === 9 ? 0.09 : 0.03]), [RA_UP, RA_USTOP, 40, 0.25, -1, 0.12], [RA_UP, RA_USTOP, 20, 0, -1, 0, RA_USTOP], [RA_LAND, RA_LSTOP, 58, 0.15, 1, 0.12], [RA_LAND, RA_LSTOP, 46, 0, 1, 0.05, RA_LSTOP]],
-    rumble: k => k < RA_UP ? 3.5 * uSpan(k, 60, 76) : k < RA_LAND ? 5 * uSpan(k, 122, RA_DOWN) + 9 * uSpan(k, RA_DOWN, RA_LAND) : 7 * (1 - uSpan(k, RA_LAND + 10, RA_LAND + 60)),
+    hits: [...RA_HIT.map((q, i) => [q, RA_STOP[i], i === 9 ? 55 : i ? 20 + i * 2 : 32, 1, i % 2 ? 0.25 : -0.2, i === 9 ? 0.16 : 0.05]), [RA_UP, RA_USTOP, 85, 0.25, -1, 0.2], [RA_UP, RA_USTOP, 50, 0, -1, 0.06, RA_USTOP], [RA_LAND, RA_LSTOP, 120, 0.15, 1, 0.3], [RA_LAND, RA_LSTOP, 110, 0, 1, 0.14, RA_LSTOP]],
+    rumble: k => k < RA_UP ? 3.5 * uSpan(k, 60, 76) : k < RA_LAND ? 5 * uSpan(k, 122, RA_DOWN) + 14 * uSpan(k, RA_DOWN, RA_LAND) : 14 * (1 - uSpan(k, RA_LAND + 10, RA_LAND + 60)),
     cam(F, k) {
       const o = F.opp, mid = F.ux + F.face * 44;
       if (k < RA_UP + 3) { const n = raN(k), pun = Math.exp(-(k - RA_HIT[Math.max(0, n - 1)]) * 0.35) * 0.05; return { x: mid + F.face * uKey(k, [[0, 0], [57, 26], [74, -14]]), y: uKey(k, [[0, 480], [57, 478], [74, 505]]), z: uKey(k, [[0, 1.1], [8, 1.7, uOut], [57, 1.95], [74, 2.25]]) + pun, r: F.face * uKey(k, [[0, 0], [57, -0.03], [74, 0.045]]) }; }
       if (k < RA_DOWN) { const a = uSpan(k, RA_UP + 3, RA_SKY + 4); const ty = uKey(k, [[RA_UP + 3, 505], [RA_UP + 8, 430], [RA_SKY, RA_TOP + 20, uOut], [146, RA_TOP - 232], [RA_DOWN, RA_TOP - 250]]); return { sky: 1, x: lerp(mid, clamp(F.ux + F.face * 90, 300, W - 300), uEase(a)), y: ty, z: uKey(k, [[RA_UP + 3, 2.2], [RA_UP + 12, 1.25], [RA_SKY, 1.3], [146, 0.98], [RA_DOWN, 1.04]]), r: F.face * uKey(k, [[RA_UP, 0.04], [RA_UP + 20, -0.05], [RA_DOWN, 0.03]]) }; }
       if (k < RA_LAND) { const q = uIn((k - RA_DOWN - 1) / (RA_LAND - RA_DOWN - 1)); return { sky: 1, x: F.x + F.face * 20, y: lerp(RA_TOP - 250, H / 2, q), z: lerp(1.04, 1, q), r: F.face * lerp(0.03, -0.04, q) }; }
-      return { x: uKey(k, [[RA_LAND, W / 2], [RA_LAND + 20, F.x]]), y: uKey(k, [[RA_LAND, H / 2], [RA_LAND + 20, 400], [240, 430]]), z: uKey(k, [[RA_LAND, 1.02], [RA_LAND + 24, 1.12], [236, 1.5]]) - uSpan(k, 242, RA_END) * 0.45, r: 0 };
+      return { x: F.x, y: uKey(k, [[RA_LAND, 640], [RA_LAND + 24, 420], [240, 430]]), z: uKey(k, [[RA_LAND, 1.02], [RA_LAND + 24, 1.12], [236, 1.5]]) - uSpan(k, 242, RA_END) * 0.45, r: 0 };
     },
     back(ctx, F, k, U) {
       const d = F.face, o = F.opp, s = k * 0.55;
@@ -189,8 +189,8 @@ ACT.red_ult = {
         if (dv > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 44; i++) { const x = -VX + uHash(i + k * 3) * VW, L = 160 + 420 * uHash(i + 9 + k), y = uHash(i + 30 + k * 7) * (H + L) - L; ctx.globalAlpha = 0.16 * dv; ctx.fillStyle = i % 3 ? '#ff9a5a' : '#ffe9d0'; ctx.fillRect(x, y, 1 + 2.4 * uHash(i + 2), L); } ctx.restore(); }
       });
       if (k >= 118 && k < RA_DOWN) { const e = uSpan(k, 122, 150); uBacklit(ctx, F, '#2a0505', 0.42 * e); }
-      uImpact(ctx, U, k, RA_LAND, F, F.x + d * 30, GROUND - 60, '#fff3dc', '#1a0408', '255,112,36', RA_LSTOP, 15, 14);
-      if (k < RA_UP + 2) uImpact(ctx, U, k, RA_UP, F, o.x - d * 6, GROUND - 190, '#fff3dc', '#1a0408', '255,112,36', RA_USTOP, 7, 8);
+      uImpact(ctx, U, k, RA_LAND, F, F.x + d * 30, GROUND - 60, '#fff3dc', '#1a0408', '255,112,36', RA_LSTOP, 26, 18);
+      if (k < RA_UP + 2) uImpact(ctx, U, k, RA_UP, F, o.x - d * 6, GROUND - 190, '#fff3dc', '#1a0408', '255,112,36', RA_USTOP, 14, 12);
     }
   }
 };
