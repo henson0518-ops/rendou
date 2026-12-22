@@ -204,7 +204,8 @@ def pack(od,dst):   # 拼成一张 + 位置表
         for n in row:
             im=Image.fromarray(globals()[n]()) if n in('scales','eye') else Image.open(f'{od}/{n}.png');S[n]=(im,x,y);tab[n]=[x,y,im.width,im.height];x+=im.width+2;hh=max(hh,im.height)
         W=max(W,x);y+=hh+2
-    o=Image.new('RGBA',(W,y));[o.paste(im,(x,yy)) for im,x,yy in S.values()];o.save(dst,'WEBP',quality=52,alpha_quality=50,method=6);print(tab,o.size,os.path.getsize(dst)//1024,'KB')
+    o=Image.new('RGBA',(W,y));[o.paste(im,(x,yy)) for im,x,yy in S.values()];o=o.resize((W//4*1,y//4*1),Image.LANCZOS);o.save(dst,'WEBP',quality=62,alpha_quality=60,method=6)   # 只当“里面的一团光”用，四分之一大小就够，清楚的线条在 strand.py
+    print(tab,o.size,os.path.getsize(dst)//1024,'KB')
 if __name__=='__main__':
     od=sys.argv[1];nm=[n for n in sys.argv[2:] or M if n in M]
     with TP(4) as ex:

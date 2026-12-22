@@ -15,3 +15,11 @@ m=np.clip(y/12,0,1)*np.clip((h-1-y)/12,0,1);mx=np.clip(x/8,0,1)*np.clip((w-1-x)/
 c=5;s=np.zeros((h*3,w*c,4),np.uint8)
 for i in range(n):s[i//c*h:i//c*h+h,i%c*w:i%c*w+w]=a[i].clip(0,255)
 Image.fromarray(s).save(sys.argv[1]+'/fx_hit.webp','WEBP',quality=60,alpha_quality=62,method=6);print(s.shape)
+# 火拳王（4 个姿势）、飞出去的火拳、流星、火龙卷前后半圈：sim2.py jab / hook / rise / slam / ffist / meteor / tw
+import os
+for k,(n0,n,c,w,h) in dict(jab=(1,9,3,300,256),hook=(1,9,3,300,256),rise=(1,9,3,300,256),slam=(1,9,3,300,256),ffist=(0,8,4,300,156),meteor=(0,8,4,320,160),twf=(0,8,4,224,312),twb=(0,8,4,224,312)).items():
+    if not os.path.exists(k+'.npy'):continue
+    a=np.load(k+'.npy')[n0:n0+n];s=np.zeros((h*-(-n//c),w*c,4),np.uint8)
+    for i,f in enumerate(a):
+        q=np.asarray(Image.fromarray(f).resize((w,h),Image.LANCZOS)).copy();e=np.minimum(np.minimum(np.arange(w),np.arange(w)[::-1])[None]/10,np.minimum(np.arange(h),np.arange(h)[::-1])[:,None]/10).clip(0,1);q[...,3]=q[...,3]*e;s[i//c*h:i//c*h+h,i%c*w:i%c*w+w]=q
+    Image.fromarray(s).save(f'{sys.argv[1]}/fx_{k}.webp','WEBP',quality=52,alpha_quality=55,method=6);print(k,s.shape,os.path.getsize(f'{sys.argv[1]}/fx_{k}.webp')//1024,'KB')

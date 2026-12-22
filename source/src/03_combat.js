@@ -965,7 +965,7 @@ class FlameWave extends Ent {
     const o = this.owner.opp;
     if (overlap({ x: this.x - 22, y: this.y - 22, w: 44, h: 44 }, o.hurt())) {
       const r = applyHit(this.owner, o, { src: 'flame', dmg: 60, stun: 28, kb: 5, kbY: -6, burn: 1, fx: 'red', sfx: 'fire', dirX: this.dir, hy: this.y });
-      if (r) this.dead = true;
+      if (r) { this.dead = true; const { x, y, dir, t } = this; fxq(() => fxPhxOut(x, y, dir, t)); }   // 打中：火凤凰穿过对手，拐上天散掉
     }
     if (this.x < -60 || this.x > W + 60) this.dead = true;
   }

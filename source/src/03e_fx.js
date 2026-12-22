@@ -15,8 +15,8 @@ function fxReset() { FX.L.length = 0; FX.f = -1; FX.mem = new WeakMap(); fxWarm(
 function fxWarm() {
   if (FX.warm) return; FX.warm = true; const J = [];
   for (const k of ['air', 'crim']) for (let r = 0; r < STRIP_ROWS; r++) J.push(() => stripRow(k, r));
-  for (const [n, k] of [['bow', 'burn'], ['bow', 'crim'], ['hit', 'crim'], ['hit', 'dust'], ['flame', 'crim'], ['ground', 'crim']]) for (let i = 0; i < FB[n].n; i++) J.push(() => fbCell(n, k, i));
-  const go = () => { if (!IMG.fx_strip || !IMG.fx_boom || !IMG.fx_hit) { setTimeout(go, 400); return; } const j = J.shift(); if (j) { j(); setTimeout(go, 24); } }; setTimeout(go, 500);
+  for (const [n, k] of [['bow', 'burn'], ['bow', 'crim'], ['hit', 'burn'], ['ground', 'burn'], ['phx', 'burn'], ['twf', 'burn'], ['twb', 'crim'], ['ffist', 'burn'], ['ffist', 'crim'], ['jab', 'crim'], ['hook', 'crim'], ['slam', 'crim'], ['rise', 'crim'], ['meteor', 'burn'], ['lava', 'burn'], ['hit', 'crim'], ['hit', 'dust'], ['flame', 'crim'], ['ground', 'crim'], ['boom', 'burn'], ['boom', 'dust']]) for (let i = 0; i < FB[n].n; i++) J.push(() => fbCell(n, k, i));
+  const go = () => { if (!IMG.fx_strip || !IMG.fx_boom || !IMG.fx_hit) { setTimeout(go, 400); return; } const j = J.shift(); if (j) { j(); setTimeout(go, 16); } }; setTimeout(go, 400);
 }
 const fxBusy = () => FX.L.length > 28;   // 同时太多东西：细枝末节先不画，大的照旧
 const fxq = fn => { if (FXQ.on) FXQ.fx.push(fn); else fn(); };
@@ -43,7 +43,7 @@ function fxClock() {
   FX.f = FRAME; FX.hs = hs; return dt;
 }
 function fxFrame() {   // render 开头调用一次
-  const dt = fxClock(); if (!FX.spw && game.p1 && (game.p1.id === 'gold' || game.p2.id === 'gold')) { FX.spw = true; spWarm(true); }
+  const dt = fxClock(); if (!FX.spw && game.p1 && (game.p1.id === 'gold' || game.p2.id === 'gold')) { FX.spw = true; spWarm(); }
   if (dt > 0) {
     FX.T += dt;
     for (const F of [game.p1, game.p2]) if (F) fxWatch(F, dt);
@@ -128,7 +128,7 @@ function tintCell(im, name, id, x0, y0, W, H) {   // 回传整张的画布
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d', { willReadFrequently: true }); }, sw = W >> 3, sh = H >> 3, a = mk(W, H), b = mk(sw, sh), T = tintTable(id);
   a.drawImage(im, x0, y0, W, H, 0, 0, W, H); b.drawImage(im, x0, y0, W, H, 0, 0, sw, sh);
   const f = mk(W, H); f.imageSmoothingEnabled = true; f.drawImage(b.canvas, 0, 0, W, H);   // 缩小再放大 = 糊掉的底子
-  const D = a.getImageData(0, 0, W, H), d = D.data, B = f.getImageData(0, 0, W, H).data, lc = name === 'bow' ? 0 : 1.5, off = name === 'bow' ? 0 : 14;
+  const D = a.getImageData(0, 0, W, H), d = D.data, B = f.getImageData(0, 0, W, H).data, raw = /^(hit|ground|flame|strip|boom|jab|hook|rise|slam|ffist|meteor|twf|twb)$/.test(name), deep = id === 'burn' && /^(ffist|meteor|tw.|hit|ground|boom)$/.test(name), lc = deep ? (/^[hgb]/.test(name) ? 1.7 : 2.3) : raw ? 1.5 : 0, off = deep ? (/^[hgb]/.test(name) ? 38 : 52) : raw ? 14 : 0;   // deep：黄火容易糊成一片，褶皱再压深一点
   for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const l = d[i] * 0.22 + d[i + 1] * 0.58 + d[i + 2] * 0.2, q = lc ? B[i] * 0.22 + B[i + 1] * 0.58 + B[i + 2] * 0.2 : l, g = clamp(l * 0.98 - off + (l - q) * lc, 0, 255) << 2; d[i] = T[g]; d[i + 1] = T[g + 1]; d[i + 2] = T[g + 2]; }
   a.putImageData(D, 0, 0); C.x.drawImage(a.canvas, x0, y0); return C.c;
 }
@@ -303,7 +303,10 @@ function fxSkyBolt(x, y, w, life, o = {}) { const ox = o.ox === undefined ? fxRn
 // 蓄力：四周的火星 / 电丝往手上收
 const fxGather = (get, r, n, life, rgb) => fxAdd({ z: 1, life, draw(c, t, q) { const p = get(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round'; for (let i = 0; i < n; i++) { const u = (t / 11 + uHash(q.seed + i)) % 1, a = uHash(q.seed + i * 3.3 + Math.floor(t / 11 + uHash(q.seed + i)) * 7) * TAU, d0 = r * (1 - u * u), d1 = r * (1 - Math.max(0, u - 0.1) ** 2); c.globalAlpha = Math.sin(Math.PI * u) * 0.9; c.strokeStyle = `rgb(${rgb})`; c.lineWidth = 1 + 1.4 * uHash(i); c.beginPath(); c.moveTo(p[0] + Math.cos(a) * d1, p[1] + Math.sin(a) * d1); c.lineTo(p[0] + Math.cos(a + 0.12) * d0, p[1] + Math.sin(a + 0.12) * d0); c.stroke(); } } });
 // 打击点后面压暗一圈：亮的火、电在粉色晚霞前也显得出来
-const fxShade = (x, y, r, a, life) => fxAdd({ z: 0, life, draw(c, t) { const k = 1 - t / life; c.globalAlpha = a * Math.min(1, k * 1.5); drawGlow(c, smokeSprite('16,6,20'), x, y, r * 1.05); } });
+const fxShade = (x, y, r, a, life) => {   // 身后压暗一块，火和雷才亮得起来；同时只留一块（大片叠着画最费）
+  const o = FX.shade; if (o && FX.L.includes(o) && !o.dead) { if (o.a0 * o.r0 > a * r && o.t < 6) return o; o.dead = true; } r = Math.min(r, 390);
+  const q = fxAdd({ z: 0, life, r0: r, a0: a, draw(c, t) { const k = 1 - t / life; c.globalAlpha = a * Math.min(1, k * 1.5); drawGlow(c, smokeSprite('16,6,20'), x, y, r * 1.05); } }); return (FX.shade = q);
+};
 
 // ---------- 打中 ----------
 // lv：0 轻，1 中，2 重，3 爆。S 是谁打的（moveStyle）。喷血、镜头、震动还在 vfxHit 里
@@ -315,7 +318,7 @@ function fxImpact(att, def, x, y, dir, lv, S) {
   fxGlowPop(x, y, 22 + lv * 7, '255,255,255', 0.95, 7);
   fxAdd({ z: 1, life: 8, draw(c, t) { const k = 1 - t / 8; c.globalCompositeOperation = 'lighter'; c.translate(x, y); c.rotate(ang + Math.PI / 2); c.scale(1, 0.07); c.globalAlpha = k; drawGlow(c, flashSprite('255,255,255'), 0, 0, (46 + lv * 26) * (0.6 + 0.6 * (1 - k))); c.scale(1, 1 / 0.07); c.rotate(-ang - Math.PI / 2); c.translate(-x, -y); } });
   if (S.kind === 'fire' || S.kind === 'box') {
-    const K = S.kind === 'box' ? 'crim' : 'fire', rgb = RGB[K], tint = K === 'crim' ? 'crim' : undefined;
+    const K = S.kind === 'box' ? 'crim' : 'fire', rgb = RGB[K], tint = K === 'crim' ? 'crim' : 'burn';
     fxGlowPop(ex, y, 80 + lv * 40, rgb, 0.75, 14, 0);
     fxFan(ex, y, ang, 0.42 + lv * 0.08, 3 + lv, 86 + lv * 38, 9 + lv * 3.4, K);
     fxSparks(x, y, 14 + lv * 10, ang, 0.55, { sp: 0.7 + lv * 0.22 }); fxSparks(x, y, 6 + lv * 4, ang + Math.PI, 0.9, { sp: 0.4 });

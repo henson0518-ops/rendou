@@ -1,50 +1,112 @@
 // ================= 安皇的雷灵（纯画面） =================
 // 每个技能有一个看一次就记得的形象：雷电连掌＝天雷大掌，皮带锁链鞭＝雷龙，皮带看破＝雷神鼓，铃铛瞬雷＝雷牛，对空激光＝天眼，雷霆落＝天裂雷柱；
 // 变身后靠重量：蛮牛冲撞＝金牛，熊抱背摔＝巨熊，震地踏＝拔地而起的山，擎天上勾＝破土巨拳，金刚硬气功＝金钟，泰山压顶＝真的一座山。平A 每打一下身边多一颗雷珠，第六下全部放出去。
-// 形象是立体雕出来再打光的灰度图（assets/fx/make/spirit.py → fx_spirit.webp），这里按亮度套色：volt 紫黑 → 靛 → 白热，gold 黑褐 → 金 → 白热。暗处半透明，看着是一团雷凝成的，不是贴图。
-const SPR = { bear: [0, 0, 400, 420], bear2: [402, 0, 400, 420], mount: [804, 0, 420, 360], palm: [1226, 0, 300, 360], bull: [0, 422, 520, 340], dragon: [522, 422, 400, 320], dragon2: [924, 422, 400, 320], drum: [1326, 422, 200, 200], fist: [0, 764, 300, 360], bell: [302, 764, 320, 400], scales: [624, 764, 256, 96], eye: [882, 764, 360, 220] };
+// 形体先立体雕出来（assets/fx/make/spirit.py），再顺着明暗描成一把丝（strand.py → 03j_a_strands.js）；这里按亮度套色：volt 紫黑 → 靛 → 白热，gold 黑褐 → 金 → 白热。
 const SP_RAMP = {
   volt: [[0, 9, 5, 32], [0.16, 44, 20, 118], [0.38, 86, 78, 240], [0.62, 140, 198, 255], [0.84, 236, 248, 255], [1, 255, 255, 255]],
   red: [[0, 18, 0, 8], [0.16, 92, 4, 14], [0.36, 206, 18, 22], [0.58, 255, 84, 40], [0.80, 255, 206, 120], [1, 255, 252, 236]],
-  rock: [[0, 14, 8, 18], [0.18, 52, 38, 50], [0.42, 126, 100, 98], [0.60, 236, 176, 104], [0.80, 255, 236, 180], [1, 255, 255, 250]],
+  rock: [[0, 14, 8, 18], [0.18, 52, 38, 50], [0.42, 126, 100, 98], [0.60, 236, 176, 104], [0.80, 255, 206, 120], [1, 255, 232, 176]],
   gold: [[0, 20, 7, 14], [0.16, 74, 26, 16], [0.38, 196, 94, 24], [0.62, 255, 190, 84], [0.84, 255, 244, 206], [1, 255, 255, 250]]
 };
-const SP_C = {};
-// 取一张上好色的：im 整张，worn 被风化成一缕缕的（散掉时用），pts 轮廓上的点（往外窜电）
-function spImg(name, pal) {
-  const id = name + pal; if (SP_C[id]) return SP_C[id]; const src = IMG.fx_spirit; if (!src) return null;
-  const [sx, sy, w, h] = SPR[name], mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, tmp = mk(), a = mk(), b = mk(), x = tmp.getContext('2d', { willReadFrequently: true }), y = b.getContext('2d');
-  x.drawImage(src, sx, sy, w, h, 0, 0, w, h); const D = x.getImageData(0, 0, w, h), d = D.data, R = SP_RAMP[pal], LT = new Uint8Array(256 * 4), pts = [];
-  for (let i = 0; i < 256; i++) { const l = i / 255; let k = 1; while (k < R.length - 1 && R[k][0] < l) k++; const p = R[k - 1], q = R[k], t = clamp((l - p[0]) / (q[0] - p[0]), 0, 1); for (let j = 0; j < 3; j++) LT[i * 4 + j] = p[j + 1] + (q[j + 1] - p[j + 1]) * t; LT[i * 4 + 3] = Math.min(255, ((pal === 'red' ? 0.94 : pal === 'rock' ? 0.85 : pal === 'gold' ? 0.62 : 0.5) + l * 1.1) * 255); }
-  for (let i = 0; i < d.length; i += 4) { const l = d[i] * 4, al = d[i + 3]; d[i] = LT[l]; d[i + 1] = LT[l + 1]; d[i + 2] = LT[l + 2]; d[i + 3] = al * LT[l + 3] / 255; }
-  x.putImageData(D, 0, 0); a.getContext('2d').drawImage(tmp, 0, 0);
-  for (let i = 0; i < 26; i++) { const an = i / 26 * TAU, r0 = Math.max(w, h) * 0.5; for (let r = r0; r > 6; r -= 4) { const px = w / 2 + Math.cos(an) * r | 0, py = h / 2 + Math.sin(an) * r | 0; if (px >= 0 && py >= 0 && px < w && py < h && d[(py * w + px) * 4 + 3] > 60) { pts.push([px / w - 0.5, py / h - 0.5, an]); break; } } }
-  if (name !== 'scales') {   // 风化：用云团贴图当蒙版啃掉一块块
-    y.drawImage(a, 0, 0); const cl = IMG.fx_strip; y.globalCompositeOperation = 'destination-out'; if (cl) for (let i = 0; i < 9; i++) { y.save(); y.translate(w * (0.1 + 0.8 * uHash(i * 3.1)), h * (i + 0.5) / 9); y.rotate((uHash(i * 7.7) - 0.5) * 0.7); y.drawImage(cl, 0, 72 * 3, 256, 72, -w * 0.8, -h * 0.09, w * 1.6, h * 0.15); y.restore(); } }
-  return (SP_C[id] = { im: a, worn: b, pts, w, h });
+const SPR = { bear: [0, 0, 400, 420], bear2: [402, 0, 400, 420], mount: [804, 0, 420, 360], palm: [1226, 0, 300, 360], bull: [0, 422, 520, 340], dragon: [522, 422, 400, 320], dragon2: [924, 422, 400, 320], drum: [1326, 422, 200, 200], fist: [0, 764, 300, 360], bell: [302, 764, 320, 400], eye: [882, 764, 360, 220] };
+const SP_C = {}, SP_B = {};
+// 身体里那团光：低清的体积图，4 帧来回翻涌（被乱流扯歪、啃出洞），越靠后越淡，边是糊的；清楚的只有外面织的丝
+function spBody4(name, pal, step) {   // step：开场准备时一次只做一帧，不会顿
+  const id = name + pal, F = SP_B[id] || []; if (F.length === 4) return F; const src = IMG.fx_spirit; if (!src) return null; const [sx, sy, sw, sh] = SPR[name].map(v => v / 4), w = Math.round(sw), h = Math.round(sh), M = SPM[name], q = document.createElement('canvas'); q.width = w; q.height = h; const x = q.getContext('2d', { willReadFrequently: true }); x.drawImage(src, sx, sy, sw, sh, 0, 0, w, h);
+  const S = x.getImageData(0, 0, w, h).data, R = SP_RAMP[pal], T = []; for (let i = 0; i < 256; i++) { const l = i / 255; let k = 1; while (k < R.length - 1 && R[k][0] < l) k++; const a = R[k - 1], b = R[k], t = clamp((l - a[0]) / (b[0] - a[0]), 0, 1); T.push([1, 2, 3].map(j => lerp(a[j], b[j], t))); }
+  for (let f = F.length; f < (step ? F.length + 1 : 4); f++) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const y = c.getContext('2d'), D = y.createImageData(w, h), d = D.data, p = f * Math.PI / 2;
+    for (let v = 0, i = 0; v < h; v++) for (let u = 0; u < w; u++, i += 4) {
+      const n1 = Math.sin(u * 0.21 + p) * Math.sin(v * 0.25 - p + u * 0.07) + 0.6 * Math.sin(u * 0.43 - v * 0.31 + p), n2 = Math.sin(u * 0.17 - v * 0.23 - p) + 0.6 * Math.sin(v * 0.47 + u * 0.13 + p), U = clamp(Math.round(u + n1 * 1.7), 0, w - 1), V = clamp(Math.round(v + n2 * 1.7), 0, h - 1), k = (V * w + U) * 4, al = S[k + 3] / 255; if (al < 0.03) continue;
+      const e = M.lead[0] || M.lead[1] ? clamp(0.5 + ((u / w - 0.5) * 2 * M.lead[0] + (v / h - 0.5) * 2 * M.lead[1]) * 0.62, 0, 1) : 0.8, hole = clamp(0.75 + 0.42 * (n1 - n2 * 0.6) + e * 0.5, 0.05, 1), L = T[Math.min(255, S[k] * 0.86 | 0)]; d[i] = L[0]; d[i + 1] = L[1]; d[i + 2] = L[2]; d[i + 3] = 255 * al * al * hole * (0.22 + 0.78 * e) * Math.min(1, 0.45 + S[k] / 150);
+    }
+    y.putImageData(D, 0, 0); F.push(c); if (step) break;
+  }
+  return (SP_B[id] = F);
 }
-// 开场时先把这个人要用的上好色
-function spWarm(gold) { const L = gold ? [['palm', 'volt'], ['dragon', 'volt'], ['dragon2', 'volt'], ['scales', 'volt'], ['drum', 'gold'], ['drum', 'volt'], ['bull', 'volt'], ['bull', 'gold'], ['bear', 'gold'], ['bear2', 'gold'], ['mount', 'rock'], ['fist', 'rock'], ['fist', 'gold'], ['bell', 'gold'], ['eye', 'red']] : []; const go = () => { if (!IMG.fx_spirit) { setTimeout(go, 400); return; } const q = L.shift(); if (q) { spImg(q[0], q[1]); setTimeout(go, 90); } }; if (gold && !SP_C.palmvolt) setTimeout(go, 1700); }
-// 画一个雷灵：(x, y) 中心，h 高，a 浓淡，worn 0→1 风化，face 朝向，rot 旋转（按朝右算）
+function spWarm() { const L = [['palm', 'volt'], ['dragon', 'volt'], ['dragon2', 'volt'], ['drum', 'gold'], ['drum', 'volt'], ['bull', 'volt'], ['bull', 'gold'], ['bear', 'gold'], ['bear2', 'gold'], ['fist', 'gold'], ['bell', 'gold'], ['eye', 'red']]; const go = () => { if (!IMG.fx_spirit) { setTimeout(go, 400); return; } const q = L[0]; if (q) { if (!SP_C[q[0]]) spGet(q[0]); else if (spBody4(q[0], q[1], true).length === 4) L.shift(); setTimeout(go, 24); } else spGet('mount'); }; setTimeout(go, 1500); }
+// 每个造型是一把“丝”（SPS，顺着形体描出来的线）。没有一张整图：每帧用电、金火现场把丝织出来，
+// 从 org 那头一根根窜出来，一直有断的、跳的，后半身被风拖散，最后一根根飞掉。
+// org 从哪儿长出来；lead 哪一头最清楚（越靠那头越实）；warp 骨头怎么动（归一化坐标，y 往下）
+const SPM = {
+  bull: { org: [-0.75, 0.1], lead: [1, 0], warp: (x, y, T, o) => { const l = y > 0.06 ? (y - 0.06) * 0.55 * Math.sin(T * 0.8 + (x > 0 ? 0 : 2.5)) : 0; o[0] = l; o[1] = 0.022 * Math.sin(T * 0.8 + x * 3) + (x > 0.35 ? 0.05 * Math.sin(T * 0.4) * (x - 0.35) : 0); } },
+  bear: { org: [0, 0.6], lead: [0.6, -0.8], warp: (x, y, T, o) => { o[0] = 0.012 * Math.sin(T * 0.22 + y * 5); o[1] = x > 0.12 && y < 0.1 ? 0.03 * Math.sin(T * 0.3) * (x - 0.12) * 4 : 0; } },
+  mount: { org: [0, 0.6], lead: [0, -1], warp: (x, y, T, o) => { o[0] = o[1] = 0; } },
+  palm: { org: [0, 0.65], lead: [0, -1], warp: (x, y, T, o) => { const f = Math.max(0, -0.1 - y); o[0] = 0.16 * f * Math.sin(T * 0.2 + x * 7); o[1] = 0.10 * f * Math.sin(T * 0.26 + x * 11); } },
+  fist: { org: [0, 0.6], lead: [0, -1], warp: (x, y, T, o) => { const f = Math.max(0, y - 0.05); o[0] = 0.14 * f * Math.sin(T * 0.5 + y * 9); o[1] = 0; } },
+  dragon: { org: [-0.7, 0], lead: [1, 0], warp: (x, y, T, o) => { const f = Math.max(0, -0.05 - x); o[1] = 0.22 * f * Math.sin(T * 0.45 - x * 8); o[0] = 0.05 * f * Math.sin(T * 0.6 + y * 9); } },
+  bell: { org: [0, -0.6], lead: [0, 1], warp: (x, y, T, o) => { o[0] = 0.03 * (y + 0.5) * Math.sin(T * 0.35); o[1] = 0.01 * Math.sin(T * 0.9 + x * 9); } },
+  drum: { org: [0, 0], lead: [0, 0], warp: (x, y, T, o) => { const r = Math.hypot(x, y), k = 0.035 * Math.sin(T * 0.9 - r * 16); o[0] = x * k; o[1] = y * k; } },
+  eye: { org: [0, 0], lead: [0, 0], warp: (x, y, T, o) => { const r = Math.hypot(x, y); o[0] = r > 0.45 ? 0.02 * Math.sin(T * 0.5 + x * 9) : 0; o[1] = r > 0.45 ? 0.03 * Math.sin(T * 0.4 + x * 7) : 0; } }
+};
+SPM.bear2 = SPM.bear; SPM.dragon2 = SPM.dragon;
+function spGet(name) {
+  if (SP_C[name]) return SP_C[name]; const [w, h, a, b] = SPS[name], B = atob(a), K = atob(b), M = SPM[name], r = w / h, L = [], N = [];
+  for (let i = 0; i < B.length;) { const n = B.charCodeAt(i++), l = B.charCodeAt(i++) / 255, P = new Float32Array(n * 2); let sx = 0, sy = 0; for (let j = 0; j < n; j++) { P[j * 2] = (B.charCodeAt(i++) / 255 - 0.5) * r; P[j * 2 + 1] = B.charCodeAt(i++) / 255 - 0.5; sx += P[j * 2] / n; sy += P[j * 2 + 1] / n; } L.push({ P, n, l, d: Math.hypot(sx - M.org[0] * r, sy - M.org[1]), e: sx / r * 2 * M.lead[0] + sy * 2 * M.lead[1], x: sx, y: sy, s: uHash(L.length * 3.7 + 1) }); }
+  for (let i = 0; i < K.length; i += 3) N.push([(K.charCodeAt(i) / 255 - 0.5) * r, K.charCodeAt(i + 1) / 255 - 0.5, K.charCodeAt(i + 2) / 255]);
+  let dm = 0; for (const q of L) dm = Math.max(dm, q.d); for (const q of L) { q.d /= dm; q.e = M.lead[0] || M.lead[1] ? clamp(0.5 + q.e * 0.6, 0, 1) : 0.8; }
+  return (SP_C[name] = { L, N, r, M, dm });
+}
+// 按亮度取颜色
+const SP_COL = {}; function spCol(pal, l) { const k = pal + (l * 10 | 0); if (SP_COL[k]) return SP_COL[k]; const R = SP_RAMP[pal]; let i = 1; while (i < R.length - 1 && R[i][0] < l) i++; const p = R[i - 1], q = R[i], t = clamp((l - p[0]) / (q[0] - p[0]), 0, 1); return (SP_COL[k] = `rgb(${[1, 2, 3].map(j => Math.round(lerp(p[j], q[j], t))).join(',')})`); }
+// 织一个雷灵：(x, y) 中心，h 高；grow 0→1 长出来，worn 0→1 散掉；vx, vy 正在往哪儿动（拖尾）；part 0 身后那层 / 1 身前那层（少数几根绕到人前面）
+const SP_O = [0, 0];
 function spDraw(c, name, pal, x, y, h, o = {}) {
-  const S = spImg(name, pal); if (!S) return; const a = o.a === undefined ? 1 : o.a, wn = clamp(o.worn || 0, 0, 1), w = h * S.w / S.h, f = o.face || 1; if (a <= 0.01) return;
+  const S = spGet(name), a = o.a === undefined ? 1 : o.a, wn = clamp(o.worn || 0, 0, 1), f = o.face || 1, gr = o.grow === undefined ? 1 : o.grow, T = FX.T, tk = T >> 1, sd = o.seed || 0, LT = lite(), part = o.part || 0, hot = o.hot || 1; if (a <= 0.01 || gr <= 0) return;
+  const rock = pal === 'rock', cr = Math.cos(o.rot || 0), sr = Math.sin(o.rot || 0), sy = o.sy || 1, vx = (o.vx || 0) * f / h, vy = (o.vy || 0) / h, G = [new Path2D(), new Path2D(), new Path2D()], tips = [];
   c.save(); if (o.clip) { c.beginPath(); c.rect(x - 900, -900, 1800, 900 + o.clip); c.clip(); }
-  if (o.halo !== 0) { c.globalAlpha = 0.5 * a * Math.min(1, o.halo || 1); drawGlow(c, smokeSprite('14,5,22'), x, y, h * 0.72); if (!lite()) fxGlow(c, x, y, h * 0.6, pal !== 'volt' ? '255,130,40' : '92,70,255', 0.34 * a * (o.halo || 1)); }
-  c.translate(x, y); c.scale(f * (o.sx || 1), o.sy || 1); c.rotate(o.rot || 0);
-  const one = (im, al) => { if (al > 0.01) { c.globalAlpha = al; c.drawImage(im, -w / 2, -h / 2, w, h); } };
-  one(S.im, a * (1 - wn)); one(S.worn, a * Math.min(1, wn * 1.6) * (1 - wn * 0.35));
-  c.globalCompositeOperation = 'lighter'; if (!lite() || (o.hot || 1) > 1.25) { const fl = (pal !== 'volt' ? 0.08 : 0.26) + 0.22 * uHash((FX.T >> 1) + (o.seed || 0)); one(wn > 0.5 ? S.worn : S.im, a * fl * (o.hot || 1)); }
-  if (!lite() && o.zap !== 0) for (let i = 0; i < 3; i++) { const s = (FX.T >> 1) * 3.7 + i * 11 + (o.seed || 0), p = S.pts[uHash(s) * S.pts.length | 0]; if (!p) continue; const r = h * (0.08 + 0.16 * uHash(s + 1)), an = p[2] + (uHash(s + 2) - 0.5) * 1.6; fxBolt(c, p[0] * w, p[1] * h, p[0] * w + Math.cos(an) * r, p[1] * h + Math.sin(an) * r, s, { w: 1.7, a: a * (1 - wn * 0.6), gold: pal !== 'volt', br: 1 }); }
+  if (!part && o.halo !== 0) { c.globalAlpha = 0.5 * a * gr * (1 - wn); drawGlow(c, smokeSprite('14,5,22'), x, y, h * 0.66); fxGlow(c, x, y, h * 0.58, pal === 'volt' ? '92,70,255' : pal === 'red' ? '255,40,24' : '255,130,40', 0.42 * a * gr * (1 - wn)); }
+  c.translate(x, y); c.scale(f, 1);
+  if (!rock && !part && o.body !== false) { const B = spBody4(name, pal), al = 0.95 * a * clamp(gr * 1.3 - 0.3, 0, 1) * Math.max(0, 1 - wn * 1.8); if (B && al > 0.01) { const u = T / 3.2, i = Math.floor(u) % 4, fr = u - Math.floor(u), w = h * S.r; c.save(); c.rotate(o.rot || 0); c.scale(1, sy); S.M.warp(0, 0.3, T, SP_O); c.transform(1, 0, SP_O[0] * 0.8, 1, 0, 0); c.globalAlpha = al; c.drawImage(B[i], -w / 2, -h / 2, w, h); if (h > 260 && fr > 0.25) { c.globalAlpha = al * fr; c.drawImage(B[(i + 1) % 4], -w / 2, -h / 2, w, h); } if (hot > 1.2) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = al * Math.min(0.6, (hot - 1) * 0.6); c.drawImage(B[i], -w / 2, -h / 2, w, h); } c.restore(); } }
+  if (rock && !part) spRubble(c, S, h, gr, wn, a, sd, cr, sr);
+  for (let i = 0; i < S.L.length; i++) {
+    const q = S.L[i]; if (((LT || o.thin) && i % 2) || (part ? q.s > 0.2 || q.e < 0.35 : false)) continue;
+    const r1 = uHash(i * 1.7 + sd), r2 = uHash(i * 2.9 + tk * 5.1 + sd), rear = 1 - q.e, u = clamp((gr * 1.35 - q.d) / 0.3, 0, 1); if (u <= 0 || r2 < 0.03 + rear * 0.22 + (part ? 0.35 : 0) || rock && r1 < 0.68) continue;
+    let br = 0, ox = 0, oy = 0; if (wn > 0) { br = clamp((wn * 1.5 - r1 * 0.7) / 0.5, 0, 1); if (br >= 1) continue; const an = Math.atan2(q.y, q.x) + (r1 - 0.5) * 2, v = br * br * (0.25 + r1 * 0.45); ox = Math.cos(an) * v; oy = Math.sin(an) * v + (rock ? br * br * 0.5 : -br * 0.10); }
+    const tr = rear * rear * (0.5 + r2 * 2.2), hop = r2 > 0.86 - rear * 0.12, jx = (hop ? 0.030 : 0.0035 + 0.006 * rear) + br * 0.03, g = G[q.l * hot + (hop ? 0.35 : 0) + r2 * 0.12 > 0.76 ? 2 : q.l + r2 * 0.2 > 0.40 ? 1 : 0], m = Math.max(2, Math.ceil(q.n * u * (1 - br * 0.6))), dx = 0.007 * Math.sin(T * 0.31 + i * 1.9), dy = 0.007 * Math.cos(T * 0.27 + i * 2.3); let lx = 0, ly = 0;
+    for (let j = 0; j < m; j += hop || j >= m - 2 ? 1 : 2) {   // 平滑的丝隔一个点取一个就够了
+      const px = q.P[j * 2], py = q.P[j * 2 + 1]; S.M.warp(px, py, T, SP_O); const z = uHash(i * 7 + j * 3.3 + tk * 2.7) - 0.5, z2 = uHash(i * 5 + j * 4.1 + tk * 3.9) - 0.5, X = px + SP_O[0] + dx + ox + z * jx - vx * tr, Y = (py + SP_O[1] + dy + oy + z2 * jx - vy * tr) * sy, A = (X * cr - Y * sr) * h, C = (X * sr + Y * cr) * h;
+      if (!j) g.moveTo(A, C); else if (hop) g.lineTo(A, C); else if (j < m - 1) g.quadraticCurveTo(lx, ly, (lx + A) / 2, (ly + C) / 2); else g.quadraticCurveTo(lx, ly, A, C); lx = A; ly = C; if (j === m - 1 && (u < 1 || hop && r1 > 0.5)) tips.push(A, C);
+    }
+  }
+  const lw = h / 300 * (LT ? 1.2 : 1), al = a * (part ? 0.8 : 1) * (1 - wn * 0.35); c.lineJoin = 'round'; c.lineCap = 'round';
+  if (!LT && !part && h > 260) { c.globalAlpha = 0.42 * al; c.strokeStyle = pal === 'volt' ? '#150a3a' : pal === 'red' ? '#2a0208' : '#2a1008'; c.lineWidth = 5 * lw; c.stroke(G[1]); }   // 亮丝底下压一道暗边，亮的背景上也看得清
+  c.globalCompositeOperation = 'lighter';
+  c.lineWidth = 6.5 * lw; c.globalAlpha = 0.34 * al; c.strokeStyle = spCol(pal, 0.45); if (h > 160) c.stroke(G[2]);
+  c.globalAlpha = 0.85 * al; c.lineWidth = 1.7 * lw; c.strokeStyle = spCol(pal, 0.42); c.stroke(G[0]); c.strokeStyle = spCol(pal, 0.62); c.lineWidth = 2.1 * lw; c.stroke(G[1]); c.globalAlpha = Math.min(1, al * (0.8 + 0.3 * hot)); c.strokeStyle = spCol(pal, 0.92); c.lineWidth = 2.7 * lw; c.stroke(G[2]);
+  c.fillStyle = spCol(pal, 0.95); c.globalAlpha = al; for (let i = 0; i < tips.length; i += 2) c.fillRect(tips[i] - 1.6 * lw, tips[i + 1] - 1.6 * lw, 3.2 * lw, 3.2 * lw);
+  if (!LT && o.zap !== 0) for (let i = 0; i < 3; i++) { const s = tk * 3.7 + i * 11 + sd, q = S.L[uHash(s) * S.L.length | 0], r = h * (0.10 + 0.18 * uHash(s + 1)), an = Math.atan2(q.y, q.x) + (uHash(s + 2) - 0.5) * 1.8, X = q.x * h, Y = q.y * h * sy; fxBolt(c, X, Y, X + Math.cos(an) * r, Y + Math.sin(an) * r, s, { w: 1.8, a: a * gr * (1 - wn * 0.6), gold: pal !== 'volt', br: 1 }); }
   c.restore();
 }
-// 会自己来去的雷灵：pos(t) 给 [x, y, 高, 旋转]；in 几帧凝出来，out 几帧散掉；echo 拖几个残影
+// 石头做的（山、石拳）：里面是一股往上顶的沙石流，外面裹着一块块滚动的石头，缝里漏金光；石头一直在翻、在掉渣，散的时候整座塌成沙
+function spRubble(c, S, h, gr, wn, a, sd, cr, sr) {
+  const T = FX.T, big = S.N.length > 90, R = big ? 0.058 : 0.056, LT = lite(), seam = new Path2D();
+  if (!LT) for (let i = 0; i < (h > 330 ? 4 : 2); i++) {   // 沙石流：几股翻卷的沙，跟着形体往上爬
+    const q = S.N[(i * 37 + 11) % S.N.length], u = clamp(gr * 1.4 - (0.5 - q[1]) * 0.5, 0, 1); if (u <= 0) continue; const k = h * (0.42 + 0.16 * uHash(i + sd)), X = (q[0] * cr - q[1] * sr) * h, Y = (q[0] * sr + q[1] * cr) * h + h * 0.3 * (1 - u) + wn * h * 0.22;
+    fbDraw(c, 'boom', 9 + ((T * 0.18 + i * 2.7) % 7), X, Y, k * 1.25, k * 1.25, { tint: 'dust', rot: i * 1.7 + T * 0.012 * (i % 2 ? 1 : -1), a: 0.62 * a * u * (1 - wn * 0.8) });
+  }
+  for (let i = 0; i < S.N.length; i++) {
+    if ((LT || h < 330) && i % 3 === 2) continue; const q = S.N[i], r = uHash(i * 3.1 + sd), r2 = uHash(i * 7.7 + sd), d = 0.5 - q[1], u = clamp((gr * 1.5 - d * 0.7 - r * 0.25) / 0.35, 0, 1); if (u <= 0) continue; const b = clamp((wn * 1.7 - r * 0.6 - (0.5 + q[1]) * 0.1) / 0.8, 0, 1); if (b >= 1) continue;
+    const fl = r2 > 0.80 ? ((T * 0.03 + r * 5) % 1) : 0, e = 1 - uOut(u), ph = T * (0.05 + 0.05 * r) + i, x = q[0] + (r - 0.5) * 0.5 * e + (r - 0.5) * b * 0.6 + 0.007 * Math.sin(ph) + (r - 0.5) * fl * 0.22, y = q[1] + 0.45 * e + b * b * 0.9 - b * 0.16 * r + 0.008 * Math.cos(ph * 1.3) + fl * fl * 0.30 - fl * 0.12;
+    const k = R * (0.55 + 1.15 * r2 * r2) * (0.5 + 0.5 * u) * (1 - b * 0.4) * (1 - fl * 0.5) * h, rt = r * 6 + e * 3 + b * (r - 0.5) * 9 + (r - 0.5) * T * 0.05 + fl * 4, X = (x * cr - y * sr) * h, Y = (x * sr + y * cr) * h, V = [], n = 7;
+    for (let j = 0; j < n; j++) { const an = rt + j / n * TAU + 0.45 * uHash(i * 9 + j), l = k * (0.70 + 0.55 * uHash(i * 4 + j * 7)); V.push([X + Math.cos(an) * l, Y + Math.sin(an) * l * 0.86]); }
+    // 从下面的裂口往上打的光：石头底下烫，顶上只有一点天光
+    const l = clamp(q[2] * 1.2 + 0.05, 0, 1), mx = X + (r - 0.5) * k * 0.6, my = Y + (r2 - 0.5) * k * 0.5; c.globalAlpha = a * (1 - b * b) * (1 - fl * 0.7);
+    const sh = (up, dn, side) => { const v = 0.10 + 0.55 * up * (0.35 + 0.65 * l) + 0.10 * side, w = dn * (0.35 + 0.65 * uHash(i * 2.3)); return `rgb(${Math.min(255, Math.round(24 + 120 * v + 150 * w * w))},${Math.round(17 + 92 * v + 72 * w * w)},${Math.round(28 + 84 * v + 12 * w)})`; };
+    c.fillStyle = sh(0.1, 0.35, 0.3); c.beginPath(); for (let j = 0; j < n; j++) j ? c.lineTo(V[j][0], V[j][1]) : c.moveTo(V[0][0], V[0][1]); c.fill();   // 先铺一块底，再点亮朝上的和朝下的面
+    for (let j = 0; j < n; j++) { const p = V[j], z = V[(j + 1) % n], ny = ((p[1] + z[1]) / 2 - Y) / k; if (Math.abs(ny) < 0.42) continue; c.fillStyle = sh(clamp(-ny, 0, 1), clamp(ny * 0.9 + 0.12, 0, 1), clamp((X - (p[0] + z[0]) / 2) / k, 0, 1)); c.beginPath(); c.moveTo(mx, my); c.lineTo(p[0], p[1]); c.lineTo(z[0], z[1]); c.fill(); }
+    if (!fl && b < 0.4 && (r > 0.45)) { const j = i % n, p = V[j], z = V[(j + 1) % n], w = V[(j + 2) % n]; seam.moveTo(p[0], p[1]); seam.lineTo(z[0], z[1]); if (r > 0.75) seam.lineTo(w[0], w[1]); }
+  }
+  const fk = 0.75 + 0.25 * Math.sin(T * 0.6 + sd); c.save(); c.globalCompositeOperation = 'lighter'; c.lineJoin = 'round'; c.globalAlpha = 0.35 * a * fk * (1 - wn); c.strokeStyle = '#ff7a1e'; c.lineWidth = h / 48; if (!LT) c.stroke(seam); c.globalAlpha = 0.85 * a * fk * (1 - wn); c.strokeStyle = '#ffc870'; c.lineWidth = h / 210; c.stroke(seam); c.restore(); c.globalAlpha = 1;
+}
+// 会自己来去的雷灵：pos(t) 给 [x, y, 高, 旋转, 多亮, 竖着压扁]；in 几帧织出来，out 几帧散掉
 function fxSpirit(name, pal, pos, life, o = {}) {
-  const tin = o.in === undefined ? 3 : o.in, tout = o.out || 12;
-  return fxAdd({ z: o.z === undefined ? 0 : o.z, life, delay: o.delay, face: o.face || 1, step: o.step, draw(c, t, q) {
-    const g = tin ? uOut(t / tin) : 1, k = clamp((t - (life - tout)) / tout, 0, 1), nm = typeof name === 'function' ? name(t) : name, at = u => pos(Math.max(0, u)), P = at(t); if (!P) return;
-    if (o.echo && !lite()) for (let i = o.echo; i > 0; i--) { const E = at(t - i * 1.6); spDraw(c, nm, pal, E[0], E[1], E[2], { face: q.face, rot: E[3], a: (o.a || 1) * g * (1 - k) * 0.26 / i, worn: 0.5, halo: 0, zap: 0, clip: o.clip }); }
-    spDraw(c, nm, pal, P[0], P[1], P[2] * (0.72 + 0.28 * g) * (1 + 0.10 * k), { face: q.face, rot: P[3], a: (o.a || 1) * g * (1 - k * k), worn: k * 1.15, seed: q.seed, clip: o.clip, sy: P[5], hot: (o.hot || 1) + 1.4 * (1 - g) + (P[4] || 0), halo: o.halo, zap: o.zap });
+  const tin = o.in === undefined ? 3 : o.in, tout = o.out || 12, mk = part => ({ z: part ? 1 : o.z === undefined ? 0 : o.z, life, delay: o.delay, face: o.face || 1, draw(c, t, q) {
+    const g = tin ? Math.min(1, (t + 0.6) / (tin * 1.5)) : 1, k = clamp((t - (q.m.life - tout)) / tout, 0, 1), nm = typeof name === 'function' ? name(t) : name, P = pos(Math.max(0, t)), E = pos(Math.max(0, t - 1.5)); if (!P) return;
+    spDraw(c, nm, pal, P[0], P[1], P[2], { face: q.m.face, rot: P[3], a: o.a || 1, grow: g, worn: k, seed: q.m.seed, clip: o.clip, sy: P[5], hot: (o.hot || 1) + 0.8 * (1 - g) + (P[4] || 0), halo: o.halo, zap: o.zap, part, thin: o.thin, body: o.body, vx: (P[0] - E[0]) * 1.5, vy: (P[1] - E[1]) * 1.5 });
+    if (!part && !lite()) for (const F of [game.p1, game.p2]) if (F && !F.hidden && Math.abs(F.x - P[0]) < P[2] * 0.7) fxGlow(c, F.x, GROUND + 6, 120, pal === 'volt' ? '110,96,255' : pal === 'red' ? '255,60,40' : '255,190,100', 0.35 * g * (1 - k), 0.16);   // 照亮脚下
   } });
+  const m = mk(0); m.step = o.step; const r = fxAdd(m); r.m = r; if (o.z !== 1 && o.front !== false) { const f = mk(1); f.step = q => { q.life = r.life; if (r.dead) q.dead = true; }; fxAdd(f).m = r; } return r;
 }
 // 天裂：整片天压下来两层翻滚的雷云，正上方裂开一道口子透出白光
 const spStorm = (x, life) => fxAdd({ z: 0, life, draw(c, t, q) {
@@ -72,7 +134,12 @@ function spOrbs(F, n) {
   O.idle = 0; O.fade = 0; while (O.n < n) { O.n++; pop(O.n - 1); }
 }
 const orbPos = (F, o, i) => { const a = FX.T * 0.10 + i / Math.max(1, o.n) * TAU; return [F.x + Math.cos(a) * 98, F.y - 142 + Math.sin(a) * 30 - i * 5, Math.sin(a)]; };
-function orbDraw(c, x, y, r, gold, s) { if (r <= 1) return; fxGlow(c, x, y, r * 4.2, gold ? '255,150,50' : '96,70,255', 0.75); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 0.9; c.fillStyle = gold ? '#5a2408' : '#1c0f5e'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); fxGlow(c, x - r * 0.2, y - r * 0.25, r * 1.1, '255,255,255', 1); for (let j = 0; j < (lite() ? 1 : 2); j++) { const q = (FX.T >> 1) * 5 + s * 9 + j * 3, a = uHash(q) * TAU, l = r * (1.6 + 1.6 * uHash(q + 1)); fxBolt(c, x, y, x + Math.cos(a) * l, y + Math.sin(a) * l, q, { w: 1.3, gold, br: 0 }); } }
+function orbDraw(c, x, y, r, gold, s) {   // 一团缠着的电：几圈转着的丝，中间一颗小小的白芯，没有壳
+  if (r <= 1) return; const T = FX.T, tk = T >> 1, p = new Path2D(), n = lite() ? 3 : 5, m = 9; c.globalAlpha = 0.5; c.globalCompositeOperation = 'source-over'; drawGlow(c, smokeSprite('14,5,22'), x, y, r * 2.1); fxGlow(c, x, y, r * 4, gold ? '255,140,40' : '96,70,255', 0.7);
+  for (let i = 0; i < n; i++) { const an = i * 1.26 + T * 0.05 * (i % 2 ? 1 : -1.4) + s, sq = 0.25 + 0.6 * Math.abs(Math.sin(T * 0.09 + i * 1.7)), ca = Math.cos(an), sa = Math.sin(an), a0 = uHash(tk * 1.3 + i + s) * TAU, sw = 3.4 + 2.4 * uHash(i + tk); for (let j = 0; j <= m; j++) { const a = a0 + sw * j / m, k = r * (1.05 + 0.34 * (uHash(tk * 3 + i * 11 + j + s * 5) - 0.5)), u = Math.cos(a) * k, v = Math.sin(a) * k * sq; const X = x + u * ca - v * sa, Y = y + u * sa + v * ca; j ? p.lineTo(X, Y) : p.moveTo(X, Y); } }
+  c.globalCompositeOperation = 'lighter'; c.lineJoin = 'round'; c.globalAlpha = 0.35; c.strokeStyle = gold ? '#ff9a30' : '#7a5cff'; c.lineWidth = 5; c.stroke(p); c.globalAlpha = 0.95; c.strokeStyle = gold ? '#ffe6b0' : '#d8e4ff'; c.lineWidth = 1.4; c.stroke(p); fxGlow(c, x, y, r * 0.85, '255,255,255', 0.95);
+  for (let j = 0; j < (lite() ? 1 : 2); j++) { const q = tk * 5 + s * 9 + j * 3, a = uHash(q) * TAU, l = r * (1.6 + 1.6 * uHash(q + 1)); fxBolt(c, x, y, x + Math.cos(a) * l, y + Math.sin(a) * l, q, { w: 1.3, gold, br: 0 }); }
+}
 function spOrbShot(F, tx, ty) {   // 全部飞过去，一颗接一颗炸
   const M = fxMem(F), O = M.orbs, gold = F.bulkT > 0; const n = O && !O.dead ? O.n : 0; if (O) O.dead = true; M.orbs = null;
   for (let i = 0; i < n; i++) { const p = O ? orbPos(F, O, i) : [F.x, F.y - 140], d = i * 1.5, x1 = tx + fxRnd(-46, 46), y1 = ty + fxRnd(-30, 26); fxAdd({ z: 1, life: 6, delay: d, draw(c, t) { const u = uIn(t / 6 * 0.95 + 0.05), X = lerp(p[0], x1, u), Y = lerp(p[1], y1, u) - Math.sin(u * Math.PI) * 60; orbDraw(c, X, Y, 13, gold, i); } }); fxAdd({ z: 1, life: 1, delay: d + 6, draw() { }, step(o) { o.dead = true; spFlash(x1, y1, 120, gold, 9); for (let j = 0; j < 4; j++) { const a = fxRnd(0, TAU), l = fxRnd(50, 130); fxZapLine([x1, y1], [x1 + Math.cos(a) * l, y1 + Math.sin(a) * l], 2.6, 9, { gold: gold || j === 0, z: 0, br: 2 }); } } }); }
@@ -127,12 +194,14 @@ FXM.gold_s1 = {
 };
 
 // ---------- 皮带锁链鞭：皮带化成一条雷龙窜出去，咬住，盘着人往回拖 ----------
-// 沿一串点铺龙身（鳞片贴图），P：[x, y, 半宽, 路程]
+// 沿一串点织龙身：两条脊线、一片片鳞弧、背上的鳍，全是跳着的电；P：[x, y, 半宽, 路程, 哪边是背]
 function spBody(c, P, pal, a = 1) {
-  const S = spImg('scales', pal), n = P.length; if (!S || n < 2 || a <= 0.01) return; const B = c.getTransform(); c.globalAlpha = a;
-  for (let i = 0; i < n - 1; i++) { const p = P[i], q = P[i + 1], r = P[Math.min(n - 1, i + 2)], o = P[Math.max(0, i - 1)], dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy); if (d < 0.6) continue; const e = Math.hypot(r[0] - o[0], r[1] - o[1]) || 1, fl = p[4] || 1, nx = -(r[1] - o[1]) / e * fl, ny = (r[0] - o[0]) / e * fl, hh = (p[2] + q[2]) / 2 * 1.4, g = (d + 1.2) / d, k = 96 / (2 * hh); let sx = ((p[3] * k) % 200 + 200) % 200; const sw = Math.min(54, (d + 1) * k);
-    const A = dx * g, Bb = dy * g, C = nx * 2 * hh, D = ny * 2 * hh, ox = p[0] - nx * hh * 1.12, oy = p[1] - ny * hh * 1.12; c.setTransform(B.a * A + B.c * Bb, B.b * A + B.d * Bb, B.a * C + B.c * D, B.b * C + B.d * D, B.a * ox + B.c * oy + B.e, B.b * ox + B.d * oy + B.f); c.drawImage(S.im, sx, 0, sw, 96, 0, 0, 1, 1); }
-  c.setTransform(B);
+  const n = P.length; if (n < 3 || a <= 0.01) return; const G = [new Path2D(), new Path2D(), new Path2D()], tk = FX.T >> 1, LT = lite(), J = s => uHash(s + tk * 3.7) - 0.5; let N = [];
+  for (let i = 0; i < n; i++) { const p = P[i], q = P[Math.min(n - 1, i + 1)], o = P[Math.max(0, i - 1)], e = Math.hypot(q[0] - o[0], q[1] - o[1]) || 1, fl = p[4] || 1; N.push([(q[1] - o[1]) / e * fl, -(q[0] - o[0]) / e * fl, (q[0] - o[0]) / e, (q[1] - o[1]) / e]); }
+  for (const [v, g] of [[1.15, 1], [-1.0, 1], [0.35, 0], [-0.45, 0]]) for (let i = 0; i < n; i++) { const p = P[i], m = N[i], w = p[2] * v + J(i * 3 + v * 9) * 3.2; if (uHash(i * 5 + v * 7 + tk) < 0.12 || !i) G[g].moveTo(p[0] + m[0] * w, p[1] + m[1] * w); else G[g].lineTo(p[0] + m[0] * w, p[1] + m[1] * w); }
+  let s = 0; for (let i = 1; i < n; i++) { const p = P[i - 1], q = P[i], d = Math.hypot(q[0] - p[0], q[1] - p[1]); for (let k = 0; s < d && k < 12; k++, s += LT ? 11 : 6.5) { const u = s / d, x = lerp(p[0], q[0], u), y = lerp(p[1], q[1], u), w = lerp(p[2], q[2], u), m = N[i], id = i * 17 + k * 3; if (uHash(id + tk * 1.3) < 0.18) continue; const lit = uHash(id + tk) > 0.62 ? 2 : 1, b = w * 0.75, j = J(id) * 2.4; G[lit].moveTo(x + m[0] * w * 1.05, y + m[1] * w * 1.05); G[lit].quadraticCurveTo(x + m[2] * b + j, y + m[3] * b + j, x - m[0] * w * 0.9, y - m[1] * w * 0.9); if (k % 2 === 0) { const l = w * (0.7 + 0.5 * uHash(id)); G[2].moveTo(x + m[0] * w * 1.1, y + m[1] * w * 1.1); G[2].lineTo(x + m[0] * (w * 1.1 + l) - m[2] * l * 0.9, y + m[1] * (w * 1.1 + l) - m[3] * l * 0.9 + J(id + 2) * 5); } } s -= d; }
+  c.lineCap = 'round'; c.lineJoin = 'round'; if (!LT) { c.globalAlpha = 0.45 * a; c.strokeStyle = pal === 'gold' ? '#2a1008' : '#150a3a'; c.lineWidth = 6; for (const g of G) c.stroke(g); }
+  const B = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.28 * a; c.lineWidth = 6; c.strokeStyle = spCol(pal, 0.45); c.stroke(G[1]); c.stroke(G[2]); c.globalAlpha = 0.9 * a; c.lineWidth = 1.5; c.strokeStyle = spCol(pal, 0.45); c.stroke(G[0]); c.lineWidth = 1.9; c.strokeStyle = spCol(pal, 0.62); c.stroke(G[1]); c.lineWidth = 2; c.strokeStyle = spCol(pal, 0.92); c.stroke(G[2]); c.globalCompositeOperation = B; c.globalAlpha = 1;
 }
 function spDragon(F, pal, big, until) {
   const ser = F.actSerial, sc = big ? 1.25 : 1, st = { L: 0, bite: 0, coil: 0 };
@@ -142,7 +211,7 @@ function spDragon(F, pal, big, until) {
   for (const z of [0, 1]) fxAdd({ z, life: until + 14, step(o, dt) { if (!alive()) o.end = (o.end || 0) + dt; if (F.hitConfirm && z) st.bite += dt; if (o.end > 9) o.dead = true; }, draw(c, t, o) {
     const k = clamp(Math.max(o.end || 0, t - until) / 10, 0, 1), a = 1 - k; if (F.beltLen < 14 && st.L < 20) return; const P = path(), e = P[22], w = P[20], hit = st.bite > 0 && F.beltLen > 14, hd = (big ? 176 : 140), rt = Math.atan2(e[1] - w[1], (e[0] - w[0]) * F.face) * 0.6;
     if (!z) { c.globalAlpha = 0.5 * a; drawGlow(c, smokeSprite('14,5,22'), (P[0][0] + e[0]) / 2, e[1], Math.max(90, st.L * 0.62));
-    fxGlow(c, (P[0][0] + e[0]) / 2, e[1], Math.max(80, st.L * 0.6), pal === 'gold' ? '255,150,60' : '92,70,255', 0.5 * a, 0.5); spBody(c, P, pal, a); c.globalCompositeOperation = 'lighter'; spBody(c, P, pal, a * 0.4 * uHash(FX.T >> 1)); c.globalCompositeOperation = 'source-over';
+    fxGlow(c, (P[0][0] + e[0]) / 2, e[1], Math.max(80, st.L * 0.6), pal === 'gold' ? '255,150,60' : '92,70,255', 0.5 * a, 0.5); spBody(c, P, pal, a);
     for (let i = 0; i < 2; i++) { const s = (FX.T >> 1) * 7 + i * 13, p = P[4 + (uHash(s) * 14 | 0)]; fxBolt(c, p[0], p[1], p[0] + (uHash(s + 1) - 0.5) * 120, p[1] + (uHash(s + 2) - 0.5) * 120, s, { w: 1.8, a, gold: pal === 'gold' || i, br: 1 }); } return; }
     if (hit) return;
     spDraw(c, 'dragon', pal, e[0] + F.face * hd * 0.32, e[1] - 4, hd, { face: F.face, rot: rt - 0.1, a, worn: k, seed: 3 });
@@ -235,7 +304,7 @@ FXM.gold_md1 = {   // 擎天上勾：脚下的地裂开，一只巨大的石拳�
     [3, F => { const x = F.x + F.face * 34; fxCrack(x, 130, RGB.gold, { n: 12 }); fxSlabs(x, 110, 9, [255, 214, 140]); fxGroundRing(x, 280, 17, '255,236,206', 0.9); for (const d of [0, Math.PI]) fxPuff(x, GROUND - 2, 8, { dir: d, spread: 0.35, sp: 2.8 }); spDust(x, 260, 32, 0.8); fxRocks(x, GROUND, 18, { sp: 0.7, lit: [255, 214, 140] }); fxTrail(F, 'hdF', 'gold', 20, 20, { life: 15 }); fxFloorLight(x, 280, RGB.gold, 0.9, 26); }]], run(F, M, f) { if (F.landF < 0 && f < 24) fxZap(M, 'hdF', 1.2); }
 };
 FXM.gold_md2 = {   // 金刚硬气功：一口金钟从天上罩下来，嗡嗡地响
-  cues: [[1, (F, M) => { const ser = F.actSerial, st = M.m.st = {}; fxShade(F.x, F.y - 130, 260, 0.5, 30); fxFloorLight(F.x, 190, RGB.gold, 0.8, 34); for (const z of [0, 1]) { const q = fxSpirit('bell', 'gold', t => [F.x, F.y - 142 - 130 * Math.pow(1 - Math.min(1, t / 4), 2) + 2, 350, 0.012 * Math.sin(t * 1.4), 0.25 * Math.max(0, Math.sin(t * 0.4))], 40, { z, in: 3, out: 9, a: z ? 0.30 : 1, zap: z, halo: z ? 0 : 1, step(o) { if (F.actSerial !== ser && !o.off) { o.off = 1; if (F.actName === 'gold_md2c') o.dead = true; else o.life = Math.min(o.life, o.t + 9); } } }); } fxPuff(F.x, GROUND - 2, 6, { dir: 0, spread: 0.3, sp: 1.6 }); fxPuff(F.x, GROUND - 2, 6, { dir: Math.PI, spread: 0.3, sp: 1.6 }); }], [5, F => { fxCrack(F.x, 90, RGB.gold, { n: 8 }); fxGroundRing(F.x, 190, 15, '255,226,170', 0.9); fxRocks(F.x, GROUND, 8, { sp: 0.35, lit: [255, 214, 140] }); }]]
+  cues: [[1, (F, M) => { const ser = F.actSerial, st = M.m.st = {}; fxShade(F.x, F.y - 130, 260, 0.5, 30); fxFloorLight(F.x, 190, RGB.gold, 0.8, 34); for (const z of [0, 1]) { const q = fxSpirit('bell', 'gold', t => [F.x, F.y - 142 - 130 * Math.pow(1 - Math.min(1, t / 4), 2) + 2, 350, 0.012 * Math.sin(t * 1.4), 0.25 * Math.max(0, Math.sin(t * 0.4))], 40, { z, in: 3, out: 9, a: z ? 0.34 : 1, zap: z, halo: z ? 0 : 1, thin: z, body: !z, front: false, step(o) { if (F.actSerial !== ser && !o.off) { o.off = 1; if (F.actName === 'gold_md2c') o.dead = true; else o.life = Math.min(o.life, o.t + 9); } } }); } fxPuff(F.x, GROUND - 2, 6, { dir: 0, spread: 0.3, sp: 1.6 }); fxPuff(F.x, GROUND - 2, 6, { dir: Math.PI, spread: 0.3, sp: 1.6 }); }], [5, F => { fxCrack(F.x, 90, RGB.gold, { n: 8 }); fxGroundRing(F.x, 190, 15, '255,226,170', 0.9); fxRocks(F.x, GROUND, 8, { sp: 0.35, lit: [255, 214, 140] }); }]]
 };
 FXM.gold_md2c = {   // 当——金钟震开，一只金拳轰出去
   cues: [[0, (F, M) => { fxZap(M, 'hdF', 1.6); const y = F.y - 142, x = F.x; fxShade(x, y, 420, 0.7, 24); fxSpirit('bell', 'gold', t => [x, y, 350 * (1 + 0.42 * uOut(t / 14)), 0.05 * Math.sin(t * 1.6), Math.max(0, 1.6 - t * 0.2)], 24, { in: 0, out: 20, z: 0 }); for (let i = 0; i < 4; i++) fxRingPop(x, y, 0, 110, 260 + i * 50, 15 + i * 2, '255,220,150', 9 - i * 1.5, 0, 1, 0.7).t = -i * 2.4; spFlash(x + F.face * 50, y, 190, true, 11); fxTrail(F, 'hdF', 'gold', 18, 8, { life: 12 }); }],
