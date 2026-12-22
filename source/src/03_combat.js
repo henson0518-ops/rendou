@@ -180,7 +180,7 @@ function applyHit(att, def, p) {
   const airborne = !def.grounded;
   if (def.hp <= 0) {
     def.hp = 0; def.setState('launched'); def.vy = -12; def.vx = dirX * 7; def.y = Math.min(def.y, GROUND - 1);
-    game.onKO(def, att);
+    game.onKO(def, att, !!ULT_SRC[p.src]);
   } else if (p.type === 'stun') {
     def.setState('stun'); def.stunT = p.stunT || 80; def.vx = 0;
   } else if (def.state === 'down') {
@@ -219,7 +219,8 @@ function applyHit(att, def, p) {
   if (!p.mute) {   // mute：奥义演出自己放一整套打击声，不叠普通的
   sfx(p.sfx || tier); if (p.sfx && p.sfx !== tier) sfx(tier === 'hit' ? 'thump' : tier);
   // 加厚：按招式本来的伤害分（连到后面伤害打折，声音不打折）。平A前五下和空中踢不加；第六下、技能按中 / 重 / 爆加
-  if (six) { if (att.id === 'red') sfx(def.hp > 0 ? 'n6hit' : 'thH'); else if (p.src) sfx('thH'); }   // 安皇过肩摔的那一声留到砸地那一帧（ACT.gold_n6）
+  if (def.hp <= 0) { /* K.O. 有自己的一整套，不再加厚 */ }
+  else if (six) { if (att.id === 'red') sfx('n6hit'); else if (p.src) sfx('thH'); }   // 安皇过肩摔的那一声留到砸地那一帧（ACT.gold_n6）
   else if (!ULT_SRC[p.src] && !(att.act && att.act.normal && !p.src) && !/airk$|_ult$/.test(att.actName || '')) { const b = p.dmg || 0; if (b >= 90) sfx('thX'); else if (b >= 55) sfx('thH'); else if (b >= 25) sfx('thM'); }
   sfx('flesh');   // 拳拳到肉：每一下都垫一声闷肉响
   if (att && (att.id === 'red' || att.id === 'gold')) sfx(att.id === 'red' ? 'el_rx' : 'el_gx');   // 打中时的属性音效：隆帝烫一下的「噗嗞」，安皇电一下的「啪滋滋」

@@ -164,14 +164,14 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     const r = { snd: __ND.FXQ.sig.slice(), drops: g.parts.filter(q => q.type === 'blood').length }; __ND.FXQ.sig = null; return r; });
   ok(bl.drops === 0 && !bl.snd.includes('blood'), '喷血：被防住不出血 ' + JSON.stringify(bl));
   await step(2); await shot('wall');
-  // K.O. 声跟着画面走：致命一击只有小声的重击（koHit），停顿结束后才是完整的 K.O. 声，人摔到地上再一声轰响（koLand）
+  // K.O. 声跟着画面走：致命一拳炸开（kohit_）→ 停顿结束连着三声（kogo_）→ 人摔到地上（koland_），用赢的人那一套
   await place({ ax: 500, bx: 600 });
-  let q = await ev(() => { const g = __ND.game, at = {}; g.p2.hp = 10; __ND.FXQ.sig = [];
+  let q = await ev(() => { const g = __ND.game, at = {}, id = g.p1.id; g.p2.hp = 10; __ND.FXQ.sig = [];
     __ND.applyHit(g.p1, g.p2, { dmg: 70, kb: 9, kbY: -8, type: 'knock', fx: 'red', heavy: true });
     for (const n of __ND.FXQ.sig) at[n] = at[n] ?? 0;
     for (let i = 1; i <= 200; i++) { __ND.FXQ.sig = []; __ND.tick(); for (const n of __ND.FXQ.sig) if (at[n] === undefined) at[n] = i; }
-    __ND.FXQ.sig = null; return { koHit: at.koHit, ko: at.ko, koLand: at.koLand, slam: at.slam, hs: 18 }; });
-  ok(q.koHit === 0 && q.ko > q.hs && q.koLand > q.ko && q.slam === undefined, 'K.O. 声分三段：致命一击 → 停顿结束 → 摔到地上 ' + JSON.stringify(q));
+    __ND.FXQ.sig = null; return { koHit: at['kohit_' + id], ko: at['kogo_' + id], koLand: at['koland_' + id], slam: at.slam, thick: at.thH, hs: 18 }; });
+  ok(q.koHit === 0 && q.ko > q.hs && q.koLand > q.ko && q.slam === undefined && q.thick === undefined, 'K.O. 声分三段：致命一击 → 停顿结束 → 摔到地上 ' + JSON.stringify(q));
   // 回到对战中（还没到回合结算），后面的检查接着用这一局
   await ev(() => { const g = __ND.game; g.phase = 'fight'; g.phaseT = 0; g.koPend = false; g.koWinner = null; g.winSet = false; g.slow = 0; g.hitstop = 0; g.flash = 0; });
 

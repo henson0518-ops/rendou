@@ -45,8 +45,8 @@ function reactTick() {
   if (r.t < 0) {                                          // 等奥义整段放完再播
     r.wait++; r.calm = ultBusy(r.a) ? 0 : (r.calm || 0) + 1;
     if (r.wait < 820 && r.calm < 30) return false;       // 最后一下打完再停半秒，让击飞看得见
-    r.t = 0; sfx('heavy'); sfx('splat');
-    if (game.koPend) { game.koPend = false; sfx('ko'); }   // 奥义打死：完整的 K.O. 声和受击画面一起出来
+    r.t = 0; if (!game.koPend) sfx('heavy'); sfx('splat');
+    if (game.koPend) { game.koPend = false; sfx('koland_' + game.koBy); }   // 奥义打死：K.O. 声和受击画面一起出来
   }
   r.t++;
   if (r.t === 8) sfx('hit');

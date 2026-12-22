@@ -21,6 +21,8 @@ for f in sorted(glob.glob(os.path.join(here, 'assets/sfx_ui/*.mp3'))):   # 系�
     sfxatk['ui_' + os.path.splitext(os.path.basename(f))[0]] = ['data:audio/mpeg;base64,' + base64.b64encode(open(f, 'rb').read()).decode()]
 for f in sorted(glob.glob(os.path.join(here, 'assets/sfx_hit/*.mp3'))):   # 打击加厚（咚 + 脆裂，三档）和隆帝第六下的两声，每种两份，文件名末尾的数字是第几份（见 assets/sfx_hit/make_sfx_hit.py）
     sfxatk.setdefault('hit_' + os.path.splitext(os.path.basename(f))[0][:-1], []).append('data:audio/mpeg;base64,' + base64.b64encode(open(f, 'rb').read()).decode())
+for f in sorted(glob.glob(os.path.join(here, 'assets/sfx_ko/*.mp3'))):   # K.O. 声「连环炸」：隆帝赢是火、大鼓、锣，安皇赢是雷、大钟（见 assets/sfx_ko/make_sfx_ko.py）
+    sfxatk['ko_' + os.path.splitext(os.path.basename(f))[0]] = ['data:audio/mpeg;base64,' + base64.b64encode(open(f, 'rb').read()).decode()]
 fonts = json.load(open(os.path.join(here, 'assets/fonts.json')))   # 界面字体（只含用到的字，见 assets/fonts/make_fonts.py）
 face = ''.join('@font-face{font-family:%s;src:url(%s) format("woff2");font-weight:%s;font-display:swap}' % (n, fonts[k], w)
                for n, k, w in (('RDSerif', 'serif', '100 900'), ('RDNum', 'num', '100 900')))
