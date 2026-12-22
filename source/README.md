@@ -38,7 +38,7 @@
 | `assets/sfx_atk/`、`assets/sfx_atk.json` | 平A / 技能属性音效：16 种 × 2 份 mp3（32kHz 立体声 48kbps，响度约 -15 LUFS），用 [BigSoundBank](https://bigsoundbank.com) 的 CC0 真实录音拼成（素材编号和拼法见 `make_sfx_atk.py`）。改了 mp3 要重新生成 `sfx_atk.json`。约 200 KB |
 | `assets/` | 抠好的两个头像（`headA.png`、`headB.png`）、受击脸（`hitHeadA.png`、`hitHeadB.png`）、奥义眼部特写（`cutA.jpg`、`cutB.jpg`）、照片演出用图（`vs` 开场、`ult` 奥义、`hit` 受击、`win` 胜利、`lose` 失败；`A` 是隆帝，`B` 是安皇）。`assets.json` 是它们压缩后的 data URI，打包时嵌进页面 |
 | `assets/fx/*.webp` | 奥义用的火焰、爆炸、云、太阳、月亮（共约 430 KB，`build.py` 打包成 `ASSETS.fx_*`）。都是自己算的：火和爆炸是三维流体模拟，云是三维云团，月亮是几千个环形山的高度场，脚本在 `assets/fx/make/`（要 numpy、scipy、pillow，游戏本身用不到） |
-| `assets/sfx_atk/ult_*.mp3` | 奥义的整套打击声（隆帝：贴身重拳、第十拳、蓄力、上勾、太阳、砸地；安皇：抓住、蓄电、起跳、天雷、下坠、砸地），方向是用户选的「1 电影重击的打击感 + 3 动漫冲击的声音」：打中是真枪声放慢，停顿时一声金属长鸣，放开时大鼓加锣。真实录音拼的，走单独的 `AU.ult` 通道（不被语音压低，响的时候把音乐压下去），见 `make_sfx_ult.py`，数据在 `sfx_atk.json` 的 `ult_*` |
+| `assets/sfx_atk/ult_*.mp3` | 奥义的整套打击声（隆帝：贴身重拳、第十拳、蓄力、上勾、太阳、砸地；安皇：抓住、连摔、起跳、见月亮、预备雷、蓄电、引雷、下劈、落地、举手、天罚雷）。隆帝是用户选的「1 电影重击的打击感 + 3 动漫冲击的声音」：打中是真枪声放慢，停顿时一声金属长鸣，放开时大鼓加锣。安皇是用户选的「天雷撕裂 + 神钟降临」合成：起音和停顿里是密密的放电声，放开以后是教堂大钟的余音。真实录音拼的，走单独的 `AU.ult` 通道（不被语音压低，响的时候把音乐压下去），见 `make_sfx_ult.py`，数据在 `sfx_atk.json` 的 `ult_*` |
 | `assets/fonts.json`、`assets/fonts/` | 界面字体：思源宋体 Heavy（标题、按钮、名字、血条旁文字、连击、回合字幕、照片演出里的字）和 Oswald（计时、伤害数字、连击数）。只收了源代码里出现过的字（约 600 个，共约 130 KB），由 `assets/fonts/make_fonts.py` 生成；**新加了以前没用过的字要重新跑它**（`/check` 会检查缺字）。CSS 里是 `var(--fd)` / `var(--fn)`，画布上是 `FD` / `FN`（`01_core.js`）。两套字体都是 SIL OFL 1.1 |
 | `vendor/` | PeerJS 1.5.5（MIT 许可） |
 | `tests/` | 浏览器自动化测试 |
