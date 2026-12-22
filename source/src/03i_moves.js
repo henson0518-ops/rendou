@@ -27,7 +27,7 @@ FXM.red_n6 = {   // 双拳劈出 X，收拳蓄火，再一记炎·重拳：一�
       fxLance(x - F.face * 20, y, a, 190, 28, k, { grow: 3, life: 13, st: 1.6, push: 0.1 });
       fxRingPop(x + F.face * 30, y, a, 12, 66, 10, '255,214,160', 6); fxRingPop(x + F.face * 96, y, a, 10, 50, 11, '255,180,120', 5); fxSparks(x, y, 26, a, 0.35, { sp: 1.3 });
       fxFoot(F, -1, 8); fxFloorLight(F.x + F.face * 150, 300, fireRgb(F), 0.8, 26); const x0 = F.x + F.face * 40; fxAdd({ z: 0, life: 34, draw(c, t) { const e = uOut(t / 7), h = 58 * (1 - t / 34) * Math.min(1, t / 3), xa = x0, xb = x0 + F0 * 230 * e; uFireWall(c, Math.min(xa, xb), Math.max(xa, xb), GROUND + 6, h, t * 0.9, { step: 30, seed: 4, env: u => Math.sin(Math.PI * Math.min(1, 0.15 + u * 0.8)) }); } }); const F0 = F.face; }]],
-  run(F, M, f) { if (M.m.w || f < 11) return; if (F.hitIds.has('n6')) { M.m.w = 1; fxBowFly(F.x + F.face * 150, F.y - 140, F.face, 1, fireK(F), 26, 19); } else if (f >= 14) M.m.w = 1; } };   // 拳头打中了：月牙照样从拳面飞出去
+  run(F, M, f) { if (M.m.w || f < 11) return; if (F.hitIds.has('n6')) { M.m.w = 1; fxBowFly(F.x + F.face * 150, F.y - 140, F.face, 1, fireK(F), 12, 19); } else if (f >= 14) M.m.w = 1; } };   // 拳头打中了：月牙照样从拳面飞出去
 FXM.airk = {
   cues: [[1, (F, M) => { if (F.id === 'red') { fxFire(M, 'ftF', 1.1); fxTrail(F, 'ftF', fireK(F), 14, 16, { life: 14 }); } else { fxZap(M, 'ftF', 1.1); fxTrail(F, 'ftF', voltK(F), 15, 16, { life: 11 }); } }],
     [3, F => { const q = fxPt(F, 'ftF'), a = AG(F, -0.3); if (F.id === 'red') fxPunch(F, 'ftF', 3, 80, 14, -0.3); else { fxZapLine([q[0], q[1]], [q[0] + Math.cos(a) * 110, q[1] + Math.sin(a) * 110], 3, 9, { br: 3 }); fxRingPop(q[0], q[1], a, 6, 34, 8, '190,226,255', 3); } }]],
@@ -109,10 +109,11 @@ function drawFireBow(ctx, x, y, dir, t, R, k, kind, wide) {   // x 是前沿；R
   for (let i = 0; i < (lite() ? 5 : 12); i++) { const u = (t * 0.085 + uHash(i)) % 1, v = uHash(i + 9 + Math.floor(t * 0.085 + uHash(i)) * 3) - 0.5, X = x - dir * (R * 0.3 + u * w), Y = y + v * R * 2 * (1 + u * 0.4) - u * u * 30; ctx.globalAlpha = (1 - u) * k; ctx.strokeStyle = u < 0.4 ? '#fff0c0' : '#ff9a3a'; ctx.lineWidth = 2.2 - 1.2 * u; ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X - dir * 15, Y - 2); ctx.stroke(); }
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
-// 只有画面的一道月牙：拳头已经打中人时照样飞出去、穿过对手（不再打第二下）；真的那道飞到头以后在原地散掉
+// 只有画面的一道月牙：拳头已经打中人时照样飞出去、穿过对手（不再打第二下）
 const n6R = t => 58 + 46 * uOut(t / 7);
 function fxBowFly(x, y, dir, t0, kind, life, v) { return fxAdd({ z: 0, bow: true, life, draw(c, t) { const s = v * t + 0.18 * t * t, k = 1 - uIn(clamp((t - life * 0.45) / (life * 0.55), 0, 1)); drawFireBow(c, x + dir * s, y, dir, t0 + t, n6R(t0 + t) * (1 + 0.12 * t / life), k, kind, Math.min(1, 0.5 + (t0 + t) * 0.08) + 0.35 * t / life); } }); }
-N6Flame.prototype.draw = function (ctx) { ctx.save(); drawFireBow(ctx, this.x + this.dir * 24, this.y, this.dir, this.t, n6R(this.t), 1, this.owner.boxT > 0 ? 'crim' : 'fire', Math.min(1.1, 0.5 + this.t * 0.1)); ctx.restore(); };
+N6Flame.prototype.draw = function (ctx) { ctx.save(); drawFireBow(ctx, this.x + this.dir * 24, this.y, this.dir, this.t, n6R(this.t), clamp((this.life - this.t + 1) / 5, 0.2, 1), this.owner.boxT > 0 ? 'crim' : 'fire', Math.min(1.1, 0.5 + this.t * 0.1)); ctx.restore(); };
+function fxBowOut(x, y, dir) { fxSparks(x, y, 12, dir > 0 ? 0 : Math.PI, 1.2, { sp: 0.6 }); }
 // 安皇跺出去的电：一排竖着的雷贴着地往前插，前面的最亮，后面的在灭
 N6Bolt.prototype.draw = function (ctx) {
   const k = clamp((this.life - this.t + 2) / 6, 0, 1), d = this.dir, x = this.x, gold = this.owner.bulkT > 0, C = gold ? RGB.gold : RGB.volt; ctx.save();

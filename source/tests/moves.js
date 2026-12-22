@@ -116,7 +116,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     ok(sw, `弧光只画画面，不改对战状态（${pc}）`);
     // 第六下：对手站在远处也能打中（隆帝火焰月牙脱手飞出、安皇没抓到就跺出贴地电光月牙）；近身打中时不再多放一发
     const far = { red: 'N6Flame', gold: 'N6Bolt' }[pc];
-    for (const [gap, want] of pc === 'red' ? [[320, true], [560, true], [800, true], [1000, false]] : [[320, true], [400, true], [560, false]]) {
+    for (const [gap, want] of [[320, true], [400, true], [435, true], [470, false], [560, false]]) {
       await place({ ax: 150, bx: 150 + gap });
       await ev(pc => __ND.game.p1.beginAct(pc + '_n6'), pc);
       let saw = false; for (let i = 0; i < 60; i++) { await step(); s = await st(); if (s.ents.includes(far)) saw = true; }

@@ -971,10 +971,10 @@ class FlameWave extends Ent {
   }
   // 画法在 03i_moves.js
 }
-// 平A第六下的远程余波：近身那一下没打中才放出来，伤害比近身低；安皇的飞一小段就散（射程约 420）
-// 隆帝：炎·重拳的火焰月牙脱手飞出，飞大半个场（射程约 880），看得见的时候一直打得中人，打中一次就没了
+// 平A第六下的远程余波：近身那一下没打中才放出来，飞一小段就散，伤害比近身低；两个人差不多远：站在 440 左右以内打得中
+// 隆帝：炎·重拳的火焰月牙脱手飞出，看得见的时候一直打得中人（最后几帧边散边打），打中一次就没了
 class N6Flame extends FlameWave {
-  constructor(F) { super(F); this.x = F.x + F.face * 150; this.y = F.y - 140; this.vx = F.face * 17; this.life = 42; this.threat = { range: 400, kind: 'proj' }; }
+  constructor(F) { super(F); this.x = F.x + F.face * 150; this.y = F.y - 140; this.vx = F.face * 17; this.life = 14; this.threat = { range: 300, kind: 'proj' }; }
   update() {
     this.t++; this.x += this.vx;
     const o = this.owner.opp;
@@ -982,7 +982,7 @@ class N6Flame extends FlameWave {
       const r = applyHit(this.owner, o, { src: 'n6far', dmg: 30, kb: 7, kbY: -6, type: 'knock', burn: 1, fx: 'red', heavy: true, sfx: 'fire', hitstop: 9, shake: 10, dirX: this.dir, hy: this.y });
       if (r) { this.dead = true; return; }
     }
-    if (this.t >= this.life || this.x < -60 || this.x > W + 60) { this.dead = true; const { x, y, dir, t } = this, k = this.owner.boxT > 0 ? 'crim' : 'fire'; fxq(() => fxBowFly(x + dir * 24, y, dir, t, k, 7, 2)); }   // 飞到头：原地散掉，不再往前飘（飘出去的画面打不到人）
+    if (this.t >= this.life || this.x < -60 || this.x > W + 60) { this.dead = true; const { x, y, dir } = this; fxq(() => fxBowOut(x, y, dir)); }   // 飞到头：只剩几点火星，不留打不到人的火
   }
   // 画法在 03i_moves.js
 }
