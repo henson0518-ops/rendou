@@ -15,7 +15,7 @@ function closeSettings() {
 // 音量：总开关之外再乘一个 0～100%
 function applyVolume() {
   AU.musOn = SETTINGS.mus !== false; AU.sfxOn = SETTINGS.sfx !== false;
-  AU.volM = 0.2 * clamp(SETTINGS.volM, 0, 100) / 100; AU.volS = 0.9 * clamp(SETTINGS.volS, 0, 100) / 100;
+  AU.volM = 0.8 * clamp(SETTINGS.volM, 0, 100) / 100; AU.volS = 0.9 * clamp(SETTINGS.volS, 0, 100) / 100;
   for (const [n, v] of [[AU.mus, AU.volM], [AU.sfx, AU.volS]]) if (n) { n.gain.cancelScheduledValues(0); n.gain.value = v; }
 }
 { const init0 = AU.init; AU.init = function () { const had = !!this.ctx; init0.call(this); if (!had && this.ctx) applyVolume(); }; }

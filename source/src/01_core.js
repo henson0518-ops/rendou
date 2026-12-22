@@ -198,8 +198,8 @@ const ATK_VOL = { rj: 0.4, rh: 0.45, ru: 0.48, rb: 0.55, rr: 0.42, rd: 0.48, rm:
 // ================= 音效（WebAudio 合成，无需外部文件） =================
 const AU = {
   ctx: null, master: null, sfx: null, mus: null, nb: null,
-  volM: 0.2, volS: 0.9,   // 平时的音量（= 上限 × 玩家在设置里调的百分比，applyVolume 里改）；语音 / 奥义压低别的声音后回到这里，不会把玩家调小的音量弹回最大
-  sfxOn: true, musOn: true, playing: false, timer: null, step: 0, nextT: 0,
+  volM: 0.8, volS: 0.9,   // 平时的音量（= 上限 × 玩家在设置里调的百分比，applyVolume 里改）；语音 / 奥义压低别的声音后回到这里，不会把玩家调小的音量弹回最大
+  sfxOn: true, musOn: true, playing: false, timer: null,
   init() {
     if (this.ctx) { this.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -210,7 +210,7 @@ const AU = {
     // 音效先过一个压缩器再进总音量：打击音效叠了好几层，压一下免得爆音（语音压低音效用的是 this.sfx 的音量，不受影响）
     this.sfx = c.createGain(); this.sfx.gain.value = 0.9;
     try { const k = c.createDynamicsCompressor(); k.threshold.value = -14; k.knee.value = 10; k.ratio.value = 5; k.attack.value = 0.002; k.release.value = 0.12; this.sfx.connect(k); k.connect(this.master); } catch (e) { this.sfx.connect(this.master); }
-    this.mus = c.createGain(); this.mus.gain.value = 0.2; this.mus.connect(this.master);
+    this.mus = c.createGain(); this.mus.gain.value = 0.8; this.mus.connect(this.master);
     const len = c.sampleRate * 1.5;
     this.nb = c.createBuffer(1, len, c.sampleRate);
     const d = this.nb.getChannelData(0);
@@ -226,7 +226,7 @@ const AU = {
     for (const id of ['red', 'gold']) for (const m of ['jump', 'land', 'air']) { this.jmpS[id + m] = []; first.push(['jmp', [id, m]]); }
     this.genSfx(first.concat(rest), jsr);
     this.initMs = performance.now() - t0;   // 测试用：开声音这一下主线程花了多久
-    this.resume(); this.loadVoice(); this.loadAtk();
+    this.resume(); this.loadVoice(); this.loadAtk(); this.loadMusic();
   },
   // 收到一份算好的音效：做成 AudioBuffer，放进对应的那一组（播放时从组里随机挑一份）
   putSfx(job, ch, sr) {
@@ -523,17 +523,20 @@ const AU = {
     if (FXQ.sig) FXQ.sig.push(name);
     if (FXQ.on) { FXQ.sfx.push([name, v]); return; }
     if (!this.ctx || !this.sfxOn || game.demo) return;
+    if (MUS_DIP[name]) this.musDip(MUS_DIP[name][0], MUS_DIP[name][1]);
     const S = SOUNDS[name];
     if (S) try { S(this, v); } catch (e) { /* ignore */ }
   },
   startMusic() {
     if (!this.ctx || this.playing) return;
-    this.playing = true; this.step = 0; this.nextT = this.ctx.currentTime + 0.1;
+    this.playing = true;
     this.timer = setInterval(() => this.sched(), 25);
   },
   stopMusic() { this.playing = false; clearInterval(this.timer); },
-  // sched / musStep（背景音乐）在 01b_music.js
+  // sched（背景音乐）在 01b_music.js
 };
+// 这些一响，音乐让多少（音量倍数）、让多久（秒）
+const MUS_DIP = { heavy: [0.55, 0.12], crush: [0.4, 0.25], koHit: [0.3, 0.6], ko: [0.25, 1.2], parry: [0.45, 0.25], fight: [0.7, 0.3] };
 const SOUNDS = {
   swing: a => a.n(0.11, 0.22, 'bandpass', 900, 3200, 0, 1.2),
   // 打击音效：三层合一（低频重击 + 中频碎裂 + 高频风声，见 AU.makeImpact），轻 / 中 / 重 / 爆四档；每次随机挑一种、音高偏一点，连着打不会像复读机
