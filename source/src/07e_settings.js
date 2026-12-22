@@ -23,11 +23,12 @@ applyVolume();
 function syncSettings() {
   const v = { mus: SETTINGS.mus !== false ? '1' : '0', sfx: SETTINGS.sfx !== false ? '1' : '0', fx: SETTINGS.fx === 'low' ? 'low' : 'high', res: resMode(), touch: SETTINGS.touch === null ? 'auto' : SETTINGS.touch ? 'on' : 'off' };
   for (const sg of document.querySelectorAll('#scrSettings .seg[data-set]')) for (const b of sg.querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === v[sg.dataset.set]);
+  for (const t of document.querySelectorAll('#scrSettings .tgl')) { const on = v[t.dataset.set] === '1'; t.classList.toggle('on', on); t.setAttribute('aria-checked', on); t.querySelector('b').textContent = on ? '开' : '关'; }
   for (const [id, k] of [['setVolM', 'volM'], ['setVolS', 'volS']]) {
     const el = $(id), n = clamp(+SETTINGS[k], 0, 100); el.value = n; el.style.setProperty('--p', n + '%'); $(id + 'v').textContent = n + '%';
   }
   const ol = game.online && game.mode === 'fight';
-  $('btnLayout').disabled = ol; $('setLayTip').textContent = ol ? '联机对战中不能调整按键位置，回到主页后再调。' : '拖动按键换位置，选中后可以调大小。只影响手机上的触屏按键。';
+  $('btnLayout').disabled = ol; $('setLayTip').textContent = ol ? '联机对战中不能调整，回到主页后再调' : '拖动按键换位置，选中后可以调大小';
   drawLayMini();
 }
 // 「按键布局」那一格里的小示意图：按当前布局缩小画出每个键的位置和大小
@@ -51,6 +52,7 @@ function setOpt(k, v) {
 }
 function bindSettings() {
   for (const sg of document.querySelectorAll('#scrSettings .seg[data-set]')) for (const b of sg.querySelectorAll('button')) b.onclick = () => { sfx('select'); setOpt(sg.dataset.set, b.dataset.v); };
+  for (const t of document.querySelectorAll('#scrSettings .tgl')) t.onclick = () => { sfx('select'); setOpt(t.dataset.set, t.classList.contains('on') ? '0' : '1'); };
   for (const [id, k] of [['setVolM', 'volM'], ['setVolS', 'volS']]) {
     const el = $(id);
     el.oninput = () => { SETTINGS[k] = +el.value; AU.init(); applyVolume(); syncSettings(); };
