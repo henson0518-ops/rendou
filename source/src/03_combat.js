@@ -523,11 +523,11 @@ ACT.red_s2 = {
     return P({});
   }
 };
-// 变身蓄力的帧数 = 变身语音说完的时间（60 帧 = 1 秒）：按下就开始说，话音一落马上变身。
+// 变身蓄力的帧数（60 帧 = 1 秒）：按下就开始喊变身语音，喊到最后一个字最响的那一下马上变身，尾音盖在爆开的声音里。
 // 必须写死帧数，不能读本机解码出来的音频长度，不然两边联机会不同步。换语音时要跟着改这两个数。
-const BOX_CHG = 127;    // 隆帝「真是的」：voiceRedBox.mp3 人声在约 2.11 秒处说完
-const BULK_CHG = 62;    // 安皇变身语音：voiceGoldBox.mp3 人声在约 1.03 秒处说完
-ACT.red_s3 = {   // 拳王附身：先喊完「真是的」，话音一落拳王上身，戴上红拳套
+const BOX_CHG = 53;     // 隆帝「真是的」：voiceRedBox.mp3（已剪掉开头约 0.8 秒的小声铺垫）「的」字在约 0.89 秒最响
+const BULK_CHG = 46;    // 安皇变身语音：voiceGoldBox.mp3 第二个字在约 0.77 秒最响
+ACT.red_s3 = {   // 拳王附身：先喊「真是的」，喊到「的」字拳王上身，戴上红拳套
   dur: BOX_CHG + 22, hitF: BOX_CHG,
   start(F) { F.inv = Math.max(F.inv, BOX_CHG + 6); F.vx = 0; sfx('charge'); AU.voice('redBox'); },   // 蓄力全程无敌，不会被打断
   run(F, f) {
@@ -655,7 +655,7 @@ ACT.gold_s2 = {
   },
   pose(F, f) { return f < 10 ? P({ lean: -0.1, aF: [0.15, -0.4], aB: [0.6, 1.6], prop: 'coil' }) : f < 31 ? P({ lean: 0.25, aF: [1.5, 0.05], aB: [-0.3, 0.9], lF: [0.7, -0.5], lB: [-0.55, 0], prop: 'belt' }) : P({ prop: 'coil' }); }
 };
-ACT.gold_s3 = {   // 爆衣变身：先喊完变身语音（蓄力），话音一落衣服炸开，进入 15 秒肌肉形态
+ACT.gold_s3 = {   // 爆衣变身：先喊变身语音（蓄力），喊到最后一个字衣服炸开，进入 15 秒肌肉形态
   dur: BULK_CHG + 22, hitF: BULK_CHG,
   start(F) { F.inv = Math.max(F.inv, BULK_CHG + 6); F.vx = 0; sfx('charge'); AU.voice('goldBox'); },   // 安皇本人的变身语音；蓄力全程无敌
   run(F, f) {

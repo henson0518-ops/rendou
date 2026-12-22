@@ -542,7 +542,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await step(40);
   ok(await ev(() => __ND.game.p2.bulkT > 0 && window.__vlog.join() === 'goldBox'), '对手（电脑）的安皇爆衣也喊 ' + await ev(() => window.__vlog.join()));
   // 被平A第 6 下（击倒那一下）打中的瞬间喊一声：隆帝「oi！」、安皇自己的录音；两次之间至少隔 8 秒
-  ok(await ev(() => !!(__ND.AU.vbuf.redUlt && __ND.AU.vbuf.redBox && __ND.AU.vbuf.redOi && __ND.AU.vbuf.redUlt.duration > 1.5 && __ND.AU.vbuf.redBox.duration > 1.5 && __ND.AU.vbuf.redOi.duration > 0.8 && __ND.AU.vbuf.redWin && __ND.AU.vbuf.redWin.duration > 1.5)), '隆帝语音能解码（含胜利语音）');
+  ok(await ev(() => !!(__ND.AU.vbuf.redUlt && __ND.AU.vbuf.redBox && __ND.AU.vbuf.redOi && __ND.AU.vbuf.redUlt.duration > 1.5 && __ND.AU.vbuf.redBox.duration > 1.2 && __ND.AU.vbuf.redOi.duration > 0.8 && __ND.AU.vbuf.redWin && __ND.AU.vbuf.redWin.duration > 1.5)), '隆帝语音能解码（含胜利语音）');
   const vN = (k) => ev(k => window.__vlog.filter(n => n === k).length, k);
   // 对手用 act 这一招、以 type 打中我方一下
   const hitBy = (act, type) => ev(([act, type]) => { const g = __ND.game, A = g.p2, B = g.p1; B.hp = B.maxHp; B.inv = 0; B.setState('idle'); A.actName = act; __ND.applyHit(A, B, { dmg: 5, type }); A.actName = null; }, [act, type]);
