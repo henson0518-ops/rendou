@@ -29,7 +29,7 @@ function hitFx(x, y, kind, heavy) {
   if (kind === 'block') { sparkAt(x, y, heavy ? 8 : 5, '#eaf6ff'); part({ x, y, type: 'flash', col: '200,225,255', life: 6, size: heavy ? 70 : 45, glow: true }); return; }
   // 命中的火、电、气浪都在 03e_fx.js 的 fxImpact 里画（由 vfxHit 触发）；这里只管飞行道具被打散、硬吃
   if (kind === 'ember') fxq(() => { fxBoom(x, y, 170, 24, { z: 1 }); fxSparks(x, y, 24, -Math.PI / 2, 3, { sp: 0.9 }); fxRingPop(x, y, 0, 10, 70, 10, '255,206,150', 5); });
-  if (kind === 'bulk') fxq(() => { fxRingPop(x, y, 0, 12, 92, 12, '255,240,214', 7); fxGlowPop(x, y, 90, RGB.gold, 0.6, 10, 0); fxSparks(x, y, 14, 0, 3, { sp: 0.8 }); });
+  if (kind === 'bulk') fxq(() => { fxPuff(x, y, 5, { sp: 1.3, sz: 1.2, a: 0.5, rgb: '206,186,168' }); fxGlowPop(x, y, 90, RGB.gold, 0.6, 10, 0); fxSparks(x, y, 14, 0, 3, { sp: 0.8 }); });
 }
 // 完美防御的护盾光
 function shieldFx(x, y) {

@@ -62,7 +62,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     const seen = [], T = await ev(() => window.__N_TIMES[__ND.game.p1.id]);
     for (let f = 0; f < 150; f++) {
       if (T.includes(f)) await ev(() => __ND.P1IN.press('atk'));
-      const r = await ev(() => { const g = __ND.game, f0 = __ND.FRAME; for (let i = 0; i < 40 && __ND.FRAME === f0; i++) __ND.tick(); __ND.render(); return { a: g.p1.actName, b: g.p2.state, arcs: window.__SWING.list.length }; });
+      const r = await ev(() => { const g = __ND.game, f0 = __ND.FRAME; for (let i = 0; i < 40 && __ND.FRAME === f0; i++) __ND.tick(); __ND.render(); return { a: g.p1.actName, b: g.p2.state, arcs: window.__FX.L.length }; });
       if (r.a && seen[seen.length - 1] !== r.a) seen.push(r.a);
       if (r.b === 'launched' || r.b === 'down') seen.down = true;
       if (r.a === pc + '_n6' && r.arcs) seen.arcs = Math.max(seen.arcs || 0, r.arcs);
@@ -71,7 +71,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     s = await st();
     ok(seen.join() === [1, 2, 3, 4, 5, 6].map(i => pc + '_n' + i).join() && seen.down && s.b.hp < 900, `平A 六段连上并把人打倒（${pc}）` + JSON.stringify({ seen, b: s.b }));
     if (pc === 'gold') ok(s.b.x < s.a.x, '安皇过肩摔把人摔到身后 ' + JSON.stringify([s.a.x, s.b.x]));
-    ok(seen.arcs >= 2, `平A 有拳风 / 腿风弧光（${pc}）` + seen.arcs);
+    ok(seen.arcs >= 2, `平A 有火 / 电特效（${pc}）` + seen.arcs);
     // 平A 不自己往前冲：不按方向原地打，按住前进边打边走，按住后退也能打、边打边退、能接下一下
     { const tryN1 = async (dir) => { await place({ ax: 500, bx: 900 }); await ev(d => { __ND.KB.right = d === 1; __ND.KB.left = d === -1; __ND.P1IN.press('atk'); }, dir); await step(10); const r = await st(); await ev(() => { __ND.KB.left = __ND.KB.right = false; }); return r; };
       const s0 = await tryN1(0), s1 = await tryN1(1), s2 = await tryN1(-1);

@@ -10,7 +10,14 @@
 const FX = { L: [], T: 0, f: -1, hs: 0, n: 0, mem: new WeakMap() };
 const FX_MAX = 110;
 window.__FX = FX;   // 测试用
-function fxReset() { FX.L.length = 0; FX.f = -1; FX.mem = new WeakMap(); }
+function fxReset() { FX.L.length = 0; FX.f = -1; FX.mem = new WeakMap(); fxWarm(); }
+// 变身后用的深红火、沙尘贴图：开场时一张一张先换好色，不要等到第一次打出来才算（会卡一下）
+function fxWarm() {
+  if (FX.warm) return; FX.warm = true;
+  const J = [() => stripImg('air'), () => stripImg('crim'), () => fbImg('flame', 'crim'), () => fbImg('boom', 'crim'), () => fbImg('boom', 'dust'), () => fbImg('ground', 'crim')];
+  const go = () => { if (!IMG.fx_strip || !IMG.fx_boom) { setTimeout(go, 400); return; } const j = J.shift(); if (j) { j(); setTimeout(go, 180); } }; setTimeout(go, 500);
+}
+const fxBusy = () => FX.L.length > 38;   // 同时太多东西：细枝末节先不画，大的照旧
 const fxq = fn => { if (FXQ.on) FXQ.fx.push(fn); else fn(); };
 // z：-1 地面，0 人物后面，1 人物前面；life 画多少帧；draw(ctx, t, o)；step(o, dt) 每帧推进（可以不写）
 function fxAdd(o) {
@@ -76,7 +83,7 @@ const fxFire = (M, nm, k) => { M.fire[nm] = Math.max(M.fire[nm] || 0, k); };
 const fxZap = (M, nm, k) => { M.zap[nm] = Math.max(M.zap[nm] || 0, k); };
 function fxBodyBack(ctx, F) {
   if (F.boxT > 0 && F.hp > 0 && F.state !== 'ko' && !lite()) {   // 拳王附身：背后几条深红火舌贴着身体往上烧，两头长中间短，不是一圈光
-    const t = FX.T, n = 4; for (let i = 0; i < n; i++) { const x = F.x + (i - (n - 1) / 2) * 24 - F.vx * 3, h = 120 + 60 * Math.sin(t * 0.09 + i * 2.1) + (i % 2) * 40; uFlame(ctx, x, F.y - 34, h, t * 0.7 + i * 7, { a: 0.5, wide: 1.1, tint: 'crim', flip: i % 2, rot: clamp(-F.vx * 0.05, -0.6, 0.6) + (i - 1.5) * 0.06 }); }
+    const t = FX.T, n = fxBusy() ? 2 : 3; for (let i = 0; i < n; i++) { const x = F.x + (i - (n - 1) / 2) * 32 - F.vx * 3, h = 120 + 60 * Math.sin(t * 0.09 + i * 2.1) + (i % 2) * 40; uFlame(ctx, x, F.y - 34, h, t * 0.7 + i * 7, { a: 0.6, wide: 1.25, tint: 'crim', flip: i % 2, rot: clamp(-F.vx * 0.05, -0.6, 0.6) + (i - 1) * 0.08 }); }
     fxGlow(ctx, F.x, F.y - 90, 120, RGB.crim, 0.22);
   }
 }
@@ -124,8 +131,8 @@ function stripDraw(ctx, P, kind, st = 1, alpha = 1) {
     let ex = r[0] - p[0], ey = r[1] - p[1]; const e = Math.hypot(ex, ey) || 1; const nx = -ey / e, ny = ex / e;
     if (!i) { nx0 = nx; ny0 = ny; }
     const a = q[3]; if (a >= 1) { nx0 = nx; ny0 = ny; continue; }
-    const hh = Math.max(2, (p[2] + q[2]) / 2) * 1.9, k = STRIP.h / (2 * hh) / st, fr = Math.min(STRIP.n - 1, Math.pow(a, 1.25) * STRIP.n | 0), mx = (nx + nx0) / 2, my = (ny + ny0) / 2, g = (d + 1.6) / d;
-    let sw = Math.min(40, (d + 1.6) * k), sx = ((q[4] * k) % STRIP.w + STRIP.w) % STRIP.w; if (sx + sw > STRIP.cw - 1) sx = Math.max(0, STRIP.cw - 1 - sw);
+    const hh = Math.max(2, (p[2] + q[2]) / 2) * 1.9, k = STRIP.h / (2 * hh) / st, fr = Math.min(STRIP.n - 1, Math.pow(a, 1.25) * STRIP.n | 0), mx = (nx + nx0) / 2, my = (ny + ny0) / 2, g = (d + 0.9) / d;
+    let sw = Math.min(40, (d + 0.9) * k), sx = ((q[4] * k) % STRIP.w + STRIP.w) % STRIP.w; if (sx + sw > STRIP.cw - 1) sx = Math.max(0, STRIP.cw - 1 - sw);
     // 一小段 → 平行四边形
     const A = dx * g, Bb = dy * g, C = mx * 2 * hh, D = my * 2 * hh, ox = p[0] - mx * hh, oy = p[1] - my * hh;
     ctx.setTransform(B.a * A + B.c * Bb, B.b * A + B.d * Bb, B.a * C + B.c * D, B.b * C + B.d * D, B.a * ox + B.c * oy + B.e, B.b * ox + B.d * oy + B.f);
@@ -139,7 +146,7 @@ function stripDraw(ctx, P, kind, st = 1, alpha = 1) {
 // ---------- 轨迹带：火 / 深红火 / 电 / 金电 / 气浪 ----------
 // w 半宽，life 每一点活几帧，feed(R, t, dt) 往里喂点（返回 false = 不再喂），rise 往上飘多少，drag 顺着初速滑多远
 function fxRib(o) {
-  if (o.kind === 'air') o = Object.assign({ st: 1.5, rise: 8, a: 0.8, lick: 0 }, o);
+  if (o.kind === 'air') o = Object.assign({ st: 1.5, rise: 8, lick: 0 }, o);
   const R = Object.assign({ P: [], s: Math.random() * 200, w: 12, len: 0, kind: 'fire', fat: 1, feeding: true, rise: o.kind === 'fire' || o.kind === 'crim' ? 22 : 0 }, o);
   R.life = 400; R.span = o.life || 12; if (o.kind !== 'volt' && o.kind !== 'gold') { R.w *= 1.4; R.span *= 1.2; }
   R.step = (_, dt) => { if (R.feeding && R.feed(R, R.t, dt) === false) R.feeding = false; const P = R.P; while (P.length && FX.T - P[0].b > R.span) P.shift(); if (!R.feeding && !P.length) R.dead = true; };
@@ -165,7 +172,8 @@ function ribPts(R) {   // 现在的样子：年龄、飘动、头尾收尖
   }
   return out;
 }
-function polyPath(ctx, Q, i0, i1) { ctx.beginPath(); ctx.moveTo(Q[i0][0], Q[i0][1]); for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(Q[i][0], Q[i][1]); }
+// 直的地方点可以疏一点：少画几段，看不出差别
+function thinPts(Q) { const n = Q.length; if (n < 5) return Q; const O = [Q[0]]; for (let i = 1; i < n - 1; i++) { const a = O[O.length - 1], q = Q[i]; if (q[4] - a[4] >= Math.max(13, q[2] * 0.8)) O.push(q); } O.push(Q[n - 1]); return O; }
 function bandPath(ctx, Q, up, dn) {   // 两边半宽不同的带子
   const n = Q.length, L = [], R = [];
   for (let i = 0; i < n; i++) { const a = Q[Math.max(0, i - 1)], b = Q[Math.min(n - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / d, ny = (b[0] - a[0]) / d, w = Q[i][2] * Math.pow(Math.max(0, 1 - Q[i][3]), 1.2); L.push(Q[i][0] - nx * w * up, Q[i][1] - ny * w * up); R.push(Q[i][0] + nx * w * dn, Q[i][1] + ny * w * dn); }
@@ -174,14 +182,15 @@ function bandPath(ctx, Q, up, dn) {   // 两边半宽不同的带子
 function fxRibDraw(ctx, t, R) {
   const Q = ribPts(R), n = Q.length; if (n < 2) return; const h = Q[n - 1], k0 = Math.max(0, 1 - h[3] * 1.3), fire = R.kind === 'fire' || R.kind === 'crim', al = R.a === undefined ? 1 : R.a;
   if (fire) {
-    if (k0 > 0.05) for (let i = n - 1, m = 0; i > 0 && m < (lite() ? 2 : 5) && Q[i][3] < 0.6; i -= Math.max(3, n / 5 | 0), m++) fxGlow(ctx, Q[i][0], Q[i][1], R.w * 3.2 + 14, RGB[R.kind], 0.34 * k0 * al);   // 火光照亮周围
+    if (k0 > 0.05) for (let i = n - 1, m = 0; i > 0 && m < (lite() || fxBusy() ? 1 : 3) && Q[i][3] < 0.6; i -= Math.max(4, n / 3 | 0), m++) fxGlow(ctx, Q[i][0], Q[i][1], R.w * 3.6 + 18, RGB[R.kind], 0.4 * k0 * al);   // 火光照亮周围
     // 从火带上往上舔的火舌：隔一段一条，刚划过去时冒出来，烧完缩回去；这样是一片火，不是一根绳
-    if (!lite() && R.lick !== 0) { let sN = Math.ceil(Q[0][4] / 30) * 30; for (let i = 1; i < n; i++) { const q = Q[i]; if (q[4] < sN) continue; sN += 30; const j = Math.round(q[4] / 30), g = Math.sin(Math.PI * Math.min(1, q[3] * 1.25)); if (g < 0.08 || q[3] > 0.8) continue; uFlame(ctx, q[0], q[1] + q[2] * 0.4, (q[2] * 3.4 + 14) * g * (0.7 + 0.6 * uHash(j + R.seed)), FX.T * 0.9 + j * 5.1, { a: 0.9 * al * Math.min(1, g * 1.4), rot: (uHash(j * 3 + R.seed) - 0.5) * 0.9, wide: 1.35, flip: j % 2 === 0, tint: R.kind === 'crim' ? 'crim' : undefined }); } }
-    stripDraw(ctx, Q, R.kind, R.st || 1.25, al);
+    if (!lite() && !fxBusy() && R.lick !== 0) { const G = R.w > 15 ? 44 : 34; let sN = Math.ceil(Q[0][4] / G) * G; for (let i = 1; i < n; i++) { const q = Q[i]; if (q[4] < sN) continue; sN += G; const j = Math.round(q[4] / G), g = Math.sin(Math.PI * Math.min(1, q[3] * 1.25)); if (g < 0.08 || q[3] > 0.8) continue; uFlame(ctx, q[0], q[1] + q[2] * 0.4, (q[2] * 3.4 + 14) * g * (0.7 + 0.6 * uHash(j + R.seed)), Math.round(FX.T * 0.9 + j * 5.1), { a: 0.9 * al * Math.min(1, g * 1.4), rot: (uHash(j * 3 + R.seed) - 0.5) * 0.9, wide: 1.35, flip: j % 2 === 0, tint: R.kind === 'crim' ? 'crim' : undefined }); } }
+    if (R.age0) for (const q of Q) q[3] = R.age0 + (1 - R.age0) * q[3];   // 一出来就是烧开的火，不是一块实心的
+    stripDraw(ctx, thinPts(Q), R.kind, R.st || 1.25, al);
     if (R.feeding || h[3] < 0.2) fxGlow(ctx, h[0], h[1], R.w * 2.4, R.kind === 'crim' ? '255,120,90' : '255,200,110', 0.5 * k0 * al);
     return;
   }
-  if (R.kind === 'air') { stripDraw(ctx, Q, 'air', R.st, al); return; }   // 气浪：被带起来的沙尘，一卷一卷的
+  if (R.kind === 'air') { for (const q of Q) q[3] = 0.34 + 0.66 * q[3]; stripDraw(ctx, thinPts(Q), 'air', R.st, al); return; }   // 气浪：被带起来的沙尘，一卷一卷的
   ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = ctx.lineJoin = 'round';
   // 电：一层薄薄的电离光 + 一条利的白芯（只亮头几帧）+ 几条沿着轨迹乱窜的电丝，越老断口越多
   const gold = R.kind === 'gold', C = gold ? RGB.gold : RGB.volt;
@@ -199,7 +208,7 @@ function fxRibDraw(ctx, t, R) {
     const kk = al * Math.min(1, 1.35 - h[3]); ctx.strokeStyle = `rgba(${j === 1 && !gold ? RGB.gold : C},${(0.2 * kk).toFixed(3)})`; ctx.lineWidth = j ? 5 : 8; ctx.stroke(); ctx.strokeStyle = `rgba(${j === 1 && !gold ? '255,232,170' : gold ? '255,240,205' : '225,243,255'},${(0.95 * kk).toFixed(3)})`; ctx.lineWidth = j ? 1.3 : 2; ctx.stroke();
   }
   // 往外岔的短枝
-  if (!lite()) for (let j = 0; j < 3; j++) { const i = Math.floor(n * (0.35 + 0.6 * uHash(R.seed + T * 3.1 + j))), q = Q[Math.min(n - 1, i)]; if (q[3] > 0.7) continue; const an = uHash(R.seed + T + j * 7) * TAU, r = R.w * (1.3 + 2.2 * uHash(R.seed + T * 2 + j)); fxBolt(ctx, q[0], q[1], q[0] + Math.cos(an) * r, q[1] + Math.sin(an) * r, R.seed + T + j * 13, { w: 1.3, a: (1 - q[3]) * al, gold, br: 0 }); }
+  if (!lite() && !fxBusy()) for (let j = 0; j < 3; j++) { const i = Math.floor(n * (0.35 + 0.6 * uHash(R.seed + T * 3.1 + j))), q = Q[Math.min(n - 1, i)]; if (q[3] > 0.7) continue; const an = uHash(R.seed + T + j * 7) * TAU, r = R.w * (1.3 + 2.2 * uHash(R.seed + T * 2 + j)); fxBolt(ctx, q[0], q[1], q[0] + Math.cos(an) * r, q[1] + Math.sin(an) * r, R.seed + T + j * 13, { w: 1.3, a: (1 - q[3]) * al, gold, br: 0 }); }
   if (R.feeding || h[3] < 0.15) { fxGlow(ctx, h[0], h[1], R.w * 2.6, C, 0.55 * k0 * al); fxGlow(ctx, h[0], h[1], R.w * 0.8, '255,255,255', 0.9 * k0 * al); }
 }
 // 一道电弧：uBolt 的轻量版（两遍描边），gold = 金色
@@ -208,7 +217,7 @@ function fxBolt(ctx, x1, y1, x2, y2, seed, o = {}) {
   ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = ctx.lineJoin = 'round'; ctx.globalAlpha = 1;
   const line = (P, m, wm) => { ctx.beginPath(); P.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.strokeStyle = `rgba(${C},${(0.13 * a * m).toFixed(3)})`; ctx.lineWidth = w * 7 * wm; ctx.stroke(); ctx.strokeStyle = `rgba(${C},${(0.5 * a * m).toFixed(3)})`; ctx.lineWidth = w * 2.6 * wm; ctx.stroke(); ctx.strokeStyle = o.gold ? `rgba(255,246,222,${(a * m).toFixed(3)})` : `rgba(240,249,255,${(a * m).toFixed(3)})`; ctx.lineWidth = Math.max(0.8, w * wm); ctx.stroke(); };
   line(main, 1, 1); const br = o.br === undefined ? 2 : o.br;
-  for (let j = 0; j < (lite() ? br >> 1 : br); j++) { const i = Math.floor(main.length * (0.15 + 0.65 * uHash(seed + j * 3.3))), p = main[i], q = main[Math.min(main.length - 1, i + 5)], an = Math.atan2(q[1] - p[1], q[0] - p[0]) + (uHash(seed + j * 7.1) - 0.5) * 2, r = len * (0.12 + 0.22 * uHash(seed + j * 5.7)); line(uBoltPts(p[0], p[1], p[0] + Math.cos(an) * r, p[1] + Math.sin(an) * r, seed + j * 11, 0.5, 3), 0.7, 0.5); }
+  for (let j = 0; j < (lite() || fxBusy() ? br >> 1 : br); j++) { const i = Math.floor(main.length * (0.15 + 0.65 * uHash(seed + j * 3.3))), p = main[i], q = main[Math.min(main.length - 1, i + 5)], an = Math.atan2(q[1] - p[1], q[0] - p[0]) + (uHash(seed + j * 7.1) - 0.5) * 2, r = len * (0.12 + 0.22 * uHash(seed + j * 5.7)); line(uBoltPts(p[0], p[1], p[0] + Math.cos(an) * r, p[1] + Math.sin(an) * r, seed + j * 11, 0.5, 3), 0.7, 0.5); }
 }
 
 // ---------- 喂点的几种方式 ----------
@@ -240,7 +249,7 @@ function fxLance(x, y, ang, len, w, kind, o = {}) {
 }
 // 扇形喷出去的几道火舌 / 电弧（打中以后从对手背后穿出去）
 function fxFan(x, y, ang, spread, n, len, w, kind, o = {}) {
-  if (lite()) n = Math.ceil(n * 0.6);
+  if (lite() || fxBusy()) n = Math.ceil(n * 0.6);
   for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) - 0.5 : 0, a = ang + u * spread * 2 + fxRnd(-0.1, 0.1), l = len * (1 - Math.abs(u) * 0.7) * fxRnd(0.75, 1.15); fxLance(x + Math.cos(a) * 8, y + Math.sin(a) * 8 + u * 18, a, l, w * (1 - Math.abs(u) * 0.5) * fxRnd(0.8, 1.15), kind, Object.assign({ z: 0, delay: Math.abs(u) * 1.6, grow: 3, push: 0.09, life: fxRnd(12, 18), bend: fxRnd(-0.05, 0.12) }, o)); }
 }
 
@@ -252,7 +261,7 @@ const fxRingPop = (x, y, ang, r0, r1, life, rgb = '255,244,226', w = 5, z = 1, s
 // 贴地气浪
 const fxGroundRing = (x, r1, life, rgb, a = 0.8, z = 0, y = GROUND + 2) => fxAdd({ z, life, draw(c, t) { const k = t / life; uRing(c, x, y, r1 * (0.15 + 0.85 * uOut(k)), 5 * (1 - k) + 1, rgb, a * (1 - k) * (1 - k), 0.17); } });
 // 软烟 / 尘土：一团团往外滚，慢慢胀开
-const fxPuff = (x, y, n, o = {}) => { if (lite()) n = Math.ceil(n / 2); const life = o.life || 34, sp = o.sp || 1, rgb = o.rgb || '196,176,160', L = []; for (let i = 0; i < n; i++) { const a = (o.dir === undefined ? fxRnd(0, TAU) : o.dir + fxRnd(-1, 1) * (o.spread || 0.5)); L.push([fxRnd(-1, 1) * (o.w || 14), fxRnd(-1, 0) * (o.h || 6), Math.cos(a) * fxRnd(1, 4.2) * sp, Math.sin(a) * fxRnd(0.4, 1.6) * sp - 0.3, fxRnd(9, 18) * (o.sz || 1), fxRnd(0.6, 1)]); }
+const fxPuff = (x, y, n, o = {}) => { n = Math.ceil(n * (lite() || fxBusy() ? 0.5 : 0.8)); const life = o.life || 34, sp = o.sp || 1, rgb = o.rgb || '196,176,160', L = []; for (let i = 0; i < n; i++) { const a = (o.dir === undefined ? fxRnd(0, TAU) : o.dir + fxRnd(-1, 1) * (o.spread || 0.5)); L.push([fxRnd(-1, 1) * (o.w || 14), fxRnd(-1, 0) * (o.h || 6), Math.cos(a) * fxRnd(1, 4.2) * sp, Math.sin(a) * fxRnd(0.4, 1.6) * sp - 0.3, fxRnd(9, 18) * (o.sz || 1), fxRnd(0.6, 1)]); }
   return fxAdd({ z: o.z === undefined ? 0 : o.z, life, delay: o.delay, draw(c, t) { for (const p of L) { const u = t / (life * p[5]); if (u >= 1) continue; const f = (1 - Math.pow(0.91, t)) / 0.09; c.globalAlpha = (o.a || 0.5) * (1 - u) * Math.min(1, t / 2 + 0.3); drawGlow(c, smokeSprite(rgb), x + p[0] + p[2] * f, y + p[1] + p[3] * f - (o.up || 0) * t, p[4] * (1 + 1.9 * uOut(u))); } } }); };
 // 碎石
 const fxRocks = (x, y, n, o = {}) => fxAdd({ z: o.z === undefined ? 1 : o.z, life: 80, delay: o.delay, draw(c, t, q) { uRocks(c, x, y, n, q.seed, t, Object.assign({ sp: 0.55, sz: 0.8, lit: [198, 158, 132], dark: [40, 28, 34] }, o)); } });
@@ -282,7 +291,7 @@ function fxSkyBolt(x, y, w, life, o = {}) { const ox = o.ox === undefined ? fxRn
 // 蓄力：四周的火星 / 电丝往手上收
 const fxGather = (get, r, n, life, rgb) => fxAdd({ z: 1, life, draw(c, t, q) { const p = get(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round'; for (let i = 0; i < n; i++) { const u = (t / 11 + uHash(q.seed + i)) % 1, a = uHash(q.seed + i * 3.3 + Math.floor(t / 11 + uHash(q.seed + i)) * 7) * TAU, d0 = r * (1 - u * u), d1 = r * (1 - Math.max(0, u - 0.1) ** 2); c.globalAlpha = Math.sin(Math.PI * u) * 0.9; c.strokeStyle = `rgb(${rgb})`; c.lineWidth = 1 + 1.4 * uHash(i); c.beginPath(); c.moveTo(p[0] + Math.cos(a) * d1, p[1] + Math.sin(a) * d1); c.lineTo(p[0] + Math.cos(a + 0.12) * d0, p[1] + Math.sin(a + 0.12) * d0); c.stroke(); } } });
 // 打击点后面压暗一圈：亮的火、电在粉色晚霞前也显得出来
-const fxShade = (x, y, r, a, life) => fxAdd({ z: 0, life, draw(c, t) { const k = 1 - t / life; c.globalAlpha = a * Math.min(1, k * 1.5); drawGlow(c, smokeSprite('16,6,20'), x, y, r); drawGlow(c, smokeSprite('16,6,20'), x + r * 0.2, y + r * 0.1, r * 0.8); } });
+const fxShade = (x, y, r, a, life) => fxAdd({ z: 0, life, draw(c, t) { const k = 1 - t / life; c.globalAlpha = a * Math.min(1, k * 1.5); drawGlow(c, smokeSprite('16,6,20'), x, y, r * 1.05); } });
 
 // ---------- 打中 ----------
 // lv：0 轻，1 中，2 重，3 爆。S 是谁打的（moveStyle）。喷血、镜头、震动还在 vfxHit 里

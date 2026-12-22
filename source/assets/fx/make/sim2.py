@@ -1,10 +1,10 @@
-# 平A / 技能用的火焰（算一次，烘成贴图）：python3 sim2.py strip|jet  （strip：沿轨迹铺的火带，左右能无缝接；jet：往右喷出去的一股火）
+# 平A / 技能用的火焰（算一次，烘成贴图）：python3 sim2.py strip  （沿轨迹铺的火带，左右能无缝接），再用 bake2.py 拼成一张
 import numpy as np, sys, os
 kind=sys.argv[1]
 src=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'sim.py'),encoding='utf-8').read()
 # 共用 sim.py 的流体 / 渲染函数，只换网格大小和场景
 head=src.split("fr=[]\nif kind=='boom'")[0]
-head=head.replace("kind=sys.argv[1]; Q=float(sys.argv[2]) if len(sys.argv)>2 else 1","Q=1").replace("{'boom':(144,144,144),'ground':(176,112,128),'flame':(80,80,176)}[kind]","{'strip':(256,64,72),'jet':(216,96,104)}[kind]")
+head=head.replace("kind=sys.argv[1]; Q=float(sys.argv[2]) if len(sys.argv)>2 else 1","Q=1").replace("{'boom':(144,144,144),'ground':(176,112,128),'flame':(80,80,176)}[kind]","{'strip':(256,64,72)}[kind]")
 exec(head)
 fr=[]
 if kind=='strip':
@@ -24,19 +24,3 @@ if kind=='strip':
         T=np.maximum(0,T-(.0105+.034*(T<.55)*T)*cl-.006*(i>26));S=S*.96+np.clip(.5-T,0,1)*(T>.05)*.05
         if i%2==0:fr.append(render(T,S*.6,kT=.085,em=.078));print(i,T.max(),flush=True)
     save(fr,'strip',(256,72))
-if kind=='jet':
-    ax=16;r=np.sqrt((Y-cy)**2+(Z-NZ/2)**2);cn=np.clip(1+.5*noise(4,77),.2,2.2);n1=noise(4.5,1)
-    u+=curl(4,20)*.10
-    for i in range(64):
-        k=np.exp(-(i/8)**4)
-        g=ni.gaussian_filter(np.random.default_rng(900+i//2).standard_normal((NX,NY,NZ),dtype=f4),3);g/=g.std()
-        s=np.clip((6.2*(1+.30*g)*(1 if i<7 else .7)-np.sqrt(r**2+((X-ax)*.45)**2))/2+.5,0,1)*(i<13)
-        T=np.maximum(T,s);u[0]=u[0]*(1-s*.8)+s*.8*17*k;u[1]+=s*.7*g;u[2]+=s*.7*np.roll(g,7,2)
-        hot=np.clip(T-.35,0,1);div=hot*(.20*np.exp(-i/8))*cn
-        cl=ni.gaussian_filter(np.random.default_rng(300+i//3).standard_normal(T.shape,dtype=f4),2.4);cl=np.clip(1.25+1.1*cl/cl.std(),.05,4)
-        u[2]+=T*.028;conf(.19)
-        if i%5==0 and i<44:u+=curl(3,40+3*i)*np.clip(T+S*.3,0,1)*.13
-        proj(u,div);rr=adv([u[0],u[1],u[2],T,S],1.0);u=np.stack(rr[:3])*.982;T,S=rr[3],rr[4]
-        T=np.maximum(0,T-(.0088+.034*(T<.5)*T)*cl-.006*(i>34));S=S*.975+np.clip(.5-T,0,1)*(T>.05)*.06
-        if i%3==2:fr.append(render(T,S*.6,kT=.09,em=.095));print(i,T.max(),abs(u[0]).max(),flush=True)
-    save(fr,'jet',(256,128))
