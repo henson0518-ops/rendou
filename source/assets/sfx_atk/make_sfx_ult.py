@@ -1,79 +1,75 @@
-# 奥义的大音效（第二版，按“打击感”重做）：同样全部用 BigSoundBank 的 CC0 真实录音拼（素材说明和工具函数见 make_sfx_atk.py）
-#   另外用到：1023 远处爆炸、1806 / 1807 / 1808 近处爆炸、3180 / 3115 真雷声
-# 打击感的做法：
-#   1. 每一层都从起音那一下对齐，几层的“啪”叠在同一毫秒，不会糊成一片
-#   2. 每一下 = 脆的“啪”（2～5kHz）+ 实的身体（150～500Hz，手机喇叭也放得出来）+ 往下掉的低频“咚”
-#   3. 大招之前先有一段越吸越紧的声音，打中前 40 毫秒全静，再砸下来
-#   4. 画面停住多久，声音里就留多久：先是打中的一声，停顿结束的那一刻爆炸才炸开（时间写死在 STOP 里，要和 03g / 03h 的顿帧一致）
-# 用法：BSB_DIR=素材文件夹 python3 make_sfx_ult.py 输出文件夹 → mp3（44.1kHz 立体声 80kbps），并写回 ../sfx_atk.json 的 ult_*
-import sys, os, subprocess, base64, glob, numpy as np
-OUT = sys.argv[1]; sys.argv = ['make_sfx_atk.py', OUT, '7', '']
-os.makedirs(OUT, exist_ok=True)
-HERE = os.path.dirname(os.path.abspath(__file__))
-exec(open(os.path.join(HERE, 'make_sfx_atk.py')).read().split("KINDS = [")[0])
-F = 1 / 60
-STOP = dict(up=20, land=26, bolt=16, gland=26)   # 顿帧（帧数）
-def on(y, th=0.35):   # 裁到起音那一下
-    e = np.abs(y).max(1); i = int(np.argmax(e > th * e.max())); return y[max(0, i - int(0.0008 * SR)):]
-def drive(y, g): return np.tanh(norm(y) * g) / np.tanh(g)
-def lpf(y, f): return biquad(biquad(y, 'lp', f), 'lp', f)
-def hpf(y, f): return biquad(biquad(y, 'hp', f), 'hp', f)
-def ramp(y, a, b, p=1.0): return y * (a + (b - a) * np.linspace(0, 1, len(y)) ** p)[:, None]
-def fit(y, d):
-    n = int(d * SR); return y[:n] if len(y) >= n else np.concatenate([y, np.zeros((n - len(y), 2))])
-def crack(k=0):   # 脆的一下：真鞭子 / 近处爆炸的头 / 电网放电
-    y = [lambda: seg('2962', 0.32, 0.5, 0.001, 0.05), lambda: seg('1807', 0, 0.2, 0.0005, 0.05), lambda: seg('1808', 0, 0.25, 0.0005, 0.05)][k % 3]()
-    return envel(drive(hpf(on(y), 1700), 5), 0.0003, 0.03) * 1.5
-def knuckle(i): a, t = [('2460', 0.06), ('2461', 0.05), ('2468', 0.07), ('0806', 1.08), ('0806', 2.15)][i % 5]; return on(norm(seg(a, t, 0.35, 0.001, 0.1)))
-def body(i, r=0.8): return envel(drive(biquad(rate(knuckle(i), r), 'hp', 170), 7), 0.0005, 0.09) * 1.15   # 实的身体：压饱和，手机上也有肉
-def drop(d=0.5, r0=1.5, r1=0.45, t=0.09):   # 往下掉的低频：真爆炸的低段，变速往下拐
-    b = on(np.concatenate([seg('1806', 0, 0.74, 0.0005, 0.2)] * 3)); y = rate(b, lambda u: r1 + (r0 - r1) * np.exp(-u / t)); return envel(drive(lpf(fit(y, d), 120), 2.5), 0.001, d * 0.42)
-def blast(r, d): return envel(drive(biquad(fit(rate(on(seg('1806', 0, 0.74, 0.0005, 0.3)), r), d), 'hp', 110), 4), 0.0005, d * 0.4)
-def boomtail(d, f=130): return envel(drive(lpf(fit(rate(on(whoomp(1.9)), 0.5), d), f), 3), 0.001, d * 0.4)   # 停顿时还在胸口里嗡的那一段低频（汽油轰放慢）
-def room(y, d, hp=180, seed=3):   # 空间：同一下声音在空旷的地方荡开，停顿时不会一下子全没声
-    n = int(d * SR); g = np.random.default_rng(seed).normal(size=(n, 2)) * np.exp(-np.arange(n) / (d * 0.26 * SR))[:, None]; g[:int(0.004 * SR)] = 0
-    N = len(y) + n; m = 1 << (N - 1).bit_length(); o = np.stack([np.fft.irfft(np.fft.rfft(y[:, c], m) * np.fft.rfft(g[:, c], m), m)[:N] for c in range(2)], 1)
-    return norm(biquad(biquad(o, 'hp', hp), 'lp', 3200))
-def gap(m, a, b):   # 打中前的真空
-    i, j = int(a * SR), int(b * SR); n = int(0.006 * SR); m.b[i:i+n] *= np.linspace(1, 0, n)[:, None]; m.b[i+n:j] = 0
-def suck(y): return norm(y[::-1])   # 倒放：往里吸
-S = {}
+# 奥义的大音效（第三版）：用户选的方向 = 「电影重击」的打击感 + 「动漫冲击」的声音
+#   打中那一下：真枪声放慢（一个干净的起音，又厚又长）；停顿时：一声铁砧的长鸣悬在那里；停顿结束：大鼓 + 锣 + 镲一起炸开
+#   前面的拳故意轻一点，最后砸下来才显得重；大招前先往里吸、全静一下再打
+#   第二版的教训：层太多互相糊，尾巴 60 毫秒就没了，砸地在手机喇叭上和普通一拳一样响
+# 素材全部来自 BigSoundBank（CC0，可商用、免署名），mp3 在 https://bigsoundbank.com/UPLOAD/mp3/编号.mp3：
+#   枪声 0397 0437 0438 2854；门 1339 1501；拳 0444 2463 2465 2466；鼓 2333 2338 2340 2341；锣 1485；镲 2311 2312 2313；铁砧 3590
+#   落石 1022；远处爆炸 1023；火 0930 1340；雷 3115 3180；电 0950 1252；挥动 1795
+# 用法：BSB_DIR=素材文件夹 python3 make_sfx_ult.py 输出文件夹 → mp3（44.1kHz 立体声 96kbps），并写回 ../sfx_atk.json 的 ult_*
+# 顿帧时长写死在 STOP 里，要和 03g_ult_red.js / 03h_ult_gold.js 的一致
+import sys, os, json, base64, subprocess, numpy as np
+from scipy.signal import butter, sosfilt
+from scipy.ndimage import maximum_filter1d
+SR = 44100; D = os.environ.get('BSB_DIR', '/tmp/bsb_dl'); OUT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__)); _c = {}
+STOP = dict(up=32, land=44, bolt=28, gland=44); f = 1 / 60
+def L(i):
+    if i not in _c: _c[i] = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{D}/{i}.mp3', '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True).stdout, np.float32).reshape(-1, 2).astype(float)
+    return _c[i]
+def nm(y,p=1.):return y*(p/(np.abs(y).max()+1e-9))
+def hit(i,t,d,r=1.,fo=.05,th=.3):   # 从 t 附近的那一下起音开始取 d 秒（变速后长度）
+    x=L(i);a=max(0,int((t-.06)*SR));y=x[a:a+int((d*(r if not callable(r) else 2)+.12)*SR)];e=np.abs(y).max(1);n0=int(.25*SR);k=int(np.argmax(e>th*e[:n0+1].max()));y=y[max(0,k-40):]
+    if callable(r):
+        idx=[];p=0.
+        while p<len(y)-1 and len(idx)<d*SR:idx.append(p);p+=r(len(idx)/SR)
+        idx=np.array(idx)
+    else:idx=np.arange(0,len(y)-1,r)[:int(d*SR)]
+    y=np.stack([np.interp(idx,np.arange(len(y)),y[:,c]) for c in(0,1)],1);n=min(len(y),int(fo*SR));y[-n:]*=(np.linspace(1,0,n)**1.5)[:,None];return nm(y)
+def F(y,t,f,o=2):return sosfilt(butter(o,f,t,fs=SR,output='sos'),y,axis=0)
+def comp(y,thr=-24,ratio=4,rel=.12):   # 压缩：把尾巴和身体提起来，听着更厚
+    e=maximum_filter1d(np.abs(y).max(1),int(.004*SR));k=np.exp(-1/(rel*SR));o=np.empty_like(e);v=0.
+    for i,q in enumerate(e):v=q if q>v else v*k+q*(1-k);o[i]=v
+    db=20*np.log10(o+1e-6);g=np.where(db>thr,(thr-db)*(1-1/ratio),0);return nm(y*(10**(g/20))[:,None])
+def sat(y,g):return np.tanh(nm(y)*g)/np.tanh(g)
+class M:
+    def __init__(s,d):s.b=np.zeros((int(d*SR),2))
+    def a(s,y,t,g):
+        i=int(t*SR);n=min(len(y),len(s.b)-i)
+        if n>0:s.b[i:i+n]+=y[:n]*g
+        return s
+def up(y,a,b,p=1.5):return y*(a+(b-a)*np.linspace(0,1,len(y))**p)[:,None]
+def dec(y,t):return y*np.exp(-np.arange(len(y))/(t*SR))[:,None]
+def cut(y,d):n=int(d*SR);y=y.copy();y[-n:]=0;return y
+f=1/60;UP,LAND=32*f,44*f
+fire = lambda d, t=8.: nm(L('0930')[int(t*SR):int((t+d)*SR)])
+arc = lambda d, t=3.: nm(F(L('0950')[int(t*SR):int((t+d)*SR)], 'hp', 250))
+def sweep(x, d, r0, r1, p=2):   # 变速扫上去 / 扫下来
+    i = np.cumsum(r0 + (r1 - r0) * np.linspace(0, 1, int(d*SR)) ** p); i = i[i < len(x) - 1]; return np.stack([np.interp(i, np.arange(len(x)), x[:, c]) for c in (0, 1)], 1)
+def snap(d=.2): return hit('1252', 1.68, d, 1., .08)
+ring = lambda r, t, d=1.5: dec(F(hit('3590', 2.3, d, r, .2), 'hp', 700), t)   # 停顿时悬着的金属长鸣
+drum = lambda i, lo, hi, t, d, g: sat(hit(i, .1, d, lambda u: lo + hi * np.exp(-u / t)), g)   # 大鼓：打下去音高往下掉
+B = {}
+PU = [.21, 1.16, 2.23]
 # ---- 隆帝 ----
-def rp(i, big=0):   # 贴身重拳
-    m = Mix(0.95 if big else 0.42); m.add(crack(i), 0, 0.5); m.add(body(i, 0.72 if big else 0.85), 0, 1.0); m.add(pan(knuckle(i + 1), 0), 0, 0.55); m.add(drop(0.6 if big else 0.28, 1.6, 0.5), 0, 1.0 if big else 0.75)
-    fl = on(whoomp(0.7)); m.add(envel(biquad(rate(fl, 1.0 if big else 1.35), 'hp', 200), 0.002, 0.2 if big else 0.07), 0.012, 0.6 if big else 0.42)
-    m.add(room(m.b[:int(0.12 * SR)].copy(), 0.8 if big else 0.3), 0, 0.5 if big else 0.3)
-    if big: m.add(boomtail(0.7), 0, 0.5); m.add(blast(0.85, 0.7), 0, 0.7); m.add(crackle(0.8), 0.1, 0.35)
-    return m
-for i in range(3): S[f'ult_rp{i}'] = (rp(i), 1.9)
-S['ult_rx0'] = (rp(3, 1), 2.0)
-d = 19 * F; m = Mix(d); m.add(suck(envel(rate(on(whoomp(1.0)), 1.2), 0.001, 0.12))[-int((d - 0.045) * SR):], 0, 0.9); m.add(ramp(fit(rate(jet(1.0), lambda u: 0.8 + 3.2 * min(1, u / d)), d), 0.05, 1, 1.6), 0, 0.7); gap(m, d - 0.045, d); S['ult_rc0'] = (m, 1.6)
-# 上勾：停 20 帧只有“啪—咚”，放开的一刻火柱冲天
-t = STOP['up'] * F; m = Mix(2.1); m.add(crack(1), 0, 1.0); m.add(crack(0), 0.004, 0.6); m.add(body(3, 0.62), 0, 1.1); m.add(blast(0.8, 0.45), 0, 0.9); m.add(drop(0.6, 1.8, 0.42), 0, 1.2)
-m.add(room(m.b[:int(0.15 * SR)].copy(), 1.5), 0, 0.6); m.add(boomtail(t + 0.1), 0, 0.6); m.add(blast(0.62, 1.0), t, 0.75); m.add(on(whoomp(1.2)), t, 0.95); m.add(envel(fit(rate(jet(2.4), lambda u: 0.7 + 1.6 * min(1, u / 0.7)), 1.4), 0.02, 0.35, 0.4), t, 0.7); m.add(pan(norm(rate(whoosh(False), 0.6)), 0), t, 0.5); m.add(crackle(1.2), t + 0.15, 0.4); S['ult_r10'] = (m, 1.9)
-# 太阳：越烧越大 48 帧，俯冲 16 帧往下尖啸，落地前真空
-g, e = 48 * F, 64 * F; m = Mix(e); m.add(ramp(fit(norm(rate(whoomp(1.6), 0.6)), g), 0.12, 0.8, 1.5), 0, 0.7); m.add(ramp(fit(jet(1.2), g), 0.08, 0.8, 1.8), 0, 0.7); m.add(ramp(fit(crackle(1.2), g), 0.5, 1), 0, 0.45)
-m.add(ramp(fit(rate(jet(2.0), lambda u: 2.6 - 1.5 * min(1, u / 0.27)), e - g), 0.4, 1, 1.2), g, 1.0); m.add(ramp(fit(norm(rate(whoosh(False), 0.8)), e - g), 0.3, 1), g, 0.8); gap(m, e - 0.05, e); S['ult_r20'] = (m, 1.5)
-# 砸地：停 26 帧（炸裂的一声 + 低频往下掉），然后整个炸开，后面是滚过去的隆隆声
-t = STOP['land'] * F; m = Mix(4.0); [m.add(crack(k), 0.003 * k, 1.0 - 0.2 * k) for k in range(3)]; m.add(body(4, 0.5), 0, 1.1); m.add(blast(0.7, 0.5), 0, 1.1); m.add(drop(0.75, 2.0, 0.36, 0.12), 0, 1.3)
-m.add(room(m.b[:int(0.15 * SR)].copy(), 1.5), 0, 0.6); m.add(boomtail(t + 0.1), 0, 0.6); m.add(blast(0.5, 1.7), t, 1.1); m.add(on(norm(seg('1807', 0, 0.26, 0.0005, 0.1))), t, 0.7); m.add(drop(1.3, 1.0, 0.33, 0.2), t, 1.1); m.add(on(whoomp(1.5)), t + 0.01, 0.9); m.add(norm(rate(whoomp(2.0), 0.55)), t + 0.06, 0.6); m.add(on(norm(rate(seg('1023', 0.1, 3.0, 0.004, 0.8), 0.8))), t + 0.05, 0.55); m.add(envel(crackle(3.2), 0.1, 1.1, 0.4), t + 0.2, 0.45); S['ult_r30'] = (m, 2.1)
-# ---- 安皇 ----
-m = Mix(0.6); m.add(body(2, 0.62), 0, 1.0); m.add(knuckle(4), 0, 0.7); m.add(crack(0), 0, 0.5); m.add(drop(0.45, 1.3, 0.5), 0, 0.9); m.add(clunk(), 0.004, 0.5); m.add(envel(shock(0.4), 0.001, 0.07), 0.006, 0.45); m.add(room(m.b[:int(0.12 * SR)].copy(), 0.5), 0, 0.4); S['ult_gp0'] = (m, 1.9)
-m = Mix(1.3); m.add(crack(2), 0, 0.6); m.add(body(1, 0.55), 0, 1.0); m.add(blast(0.8, 0.6), 0, 0.9); m.add(drop(0.6, 1.5, 0.45), 0, 1.0); m.add(on(snap()), 0.003, 0.4)
-m.add(room(m.b[:int(0.12 * SR)].copy(), 0.8), 0, 0.4); m.add(envel(fit(rate(jet(1.6), lambda u: 0.7 + 1.1 * min(1, u / 0.6)), 1.2), 0.03, 0.3, 0.3), 0.02, 0.4)
-[m.add(pan(norm(rate(whoosh(False), r)), (-1) ** k * 0.3), at, 0.75 - 0.15 * k) for k, (at, r) in enumerate([(0.05, 0.62), (0.28, 0.5), (0.52, 0.45)])]; S['ult_g10'] = (m, 1.8)
-d = 18 * F; m = Mix(d); m.add(suck(envel(on(seg('3180', 0.1, 1.0, 0.001, 0.2)), 0.001, 0.13))[-int((d - 0.045) * SR):], 0, 1.0); m.add(ramp(fit(rate(weld(1.2), lambda u: 0.7 + 1.9 * min(1, u / d)), d), 0.08, 1, 1.4), 0, 0.8); gap(m, d - 0.045, d); S['ult_gc0'] = (m, 1.6)
-t = STOP['bolt'] * F; m = Mix(2.3); m.add(on(snap()), 0, 1.0); m.add(crack(1), 0, 1.0); m.add(crack(2), 0.005, 0.7); m.add(body(3, 0.6), 0, 0.8); m.add(drop(0.6, 2.0, 0.42), 0, 1.0); m.add(envel(on(shock(0.5)), 0.0005, 0.12), 0, 0.7)
-m.add(room(m.b[:int(0.15 * SR)].copy(), 1.2), 0, 0.5); m.add(on(norm(seg('3180', 0.1, 2.0, 0.001, 0.8))), t, 1.1); m.add(blast(0.6, 1.0), t, 0.7); m.add(weld(0.6), t, 0.4); S['ult_g20'] = (m, 2.0)
-d = 24 * F; m = Mix(d); m.add(ramp(fit(rate(weld(1.4), lambda u: 0.8 + 1.8 * min(1, u / d)), d), 0.35, 1), 0, 0.8); m.add(ramp(fit(rate(jet(1.4), lambda u: 2.4 - 1.4 * min(1, u / d)), d), 0.2, 1, 1.4), 0, 0.8)
-[m.add(pan(norm(rate(whoosh(), 0.9 + 0.12 * k)), (-1) ** k * 0.6), k * 0.075, 0.5 + 0.1 * k) for k in range(5)]; gap(m, d - 0.05, d); S['ult_g30'] = (m, 1.6)
-t = STOP['gland'] * F; m = Mix(4.3); m.add(on(snap()), 0, 0.8); [m.add(crack(k), 0.003 * k, 1.0 - 0.2 * k) for k in range(3)]; m.add(body(4, 0.48), 0, 1.2); m.add(blast(0.72, 0.5), 0, 1.0); m.add(drop(0.75, 2.0, 0.36, 0.12), 0, 1.3); m.add(clunk(), 0.002, 0.5)
-m.add(room(m.b[:int(0.15 * SR)].copy(), 1.5), 0, 0.6); m.add(boomtail(t + 0.1), 0, 0.6); m.add(on(norm(seg('3115', 1.38, 3.6, 0.001, 1.2))), t, 1.2); m.add(blast(0.55, 1.4), t, 0.9); m.add(drop(1.3, 1.0, 0.33, 0.2), t, 1.1); m.add(on(shock(0.6)), t, 0.6); m.add(envel(weld(2.2), 0.05, 0.6, 0.3), t + 0.2, 0.3); S['ult_g40'] = (m, 2.1)
+for i in range(3):   # 贴身重拳：门的闷响当身体，鼓给一点“咚”
+    m = M(.42); m.a(comp(hit('1501', .21, .4, .8 + .05 * i)), 0, 1.); m.a(F(hit(['2463', '2465', '2466'][i], .12, .2, .8), 'hp', 500), 0, .55); m.a(drum('2333', .75, 1.1, .03, .3, 4), 0, .6); B[f'rp{i}'] = (m.b, 1.8, .62)
+m = M(1.); m.a(comp(hit('0397', 1.02, .9, .95, .5), -30, 6, .2), 0, 1.); m.a(drum('2338', .6, 1.3, .04, .9, 3), 0, .75); m.a(dec(hit('2311', .04, .9), .25), 0, .25); B['rx0'] = (m.b, 2., .85)
+d = 19 * f; y = dec(hit('2312', .05, .5, 1.2), .12)[::-1]; m = M(d); m.a(cut(y[-int(d*SR):], .055), 0, 1.); m.a(cut(up(sweep(fire(1.4), d, .7, 3.), .05, 1), .055), 0, .6); B['rc0'] = (m.b, 1.3, .6)
+t = STOP['up'] * f; m = M(2.6); m.a(comp(hit('0397', 1.02, 1.6, .72, .8), -28, 5, .2), 0, 1.); m.a(drum('2341', .5, 1.4, .05, 1., 4), 0, .6); m.a(ring(1.3, .6, 1.2), .004, .5)
+m.a(drum('2341', .6, .5, .05, 1.2, 4), t, .9); m.a(dec(hit('2313', .07, 1.5, .9), .45), t, .5); m.a(F(hit('1340', .22, 1.4, .85, .5), 'hp', 150), t, .8); B['r10'] = (m.b, 2.3, 1.)
+g, d = 48 * f, 64 * f; y = hit('1485', .09, 1.3, .8, .05); m = M(d); m.a(cut(up(y[::-1][-int(d*SR):], .1, 1, 1.5), .07), 0, 1.); m.a(cut(up(fire(d), .05, .8, 2), .07), 0, .8); B['r20'] = (m.b, 1.4, .6)
+t = STOP['land'] * f; m = M(4.6); m.a(comp(hit('0437', .03, 1.6, .55, .8), -30, 6, .3), 0, 1.); m.a(hit('0438', .03, .5, .75, .3), 0, .8); m.a(drum('2340', .5, 1.5, .05, 1., 3), 0, .8); m.a(ring(.9, 1., 1.6), .006, .6)
+m.a(drum('2341', .36, .9, .07, 3., 7), t, 1.2); m.a(comp(hit('0397', 1.02, 2.4, .5, 1.4), -30, 6, .4), t, 1.4); m.a(comp(hit('1485', .09, 3.4, .55, 1.5), -28, 4, .3), t, .6); m.a(dec(hit('2313', .07, 3., .75, 1.), .8), t, .6); m.a(comp(hit('1023', .1, 3.2, .75, 1.2), -30, 5, .4), t + .03, .5); m.a(hit('1022', 4.67, 2.6, .8, 1.), t + .4, .15); B['r30'] = (m.b, 2.4, 1.)
+# ---- 安皇（同一套骨架，颜色换成电和雷）----
+m = M(.6); m.a(comp(hit('1501', .21, .55, .62)), 0, 1.); m.a(drum('2338', .6, 1.2, .04, .5, 3), 0, .7); m.a(F(hit('2465', .12, .2, .75), 'hp', 500), 0, .5); m.a(F(snap(), 'hp', 1200), .01, .35); B['gp0'] = (m.b, 2., .8)
+m = M(1.5); m.a(comp(hit('2854', .07, 1., .65, .4)), 0, 1.); m.a(drum('2340', .55, 1.2, .05, .8, 3), 0, .7); m.a(nm(up(sweep(fire(2.), 1.2, .6, 1.8), 1, .15, .7)), .05, .45); m.a(hit('1795', .5, 1., .55, .3), .04, .5); B['g10'] = (m.b, 2., .85)
+d = 18 * f; y = dec(hit('2312', .05, .5, 1.1), .12)[::-1]; m = M(d); m.a(cut(y[-int(d*SR):], .055), 0, 1.); m.a(cut(up(sweep(arc(1.4), d, .7, 2.6), .08, 1), .055), 0, .7); B['gc0'] = (m.b, 1.3, .6)
+t = STOP['bolt'] * f; m = M(2.9); m.a(comp(hit('0438', .03, .9, .7, .4), -28, 5, .2), 0, 1.); m.a(snap(), 0, .6); m.a(drum('2341', .5, 1.4, .05, 1., 4), 0, .6); m.a(ring(1.45, .6, 1.2), .004, .5); m.a(comp(nm(hit('3180', .1, 2.2, 1., .9))), t, 1.); m.a(drum('2341', .6, .5, .05, 1.1, 4), t, .7); m.a(dec(hit('2313', .07, 1.4), .4), t, .35); B['g20'] = (m.b, 2.3, 1.)
+d = 24 * f; y = hit('1485', .09, .9, 1.1, .05); m = M(d); m.a(cut(up(y[::-1][-int(d*SR):], .15, 1, 1.4), .06), 0, .9); m.a(cut(up(sweep(arc(1.8), d, .8, 2.4), .3, 1), .06), 0, .7); m.a(cut(up(sweep(fire(1.8), d, 2.4, 1.), .2, 1), .06), 0, .5); B['g30'] = (m.b, 1.4, .6)
+t = STOP['gland'] * f; m = M(4.8); m.a(comp(hit('0437', .03, 1.6, .55, .8), -30, 6, .3), 0, 1.); m.a(hit('0438', .03, .5, .75, .3), 0, .8); m.a(snap(), 0, .5); m.a(drum('2340', .5, 1.5, .05, 1., 3), 0, .8); m.a(ring(1., 1., 1.6), .006, .6)
+m.a(drum('2341', .36, .9, .07, 3., 7), t, 1.2); m.a(comp(hit('3115', 1.38, 3.6, .9, 1.3), -30, 5, .4), t, 1.4); m.a(comp(hit('1485', .09, 3.4, .55, 1.5), -28, 4, .3), t, .55); m.a(dec(hit('2313', .07, 3., .75, 1.), .8), t, .5); m.a(dec(arc(1.6), .5), t + .25, .15); B['g40'] = (m.b, 2.4, 1.)
 J = {}
-for k, (m, g) in S.items():
-    y = m.b - m.b.mean(0); y = biquad(y, 'hp', 30); y = y - 0.45 * biquad(y, 'bp', 130, 1.0); y = np.tanh(norm(y) * g) / np.tanh(g) * 0.92
-    n = int((0.02 if k[4:6] in ('rc', 'r2', 'gc', 'g3') else 0.35 * len(y) / SR) * SR); y[-n:] *= (np.linspace(1, 0, n) ** 1.5)[:, None]
-    f = f'{OUT}/{k}.mp3'
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-i', '-', '-b:a', '80k', '-map_metadata', '-1', f], input=y.astype('<f4').tobytes(), check=True)
-    J.setdefault(k[:-1], []).append('data:audio/mpeg;base64,' + base64.b64encode(open(f, 'rb').read()).decode())
-p = os.path.join(HERE, '../sfx_atk.json'); D = json.load(open(p)); D = {k: v for k, v in D.items() if not k.startswith('ult_')}; D.update(J); json.dump(D, open(p, 'w'))
+for k, (b, g, lv) in B.items():
+    y = F(b, 'hp', 32); y = np.tanh(nm(y) * g) / np.tanh(g); n = int(.01 * SR); y[-n:] *= np.linspace(1, 0, n)[:, None]; p = f'{OUT}/ult_{k}.mp3'
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-i', '-', '-b:a', '96k', '-map_metadata', '-1', p], input=(y * lv * .96).astype('<f4').tobytes(), check=True)
+    J.setdefault('ult_' + k[:-1], []).append('data:audio/mpeg;base64,' + base64.b64encode(open(p, 'rb').read()).decode())
+p = os.path.join(HERE, '../sfx_atk.json'); S = {k: v for k, v in json.load(open(p)).items() if not k.startswith('ult_')}; S.update(J); json.dump(S, open(p, 'w'))

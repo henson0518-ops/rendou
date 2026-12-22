@@ -35,12 +35,12 @@ ACT.red_ult = {
     if (k < RA_UP) {
       F.x += (F.ux - F.x) * 0.2; F.y = GROUND;
       const i = RA_HIT.indexOf(k), n = raN(k), since = k - RA_HIT[n - 1];
-      if (i > 0) { ultHit(F, o, { src: 'fist', dmg: 12, vib: i === 9 ? 60 : 18 }); ultStop(RA_STOP[i]); i === 9 ? AU.play('ult_rx', { duck: 0.3 }) : AU.play('ult_rp', { v: 0.72 + i * 0.03, r: 0.94 + i * 0.022 + (i % 2) * 0.05 }); }
+      if (i > 0) { ultHit(F, o, { src: 'fist', dmg: 12, vib: i === 9 ? 60 : 18 }); ultStop(RA_STOP[i]); i === 9 ? AU.play('ult_rx', { duck: 0.3, solo: 1 }) : AU.play('ult_rp', { v: 0.72 + i * 0.03, r: 0.94 + i * 0.022 + (i % 2) * 0.05 }); }
       o.heldPose = k > 60 ? 'slump' : n % 2 ? 'jolt' : 'fold';
       o.x = F.x + d * (84 + 16 * Math.exp(-since * 0.3)); o.y = GROUND;
     }
     if (k === RA_UP - 19) AU.play('ult_rc');
-    if (k === RA_UP) { ultHit(F, o, { src: 'fist', dmg: 45, vib: [70, 40, 120] }); ultStop(RA_USTOP); ultPunch(W / 2, H / 2, 0.8, d); AU.play('ult_r1', { duck: 0.9 }); o.heldPose = 'limp'; }
+    if (k === RA_UP) { ultHit(F, o, { src: 'fist', dmg: 45, vib: [70, 40, 120] }); ultStop(RA_USTOP); ultPunch(W / 2, H / 2, 0.8, d); AU.play('ult_r1', { duck: 1.2, solo: 1 }); o.heldPose = 'limp'; }
     if (k > RA_UP && k < RA_DOWN) {   // 打上天
       const t = uOut((k - RA_UP) / (RA_SKY - RA_UP)), cx = clamp(F.ux + d * 90, 300, W - 300);
       o.x = lerp(F.ux + d * 84, cx + d * 95, t); o.y = lerp(GROUND, RA_TOP + 96, t) + Math.sin(k * 0.06) * 6; o.heldRot = -d * (0.35 + (k - RA_UP) * 0.013);
@@ -54,7 +54,7 @@ ACT.red_ult = {
         F.x = cx; F.y = GROUND; o.x = cx + d * 60; o.y = GROUND - 1; o.heldRot = 0;
         ultHit(F, o, { src: 'fist', dmg: 144, keep: 0, type: 'launch', kb: 7, kbY: -17, burn: 1, heavy: true, vib: [120, 60, 260] }); ultStop(RA_LSTOP); ultPunch(W / 2, H * 0.7, 1, d);
         if (o.state === 'held') holdRelease(F);
-        game.shake = 12; AU.play('ult_r3', { v: 1.1, duck: 1.6 });
+        game.shake = 12; AU.play('ult_r3', { duck: 2, solo: 1 });
       }
       if (k > RA_LAND) { if (k === RA_LAND + 1) ultPunch(W / 2, H * 0.7, 1, d); F.y = GROUND; if (k >= RA_END) F.endAct(); }
     }

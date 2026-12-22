@@ -436,8 +436,11 @@ const AU = {
   // 奥义音效单独走一条线：不跟着语音压低，也不和别的音效挤在同一个压缩器里；一响就把音乐和别的声音往下按一把，这一下才显得重
   ult(L, v) {
     if (!L || !L.length) return; const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), g = c.createGain(), o = Object.assign({ v: 1, r: 1, duck: 0 }, v);
-    if (!this.ultBus) { this.ultBus = c.createGain(); this.ultBus.gain.value = 1.25; try { const k = c.createDynamicsCompressor(); k.threshold.value = -4; k.knee.value = 3; k.ratio.value = 12; k.attack.value = 0.003; k.release.value = 0.09; this.ultBus.connect(k); k.connect(this.master); } catch (e) { this.ultBus.connect(this.master); } }
+    if (!this.ultBus) { this.ultBus = c.createGain(); this.ultBus.gain.value = 1.3; try { const k = c.createDynamicsCompressor(); k.threshold.value = -2; k.knee.value = 3; k.ratio.value = 12; k.attack.value = 0.003; k.release.value = 0.09; this.ultBus.connect(k); k.connect(this.master); } catch (e) { this.ultBus.connect(this.master); } }
     s.buffer = L[(Math.random() * L.length) | 0]; s.playbackRate.value = o.r; g.gain.value = o.v; s.connect(g); g.connect(this.ultBus); s.start(t);
+    // 重击一响，前面还没放完的尾巴全部让开：这一下前面是干净的
+    if (o.solo) for (const [q, w] of this.ultOn || []) { try { q.gain.cancelScheduledValues(t); q.gain.setValueAtTime(q.gain.value, t); q.gain.linearRampToValueAtTime(0, t + 0.012); w.stop(t + 0.03); } catch (e) { /* ignore */ } }
+    this.ultOn = (o.solo ? [] : (this.ultOn || []).slice(-6)).concat([[g, s]]);
     if (o.duck) for (const [n, lo, hi] of [[this.mus, 0.03, 0.2], [this.sfx, 0.4, 0.9]]) { n.gain.cancelScheduledValues(t); n.gain.setValueAtTime(n.gain.value, t); n.gain.linearRampToValueAtTime(lo, t + 0.02); n.gain.setValueAtTime(lo, t + o.duck); n.gain.linearRampToValueAtTime(hi, t + o.duck + 0.7); }
   },
   resume() { try { if (this.ctx && this.ctx.state === 'suspended') { const r = this.ctx.resume(); if (r && r.catch) r.catch(() => {}); } } catch (e) { /* ignore */ } },

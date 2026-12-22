@@ -222,10 +222,10 @@ function ultShake(F, k) {
 }
 // 顿帧时挨打的人原地高频发抖（只是画的位置）
 function ultJolt(F) { return game.hitstop > 1 ? (game.hitstop % 2 ? 1 : -1) * Math.min(20, 5 + game.hitstop * 0.6) : 0; }
-// 重击时整个画面的冲击：放射模糊、红青错开、空气被挤开的一圈（流畅特效下自动不画）
+// 重击时整个画面的冲击：放射模糊、红青错开（流畅特效下自动不画）
 function ultPunch(x, y, k, dir) {
   if (FXQ.on) { FXQ.fx.push(() => ultPunch(x, y, k, dir)); return; }
-  VFX2.ca = Math.max(VFX2.ca, 16 * k); VFX2.caX = dir || 1; VFX2.rb = Math.max(VFX2.rb, 22 * k); VFX2.rx = x; VFX2.ry = y; VFX2.waves.push({ x, y, t: 0, life: 26, str: 1.6 * k }); if (VFX2.waves.length > 4) VFX2.waves.shift();
+  VFX2.ca = Math.max(VFX2.ca, 16 * k); VFX2.caX = dir || 1; VFX2.rb = Math.max(VFX2.rb, 22 * k); VFX2.rx = x; VFX2.ry = y;
 }
 function uImpact(ctx, U, k, q, F, x, y, paper, ink, hue = '255,120,40', stop = 22, hold = 10, fade = 16) {
   const e = uHitAge(k, q, stop); if (e < 0 || e > hold + fade) return;
