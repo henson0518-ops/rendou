@@ -569,6 +569,7 @@ function loop(now) {
   // 省一半的活，手机不容易过热降频，也不会因为多画一遍挤掉下一帧
   if (!stepped && !needDraw) return;
   needDraw = false; LOOPN.draws++;
+  if (selOpen()) { drawSelect(); return; }   // 选人页把后面全盖住了，不用再画对战
   updateTouchCd(); updateEmoCd(); updateCine();
   render();
 }
@@ -739,53 +740,14 @@ function updateTouchCd() {
   });
 }
 
-function buildSelect() {
-  const wrap = $('cards'); wrap.innerHTML = '';
-  const KL = touchOn() ? ['攻', '技1', '技2', '技3', '奥义'] : ['J', 'U', 'I', 'O', '空格'];
-  const KA = touchOn() ? ['防+技1', '防+技2', '防+技3', '空中技2'] : ['S+U', 'S+I', 'S+O', '空中I'];
-  for (const id of ['red', 'gold']) {
-    const ch = CHARS[id], s = ch.skills;
-    const card = document.createElement('div');
-    card.className = 'card'; card.dataset.id = id; card.style.setProperty('--c', ch.col);
-    card.innerHTML = `
-      <div class="pic"><img src="${IMG[ch.head] ? IMG[ch.head].src : ''}" alt=""><span class="badge">已选择</span></div>
-      <div class="info">
-        <input class="nm" maxlength="6" value="${SETTINGS.names[id]}" aria-label="角色名">
-        <div class="tag">${ch.tag}</div>
-        <div class="desc">${ch.desc}</div>
-        <ul class="sk">
-          <li><kbd>${KL[0]}</kbd><b>六连击</b><span>${id === 'red' ? '刺拳、直拳、勾拳，第六下接炎·重拳' : '重掌、鞭腿、锁抱，第六下过肩摔'}</span></li>
-          <li><kbd>${KL[1]}</kbd><b>${s.s1.name}</b><span>${s.s1.desc}</span></li>
-          <li><kbd>${KL[2]}</kbd><b>${s.s2.name}</b><span>${s.s2.desc}</span></li>
-          <li><kbd>${KL[3]}</kbd><b>${s.s3.name}</b><span>${s.s3.desc}</span></li>
-          <li class="u"><kbd>${KL[4]}</kbd><b>${s.ult.name}</b><span>${s.ult.desc}</span></li>
-        </ul>
-        <div class="adv">
-          <div><kbd>${KA[0]}</kbd>${s.d1.name}</div><div><kbd>${KA[1]}</kbd>${s.d2.name}</div>
-          <div><kbd>${KA[2]}</kbd>${s.d3.name}</div><div><kbd>${KA[3]}</kbd>${s.a2.name}</div>
-        </div>
-        <div class="trait"><b>特性·${ch.trait.name}</b> ${ch.trait.desc}</div>
-      </div>`;
-    card.addEventListener('click', e => { if (e.target.tagName === 'INPUT') return; SETTINGS.pc = id; saveSettings(); sfx('select'); refreshSelect(); });
-    const inp = card.querySelector('input');
-    inp.addEventListener('input', () => { SETTINGS.names[id] = inp.value.trim() || ch.defName; saveSettings(); });
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); e.stopPropagation(); });
-    wrap.appendChild(card);
-  }
-  refreshSelect();
-}
-function refreshSelect() {
-  for (const c of document.querySelectorAll('.card')) c.classList.toggle('on', c.dataset.id === SETTINGS.pc);
-  for (const b of document.querySelectorAll('#segDiff button')) b.classList.toggle('on', b.dataset.v === SETTINGS.diff);
-  for (const b of document.querySelectorAll('#segStage button, #onStage button')) b.classList.toggle('on', b.dataset.v === SETTINGS.stage);
-}
+// 选人页的卡片和招式栏在 07f_select.js
 // 选人页有两种用法：人机对战、训练场（训练场把「电脑难度」换成「假人」选项）
 let SEL_TRAIN = false;
 function openSelect(train) {
   SEL_TRAIN = !!train;
   document.querySelector('.sel').classList.toggle('train', SEL_TRAIN);
   $('selTitle').textContent = SEL_TRAIN ? '训练场 · 选择角色' : '选择你的角色';
-  $('selSub').textContent = SEL_TRAIN ? '假人打不死、不计时 · 气和冷却可以在暂停里改' : '点击卡片选择，另一位由电脑操控 · 名字可以直接改';
+  $('selSub').textContent = SEL_TRAIN ? '假人打不死、不计时 · 气和冷却可以在暂停里改' : '点人物选择，另一位交给电脑 · 点名字可以改';
   $('btnGo').textContent = SEL_TRAIN ? '进入训练' : '开 战 !';
   refreshTrain(); show('scrSelect');
 }

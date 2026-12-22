@@ -10,13 +10,6 @@ const PIC_FOCUS = { vsA: [0.48, 0.38], vsB: [0.45, 0.45], ultA: [0.5, 0.45], ult
 
 const easeOut = k => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
 const easeBack = k => { k = clamp(k, 0, 1); const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
-const easeBounce = k => {
-  k = clamp(k, 0, 1); const n = 7.5625, d = 2.75;
-  if (k < 1 / d) return n * k * k;
-  if (k < 2 / d) return n * (k -= 1.5 / d) * k + 0.75;
-  if (k < 2.5 / d) return n * (k -= 2.25 / d) * k + 0.9375;
-  return n * (k -= 2.625 / d) * k + 0.984375;
-};
 const hash01 = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const CJK = '"RDSerif","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 
@@ -214,136 +207,87 @@ function outlined(ctx, s, x, y, size, fill, stroke, lw, weight = 800) {
   ctx.font = `${weight} ${size}px ${CJK}`; ctx.lineJoin = 'round';
   ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.strokeText(s, x, y); ctx.fillStyle = fill; ctx.fillText(s, x, y);
 }
-// 四角星闪光
-function sparkle(ctx, x, y, r, col) {
-  ctx.save(); ctx.translate(x, y); ctx.fillStyle = col; ctx.beginPath();
-  ctx.moveTo(0, -r); ctx.quadraticCurveTo(0, 0, r, 0); ctx.quadraticCurveTo(0, 0, 0, r); ctx.quadraticCurveTo(0, 0, -r, 0); ctx.quadraticCurveTo(0, 0, 0, -r);
-  ctx.fill(); ctx.restore();
+// ---------- 新的照片演出：同一套「墨底 + 细金线 + 光」，照片铺满、真火真电，不用彩带彩纸粗描边 ----------
+const PBLUR = {};
+PIC_FOCUS.winA = [0.5, 0.2]; PIC_FOCUS.winB = [0.5, 0.22];
+const slabW = im => im ? clamp(620 * im.width / im.height, 400, 560) : 500;   // 照片板跟着照片的长宽走，头不会被裁掉
+function picBlur(key) {   // 照片糊成一团光当底：先缩到很小再一级级放大，不用 filter（苹果手机不支持）
+  if (PBLUR[key]) return PBLUR[key]; const im = IMG[key]; if (!im) return null;
+  let src = im, c = null; for (const w of [160, 48, 20, 40, 96, 220]) { c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * im.height / im.width); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height); src = c; }
+  return (PBLUR[key] = c);
+}
+const PGOLD = ['#fffdf6', '#f4e7c8', '#c99b55', '#e2c38a', '#a77c3e'];
+function goldText(ctx, s, x, y, size, o = {}) {   // 主页标题那种金字：细暗边 + 柔影，不描粗边
+  ctx.save(); ctx.font = `900 ${size}px ${FD}`; ctx.textBaseline = 'middle'; if (o.sp) ctx.letterSpacing = o.sp + 'px'; ctx.lineJoin = 'round';
+  ctx.shadowColor = 'rgba(0,0,0,0.75)'; ctx.shadowBlur = size * 0.22; ctx.shadowOffsetY = size * 0.05; ctx.lineWidth = size * 0.045; ctx.strokeStyle = 'rgba(26,12,6,0.9)'; ctx.strokeText(s, x, y);
+  ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  const c = o.cols || PGOLD, g = ctx.createLinearGradient(0, y - size * 0.46, 0, y + size * 0.46); [0, 0.42, 0.5, 0.74, 1].forEach((p, i) => g.addColorStop(p, c[i])); ctx.fillStyle = g; ctx.fillText(s, x, y);
+  if (o.shine > 0 && o.shine < 1) { const w = ctx.measureText(s).width, l = ctx.textAlign === 'right' ? x - w : ctx.textAlign === 'center' ? x - w / 2 : x, q = l + (w + 200) * o.shine - 100, h = ctx.createLinearGradient(q - 60, 0, q + 60, 30); h.addColorStop(0, 'rgba(255,255,255,0)'); h.addColorStop(0.5, 'rgba(255,255,255,0.9)'); h.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = h; ctx.fillText(s, x, y); }
+  ctx.restore();
+}
+function thinText(ctx, s, x, y, size, col = '#f3ecdf', sp = 0, f = FD, w = 900) { ctx.save(); ctx.font = `${w} ${size}px ${f}`; ctx.textBaseline = 'middle'; ctx.letterSpacing = sp + 'px'; ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 1; ctx.fillStyle = col; ctx.fillText(s, x, y); ctx.restore(); }
+function hair(ctx, x0, x1, y, a = 1, col = '201,165,102') { const g = ctx.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(0.5, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = g; ctx.fillRect(Math.min(x0, x1), y - 0.75, Math.abs(x1 - x0), 1.5); }
+// 角色的元素：隆帝脚下一排真火 + 余烬，安皇是劈下来的电 + 蓝光点
+function elemBack(ctx, id, x, y, t, a) {
+  if (id === 'red') { ctx.save(); ctx.globalAlpha *= a; uFireWall(ctx, x - 420, x + 420, y, 330, t * 0.42, { a: 0.9 }); ctx.restore(); uGlow(ctx, x, y - 30, 620, '255,110,40', 0.42 * a, 0.5); }
+  else { uGlow(ctx, x, y - 260, 620, '80,150,255', 0.32 * a, 0.9); const s = Math.floor(t / 5), q = 1 - (t % 5) / 7; for (let i = 0; i < 3; i++) uBolt(ctx, x - 330 + i * 330 + uHash(s + i * 9) * 120, -40, x - 300 + i * 300 + uHash(s * 3 + i) * 160, y + 10, s * 5 + i, { w: 4.5, a: a * q * (i === s % 3 ? 1 : 0.45), rgb: '90,170,255', br: 5 }); }
+}
+function photoBg(ctx, key, ch, dark = 0.62) {
+  const b = picBlur(key); ctx.fillStyle = '#0a070c'; ctx.fillRect(-VX - 30, -30, VW + 60, H + 60);
+  if (b) { const s = Math.max((VW + 60) / b.width, (H + 60) / b.height) * 1.1, w = b.width * s, h = b.height * s; ctx.drawImage(b, W / 2 - w / 2, H / 2 - h / 2, w, h); }
+  ctx.fillStyle = `rgba(8,6,10,${dark})`; ctx.fillRect(-VX - 30, -30, VW + 60, H + 60);
+}
+// 斜切照片板：整张脸都在，四周压暗、泛一点角色色的边光，外面一圈细金线
+function slabPath(ctx, w, h, k = 0.09, o = 0) { const s = h * k; ctx.beginPath(); ctx.moveTo(-w / 2 + s - o, -h / 2 - o); ctx.lineTo(w / 2 + s + o, -h / 2 - o); ctx.lineTo(w / 2 - s + o, h / 2 + o); ctx.lineTo(-w / 2 - s - o, h / 2 + o); ctx.closePath(); }
+function slab(ctx, key, ch, w, h, t, o = {}) {
+  const im = o.im || IMG[key];
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 50; ctx.shadowOffsetY = 18; slabPath(ctx, w, h); ctx.fillStyle = '#0a070c'; ctx.fill(); ctx.restore();
+  ctx.save(); slabPath(ctx, w, h); ctx.clip(); const s = h * 0.09;
+  if (im) { picDraw(ctx, key, im, -w / 2 - s, -h / 2, w + 2 * s, h, 1.02 + t * 0.0005); if (o.gray && o.gim) { ctx.save(); ctx.globalAlpha *= o.gray; picDraw(ctx, key, o.gim, -w / 2 - s, -h / 2, w + 2 * s, h, 1.02 + t * 0.0005); ctx.restore(); } }
+  let g = ctx.createLinearGradient(0, h * 0.12, 0, h / 2); g.addColorStop(0, 'rgba(6,4,8,0)'); g.addColorStop(1, 'rgba(6,4,8,0.82)'); ctx.fillStyle = g; ctx.fillRect(-w, -h, w * 2, h * 2);
+  g = ctx.createLinearGradient(-w / 2 - s, 0, w / 2 + s, 0); g.addColorStop(0, `rgba(${ch.rgb},${o.edge === undefined ? 0.5 : o.edge})`); g.addColorStop(0.28, `rgba(${ch.rgb},0)`); g.addColorStop(0.75, 'rgba(6,4,8,0)'); g.addColorStop(1, 'rgba(6,4,8,0.55)'); ctx.fillStyle = g; ctx.fillRect(-w, -h, w * 2, h * 2);
+  if (o.shine > 0 && o.shine < 1) { const x = -w + w * 2.2 * o.shine; g = ctx.createLinearGradient(x - 90, 0, x + 90, 40); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,250,235,0.4)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(-w, -h, w * 2, h * 2); }
+  ctx.restore();
+  g = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); if (o.cold) { g.addColorStop(0, '#dfe6ee'); g.addColorStop(1, '#59626e'); } else { g.addColorStop(0, '#fff6df'); g.addColorStop(0.45, '#c9a566'); g.addColorStop(0.7, '#f4e2b8'); g.addColorStop(1, '#8a6330'); }
+  ctx.strokeStyle = g; slabPath(ctx, w, h); ctx.lineWidth = 2.5; ctx.stroke(); ctx.save(); ctx.globalAlpha *= 0.45; slabPath(ctx, w, h, 0.09, 9); ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+}
+function sealStamp(ctx, s, x, y, size, k, col = '#b8321f') {   // 朱红印章：竖排两个字，砸上去
+  if (k <= 0) return; const sc = k < 1 ? 2.2 - 1.2 * easeOut(k) : 1, h = size * (s.length * 1.12 + 0.5), w = size * 1.5;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(0.07); ctx.scale(sc, sc); ctx.globalAlpha *= clamp(k * 1.5, 0, 0.96); ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 16; ctx.fillStyle = col; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = 'rgba(246,238,224,0.8)'; ctx.lineWidth = size * 0.045; ctx.strokeRect(-w / 2 + size * 0.11, -h / 2 + size * 0.11, w - size * 0.22, h - size * 0.22);
+  ctx.fillStyle = '#f6eee0'; ctx.font = `900 ${size}px ${FD}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; [...s].forEach((c, i) => ctx.fillText(c, 0, (i - (s.length - 1) / 2) * size * 1.1 + size * 0.02)); ctx.restore();
 }
 
 // ---------- 开场 VS 画面 ----------
 function drawVs(ctx) {
-  const g = game, t = g.vs.t, ex = t - (VS_DUR - VS_OUT), exK = ex > 0 ? ex / VS_OUT : 0;
-  const seamT = W / 2 + 70, seamB = W / 2 - 70;
-  const slam = t >= 24 ? Math.max(0, 1 - (t - 24) / 16) : 0;
-  ctx.save();
-  ctx.translate((hash01(t * 2.7) - 0.5) * 24 * slam, (hash01(t * 4.3) - 0.5) * 16 * slam);
-  const label = F => g.online ? (F === g.me ? '你' : '对手') : (F === g.p1 ? '玩家' : '电脑');
-  // 左右两半：照片 + 角色色 + 速度线，开场从两边冲进来，结束时往两边分开
+  const G = game, t = G.vs.t, ex = t - (VS_DUR - VS_OUT), eK = ex > 0 ? ex / VS_OUT : 0, sT = W / 2 + 90, sB = W / 2 - 90, slam = t >= 24 ? Math.max(0, 1 - (t - 24) / 16) : 0, A = -VX - 40, B = W + VX + 40;
+  ctx.save(); ctx.translate((hash01(t * 2.7) - 0.5) * 20 * slam, (hash01(t * 4.3) - 0.5) * 14 * slam);
+  if (!eK) { ctx.fillStyle = '#070509'; ctx.fillRect(A, -30, B - A, H + 60); }
   for (const side of [0, 1]) {
-    const F = side ? g.p2 : g.p1, ch = F.ch, key = ch.pics.vs, im = IMG[key], s = side ? 1 : -1;
-    const off = s * ((1 - easeOut(t / 16)) * VW * 0.8 + easeOut(exK) * exK * VW * 0.75);
-    ctx.save(); ctx.translate(off, 0);
-    ctx.beginPath();
-    if (side) { ctx.moveTo(seamT, 0); ctx.lineTo(W + VX + 40, 0); ctx.lineTo(W + VX + 40, H); ctx.lineTo(seamB, H); }   // 两半伸到视野边上
-    else { ctx.moveTo(-VX - 40, 0); ctx.lineTo(seamT, 0); ctx.lineTo(seamB, H); ctx.lineTo(-VX - 40, H); }
-    ctx.closePath(); ctx.save(); ctx.clip();
-    const bg = ctx.createLinearGradient(side ? W + VX : -VX, 0, W / 2, 0); bg.addColorStop(0, '#0b0710'); bg.addColorStop(1, ch.col);
-    ctx.fillStyle = bg; ctx.fillRect(-VX - 40, 0, VW + 80, H);
-    const rx = side ? W / 2 - 90 : -20, rw = 750;
-    if (im) {
-      ctx.save(); ctx.translate(-s * t * 0.18, 0);
-      picDraw(ctx, key, im, rx, 0, rw, H, 1.06 + t * 0.0007);
-      ctx.restore();
-    }
-    // 外侧压暗、底部压暗（让名字看得清）、靠中缝一侧泛角色色
-    let gg = ctx.createLinearGradient(side ? W + VX : -VX, 0, side ? W - 260 : 260, 0); gg.addColorStop(0, 'rgba(8,5,14,0.65)'); gg.addColorStop(1, 'rgba(8,5,14,0)');
-    ctx.fillStyle = gg; ctx.fillRect(-VX - 40, 0, VW + 80, H);
-    gg = ctx.createLinearGradient(0, H * 0.55, 0, H); gg.addColorStop(0, 'rgba(0,0,0,0)'); gg.addColorStop(1, 'rgba(0,0,0,0.8)');
-    ctx.fillStyle = gg; ctx.fillRect(-VX - 40, 0, VW + 80, H);
-    gg = ctx.createLinearGradient(W / 2 + s * 300, 0, W / 2, 0); gg.addColorStop(0, `rgba(${ch.rgb},0)`); gg.addColorStop(1, `rgba(${ch.rgb},0.55)`);
-    ctx.fillStyle = gg; ctx.fillRect(-VX - 40, 0, VW + 80, H);
-    // 速度线（往中缝冲）
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; ctx.beginPath();
-    for (let i = 0; i < 16; i++) {
-      const y = hash01(i + side * 50) * H, sp = 18 + hash01(i + 7 + side * 50) * 22, x = (t * sp + hash01(i + 3 + side * 50) * 900) % 900;
-      const xx = side ? W - x + 60 : x - 60; ctx.moveTo(xx, y); ctx.lineTo(xx + s * 180, y);
-    }
-    ctx.stroke();
+    const F = side ? G.p2 : G.p1, ch = F.ch, key = ch.pics.vs, im = IMG[key], s = side ? 1 : -1, off = s * ((1 - easeOut(t / 16)) * VW * 0.8 + easeOut(eK) * eK * VW * 0.75);
+    ctx.save(); ctx.translate(off, 0); ctx.save(); ctx.beginPath(); if (side) { ctx.moveTo(sT, -30); ctx.lineTo(B, -30); ctx.lineTo(B, H + 30); ctx.lineTo(sB, H + 30); } else { ctx.moveTo(A, -30); ctx.lineTo(sT, -30); ctx.lineTo(sB, H + 30); ctx.lineTo(A, H + 30); } ctx.closePath(); ctx.clip();
+    const rx = side ? sB - 10 : A, rw = side ? B - sB + 10 : sT - A + 10; ctx.fillStyle = '#0b0710'; ctx.fillRect(A, -30, B - A, H + 60);
+    if (im) picDraw(ctx, key, im, rx - s * 0, -10, rw, H + 20, 1.03 + t * 0.0006);   // 照片铺满半边，宽屏手机也不留黑带
+    ctx.save(); ctx.globalCompositeOperation = 'multiply'; let g = ctx.createLinearGradient(side ? B : A, 0, W / 2, 0); g.addColorStop(0, side ? '#4a4654' : '#4a3238'); g.addColorStop(0.55, side ? '#d8d4dc' : '#e0c8c0'); g.addColorStop(1, side ? '#e8d8a8' : '#e8a890'); ctx.fillStyle = g; ctx.fillRect(A, -30, B - A, H + 60); ctx.restore();
+    g = ctx.createLinearGradient(0, H * 0.45, 0, H); g.addColorStop(0, 'rgba(5,3,7,0)'); g.addColorStop(0.75, 'rgba(5,3,7,0.78)'); g.addColorStop(1, 'rgba(5,3,7,0.95)'); ctx.fillStyle = g; ctx.fillRect(A, -30, B - A, H + 60); g = ctx.createLinearGradient(0, 0, 0, 150); g.addColorStop(0, 'rgba(5,3,7,0.7)'); g.addColorStop(1, 'rgba(5,3,7,0)'); ctx.fillStyle = g; ctx.fillRect(A, -30, B - A, 190);
+    if (F.id === 'red') { ctx.save(); ctx.globalAlpha *= 0.8; uFireWall(ctx, rx - 40, rx + rw + 40, H + 92, 210, t * 0.42 + side * 5, { a: 0.85 }); ctx.restore(); uEmbers(ctx, 40, t, 0.9); }
+    else { const q = Math.floor(t / 4), d = 1 - (t % 4) / 6; for (let i = 0; i < 2; i++) uBolt(ctx, rx + rw * (0.15 + 0.7 * uHash(q + i * 7)), H + 20, rx + rw * (0.1 + 0.8 * uHash(q * 3 + i)), H - 210, q * 3 + i, { w: 3.4, a: d * 0.8, br: 5 }); uGlow(ctx, rx + rw / 2, H, 560, '70,140,255', 0.34, 0.34); uEmbers(ctx, 26, t, 0.7, true); }
     ctx.restore();
-    // 名字、类型、1P/2P 标签
-    const nx = side ? W - 56 : 56, al = side ? 'right' : 'left';
-    const lk = easeOut((t - 10) / 10);
-    if (lk > 0) {
-      ctx.save(); ctx.globalAlpha *= lk; ctx.translate(nx + s * (1 - lk) * 160, 58);
-      const tag = `${side ? '2P' : '1P'} · ${label(F)}`;
-      ctx.font = `900 26px ${CJK}`; const tw = ctx.measureText(tag).width + 40;
-      ctx.fillStyle = ch.col; ctx.beginPath();
-      if (side) { ctx.moveTo(-tw, -22); ctx.lineTo(12, -22); ctx.lineTo(0, 22); ctx.lineTo(-tw - 12, 22); }
-      else { ctx.moveTo(-12, -22); ctx.lineTo(tw + 12, -22); ctx.lineTo(tw, 22); ctx.lineTo(0, 22); }
-      ctx.closePath(); ctx.fill();
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      outlined(ctx, tag, -s * tw / 2, 1, 26, '#fff', 'rgba(0,0,0,0.55)', 5, 900);
-      ctx.restore();
-    }
-    const nk = easeBack((t - 16) / 14);
-    if (nk > 0) {
-      ctx.save(); ctx.textAlign = al; ctx.textBaseline = 'alphabetic'; ctx.globalAlpha *= clamp((t - 16) / 6, 0, 1);
-      ctx.translate(nx, 618 + (1 - nk) * 90);
-      outlined(ctx, F.name, 0, 0, 96, '#fff', '#000', 18, 900);
-      outlined(ctx, F.name, 0, 0, 96, '#fff', ch.col, 7, 900);
-      ctx.globalAlpha *= clamp((t - 26) / 10, 0, 1);
-      outlined(ctx, ch.tag, 0, 52, 28, 'rgba(255,255,255,0.92)', 'rgba(0,0,0,0.75)', 6, 800);
-      ctx.restore();
-    }
+    const nx = side ? W + VX * 0.55 - 60 : 60 - VX * 0.55, nk = easeOut((t - 14) / 14); if (nk > 0) { ctx.save(); ctx.globalAlpha *= nk; ctx.textAlign = side ? 'right' : 'left'; ctx.translate(s * (1 - nk) * 140, 0); const lab = G.online ? (F === G.me ? '你' : '对手') : (F === G.p1 ? '玩家' : '电脑'); thinText(ctx, `${side ? '2P' : '1P'}  ${lab}`, nx, 452, 20, side ? '#ffe08a' : '#ff8a72', 4); goldText(ctx, F.name, nx, 532, Math.min(116, 430 / Math.max(2, [...F.name].length)), { sp: 8, shine: (t - 40) / 40 }); hair(ctx, side ? nx - 380 : nx + 380, side ? nx + 380 : nx - 380, 598, 0.8); thinText(ctx, ch.tag, nx, 620, 19, 'rgba(234,210,160,0.95)', 3); ctx.restore(); }
     ctx.restore();
   }
-  // 中缝闪电
-  if (t >= 14 && exK < 0.6) {
-    ctx.save(); ctx.globalAlpha *= 1 - exK / 0.6; ctx.lineJoin = 'round';
-    const seg = 14, pts = [];
-    for (let i = 0; i <= seg; i++) { const k = i / seg; pts.push([lerp(seamT, seamB, k) + (i && i < seg ? rnd(-14, 14) : 0), lerp(-10, H + 10, k)]); }
-    for (const [lw, col] of [[16, 'rgba(255,240,170,0.35)'], [7, '#fff6c8'], [2.5, '#ffffff']]) {
-      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke();
-    }
-    ctx.restore();
+  if (t >= 14 && eK < 0.6) {   // 中缝：一道亮刃，火往左、电往右
+    ctx.save(); ctx.globalAlpha *= 1 - eK / 0.6; ctx.globalCompositeOperation = 'lighter'; for (const [w, c] of [[70, 'rgba(255,150,70,0.10)'], [26, 'rgba(255,210,150,0.22)'], [8, 'rgba(255,240,214,0.75)'], [3, '#fff']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(sT, -30); ctx.lineTo(sB, H + 30); ctx.stroke(); } ctx.restore();
+    const q = Math.floor(t / 3); uBolt(ctx, sT + 4, -20, sB + 4, H + 20, q, { w: 3, a: 0.85 * (1 - eK), amp: 0.14, br: 6 });
   }
-  // 中间的 VS
-  const vk = (t - 22) / 8;
-  if (vk > 0 && exK < 1) {
-    const cx = W / 2, cy = 330;
-    ctx.save(); ctx.globalAlpha *= 1 - exK;
-    if (t >= 24 && t < 42) {           // 冲击波
-      const k = (t - 24) / 18; ctx.save(); ctx.globalAlpha *= 1 - k; ctx.strokeStyle = '#fff'; ctx.lineWidth = 16 * (1 - k) + 2;
-      ctx.beginPath(); ctx.ellipse(cx, cy, 80 + k * 640, (80 + k * 640) * 0.75, 0, 0, TAU); ctx.stroke(); ctx.restore();
-    }
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = 'rgba(255,236,150,0.9)'; ctx.lineWidth = 3;
-    for (let i = 0; i < (t >= 24 ? 6 : 0); i++) {     // 电弧
-      const a = rnd(TAU); let x = cx + Math.cos(a) * 120, y = cy + Math.sin(a) * 85; ctx.beginPath(); ctx.moveTo(x, y);
-      for (let s2 = 0; s2 < 5; s2++) { x += Math.cos(a) * 24 + rnd(-16, 16); y += Math.sin(a) * 20 + rnd(-16, 16); ctx.lineTo(x, y); }
-      ctx.stroke();
-    }
-    ctx.globalCompositeOperation = 'source-over';
-    const sc = vk < 1 ? 4 - 3 * easeOut(vk) : 1 + Math.sin(t * 0.25) * 0.03;
-    ctx.translate(cx, cy); ctx.rotate(-0.08); ctx.scale(sc, sc); ctx.globalAlpha *= clamp(vk * 2, 0, 1);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    ctx.font = `italic 600 230px ${FN}`;
-    ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 36; ctx.shadowOffsetY = 8;
-    ctx.lineWidth = 10; ctx.strokeStyle = '#120c08'; ctx.strokeText('VS', 0, 0);
-    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; ctx.shadowColor = 'transparent';
-    const vg = ctx.createLinearGradient(0, -95, 0, 95); vg.addColorStop(0, '#fffdf6'); vg.addColorStop(0.46, '#f1e1bd'); vg.addColorStop(0.5, '#c4934c'); vg.addColorStop(0.75, '#e6c98f'); vg.addColorStop(1, '#9c7034');
-    ctx.fillStyle = vg; ctx.fillText('VS', 0, 0);
-    ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,250,235,0.5)'; ctx.strokeText('VS', 0, 0);
-    ctx.restore();
+  const vk = (t - 22) / 8; if (vk > 0 && eK < 1) {
+    ctx.save(); ctx.globalAlpha *= (1 - eK) * clamp(vk * 2, 0, 1); if (t >= 24) { uGlow(ctx, W / 2, 318, 330 + slam * 260, '255,190,110', 0.55 + slam * 0.45); if (t < 44) uRing(ctx, W / 2, 318, 90 + (t - 24) * 40, 26, '255,236,200', 1 - (t - 24) / 20, 0.8); }
+    const sc = vk < 1 ? 3.4 - 2.4 * easeOut(vk) : 1; ctx.translate(W / 2, 318); ctx.rotate(-0.07); ctx.scale(sc, sc); ctx.font = `italic 600 210px ${FN}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 8; const g = ctx.createLinearGradient(0, -88, 0, 88); g.addColorStop(0, '#fffdf6'); g.addColorStop(0.46, '#f1e1bd'); g.addColorStop(0.5, '#b9853f'); g.addColorStop(0.78, '#e6c98f'); g.addColorStop(1, '#8a5f28'); ctx.fillStyle = g; ctx.fillText('VS', 0, 0); ctx.shadowColor = 'transparent'; ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,250,235,0.55)'; ctx.strokeText('VS', 0, 0); ctx.restore();
   }
-  // 顶部：场地 + 赛制
-  const sk = clamp((t - 30) / 10, 0, 1) * (1 - exK);
-  if (sk > 0) {
-    ctx.save(); ctx.globalAlpha *= sk; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.moveTo(W / 2 - 170, 14); ctx.lineTo(W / 2 + 180, 14); ctx.lineTo(W / 2 + 170, 52); ctx.lineTo(W / 2 - 180, 52); ctx.closePath(); ctx.fill();
-    outlined(ctx, `${STAGES[g.stage] || ''} · 三局两胜`, W / 2, 34, 24, '#fff', 'rgba(0,0,0,0.6)', 4, 800);
-    ctx.restore();
-  }
+  const sk = clamp((t - 30) / 10, 0, 1) * (1 - eK); if (sk > 0) { ctx.save(); ctx.globalAlpha *= sk; ctx.textAlign = 'center'; thinText(ctx, `${STAGES[G.stage] || ''} · 三局两胜`, W / 2, 40, 20, '#ead2a0', 5); hair(ctx, W / 2 - 200, W / 2 + 200, 64, 0.8); ctx.restore(); }
   ctx.restore();
-  // 砸下 VS 的白闪 / 退场时中缝的白闪
-  const fl = t >= 24 && t < 32 ? (32 - t) / 8 * 0.7 : 0, fe = ex > 0 && ex < 6 ? (6 - ex) / 6 * 0.5 : 0;
-  if (fl + fe > 0) { ctx.fillStyle = `rgba(255,255,255,${fl + fe})`; ctx.fillRect(-VX, 0, VW, H); }
-  if (!g.online && t > VS_SKIP && exK === 0) {
-    ctx.save(); ctx.globalAlpha = 0.45 + Math.sin(t * 0.12) * 0.25; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    outlined(ctx, '点击跳过 ›', W / 2, H - 26, 20, '#fff', 'rgba(0,0,0,0.6)', 4, 700);
-    ctx.restore();
-  }
+  const fl = t >= 24 && t < 32 ? (32 - t) / 8 * 0.6 : 0, fe = ex > 0 && ex < 6 ? (6 - ex) / 6 * 0.4 : 0; if (fl + fe > 0) { ctx.fillStyle = `rgba(255,248,232,${fl + fe})`; ctx.fillRect(-VX, 0, VW, H); }
+  if (!G.online && t > VS_SKIP && !eK) { ctx.save(); ctx.textAlign = 'center'; thinText(ctx, '点击跳过', W / 2, H - 24, 16, `rgba(243,236,223,${0.45 + Math.sin(t * 0.12) * 0.2})`, 4); ctx.restore(); }
 }
 
 // ---------- 奥义画面 ----------
@@ -580,127 +524,44 @@ function drawFinale(ctx) {
   if (f.part === 0) drawWinCard(ctx, f.w, f.l, f.t); else drawLoseCard(ctx, f.l, f.t);
   if (f.t > FIN_SKIP) {
     ctx.save(); ctx.globalAlpha = 0.45 + Math.sin(f.t * 0.12) * 0.25; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-    outlined(ctx, '点击屏幕继续 ›', W - 28, H - 26, 20, '#fff', 'rgba(0,0,0,0.6)', 4, 700);
+    thinText(ctx, '点击屏幕继续', W + VX * 0.5 - 40, H - 26, 16, 'rgba(243,236,223,0.9)', 4);
     ctx.restore();
   }
 }
 function drawWinCard(ctx, w, l, t) {
-  const ch = w.ch, key = ch.pics.win, im = IMG[key];
-  const px = 420, inA = clamp(t / 12, 0, 1);
-  const imp = t >= 26 ? Math.max(0, 1 - (t - 26) / 14) : 0;
-  ctx.save();
-  ctx.translate((hash01(t * 2.3) - 0.5) * 22 * imp, (hash01(t * 4.1) - 0.5) * 16 * imp);
-  ctx.globalAlpha = inA;
-  const bg = ctx.createRadialGradient(px, 360, 40, px, 360, 1000);
-  bg.addColorStop(0, ch.col2); bg.addColorStop(0.35, ch.col); bg.addColorStop(1, '#120814');
-  ctx.fillStyle = bg; ctx.fillRect(-VX - 30, -30, VW + 60, H + 60);
-  rays(ctx, px, 360, 24, t * 0.006, '#fff', 0.13);
-  // 彩纸
-  const cols = ['#ffd23a', '#ff5a4a', '#7fd8ff', '#ffffff', '#9cff7a'];
-  for (let i = 0; i < 70; i++) {
-    const sp = 1.4 + hash01(i) * 2.4, y = (t * sp * 2.2 + hash01(i + 200) * (H + 80)) % (H + 80) - 40, x = hash01(i + 100) * W + Math.sin(t * 0.05 + i) * 30;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.08 * (hash01(i + 300) - 0.5) * 2 + i); ctx.scale(1, Math.cos(t * 0.15 + i));
-    ctx.fillStyle = cols[i % 5]; ctx.fillRect(-7, -4, 14, 8); ctx.restore();
-  }
-  // 照片：从上面掉下来弹两下，再轻轻晃
-  if (im) {
-    const [cw, chh] = picFit(im, 460, 540);
-    const py = lerp(-chh, 372, easeBounce((t - 2) / 28));
-    const rot = -0.045 + Math.sin(t * 0.2) * 0.1 * Math.exp(-Math.max(0, t - 24) / 26) * (t > 24 ? 1 : 0);
-    ctx.save(); ctx.translate(px, py); ctx.rotate(rot);
-    const gb = ctx.createLinearGradient(-cw / 2, -chh / 2, cw / 2, chh / 2);
-    gb.addColorStop(0, '#fff6c0'); gb.addColorStop(0.35, '#e2a624'); gb.addColorStop(0.6, '#fff1a6'); gb.addColorStop(1, '#a8720e');
-    picFrame(ctx, cw, chh, 16, gb, '#5a3a06');
-    ctx.save(); ctx.beginPath(); ctx.rect(-cw / 2, -chh / 2, cw, chh); ctx.clip();
-    picDraw(ctx, key, im, -cw / 2, -chh / 2, cw, chh, 1.02 + t * 0.0009);
-    shine(ctx, cw, chh, ((t - 34) % 100) / 42);
-    ctx.restore();
-    // 彩带
-    ctx.save(); ctx.translate(0, chh / 2 - 6); ctx.rotate(-0.04);
-    ctx.fillStyle = '#9c1020'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * (cw / 2 - 10), -24); ctx.lineTo(s * (cw / 2 + 50), -24); ctx.lineTo(s * (cw / 2 + 30), 0); ctx.lineTo(s * (cw / 2 + 50), 24); ctx.lineTo(s * (cw / 2 - 10), 24); ctx.closePath(); ctx.fill(); }
-    ctx.fillStyle = '#d81e30'; ctx.fillRect(-cw / 2 - 14, -30, cw + 28, 60);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    outlined(ctx, 'WINNER', 0, 2, 40, '#ffe27a', '#5a0a10', 6, 900);
-    ctx.restore();
-    ctx.restore();
-    // 闪光
-    for (let i = 0; i < 9; i++) {
-      const a = hash01(i + 40) * TAU, rr = 0.5 + hash01(i + 60) * 0.25, s = Math.max(0, Math.sin(t * 0.09 + i * 1.7));
-      sparkle(ctx, px + Math.cos(a) * cw * rr * 1.1, 372 + Math.sin(a) * chh * rr * 1.05, 6 + 18 * s, `rgba(255,255,230,${0.9 * s})`);
-    }
-  }
-  // 文字
-  const tx = 935;
-  stampText(ctx, '胜利', tx, 250, 150, t - 22, 5, ['#fffbe0', '#ffb81e'], '#3a1c00', (i, k) => ({ rot: (i ? 0.06 : -0.06) * Math.min(1, k) }));
-  const nk = easeOut((t - 34) / 12);
+  const ch = w.ch, key = ch.pics.win, imp = t >= 26 ? Math.max(0, 1 - (t - 26) / 14) : 0, px = 372, a = clamp(t / 10, 0, 1), sw = slabW(IMG[key]), tr = w.id === 'red' ? 0.3 : 0.13;
+  ctx.save(); ctx.translate((hash01(t * 2.3) - 0.5) * 16 * imp, (hash01(t * 4.1) - 0.5) * 12 * imp);
+  photoBg(ctx, key, ch, w.id === 'red' ? 0.68 : 0.76); ctx.globalAlpha = a;
+  let g = ctx.createLinearGradient(-VX, 0, W + VX, H * 0.4); g.addColorStop(0, `rgba(${ch.rgb},${tr})`); g.addColorStop(0.5, `rgba(${ch.rgb},0.04)`); g.addColorStop(1, 'rgba(8,6,10,0.7)'); ctx.fillStyle = g; ctx.fillRect(-VX - 30, -30, VW + 60, H + 60);
+  if (w.id !== 'red') { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#7f8fc4'; ctx.fillRect(-VX - 30, -30, VW + 60, H + 60); ctx.restore(); }
+  uRays(ctx, px, 330, 120, 1500, t * 0.004, '255,226,170', 0.10, 14);
+  elemBack(ctx, w.id, px, H + 10, t, clamp((t - 6) / 20, 0, 1));
+  const k = easeOut((t - 2) / 16); ctx.save(); ctx.translate(px - (1 - k) * 900, 352); slab(ctx, key, ch, sw, 620, t, { shine: ((t - 40) % 130) / 46 }); if (t < 20 && t > 12) { ctx.save(); slabPath(ctx, sw, 620); ctx.fillStyle = `rgba(255,250,238,${(20 - t) / 8 * 0.8})`; ctx.fill(); ctx.restore(); } ctx.restore();
+  ctx.save(); ctx.globalAlpha = a; if (w.id === 'red') uEmbers(ctx, 46, t, 0.9); else uEmbers(ctx, 40, t, 0.8, true); ctx.restore();
+  // 右边：名字最大，印章砸在旁边，下面一行战绩
+  const tx = 930, nk = easeOut((t - 14) / 14); ctx.textAlign = 'center';
   if (nk > 0) {
-    ctx.save(); ctx.globalAlpha *= nk; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    outlined(ctx, w.name, tx + (1 - nk) * 200, 400, 66, '#fff', '#000', 10, 900);
-    ctx.globalAlpha *= clamp((t - 44) / 10, 0, 1);
-    outlined(ctx, `最终比分  ${w.wins} : ${l.wins}`, tx, 478, 30, '#fff2b0', 'rgba(0,0,0,0.75)', 6, 800);
-    ctx.restore();
+    const size = Math.min(150, 460 / Math.max(2, [...w.name].length) * 0.82), sk = (t - 26) / 7;
+    ctx.save(); ctx.globalAlpha *= nk; ctx.translate((1 - nk) * 120, 0); thinText(ctx, '最终胜者', tx, 188, 22, '#ead2a0', 14); hair(ctx, tx - 250, tx + 250, 216, 0.9);
+    goldText(ctx, w.name, tx, 312, size, { sp: size * 0.08, shine: (t - 34) / 40 }); hair(ctx, tx - 250, tx + 250, 408, 0.9); ctx.restore();
+    const nw = size * [...w.name].length * 1.08; sealStamp(ctx, '胜利', Math.min(W + VX * 0.5 - 60, tx + nw / 2 + 62), 262, 44, sk);
+    const s = clamp((t - 38) / 14, 0, 1); if (s > 0) { ctx.save(); ctx.globalAlpha *= s; [[`${w.wins} : ${l.wins}`, '回合比分'], [String(w.stats.maxCombo), '最高连击'], [String(w.stats.dmg), '总伤害']].forEach(([v, n], i) => { const x = tx + (i - 1) * 168; thinText(ctx, v, x, 462, 44, '#f6efe2', 1, FN, 600); thinText(ctx, n, x, 502, 16, 'rgba(216,189,136,0.9)', 5); if (i) { ctx.fillStyle = 'rgba(201,165,102,0.35)'; ctx.fillRect(x - 84, 446, 1, 58); } }); ctx.restore(); }
   }
   ctx.restore();
-  // 过场：斜着擦黑，接失败画面
-  const wk = (t - (FIN_WIN - 16)) / 16;
-  if (wk > 0) {
-    const x = lerp(-300, W + 300, easeOut(wk));
-    ctx.save(); ctx.fillStyle = '#0b0e16'; ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(x + 200, 0); ctx.lineTo(x - 200, H); ctx.lineTo(-10, H); ctx.closePath(); ctx.fill(); ctx.restore();
-  }
+  if (t >= 26 && t < 34) { ctx.fillStyle = `rgba(255,246,228,${(34 - t) / 8 * 0.35})`; ctx.fillRect(-VX, 0, VW, H); }
+  const wk = (t - (FIN_WIN - 16)) / 16; if (wk > 0) { ctx.fillStyle = `rgba(8,8,12,${wk})`; ctx.fillRect(-VX, 0, VW, H); }
 }
 function drawLoseCard(ctx, l, t) {
-  const ch = l.ch, key = ch.pics.lose, im = IMG[key], gim = grayPic(key);
-  const px = 420, nailY = 70;
-  ctx.save();
-  const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#1e2636'); bg.addColorStop(1, '#06080d');
-  ctx.fillStyle = bg; ctx.fillRect(-VX, 0, VW, H);
-  // 雨
-  ctx.strokeStyle = 'rgba(170,192,225,0.28)'; ctx.lineWidth = 2; ctx.beginPath();
-  for (let i = 0; i < 110; i++) {
-    const sp = 14 + hash01(i) * 10, y = (t * sp + hash01(i + 9) * (H + 120)) % (H + 120) - 60, x = (hash01(i + 30) * (W + 200) - y * 0.22 + 100) % (W + 200) - 100;
-    ctx.moveTo(x, y); ctx.lineTo(x - 7, y + 30);
-  }
-  ctx.stroke();
-  // 照片：掉下来挂在钉子上来回晃，最后歪着停住；颜色慢慢褪成灰的，再裂开
-  if (im) {
-    const [cw, chh] = picFit(im, 400, 480);
-    const drop = (1 - easeOut(t / 16)) * -640;
-    const rot = 0.36 * Math.cos(t * 0.15) * Math.exp(-t / 46) + 0.075;
-    ctx.save(); ctx.translate(px, nailY + drop); ctx.rotate(rot);
-    const top = 48, b = 12;
-    ctx.strokeStyle = '#c9b48a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-cw * 0.38, top - b); ctx.lineTo(0, 0); ctx.lineTo(cw * 0.38, top - b); ctx.stroke();
-    ctx.translate(0, top + chh / 2);
-    picFrame(ctx, cw, chh, b, '#5d5348', '#2b251f');
-    ctx.save(); ctx.beginPath(); ctx.rect(-cw / 2, -chh / 2, cw, chh); ctx.clip();
-    picDraw(ctx, key, im, -cw / 2, -chh / 2, cw, chh, 1.03);
-    const gk = clamp((t - 14) / 40, 0, 0.92);
-    if (gim) { ctx.globalAlpha = gk; picDraw(ctx, key, gim, -cw / 2, -chh / 2, cw, chh, 1.03); ctx.globalAlpha = 1; }
-    else { ctx.fillStyle = `rgba(40,50,70,${gk * 0.6})`; ctx.fillRect(-cw / 2, -chh / 2, cw, chh); }
-    const vg = ctx.createRadialGradient(0, 0, Math.min(cw, chh) * 0.3, 0, 0, Math.max(cw, chh) * 0.75);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(0,0,10,${0.55 * gk})`); ctx.fillStyle = vg; ctx.fillRect(-cw / 2, -chh / 2, cw, chh);
-    // 裂纹放在照片右下角、只裂一小片，不挡脸
-    cracks(ctx, cw * 0.36, chh * 0.34, 23, (t - 52) / 10, Math.max(cw, chh) * 0.3);
-    ctx.restore();
-    ctx.restore();
-    // 钉子
-    ctx.save(); ctx.fillStyle = '#9aa3ad'; ctx.beginPath(); ctx.arc(px, nailY + drop, 8, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#e8edf2'; ctx.beginPath(); ctx.arc(px - 2, nailY + drop - 2, 3, 0, TAU); ctx.fill(); ctx.restore();
-  }
-  // 文字：一个字一个字掉下来，最后耷拉着
-  const tx = 935;
-  stampText(ctx, '败北', tx, 250, 140, t - 18, 7, ['#e4ecf8', '#6f7e96'], '#0a0d14', (i, k) => ({
-    dy: k < 1 ? -(1 - easeBounce(k)) * 220 : Math.sin((t - 18 - i * 7) * 0.04) * 4 + 6, rot: (i ? 0.12 : -0.08) * Math.min(1, k)
-  }));
-  const nk = clamp((t - 36) / 14, 0, 1);
-  if (nk > 0) {
-    ctx.save(); ctx.globalAlpha *= nk; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    outlined(ctx, l.name, tx, 400 + (1 - nk) * 20, 60, '#c9d3e2', '#000', 9, 900);
-    const sub = '胜败乃兵家常事', n = clamp(Math.floor((t - 56) / 4), 0, sub.length);
-    if (n > 0) outlined(ctx, sub.slice(0, n), tx, 474, 28, 'rgba(210,222,240,0.8)', 'rgba(0,0,0,0.7)', 5, 700);
-    ctx.restore();
-  }
-  // 开头从黑场淡入；结尾淡出
-  const a = Math.max(clamp(1 - t / 10, 0, 1), clamp((t - (FIN_LOSE - 12)) / 12, 0, 1));
-  if (a > 0) { ctx.fillStyle = `rgba(11,14,22,${a})`; ctx.fillRect(-VX, 0, VW, H); }
+  const ch = l.ch, key = ch.pics.lose, gim = grayPic(key), px = 372, a = clamp(t / 12, 0, 1);
+  ctx.save(); photoBg(ctx, key, ch, 0.78); let g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(26,36,54,0.75)'); g.addColorStop(1, 'rgba(5,7,11,0.9)'); ctx.fillStyle = g; ctx.fillRect(-VX - 30, -30, VW + 60, H + 60);
+  uGlow(ctx, px, 120, 700, '120,150,200', 0.16, 0.8); uRain(ctx, t, 90, 0.6, 0);
+  const k = easeOut((t - 2) / 20), tilt = 0.035 * easeOut((t - 50) / 12), drop = 14 * easeOut((t - 50) / 12); ctx.save(); ctx.globalAlpha = a; ctx.translate(px, 352 + (1 - k) * 60 + drop); ctx.rotate(tilt);
+  slab(ctx, key, ch, 520, 610, t, { gim, gray: clamp((t - 14) / 44, 0, 0.94), cold: true, edge: 0.12 }); ctx.save(); slabPath(ctx, 520, 610); ctx.clip(); cracks(ctx, 210, 210, 23, (t - 52) / 10, 240, 0.8); ctx.restore(); ctx.restore();
+  uRain(ctx, t + 40, 40, 0.5, 0);
+  const tx = 930, nk = easeOut((t - 18) / 16); ctx.textAlign = 'center';
+  if (nk > 0) { ctx.save(); ctx.globalAlpha *= nk; const size = Math.min(130, 460 / Math.max(2, [...l.name].length) * 0.7); hair(ctx, tx - 230, tx + 230, 224, 0.6, '150,165,190'); goldText(ctx, l.name, tx, 312, size, { sp: size * 0.08, cols: ['#f2f6fb', '#d5dde8', '#8492a6', '#aebaca', '#5c6879'] }); hair(ctx, tx - 230, tx + 230, 400, 0.6, '150,165,190'); ctx.restore();
+    sealStamp(ctx, '败北', tx + size * [...l.name].length * 0.54 + 58, 268, 40, (t - 34) / 8, '#3d4654');
+    const sub = '胜败乃兵家常事', n = clamp(Math.floor((t - 56) / 4), 0, sub.length); if (n > 0) thinText(ctx, sub.slice(0, n), tx, 448, 24, 'rgba(206,216,232,0.85)', 8); }
   ctx.restore();
+  const q = Math.max(clamp(1 - t / 10, 0, 1), clamp((t - (FIN_LOSE - 12)) / 12, 0, 1)); if (q > 0) { ctx.fillStyle = `rgba(8,8,12,${q})`; ctx.fillRect(-VX, 0, VW, H); }
 }
