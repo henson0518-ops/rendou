@@ -585,7 +585,7 @@ function loop(now) {
   if (!stepped && !needDraw) return;
   needDraw = false; LOOPN.draws++;
   if (selOpen()) { drawSelect(); return; }   // 选人页把后面全盖住了，不用再画对战
-  updateTouchCd(); updateEmoCd(); updateCine();
+  updateTouchCd(); updateEmoCd(); updateCine(); updateThru();
   render();
 }
 
@@ -674,9 +674,11 @@ function placeOne(b) {
   el.style[b.side === 'L' ? 'left' : 'right'] = `calc(var(--u) * ${(cx - d / 2).toFixed(2)})`;
   el.style.bottom = `calc(var(--u) * ${(cy - d / 2).toFixed(2)})`;
   el.style.setProperty('--d', d.toFixed(2)); el.style.setProperty('--s', L.s.toFixed(2));
+  TBPOS[b.id] = { x: (b.side === 'L' ? cx : SW - cx) * W / 100 - VX, y: H - cy * W / 100, r: d * W / 200 };   // 同一个位置换成对战区坐标，给 updateThru 用
   if (b.id === 'stick') el.style.width = el.style.height = `calc(var(--u) * ${d.toFixed(2)})`;
   if (b.id === 'ult' && TBEL.glow) { const g = TBEL.glow; g.style.width = g.style.height = `calc(var(--u) * ${d.toFixed(2)})`; g.style.right = el.style.right; g.style.bottom = el.style.bottom; }
 }
+const TBPOS = {};
 function placeTouch() { for (const b of touchSlots()) placeOne(b); }
 // 左手摇杆：按住往左 / 右推就走，松手回中。只看左右（防御还是旁边的「防御」键）
 // 中间一小圈不算（防手指轻微晃动就走动）；推过这一圈才算按住方向。摇杆只改 TOUCH.left / right，和以前的左右键一样走按键
@@ -735,6 +737,22 @@ let cineOn = false;
 function updateCine() {
   const g = game, UV = ultView(), on = g.mode === 'fight' && !LE.on && !!(g.cutin || (g.react && g.react.t >= 0) || (UV && ultHideHud(UV)) || ((g.phase === 'ko' || g.phase === 'timeup') && g.phaseT > 20));
   if (on === cineOn) return; cineOn = on; rootEl.classList.toggle('cine', on);
+}
+// 有人站到触屏按键后面：盖住他的那几个键变淡，看得见人；人走开就恢复。只改透明度，位置和能按的范围不变（纯界面，只读对战状态）
+// 用对战区坐标算，不量网页元素，所以手机竖着拿（整页转 90°）、宽屏、玩家自己拖过的按键都一样准
+const THRU = {};
+function updateThru() {
+  const g = game, on = g.mode === 'fight' && !LE.on && g.p1 && touchEl.classList.contains('show');
+  for (const id in TBPOS) {
+    const b = TBPOS[id]; let hit = false;
+    if (on) for (const F of [g.p1, g.p2]) {
+      const low = F.state === 'down' || F.state === 'ko' || (F.state === 'launched' && F.pose.ly > 0.5), hw = low ? 105 : F.bulkT > 0 ? 66 : 52, hh = low ? 70 : F.bulkT > 0 ? 255 : 235;   // 人在画面上大概占多大
+      const dx = Math.max(0, Math.abs(b.x - F.x) - hw), dy = Math.max(0, F.y - hh - b.y, b.y - F.y);
+      if (Math.hypot(dx, dy) < b.r + (THRU[id] ? 10 : -4)) { hit = true; break; }   // 变淡以后要多走开一点才恢复，站在边上不会一闪一闪
+    }
+    if (hit === !!THRU[id]) continue; THRU[id] = hit;
+    const el = id === 'stick' ? stickEl : TBEL[id]; if (el) el.classList.toggle('thru', hit);
+  }
 }
 // 触屏技能键：按住「防」时显示进阶技，空中显示空中技
 function updateTouchCd() {

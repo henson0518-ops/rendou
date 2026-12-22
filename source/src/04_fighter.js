@@ -30,7 +30,7 @@ class Fighter {
     this.state = 'intro'; this.st = 0; this.act = null; this.actName = null; this.actF = 0; this.actSerial = 0;
     this.hitstun = 0; this.inv = 0; this.blockstun = 0; this.stunT = 0; this.slow = 0; this.downT = 0;
     this.cd = { s1: 0, s2: 0, s3: 0, d1: 0, d2: 0, d3: 0, a2: 0, tf: 0 };   // tf：变身单独冷却，变身期间 O 键的招式不受影响 this.dashCd = 0; this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
-    this.combo = 0; this.comboDmg = 0; this.cancelN = 0; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.n6Pop = false; this.palmS = -1; this.heldRot = 0; this.heldPose = ''; this.holdTh = -Math.PI / 2; this.ultLock = -1; this.ultLand = -1; this.ultMiss = false; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0; this.vCd = 0;
+    this.combo = 0; this.comboDmg = 0; this.cancelN = 0; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.n6Pop = false; this.n6Snd = 0; this.oiP = 0; this.palmS = -1; this.heldRot = 0; this.heldPose = ''; this.holdTh = -Math.PI / 2; this.ultLock = -1; this.ultLand = -1; this.ultMiss = false; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0; this.vCd = 0;
     this.ghosts = []; this.hitIds = new Set(); this.hitConfirm = false; this.qSk = null; this.link = null;
     this.noBelt = false; this.beltLen = 0; this.beltAmp = 0; this.flipT = -1; this.dashBack = false; this.walkDir = 1;
     this.denyT = 0;
@@ -46,6 +46,7 @@ class Fighter {
     if (this.state === 'action' && this.act && this.act.end && s !== 'action') this.act.end(this);
     if (s !== 'action') { this.act = null; this.actName = null; }
     this.state = s; this.st = 0;
+    if (s !== 'hit' && s !== 'launched' && s !== 'down' && s !== 'held' && s !== 'stun') this.oiP = 0;   // 站稳了：这套连招没把人打倒，那声「oi！」就不喊了
   }
   beginAct(name, opts) {
     const A = ACT[name];
@@ -301,7 +302,7 @@ class Fighter {
     return false;
   }
   doSub() {
-    const o = this.opp; this.en -= 25;
+    const o = this.opp; this.en -= 25; this.n6Snd = 0;
     game.ents.push(new Log(this.x, this.y - 100)); poofAt(this.x, this.y - 100, 16); sfx('poof');
     const away = sgn(this.x - o.x);
     let nx = o.x + away * 260;
@@ -337,8 +338,8 @@ class Fighter {
     if (this.state === 'air') { this.setState('land'); this.vx *= 0.3; landFx(this); sfx('land' + this.id); this.flipT = -1; this.pose.rot = 0; }
     else if (this.state === 'launched') {
       if (this.hp <= 0) this.setState('ko'); else { this.setState('down'); this.downT = 40; }
-      this.vx *= 0.5; dust(this.x, GROUND, 10);
-      if (this.hp <= 0) { sfx('koLand'); game.shake = Math.max(game.shake, 12); } else { sfx('slam'); game.shake = Math.max(game.shake, 5); }   // 被 K.O. 的人摔到地上：低沉的轰响 + 骨头声
+      this.vx *= 0.5; dust(this.x, GROUND, 10); if (this.hp > 0 && !this.opp.qSk && !this.opp.link) knockCry(this);   // 连招最后真的倒地：补喊那声「oi！」；对面马上又要接技能的话再等等
+      if (this.hp <= 0) { sfx('koLand'); game.shake = Math.max(game.shake, 12); } else { sfx(this.n6Snd ? 'n6down' : 'slam'); this.n6Snd = 0; game.shake = Math.max(game.shake, 5); }   // 被 K.O. 的人摔到地上：低沉的轰响 + 骨头声
     } else if (this.state === 'action' && this.act && this.act.landEnd) { this.endAct(); this.setState('land'); dust(this.x, GROUND, 4); }
     this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
   }

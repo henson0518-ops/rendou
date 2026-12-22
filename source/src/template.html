@@ -284,6 +284,11 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 #touch .tb,#touch .tstick,#touch .tglow,#btnPause,#btnFullF,#btnEmo{transition:opacity .16s}
 #root.cine #touch .tb,#root.cine #touch .tstick,#root.cine #touch .tglow,#root.cine #btnPause,#root.cine #btnFullF,#root.cine #btnEmo,#root.cine #emoPanel{opacity:0!important;animation:none}
 
+/* 有人站在按键后面（updateThru）：那几个键变淡，按下去时亮一点，看得出按到了 */
+#touch .tb.thru,#touch .tstick.thru{opacity:.26}
+#touch .tb.thru.on,#touch .tstick.thru.on{opacity:.55}
+#touch .tb-ult.thru+.tglow{opacity:.2;animation:none}
+
 /* 触屏按键：深色玻璃底 + 彩色光圈，按下发光 */
 #touch{position:absolute;inset:0;z-index:4;display:none;pointer-events:none}
 #touch.show{display:block}

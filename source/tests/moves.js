@@ -560,21 +560,33 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => { window.__vlog = []; const g = __ND.game; g.p2.en = 100; g.p2.cd = {}; g.ai2.tick = () => {}; g.ai2.inp.clear(); g.ai2.inp.press('s3'); });
   await step(40);
   ok(await ev(() => __ND.game.p2.bulkT > 0 && window.__vlog.join() === 'goldBox'), '对手（电脑）的安皇爆衣也喊 ' + await ev(() => window.__vlog.join()));
-  // 被平A第 6 下（击倒那一下）打中的瞬间喊一声：隆帝「oi！」、安皇自己的录音；两次之间至少隔 8 秒
+  // 被平A第 6 下打倒，真的倒到地上那一刻喊一声：隆帝「oi！」、安皇自己的录音；两次之间至少隔 8 秒
   ok(await ev(() => !!(__ND.AU.vbuf.redUlt && __ND.AU.vbuf.redBox && __ND.AU.vbuf.redOi && __ND.AU.vbuf.redUlt.duration > 1.5 && __ND.AU.vbuf.redBox.duration > 1.5 && __ND.AU.vbuf.redOi.duration > 0.8 && __ND.AU.vbuf.redWin && __ND.AU.vbuf.redWin.duration > 1.5)), '隆帝语音能解码（含胜利语音）');
   const vN = (k) => ev(k => window.__vlog.filter(n => n === k).length, k);
   // 对手用 act 这一招、以 type 打中我方一下
   const hitBy = (act, type) => ev(([act, type]) => { const g = __ND.game, A = g.p2, B = g.p1; B.hp = B.maxHp; B.inv = 0; B.setState('idle'); A.actName = act; __ND.applyHit(A, B, { dmg: 5, type }); A.actName = null; }, [act, type]);
+  const fall = async () => { await step(60); };   // 等他摔到地上
   await place({ ax: 500, bx: 600 }); await ev(() => { window.__vlog = []; __ND.game.p1.vCd = 0; });
   for (const n of [1, 2, 3, 4, 5]) await hitBy('gold_n' + n, 'hit');
   await hitBy('gold_d1', 'knock'); await hitBy('gold_n6', 'hit');
   ok(await vN('redOi') === 0, '平A前 5 下、别的招打倒、第 6 招里的前一下都不喊 ' + await ev(() => window.__vlog.join()));
-  await hitBy('gold_n6', 'knock'); ok(await vN('redOi') === 1, '隆帝被平A第 6 下打倒的瞬间喊「oi！」');
-  await hitBy('gold_n6', 'knock'); ok(await vN('redOi') === 1, '刚喊过，8 秒内不再喊');
-  await ev(() => { __ND.game.p1.vCd = 0; }); await hitBy('gold_n6', 'knock'); ok(await vN('redOi') === 2, '冷却过了，再被打倒又喊');
+  await hitBy('gold_n6', 'knock'); ok(await vN('redOi') === 0, '还在空中：先不喊'); await fall(); ok(await vN('redOi') === 1, '隆帝被平A第 6 下打倒，倒地那一刻喊「oi！」');
+  await hitBy('gold_n6', 'knock'); await fall(); ok(await vN('redOi') === 1, '刚喊过，8 秒内不再喊');
+  await ev(() => { __ND.game.p1.vCd = 0; }); await hitBy('gold_n6', 'knock'); await fall(); ok(await vN('redOi') === 2, '冷却过了，再被打倒又喊');
   await setup('gold'); await place({ ax: 500, bx: 600 }); await ev(() => { window.__vlog = []; });
-  await hitBy('red_n6', 'knock');
+  await hitBy('red_n6', 'knock'); await fall();
   ok(await ev(() => window.__vlog.join() === 'goldOi'), '安皇被平A第 6 下打倒喊自己的语音，不喊隆帝的 ' + await ev(() => window.__vlog.join()));
+  // 被弹起来接着连：不喊、先记着；站稳了就清掉；这套连招最后真的倒地才喊；被 K.O. 不喊
+  for (const pc of ['red', 'gold']) {
+    await setup(pc); await place({ ax: 500, bx: 600 });
+    const r = await ev(() => { const g = __ND.game, A = g.p1, B = g.p2, L = () => window.__vlog.length, out = []; const hit = () => { B.inv = 0; A.actName = A.id + '_n6'; __ND.applyHit(A, B, { dmg: 5, type: 'knock', kbY: -8 }); A.actName = null; }, run = n => { for (let i = 0; i < n; i++) __ND.tick(); };
+      g.ai2.tick = () => {}; g.ai2.inp.clear(); B.vCd = 0; window.__vlog = [];
+      hit(); run(12); B.y = 615; B.setState('hit'); B.hitstun = 10; out.push(L()); run(40); out.push(L(), B.oiP);        // 弹起来、站稳了
+      hit(); run(12); B.y = 615; B.setState('hit'); B.hitstun = 30; out.push(L()); A.actName = A.id + '_s1'; __ND.applyHit(A, B, { dmg: 60, type: 'knock', kbY: -8, src: 'x' }); A.actName = null; out.push(L()); run(60); out.push(L());   // 弹起来，最后被技能打倒
+      run(60); B.vCd = 0; B.setState('idle'); B.hp = 3; hit(); run(120); out.push(L()); return out.join(); });
+    ok(r === '0,0,0,0,0,1,1', `「oi！」喊完就倒地：弹起来不喊、站稳就算了、连招最后倒地才喊、K.O. 不喊（打人的是 ${pc}）` + r);
+  }
+  await setup('gold'); await place({ ax: 500, bx: 600 });
   // 第 6 下没够着、飞出去的远程月牙打中也喊
   await ev(() => { window.__vlog = []; const g = __ND.game, A = g.p2, B = g.p1; B.vCd = 0; B.hp = B.maxHp; B.inv = 0; B.setState('idle'); A.actName = null; __ND.applyHit(A, B, { src: 'n6far', dmg: 30, type: 'knock' }); });
   ok(await ev(() => window.__vlog.join() === 'goldOi'), '第 6 下的远程月牙打倒也喊 ' + await ev(() => window.__vlog.join()));
@@ -759,6 +771,11 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     ok(q.dash === '替身' && q.atk === '攻击' && q.svgs >= 6, '触屏按键是图案 + 小字，「冲」改成「替身」 ' + JSON.stringify(q));
   }
   // 左手摇杆：往右推就往右走、往左推往左走，推得很轻（中间那一小圈）不动，松手就停；左右键已经去掉
+    // 有人站到触屏按键后面：盖住他的键变淡，走开就恢复，位置不变
+    { const rect = () => ev(() => { const b = document.querySelector('#touch .tb-s1').getBoundingClientRect(); return [b.left, b.top, b.width].map(Math.round).join(); }), thin = () => ev(() => [...document.querySelectorAll('#touch .thru')].map(e => e.dataset.id).join());
+      const go = async x => { await ev(x => { const g = __ND.game; g.ai2.tick = () => {}; g.ai2.inp.clear(); for (const F of [g.p1, g.p2]) { F.setState('idle'); F.vx = 0; } g.p1.x = 640; g.p2.x = x; __ND.P1IN.clear(); }, x); await p.waitForTimeout(250); };
+      await go(560); const r0 = await rect(), t0 = await thin(); await go(1130); const r1 = await rect(), t1 = await thin(); await go(560); const t2 = await thin();
+      ok(!t0 && /s1/.test(t1) && !/down|stick/.test(t1) && !t2 && r0 === r1, '人站到按键后面，那几个键变淡，走开恢复，位置不变 ' + JSON.stringify([t0, t1, t2])); }
   q = await ev(() => {
     const g = __ND.game, d = document, st = d.querySelector('#touch .tstick'); if (!st) return { none: true };
     st.getBoundingClientRect = () => ({ left: 100, top: 500, width: 150, height: 150, right: 250, bottom: 650 });

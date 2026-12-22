@@ -122,6 +122,7 @@ function star(ctx, x, y, r, rot) {
 // ================= 命中判定 =================
 // 返回 false（没打到）/ 'hit' / 'block'（被防住）/ 'parry'（被安皇看破）
 const KNOCK_VOICE = { red: 'redOi', gold: 'goldOi' };   // 被平A第 6 下击倒时喊的语音
+function knockCry(F) { if (!F.oiP) return; F.oiP = 0; if (F.vCd > 0) return; F.vCd = 480; AU.voice(KNOCK_VOICE[F.id]); }   // oiP：该喊还没喊（站稳了就清掉，见 Fighter.setState）
 function applyHit(att, def, p) {
   if (def.state === 'ko' || def.inv > 0 || def.hp <= 0) return false;
   const linked = att.link && att.state === 'action' && att.actSerial === att.link.ser;   // 平A接出来的技能：倒地也打得到
@@ -212,9 +213,14 @@ function applyHit(att, def, p) {
   const blood = def.hp <= 0 || dmg >= 90 || (ULT_SRC[p.src] && big) ? 3 : dmg >= 55 ? 2 : dmg >= 30 ? 1 : 0;
   if (!p.clean) vfxHit(att, def, hx, hy, dmg, big, !!ULT_SRC[p.src], dirX, blood);   // 特效 2.0 + 喷血（纯画面）
   // 打击音效分级：轻 / 中 / 重 / 爆；招式自带音效时再垫一层肉感；连击越多越亮；反击加一声重音
+  const six = p.type === 'knock' && (p.src === 'n6far' || att.actName === att.id + '_n6');   // 平A第六下（近身或飞出去的月牙）
+  def.n6Snd = six && att.id === 'red' && def.hp > 0 ? 1 : 0;   // 被隆帝第六下打倒：落地或弹起的那一帧要响一声低沉的火爆（只用来挑声音）
   const tier = dmg >= 90 || (ULT_SRC[p.src] && big) ? 'crush' : dmg >= 55 ? 'heavy' : dmg >= 30 ? 'hitM' : 'hit';
   if (!p.mute) {   // mute：奥义演出自己放一整套打击声，不叠普通的
   sfx(p.sfx || tier); if (p.sfx && p.sfx !== tier) sfx(tier === 'hit' ? 'thump' : tier);
+  // 加厚：按招式本来的伤害分（连到后面伤害打折，声音不打折）。平A前五下和空中踢不加；第六下、技能按中 / 重 / 爆加
+  if (six) { if (att.id === 'red') sfx(def.hp > 0 ? 'n6hit' : 'thH'); else if (p.src) sfx('thH'); }   // 安皇过肩摔的那一声留到砸地那一帧（ACT.gold_n6）
+  else if (!ULT_SRC[p.src] && !(att.act && att.act.normal && !p.src) && !/airk$|_ult$/.test(att.actName || '')) { const b = p.dmg || 0; if (b >= 90) sfx('thX'); else if (b >= 55) sfx('thH'); else if (b >= 25) sfx('thM'); }
   sfx('flesh');   // 拳拳到肉：每一下都垫一声闷肉响
   if (att && (att.id === 'red' || att.id === 'gold')) sfx(att.id === 'red' ? 'el_rx' : 'el_gx');   // 打中时的属性音效：隆帝烫一下的「噗嗞」，安皇电一下的「啪滋滋」
   if (blood >= 1) sfx(blood >= 3 ? 'bloodX' : blood >= 2 ? 'bloodL' : 'blood');
@@ -222,7 +228,10 @@ function applyHit(att, def, p) {
   if (def.combo >= 3) AU.play('combo', def.combo);
   }
   // 被平A第 6 下（收尾击倒那一下，含没够着时飞出去的远程月牙）打中的瞬间喊一声（隆帝「oi！」、安皇本人录音）：两次之间至少隔 8 秒；冷却按帧数算，联机两边一致
-  if (p.type === 'knock' && (p.src === 'n6far' || att.actName === att.id + '_n6') && def.vCd <= 0 && KNOCK_VOICE[def.id]) { def.vCd = 480; AU.voice(KNOCK_VOICE[def.id]); }
+  // 「oi！」（两个人各一句）要喊完就倒地：近身挨第六下先记着（oiP），真的倒到地上那一刻才喊（ACT.gold_n6 砸地那帧、Fighter.onLand）；被弹起来接着连就继续记着，等这套连招最后把人打倒
+  // 远处的月牙直接把人打飞，当场就喊；被 K.O. 或挨奥义时有自己的声音，不喊
+  if (def.hp <= 0 || ULT_SRC[p.src]) def.oiP = 0;
+  else if (six && KNOCK_VOICE[def.id]) { def.oiP = 1; if (p.src) knockCry(def); }
   if (counter) sfx('counter');
   // 打击感：停顿和震屏按伤害分级（重击停得更久、震得更狠，反击再多停一点）
   const hs0 = p.hitstop !== undefined ? p.hitstop : (dmg >= 55 ? 10 : 6);
@@ -279,9 +288,11 @@ const N6_LOOP = 18, N6_POP_STUN = 30, RED_POP = 5, RED_LOOP = 9;
 // N6_LOOP：安皇从抓住算第几帧接第一下；RED_POP / RED_LOOP：隆帝炎·重拳打中后第几帧弹起 / 接第一下
 function n6PopOpp(F, pullX) {
   const o = F.opp;
-  if (!(o.hp > 0 && !o.n6Pop && (o.state === 'launched' || o.state === 'down'))) return;
+  if (!(o.hp > 0 && !o.n6Pop && (o.state === 'launched' || o.state === 'down'))) return false;
+  if (F.id === 'red') sfx('n6down'); o.n6Snd = 0;   // 隆帝：弹起来的这一帧一声低沉的火爆；安皇的那一声是砸地的雷
   o.n6Pop = true; o.setState('hit'); o.hitstun = N6_POP_STUN; o.y = GROUND; o.vy = 0; o.vx = 0; o.pullX = pullX;
   popText(o.x, o.y - 260, '弹起!', F.id === 'red' ? '#ffb36b' : '#ffe680', 24, 36);
+  return true;
 }
 function n6Loop(F, next) { if (Math.abs(F.opp.x - F.x) > 20) F.face = sgn(F.opp.x - F.x); F.beginAct(next); }
 // 第六下远程月牙（N6Flame / N6Bolt）还在飞：平A途中按的技能先等它打中（或飞完）再出，打中了就带 link 接得上
@@ -341,7 +352,7 @@ ACT.red_n6 = {   // 收尾：双拳交叉打出 X，再一记炎·重拳，火�
     if (f >= 5 && f <= 6) F.strike('n6x', { x0: 15, x1: 150, y0: -205, y1: -80 }, { dmg: 18, stun: 20, kb: 1.2, fx: 'red', hitstop: 7, shake: 8 });
     if (f === 9) { sfx('fire'); }
     if (f >= 11 && f <= 14) {
-      const r = F.strike('n6', { x0: 10, x1: 160, y0: -185, y1: -80 }, { dmg: 44, kb: 9, kbY: -8, type: 'knock', fx: 'red', heavy: true, burn: 1, hitstop: 10 });
+      const r = F.strike('n6', { x0: 10, x1: 160, y0: -185, y1: -80 }, { dmg: 44, kb: 9, kbY: -8, type: 'knock', fx: 'red', heavy: true, burn: 1, hitstop: 10, sfx: 'heavy' });
       if (r === 'hit') game.shake = Math.max(game.shake, 12);   // 收尾这一下要沉
     }
     if (f === 14 && !F.hitIds.has('n6')) game.ents.push(new N6Flame(F));   // 拳头没够着：火焰月牙脱手飞出去，远处也能打中
@@ -427,9 +438,10 @@ ACT.gold_n6 = {   // 收尾：过肩摔！把人从头顶抡到身后砸在地�
       game.ents.push(new N6Bolt(F));
     }
     if (F.hugF >= 0 && f === F.hugF + 14) {   // 砸地（对手大约这时落地）
-      sfx('thunder'); game.shake = Math.max(game.shake, 15);
+      sfx('thunder'); if (F.opp.hp > 0) sfx('thH'); game.shake = Math.max(game.shake, 15);
       // 继续连招：被砸的人弹起来踉跄一下（站着的硬直），可以转身接回平A第一下或技能；每段连招只弹一次，防止无限连
-      if (F.n6Again) n6PopOpp(F, null);
+      const pop = F.n6Again && n6PopOpp(F, null);
+      if (!pop && !F.qSk) knockCry(F.opp);   // 没弹起来 = 这一下就倒地：隆帝「oi！」和砸地的画面、雷声同一帧；弹起来或已经按了技能的先不喊
     }
   },
   pose(F, f) {
