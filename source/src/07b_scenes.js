@@ -18,8 +18,7 @@ const CJK = '"RDSerif","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-s
 function vsTick() {
   const v = game.vs; if (!v) return false;
   v.t++;
-  if (v.t === 3) sfx('dash');
-  if (v.t === 24) { sfx('heavy'); sfx('thunder'); }
+  if (v.t === 1) sfx('vs');   // 吸 0.4 秒，第 24 帧两人撞上时正好砸下来
   if (v.t === VS_DUR - VS_OUT) sfx('swing');
   if (v.t >= VS_DUR) { game.vs = null; updateTouch(); }
   return true;

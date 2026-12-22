@@ -109,7 +109,7 @@ function phaseLogic() {
   g.phaseT++;
   if (g.phase === 'intro') {
     if (g.phaseT === 2) sfx('round');
-    if (g.phaseT === 60) sfx('fight');
+    if (g.phaseT === 35) sfx('fight');   // 前面有 0.4 秒的“吸”，「开战」两个字出来时正好砸下来
     if (g.phaseT >= 78) { g.phase = 'fight'; g.phaseT = 0; for (const f of [g.p1, g.p2]) if (f.state === 'intro') f.setState('idle'); }
   } else if (g.phase === 'fight') {
     if (g.timer > 0 && !g.train) g.timer--;
@@ -119,7 +119,7 @@ function phaseLogic() {
     if (g.phaseT >= 100 && !g.winSet) {
       const w = g.koWinner;
       if (!w || g.phaseT > 200) g.winSet = true;
-      else if (NEUTRAL.has(w.state)) { w.setState('win'); g.winSet = true; if (!g.demo) sfx(w === g.me ? 'win' : 'lose'); }
+      else if (NEUTRAL.has(w.state)) { w.setState('win'); g.winSet = true; if (!g.demo && w.wins < 1) sfx(w === g.me ? 'win' : 'lose'); }
     }
     if (g.phaseT >= 230 && !g.react) endRound();
   }
@@ -753,7 +753,7 @@ function openSelect(train) {
   refreshTrain(); show('scrSelect');
 }
 function go() {
-  AU.init(); AU.startMusic(); sfx('select');
+  AU.init(); AU.startMusic(); sfx('ok');
   hideAll();
   startMatch({ pc: SETTINGS.pc, diff: SETTINGS.diff, stage: SETTINGS.stage, train: SEL_TRAIN });
   updateTouch();
@@ -775,7 +775,7 @@ function togglePause(force) {
 }
 // 返回主页：单机直接回标题；联机先离开房间（对手那边会看到「对手已离开」，回到联机大厅）
 function goHome() {
-  sfx('select');
+  sfx('back');
   if (game.online || NET.role) { netLeave(); game.online = false; }
   game.paused = false; startDemo(); show('scrTitle'); syncToggles();
 }
@@ -821,9 +821,9 @@ function bindUI() {
   $('btnTrain').onclick = () => { AU.init(); AU.startMusic(); sfx('select'); tryLandscape(); openSelect(true); };
   for (const b of document.querySelectorAll('.segTrain button')) b.onclick = () => { sfx('select'); setTrain(b.parentNode.dataset.k, b.dataset.v); };
   $('btnOnline').onclick = () => { AU.init(); AU.startMusic(); sfx('select'); tryLandscape(); NET.note = ''; showOnline(); };
-  $('btnOnBack').onclick = () => { sfx('select'); netLeave(); show('scrTitle'); };
+  $('btnOnBack').onclick = () => { sfx('back'); netLeave(); show('scrTitle'); };
   $('btnHost').onclick = () => { AU.init(); sfx('select'); NET.note = ''; netHost(); };
-  $('btnCancel').onclick = () => { sfx('select'); netLeave(); netUI(); };
+  $('btnCancel').onclick = () => { sfx('back'); netLeave(); netUI(); };
   $('btnCopy').onclick = () => { sfx('select'); copyInvite(); };
   $('btnWxShare').onclick = () => { sfx('select'); shareInvite(); };
   $('btnWxOk').onclick = () => { sfx('select'); wxGuide(false); };
@@ -848,7 +848,7 @@ function bindUI() {
   };
   document.addEventListener('fullscreenchange', fullSync); document.addEventListener('webkitfullscreenchange', fullSync);
   $('btnGo').onclick = go;
-  $('btnSelBack').onclick = () => { sfx('select'); $('help').classList.remove('show'); show('scrTitle'); };
+  $('btnSelBack').onclick = () => { sfx('back'); $('help').classList.remove('show'); show('scrTitle'); };
   $('btnHelp').onclick = () => $('help').classList.toggle('show');
   for (const b of document.querySelectorAll('#segDiff button')) b.onclick = () => { SETTINGS.diff = b.dataset.v; saveSettings(); sfx('select'); refreshSelect(); };
   for (const b of document.querySelectorAll('#segStage button, #onStage button')) b.onclick = () => { if (NET.role) return; SETTINGS.stage = b.dataset.v; saveSettings(); sfx('select'); refreshSelect(); };
@@ -871,8 +871,8 @@ function bindUI() {
     el.onclick = () => { AU.init(); sfx('select'); bub.textContent = SAY[id][n++ % SAY[id].length]; bub.classList.add('show'); clearTimeout(tm); tm = setTimeout(() => bub.classList.remove('show'), 1500); };
   }
   $('btnTHelp').onclick = () => { sfx('select'); $('help2').innerHTML = $('help').innerHTML; $('titleHelp').classList.add('show'); };
-  $('btnTHelpOk').onclick = () => { sfx('select'); $('titleHelp').classList.remove('show'); };
-  $('btnAgain').onclick = () => { if (game.online) { sfx('select'); netAgain(); return; } hideAll(); startMatch(game.last); };
+  $('btnTHelpOk').onclick = () => { sfx('back'); $('titleHelp').classList.remove('show'); };
+  $('btnAgain').onclick = () => { sfx('ok'); if (game.online) { netAgain(); return; } hideAll(); startMatch(game.last); };
   $('btnBack').onclick = () => {
     if (game.online) { netLeave(); game.online = false; startDemo(); showOnline(); return; }
     startDemo(); show('scrSelect');

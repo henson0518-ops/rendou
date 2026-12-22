@@ -17,6 +17,8 @@ for f in sorted(glob.glob(os.path.join(here, 'assets/fx/*.webp'))):   # 奥义�
 voice = json.load(open(os.path.join(here, 'assets/voice.json')))   # 角色语音（mp3 的 data URI）
 sfxatk = json.load(open(os.path.join(here, 'assets/sfx_atk.json')))   # 平A / 技能属性音效（CC0 真实录音拼的 mp3 data URI，见 assets/sfx_atk/）
 music = {os.path.splitext(os.path.basename(f))[0]: 'data:audio/mpeg;base64,' + base64.b64encode(open(f, 'rb').read()).decode() for f in sorted(glob.glob(os.path.join(here, 'assets/music/*.mp3')))}   # 背景音乐「太鼓决斗」，切成一段一段（见 assets/music/make_music.py）
+for f in sorted(glob.glob(os.path.join(here, 'assets/sfx_ui/*.mp3'))):   # 系统音效「电影重击」（点菜单、开战、防御、胜负……，见 assets/sfx_ui/make_sfx_ui.py）
+    sfxatk['ui_' + os.path.splitext(os.path.basename(f))[0]] = ['data:audio/mpeg;base64,' + base64.b64encode(open(f, 'rb').read()).decode()]
 fonts = json.load(open(os.path.join(here, 'assets/fonts.json')))   # 界面字体（只含用到的字，见 assets/fonts/make_fonts.py）
 face = ''.join('@font-face{font-family:%s;src:url(%s) format("woff2");font-weight:%s;font-display:swap}' % (n, fonts[k], w)
                for n, k, w in (('RDSerif', 'serif', '100 900'), ('RDNum', 'num', '100 900')))

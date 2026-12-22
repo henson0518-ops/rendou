@@ -8,7 +8,7 @@ function openSettings(from) {
   show('scrSettings'); syncSettings();
 }
 function closeSettings() {
-  sfx('select');
+  sfx('back');
   if (setFrom === 'scrPause' && game.mode === 'fight') show('scrPause');
   else show(setFrom === 'scrPause' ? 'scrTitle' : setFrom);
 }
@@ -16,7 +16,7 @@ function closeSettings() {
 function applyVolume() {
   AU.musOn = SETTINGS.mus !== false; AU.sfxOn = SETTINGS.sfx !== false;
   AU.volM = 0.8 * clamp(SETTINGS.volM, 0, 100) / 100; AU.volS = 0.9 * clamp(SETTINGS.volS, 0, 100) / 100;
-  for (const [n, v] of [[AU.mus, AU.volM], [AU.sfx, AU.volS]]) if (n) { n.gain.cancelScheduledValues(0); n.gain.value = v; }
+  for (const [n, v] of [[AU.mus, AU.volM], [AU.sfx, AU.volS], [AU.uiBus, AU.volS / 0.9 / 0.7], [AU.ultBus, 1.3 * AU.volS / 0.9]]) if (n) { n.gain.cancelScheduledValues(0); n.gain.value = v; }
 }
 { const init0 = AU.init; AU.init = function () { const had = !!this.ctx; init0.call(this); if (!had && this.ctx) applyVolume(); }; }
 applyVolume();

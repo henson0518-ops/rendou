@@ -412,6 +412,9 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => { const A = __ND.AU; A.init(); window.__vlog = []; const v = A.voice.bind(A); A.voice = (n, vol) => { window.__vlog.push(n); v(n, vol); }; });
   await p.waitForFunction(() => __ND.AU.vbuf.goldUlt && __ND.AU.vbuf.goldWin && __ND.AU.vbuf.redOi, null, { timeout: 5000 }).catch(() => {});
   ok(await ev(() => !!(__ND.AU.vbuf.goldUlt && __ND.AU.vbuf.goldWin && __ND.AU.vbuf.goldBox && __ND.AU.vbuf.goldOi && __ND.AU.vbuf.goldUlt.duration > 0.8 && __ND.AU.vbuf.goldWin.duration > 3 && __ND.AU.vbuf.goldBox.duration > 0.8 && __ND.AU.vbuf.goldOi.duration > 0.8)), '安皇语音能解码 ' + JSON.stringify(await ev(() => Object.fromEntries(Object.entries(__ND.AU.vbuf).map(([k, b]) => [k, +b.duration.toFixed(2)])))));
+  await p.waitForFunction(() => Object.keys(__ND.AU.mbuf).length === 11 && __ND.AU.atkS.ui_lose.length, null, { timeout: 15000 }).catch(() => {});
+  ok(await ev(() => Object.keys(__ND.AU.mbuf).length === 11), '音乐 11 段都解码好');
+  ok(await ev(() => ['select', 'back', 'ok', 'vs', 'round', 'fight', 'block', 'blockH', 'parry', 'counter', 'win', 'lose'].every(k => __ND.AU.atkS['ui_' + k].length === 1)), '系统音效 12 个都解码好');
   // 平A 的属性音效（安皇：电）
   await place({ ax: 500, bx: 590 });
   s = await ev(async () => { const A = __ND.AU, log = []; const p0 = A.play; A.play = function (k, v) { if (k.startsWith('el_')) log.push(k); return p0.call(this, k, v); }; __ND.P1IN.press('atk'); for (let i = 0; i < 14; i++) __ND.tick(); A.play = p0; return log; });
