@@ -5,7 +5,6 @@ const CHARS = {
     desc: '红衣少年，拳击迷，手机从不离手。拳脚带火，贴身连段凶猛。',
     head: 'headA', hitHead: 'hitHeadA', hitChinX: 0.445, cut: 'cutA', pics: { vs: 'vsA', ult: 'ultA', hit: 'hitA', win: 'winA', lose: 'loseA' }, chinX: 0.445, eyeY: 0.5, headH: 118,
     col: '#ff4b3e', col2: '#ffb03a', rgb: '255,80,50', dmgMul: 1.0,
-    pal: { skin: '#efc19f', skinD: '#d6a383', shirt: '#7d1c2b', shirtD: '#5c1220', pants: '#26262e', pantsD: '#18181e', shoe: '#151515', sole: '#e9e9e9', strap: '#0c0c0e', out: '#1b1013' },
     skills: {
       s1: { name: '烈焰拳风', short: '拳风', cost: 15, cd: 150, desc: '蓄火一记直拳，打出月牙形的火焰拳风，打中叠灼烧' },
       s2: { name: '隆帝连拳', short: '连拳', cost: 25, cd: 300, desc: '火焰拳突进连打，最后一记升龙上勾可破防' },
@@ -29,9 +28,7 @@ const CHARS = {
     desc: '金发眼镜青年，眼镜会发激光，掌心带电，皮带能当鞭子，奶牛纹衬衫暗藏玄机。',
     head: 'headB', hitHead: 'hitHeadB', hitChinX: 0.4, hitSide: true, cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, eyesX: [0.31, 0.7], headH: 112,
     col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 1.18,
-    pal: { skin: '#f2cdb0', skinD: '#d9b093', shirt: '#f4f1e8', shirtD: '#d8d4c9', over: '#efe2c4', overD: '#d3c3a1', spot: '#6b3519', spot2: '#1e1714', pants: '#22325e', pantsD: '#17234a', shoe: '#f1f1f1', sole: '#b9b9b9', belt: '#111', buckle: '#d5d9de', out: '#151318' },
-    // 爆衣后：光膀子 + 深蓝短裤 + 拖鞋
-    bulkPal: { skin: '#f3c39a', skinD: '#d49c76', shine: '#fff0dc', nip: '#c98a6c', shade: 'rgba(150,80,50,0.34)', hl: 'rgba(255,245,230,0.5)', pants: '#1d2436', pantsD: '#141a29', shoe: '#2b2522', sole: '#1a1614', out: '#151318' },
+    buckle: '#d5d9de',
     skills: {
       s1: { name: '雷电连掌', short: '连掌', cost: 20, cd: 300, desc: '带电冲上去连拍五掌，最后一记雷掌把人震飞；一路叠感电，追上去再打就麻痹' },
       s2: { name: '皮带锁链鞭', short: '皮带鞭', cost: 20, cd: 360, desc: '抽皮带远距离鞭打并把对手拽到身前（无法防御），拽过来能接着打' },
@@ -117,240 +114,8 @@ function eyesWorld(F) { return (F.ch.eyesX || [0.38, 0.62]).map(fx => { const l 
 function headWorld(F) { const l = headLocal(F, 0.5, 0.45); return toWorld(F, l[0], l[1]); }
 
 // ================= 角色绘制 =================
-function seg(ctx, a, b, w, col, out) {
-  ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
-  if (out) { ctx.strokeStyle = out; ctx.lineWidth = w + 4; ctx.stroke(); }
-  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke();
-}
-function dot(ctx, p, r, col, out) {
-  ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, TAU);
-  if (out) { ctx.fillStyle = out; ctx.beginPath(); ctx.arc(p[0], p[1], r + 2, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, TAU); }
-  ctx.fillStyle = col; ctx.fill();
-}
-const TINT_KEYS = ['skin', 'skinD', 'shirt', 'shirtD', 'pants', 'pantsD', 'shoe', 'sole', 'strap', 'over', 'overD', 'spot', 'spot2', 'belt', 'buckle', 'out'];
-function tintPal(col) { const p = {}; for (const k of TINT_KEYS) p[k] = col; return p; }
-
-function drawFighter(ctx, F, tint) {
-  if (F.bulkT > 0 && F.ch.bulkPal) { drawBulkFighter(ctx, F, tint); return; }
-  const p = F.pose, s = F.sk, ch = F.ch;
-  const pal = tint ? tintPal(tint) : ch.pal;
-  const out = tint ? null : pal.out;
-  ctx.save();
-  ctx.translate(F.x, F.y - s.hipH + p.bob);
-  ctx.scale(F.face, 1); ctx.rotate(p.rot);
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  // 后臂
-  drawArm(ctx, F, s.elB, s.hdB, pal, out, true);
-  // 后腿、前腿
-  drawLeg(ctx, s.knB, s.ftB, s.shinB, pal, out, true);
-  drawLeg(ctx, s.knF, s.ftF, s.shinF, pal, out, false);
-  // 躯干
-  drawTorso(ctx, F, pal, out, tint);
-  // 头
-  drawHead(ctx, F, tint);
-  // 前臂
-  drawArm(ctx, F, s.elF, s.hdF, pal, out, false);
-  if (!tint) drawProp(ctx, F);
-  ctx.restore();
-}
-// ---------- 安皇·爆衣变身后：光膀子的脂包肌 ----------
-function drawBulkFighter(ctx, F, tint) {
-  const p = F.pose, s = F.sk, ch = F.ch;
-  const pal = tint ? tintPal(tint) : ch.bulkPal;
-  const out = tint ? null : pal.out;
-  ctx.save();
-  ctx.translate(F.x, F.y); ctx.scale(BULK_SIZE, BULK_SIZE); ctx.translate(-F.x, -F.y);   // 体型放大 20%（以脚底为中心）
-  ctx.translate(F.x, F.y - s.hipH + p.bob);
-  ctx.scale(F.face, 1); ctx.rotate(p.rot);
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  drawBulkArm(ctx, s, s.elB, s.hdB, pal, out, true, tint);
-  drawBulkLeg(ctx, s.knB, s.ftB, s.shinB, pal, out, true);
-  drawBulkLeg(ctx, s.knF, s.ftF, s.shinF, pal, out, false);
-  drawBulkTorso(ctx, F, pal, out, tint);
-  drawHead(ctx, F, tint);
-  drawBulkArm(ctx, s, s.elF, s.hdF, pal, out, false, tint);
-  ctx.restore();
-}
+// 身体在 02b_body.js；这里是头、伤口和手里的道具
 const BULK_SIZE = 1.2;
-// 油亮反光：白色小高光，带一点随时间闪动
-function gloss(ctx, x, y, rx, ry, rot, k = 1) {
-  const a = Math.min(1, (0.7 + 0.25 * Math.sin(FRAME * 0.13 + x * 0.3)) * k);
-  ctx.fillStyle = `rgba(255,255,255,${a.toFixed(3)})`;
-  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, TAU); ctx.fill();
-}
-function drawBulkLeg(ctx, kn, ft, shinA, pal, out, back) {
-  const skin = back ? pal.skinD : pal.skin, pc = back ? pal.pantsD : pal.pants;
-  const mid = [kn[0] * 0.82, 4 + (kn[1] - 4) * 0.82];
-  seg(ctx, [0, 4], kn, 20, skin, out);
-  seg(ctx, kn, ft, 16, skin, out);
-  seg(ctx, [0, 4], mid, 25, pc, out);          // 宽松短裤，盖到膝盖上面
-  ctx.save(); ctx.translate(ft[0], ft[1]); ctx.rotate(-shinA * 0.85);   // 拖鞋
-  if (out) { ctx.fillStyle = out; roundRect(ctx, -11, -2, 32, 11, 5); ctx.fill(); }
-  ctx.fillStyle = pal.shoe; roundRect(ctx, -9, 0, 28, 7, 4); ctx.fill();
-  ctx.fillRect(-2, -6, 14, 6);
-  ctx.fillStyle = pal.sole; ctx.fillRect(-9, 5, 28, 2);
-  ctx.restore();
-}
-function drawBulkArm(ctx, s, el, hd, pal, out, back, tint) {
-  const skin = back ? pal.skinD : pal.skin;
-  seg(ctx, s.sh, el, 21, skin, out);
-  seg(ctx, el, hd, 15, skin, out);
-  // 肱二头肌 + 三角肌鼓包
-  const bi = [lerp(s.sh[0], el[0], 0.5), lerp(s.sh[1], el[1], 0.5)];
-  dot(ctx, bi, 12.5, skin, null);
-  dot(ctx, s.sh, 13, skin, null);
-  if (!tint) {
-    ctx.fillStyle = pal.hl; ctx.beginPath(); ctx.arc(bi[0] + 2, bi[1] - 3, 7, 0, TAU); ctx.fill();
-    const ang = Math.atan2(el[1] - s.sh[1], el[0] - s.sh[0]);
-    gloss(ctx, bi[0] + 3, bi[1] - 4, 6, 2.2, ang, back ? 0.6 : 1);
-    gloss(ctx, s.sh[0] + 3, s.sh[1] - 5, 4.5, 2, -0.5, back ? 0.6 : 1);
-    gloss(ctx, lerp(el[0], hd[0], 0.45) + 2, lerp(el[1], hd[1], 0.45) - 2, 4, 1.6, Math.atan2(hd[1] - el[1], hd[0] - el[0]), back ? 0.5 : 0.8);
-    ctx.strokeStyle = pal.shade; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(lerp(s.sh[0], el[0], 0.25), lerp(s.sh[1], el[1], 0.25)); ctx.lineTo(lerp(s.sh[0], el[0], 0.8), lerp(s.sh[1], el[1], 0.8)); ctx.stroke();
-  }
-  dot(ctx, hd, 9.5, skin, out);
-}
-function drawBulkTorso(ctx, F, pal, out, tint) {
-  const p = F.pose;
-  ctx.save(); ctx.rotate(p.lean);
-  ctx.fillStyle = tint || pal.skinD; ctx.fillRect(-9, -LIMB.torso - 10, 19, 16);   // 粗脖子
-  const body = () => {
-    ctx.beginPath();
-    ctx.moveTo(-19, 9); ctx.lineTo(20, 9);
-    ctx.bezierCurveTo(33, 4, 35, -16, 26, -27);      // 圆滚滚的肚腩
-    ctx.bezierCurveTo(34, -32, 33, -50, 22, -56);    // 厚胸
-    ctx.quadraticCurveTo(0, -66, -24, -57);           // 斜方肌
-    ctx.bezierCurveTo(-33, -40, -29, -12, -19, 9);    // 背
-    ctx.closePath();
-  };
-  body();
-  if (out) { ctx.strokeStyle = out; ctx.lineWidth = 4; ctx.stroke(); }
-  if (tint) ctx.fillStyle = pal.skin;
-  else {   // 油亮皮肤：亮面在胸口
-    const g = ctx.createRadialGradient(14, -40, 3, 4, -26, 46);
-    g.addColorStop(0, pal.shine); g.addColorStop(0.45, pal.skin); g.addColorStop(1, pal.skinD);
-    ctx.fillStyle = g;
-  }
-  ctx.fill();
-  if (!tint) {
-    ctx.save(); body(); ctx.clip();
-    // 背部阴影、胸肌高光
-    ctx.fillStyle = pal.shade; ctx.fillRect(-32, -64, 12, 76);
-    ctx.fillStyle = pal.hl; ctx.beginPath(); ctx.ellipse(12, -46, 10, 6, -0.2, 0, TAU); ctx.fill();
-    ctx.strokeStyle = pal.shade; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(-4, -38); ctx.quadraticCurveTo(14, -26, 30, -34); ctx.stroke();      // 胸下沿（肉往下坠）
-    ctx.lineWidth = 1.8;
-    ctx.beginPath(); ctx.moveTo(12, -30); ctx.quadraticCurveTo(10, -18, 11, -6); ctx.stroke();       // 腹中线
-    ctx.beginPath(); ctx.moveTo(2, -4); ctx.quadraticCurveTo(16, 2, 30, -4); ctx.stroke();           // 肚腩下的褶
-    ctx.beginPath(); ctx.moveTo(-10, -48); ctx.quadraticCurveTo(-14, -30, -8, -14); ctx.stroke();    // 背阔肌
-    ctx.fillStyle = pal.nip; ctx.beginPath(); ctx.ellipse(21, -35, 3.2, 2.6, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = pal.shade; ctx.beginPath(); ctx.ellipse(17, -10, 2.2, 3, 0, 0, TAU); ctx.fill();  // 肚脐
-    // 一层油光：胸口、肚皮、肩膀上的反光条，外加一点闪烁
-    gloss(ctx, 16, -47, 8, 3, -0.35);
-    gloss(ctx, 23, -21, 3.2, 8, 0.25);
-    gloss(ctx, 6, -18, 6, 2.2, -0.2, 0.7);
-    gloss(ctx, -6, -54, 7, 2.2, 0.1, 0.8);
-    gloss(ctx, 27, -42, 2.2, 5, 0.3, 0.9);
-    const tw = (FRAME * 3) % 140;
-    if (tw < 12) { ctx.fillStyle = `rgba(255,255,255,${(1 - tw / 12).toFixed(3)})`; star(ctx, 20, -46, 6 + tw * 0.4, tw * 0.1); }
-    ctx.restore();
-  }
-  // 短裤腰
-  ctx.fillStyle = pal.pants; ctx.fillRect(-19, 3, 38, 8);
-  if (!tint) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(-19, 3, 38, 2); }
-  ctx.restore();
-}
-function drawLeg(ctx, kn, ft, shinA, pal, out, back) {
-  const pc = back ? pal.pantsD : pal.pants;
-  seg(ctx, [0, 4], kn, 19, pc, out);
-  seg(ctx, kn, ft, 16, pc, out);
-  ctx.save(); ctx.translate(ft[0], ft[1]); ctx.rotate(-shinA * 0.85);
-  if (out) { ctx.fillStyle = out; roundRect(ctx, -10, -7, 31, 15, 6); ctx.fill(); }
-  ctx.fillStyle = pal.shoe; roundRect(ctx, -8, -5, 27, 11, 5); ctx.fill();
-  ctx.fillStyle = pal.sole; ctx.fillRect(-8, 3, 27, 3);
-  ctx.restore();
-}
-function drawArm(ctx, F, el, hd, pal, out, back) {
-  const s = F.sk, ch = F.ch;
-  const skin = back ? pal.skinD : pal.skin;
-  if (ch.id === 'red') {
-    seg(ctx, s.sh, el, 17, back ? pal.shirtD : pal.shirt, out);
-    seg(ctx, el, hd, 11, skin, out);
-    seg(ctx, s.sh, [lerp(s.sh[0], el[0], 0.55), lerp(s.sh[1], el[1], 0.55)], 17, back ? pal.shirtD : pal.shirt, null);
-    if (F.boxT > 0) { drawGlove(ctx, el, hd, back, out, pal); return; }
-  } else {
-    const mid = [lerp(s.sh[0], el[0], 0.62), lerp(s.sh[1], el[1], 0.62)];
-    seg(ctx, s.sh, el, 12, skin, out);
-    seg(ctx, el, hd, 11, skin, out);
-    seg(ctx, s.sh, mid, 18, back ? pal.overD : pal.over, out);
-    if (!out || pal.spot) { ctx.fillStyle = pal.spot; ctx.beginPath(); ctx.arc(lerp(s.sh[0], mid[0], 0.5), lerp(s.sh[1], mid[1], 0.5), 4, 0, TAU); ctx.fill(); }
-  }
-  dot(ctx, hd, 7.5, skin, out);
-}
-// 拳王附身：红色拳击手套（白色护腕）
-function drawGlove(ctx, el, hd, back, out, pal) {
-  const a = Math.atan2(hd[1] - el[1], hd[0] - el[0]);
-  ctx.save(); ctx.translate(hd[0], hd[1]); ctx.rotate(a); ctx.scale(1.3, 1.3);
-  const tint = !out && pal.skin === pal.out;
-  if (out) { ctx.fillStyle = out; ctx.beginPath(); ctx.ellipse(5, 0, 16, 14, 0, 0, TAU); ctx.fill(); }
-  ctx.fillStyle = tint ? pal.skin : back ? '#a3121b' : '#d8202a';
-  ctx.beginPath(); ctx.ellipse(5, 0, 14, 12, 0, 0, TAU); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(4, -7, 6, 5, 0.3, 0, TAU); ctx.fill();   // 大拇指
-  if (!tint) {
-    ctx.fillStyle = '#f2f2f2'; ctx.fillRect(-12, -8, 6, 16);              // 护腕
-    ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.ellipse(9, -4, 6, 3, -0.3, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-2, 5); ctx.quadraticCurveTo(8, 9, 16, 4); ctx.stroke();
-  }
-  ctx.restore();
-}
-function drawTorso(ctx, F, pal, out, tint) {
-  const p = F.pose, ch = F.ch;
-  ctx.save(); ctx.rotate(p.lean);
-  // 脖子
-  ctx.fillStyle = tint || pal.skinD; ctx.fillRect(-6, -LIMB.torso - 10, 13, 16);
-  const body = () => {
-    ctx.beginPath();
-    ctx.moveTo(-16, 9); ctx.lineTo(16, 9);
-    ctx.quadraticCurveTo(22, -22, 17, -50);
-    ctx.quadraticCurveTo(0, -57, -18, -52);
-    ctx.quadraticCurveTo(-24, -22, -16, 9);
-    ctx.closePath();
-  };
-  body();
-  if (out) { ctx.strokeStyle = out; ctx.lineWidth = 4; ctx.stroke(); }
-  if (ch.id === 'red') {
-    ctx.fillStyle = pal.shirt; ctx.fill();
-    if (!tint) {
-      ctx.save(); body(); ctx.clip();
-      ctx.fillStyle = pal.shirtD; ctx.fillRect(-26, 2, 52, 9);
-      ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fillRect(4, -50, 14, 58);
-      ctx.restore();
-      // 斜挎包带 + 小包
-      ctx.strokeStyle = pal.strap; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-12, -51); ctx.lineTo(15, 0); ctx.stroke();
-      ctx.fillStyle = pal.strap; roundRect(ctx, -31, -18, 15, 22, 4); ctx.fill();
-      ctx.fillStyle = '#3a3a40'; ctx.fillRect(-29, -12, 11, 2);
-    }
-  } else {
-    ctx.fillStyle = pal.shirt; ctx.fill();
-    if (!tint) {
-      // 奶牛纹外衬衫（敞开，前面露出白T）
-      ctx.save(); body(); ctx.clip();
-      ctx.beginPath(); ctx.moveTo(-30, 12); ctx.lineTo(5, 12); ctx.lineTo(9, -30); ctx.lineTo(13, -52); ctx.lineTo(-30, -60); ctx.closePath();
-      ctx.fillStyle = pal.over; ctx.fill();
-      ctx.save(); ctx.clip();
-      const spots = [[-12, -38, 7, 5, 0], [-3, -18, 6, 8, 1], [-17, -8, 8, 6, 0], [2, -44, 4, 3, 1], [-8, 2, 5, 4, 0], [-20, -28, 4, 6, 1]];
-      for (const [x, y, rx, ry, k] of spots) { ctx.fillStyle = k ? pal.spot2 : pal.spot; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0.5, 0, TAU); ctx.fill(); }
-      ctx.restore();
-      ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(5, 12); ctx.lineTo(9, -30); ctx.lineTo(13, -52); ctx.stroke();
-      ctx.restore();
-      // 皮带
-      if (!F.noBelt) {
-        ctx.fillStyle = pal.belt; ctx.fillRect(-17, 2, 34, 7);
-        ctx.fillStyle = pal.buckle; ctx.fillRect(10, 1, 8, 9); ctx.fillStyle = pal.belt; ctx.fillRect(12, 3, 4, 5);
-      }
-    }
-  }
-  ctx.restore();
-}
 function drawHead(ctx, F, tint) {
   const ch = F.ch, p = F.pose, s = F.sk;
   // 挨打时（硬直、被打飞、倒地、晕眩、刚被打中）换成受击脸
@@ -425,7 +190,7 @@ function drawProp(ctx, F) {
     ctx.strokeStyle = '#000'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
     ctx.strokeStyle = '#2a2a2e'; ctx.lineWidth = 5; ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; ctx.stroke();
-    ctx.fillStyle = CHARS.gold.pal.buckle; ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5;
+    ctx.fillStyle = CHARS.gold.buckle; ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5;
     ctx.save(); ctx.translate(p1[0], p1[1]); ctx.rotate(Math.atan2(uy, ux)); roundRect(ctx, -2, -7, 15, 14, 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#111'; ctx.fillRect(3, -3, 5, 6); ctx.restore();
     ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(255,225,90,${0.35 + 0.3 * Math.sin(FRAME * 0.5)})`; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
@@ -435,7 +200,7 @@ function drawProp(ctx, F) {
     ctx.save(); ctx.translate(hd[0], hd[1]);
     if (prop === 'coil' || len < 8) {
       ctx.strokeStyle = '#111'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(6, 8, 9, 13, 0.4, 0, TAU); ctx.stroke();
-      ctx.fillStyle = CHARS.gold.pal.buckle; ctx.fillRect(10, 16, 8, 8);
+      ctx.fillStyle = CHARS.gold.buckle; ctx.fillRect(10, 16, 8, 8);
     } else {
       const N = 16, amp = F.beltAmp || 0, ph = FRAME * 0.6;
       const pts = [];
@@ -445,7 +210,7 @@ function drawProp(ctx, F) {
       ctx.strokeStyle = '#2a2a2e'; ctx.lineWidth = 5; ctx.stroke();
       ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1; ctx.stroke();
       const tip = pts[N];
-      ctx.fillStyle = CHARS.gold.pal.buckle; ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5;
+      ctx.fillStyle = CHARS.gold.buckle; ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5;
       roundRect(ctx, tip[0] - 2, tip[1] - 7, 15, 14, 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#111'; ctx.fillRect(tip[0] + 3, tip[1] - 3, 5, 6);
       // 电光
