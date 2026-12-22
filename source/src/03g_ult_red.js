@@ -9,7 +9,7 @@ function ultGrab(F, o, pose) { F.vx = 0; F.vy = 0; o.setState('held'); o.heldRot
 // 隆帝 · 陨日：贴身重拳 → 上勾打上夜空 → 举起一颗太阳 → 连人带太阳砸回地面
 const RA_HIT = [0, 10, 19, 27, 34, 40, 45, 49, 53, 57], RA_UP = 78, RA_SKY = 112, RA_DOWN = 164, RA_LAND = 180, RA_END = 262, RA_TOP = -1180;
 const raN = k => { let n = 0; for (const h of RA_HIT) if (k >= h) n++; return n; };
-const raSun = (F, k) => { const g = uKey(k, [[118, 0], [150, 215, uOut], [RA_DOWN, 262]]), h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); return { r: g, x: F.x + F.face * 14, y: F.y - 262 - g * 0.93 }; };
+const raSun = (F, k) => { const g = uKey(k, [[118, 0], [150, 215, uOut], [RA_DOWN, 262]]), h = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); return { r: g, x: F.x + F.face * 14, y: F.y - 236 - g * 0.93 }; };
 ACT.red_ult = {
   dur: 330, ult: true, lastSpawn: 250, noGrav: true,
   start(F) { F.inv = Math.max(F.inv, 40); F.ultLock = -1; F.ultMiss = false; F.vx = 0; },
@@ -41,7 +41,7 @@ ACT.red_ult = {
     if (k === RA_UP) { ultHit(F, o, { src: 'fist', dmg: 45, hitstop: 15, sfx: 'heavy' }); game.shake = 16; sfx('ult_r1'); o.heldPose = 'limp'; }
     if (k > RA_UP && k < RA_DOWN) {   // 打上天
       const t = uOut((k - RA_UP) / (RA_SKY - RA_UP)), cx = clamp(F.ux + d * 90, 300, W - 300);
-      o.x = lerp(F.ux + d * 84, cx + d * 95, t); o.y = lerp(GROUND, RA_TOP + 130, t) + Math.sin(k * 0.06) * 6; o.heldRot = -d * (0.35 + (k - RA_UP) * 0.013);
+      o.x = lerp(F.ux + d * 84, cx + d * 95, t); o.y = lerp(GROUND, RA_TOP + 96, t) + Math.sin(k * 0.06) * 6; o.heldRot = -d * (0.35 + (k - RA_UP) * 0.013);
       if (k > RA_UP + 14) { const q = uOut((k - RA_UP - 14) / 24); F.x = lerp(F.ux, cx - d * 120, q); F.y = lerp(GROUND, RA_TOP - 40, q) - uSpan(k, 128, RA_DOWN) * 40; }
       if (k === 116) sfx('ult_r2');
     }
@@ -79,8 +79,8 @@ ACT.red_ult = {
     cam(F, k) {
       const o = F.opp, mid = F.ux + F.face * 44;
       if (k < RA_UP + 3) { const n = raN(k), pun = Math.exp(-(k - RA_HIT[Math.max(0, n - 1)]) * 0.35) * 0.05; return { x: mid + F.face * uKey(k, [[0, 0], [57, 26], [74, -14]]), y: uKey(k, [[0, 480], [57, 478], [74, 505]]), z: uKey(k, [[0, 1.1], [8, 1.7, uOut], [57, 1.95], [74, 2.25]]) + pun, r: F.face * uKey(k, [[0, 0], [57, -0.03], [74, 0.045]]) }; }
-      if (k < RA_DOWN) { const a = uSpan(k, RA_UP + 3, RA_SKY + 4); const ty = uKey(k, [[RA_UP + 3, 505], [RA_UP + 8, 430], [RA_SKY, RA_TOP + 20, uOut], [146, RA_TOP - 250], [RA_DOWN, RA_TOP - 270]]); return { sky: 1, x: lerp(mid, clamp(F.ux + F.face * 90, 300, W - 300), uEase(a)), y: ty, z: uKey(k, [[RA_UP + 3, 2.2], [RA_UP + 12, 1.25], [RA_SKY, 1.3], [146, 0.8], [RA_DOWN, 0.78]]), r: F.face * uKey(k, [[RA_UP, 0.04], [RA_UP + 20, -0.05], [RA_DOWN, 0.03]]) }; }
-      if (k < RA_LAND) { const q = uIn((k - RA_DOWN - 1) / (RA_LAND - RA_DOWN - 1)); return { sky: 1, x: F.x + F.face * 20, y: lerp(RA_TOP - 270, H / 2, q), z: lerp(0.78, 1, q), r: F.face * lerp(0.03, -0.04, q) }; }
+      if (k < RA_DOWN) { const a = uSpan(k, RA_UP + 3, RA_SKY + 4); const ty = uKey(k, [[RA_UP + 3, 505], [RA_UP + 8, 430], [RA_SKY, RA_TOP + 20, uOut], [146, RA_TOP - 232], [RA_DOWN, RA_TOP - 250]]); return { sky: 1, x: lerp(mid, clamp(F.ux + F.face * 90, 300, W - 300), uEase(a)), y: ty, z: uKey(k, [[RA_UP + 3, 2.2], [RA_UP + 12, 1.25], [RA_SKY, 1.3], [146, 0.98], [RA_DOWN, 1.04]]), r: F.face * uKey(k, [[RA_UP, 0.04], [RA_UP + 20, -0.05], [RA_DOWN, 0.03]]) }; }
+      if (k < RA_LAND) { const q = uIn((k - RA_DOWN - 1) / (RA_LAND - RA_DOWN - 1)); return { sky: 1, x: F.x + F.face * 20, y: lerp(RA_TOP - 250, H / 2, q), z: lerp(1.04, 1, q), r: F.face * lerp(0.03, -0.04, q) }; }
       return { x: uKey(k, [[RA_LAND, W / 2], [RA_LAND + 20, F.x]]), y: uKey(k, [[RA_LAND, H / 2], [RA_LAND + 20, 400], [240, 430]]), z: uKey(k, [[RA_LAND, 1.02], [RA_LAND + 24, 1.12], [236, 1.5]]) - uSpan(k, 242, RA_END) * 0.45, r: 0 };
     },
     back(ctx, F, k, U) {
@@ -96,6 +96,7 @@ ACT.red_ult = {
           const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#07030d'); g.addColorStop(0.5, '#1c0613'); g.addColorStop(1, '#4a0f14'); uFill(ctx, g);
           for (let i = 0; i < 90; i++) { const y = ((uHash(i) * 900 - cy * 0.12) % 760 + 760) % 760 - 20; ctx.globalAlpha = sky * (0.25 + 0.6 * uHash(i + 50)) * (1 - sun * 0.7); ctx.fillStyle = '#ffd9c0'; const z = 1 + uHash(i + 80) * 1.6; ctx.fillRect(-VX + uHash(i + 20) * VW, y, z, z); }
           if (sun > 0) uGlow(ctx, W / 2 - d * 90, 210, 900, '255,70,20', 0.55 * sun * sky);
+          uMeteors(ctx, k, 9, 40, -d, '255,130,60', sky * (0.35 + 0.65 * sun));
           const rel = cy - RA_TOP;
           uClouds(ctx, 470 - rel * 0.35, 260, k * 0.5, '#1a0509', '#6b2320', sky); uClouds(ctx, 560 - rel * 0.6, 330, 300 + k * 0.9, '#12040a', '#8a2c22', sky);
           if (sun > 0) { ctx.globalCompositeOperation = 'lighter'; uClouds(ctx, 470 - rel * 0.35, 260, k * 0.5, '#000000', '#a03410', sky * sun * 0.7); uClouds(ctx, 560 - rel * 0.6, 330, 300 + k * 0.9, '#000000', '#c24412', sky * sun * 0.7); }
@@ -113,7 +114,10 @@ ACT.red_ult = {
         const t = k - RA_UP, x = F.ux + d * 70, top = Math.max(o.y - 60, U.c.y - 520), a = 1 - uSpan(k, RA_SKY - 4, RA_SKY + 14);
         uGlow(ctx, x, Math.min(GROUND, U.c.y + 200), 560, '255,80,20', 0.38 * a);
         ctx.save(); ctx.beginPath(); ctx.rect(-VX - 900, -3000, VW + 1800, 3000 + GROUND + 8); ctx.clip();   // 火从地面冒出来，地面以下不画
-        for (let y = GROUND + 10, i = 0; y > top + 60 && i < 14; y -= 170, i++) { if (y < U.c.y - 700 || y > U.c.y + 900) continue; uFlame(ctx, x + Math.sin(i * 1.7 + t * 0.3) * 16, y, 430, s * 1.6 + i * 6.1, { a, flip: i % 2, wide: 0.95 }); }
+        for (let y = GROUND + 10, i = 0; y > top + 60 && i < 22; y -= 104 + 34 * uHash(i), i++) { if (y < U.c.y - 700 || y > U.c.y + 900) continue; uFlame(ctx, x + Math.sin(i * 1.7 + t * 0.3) * 30, y, 300 + 190 * uHash(i + 6), s * 1.6 + i * 6.1, { a: a * 0.85, flip: i % 2, wide: 0.9 + 0.5 * uHash(i + 3), rot: Math.sin(i * 2.3 + t * 0.2) * 0.16 }); }
+        { const y0 = Math.max(top, U.c.y - 700), g = ctx.createLinearGradient(x - 90, 0, x + 90, 0); g.addColorStop(0, 'rgba(255,90,20,0)'); g.addColorStop(0.35, 'rgba(255,140,40,0.32)'); g.addColorStop(0.5, 'rgba(255,225,150,0.6)'); g.addColorStop(0.65, 'rgba(255,140,40,0.32)'); g.addColorStop(1, 'rgba(255,90,20,0)'); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a; ctx.fillStyle = g; ctx.fillRect(x - 90, y0 + 90, 180, GROUND - y0); ctx.restore(); }   // 火柱中间一道热芯，把上下的火接成一条
+        // 绕着火柱往上转的火星
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; for (let i = 0; i < 70; i++) { const an = uHash(i) * TAU + t * (0.24 + 0.2 * uHash(i + 4)), R = 60 + 90 * uHash(i + 8), yy = U.c.y + 520 - ((uHash(i + 2) * 1100 + t * (16 + 22 * uHash(i + 6))) % 1100), yb = 9 + 16 * uHash(i + 1); if (yy > GROUND || yy < top) continue; ctx.globalAlpha = a * (0.45 + 0.55 * Math.sin(an)) ; if (ctx.globalAlpha < 0.05 || Math.sin(an) < -0.8) continue; ctx.strokeStyle = i % 3 ? '#ffa03c' : '#fff0c0'; ctx.lineWidth = 0.9 + 1.8 * uHash(i + 5); ctx.beginPath(); ctx.moveTo(x + Math.cos(an) * R, yy); ctx.lineTo(x + Math.cos(an - 0.22) * R, yy + yb); ctx.stroke(); } ctx.restore();
         uFlame(ctx, x, top + 150, 330, s * 1.8, { a, wide: 0.9 });
         fbDraw(ctx, 'boom', 1.6 + t * 0.75, x + d * 50, GROUND - 175, 460, 460, { a: 1 - uSpan(t, 14, 26) }); uGlow(ctx, x + d * 50, GROUND - 175, 190, '255,190,90', 0.8 * (1 - uSpan(t, 3, 16)));
         ctx.restore();
@@ -121,14 +125,20 @@ ACT.red_ult = {
       // 太阳
       if (k >= 118 && k < RA_LAND) raDrawSun(ctx, F, k);
       if (k >= 124 && k < RA_LAND) { const e = uSpan(k, 124, 148); uRim(ctx, F, '#ffb45a', 0, -4, e); uRim(ctx, o, '#ff9a48', 0, -4, 0.9 * e); }   // 太阳从头顶照下来，两人上沿镀一圈亮边
+      // 打中的一瞬间，火光从旁边照亮两人的边
+      if (k < RA_UP) { const n = raN(k), e = Math.exp(-(k - RA_HIT[n - 1]) * 0.22) * 0.9 + 0.1 * n / 10; uRim(ctx, F, '#ffb060', d * 3, -2, e); uRim(ctx, o, '#ffc070', d * -3, -2, e); }
+      if (k >= RA_LAND && k < RA_END - 16) { const e = 1 - uSpan(k, RA_LAND + 40, RA_END - 16); uRim(ctx, F, '#ff9a48', 0, -4, e); }
       if (k >= RA_LAND) {
         const t = k - RA_LAND, x = F.x + d * 30, fade = 1 - uSpan(k, RA_END - 24, RA_END);
         ctx.globalAlpha = fade; uCracks(ctx, x, GROUND + 10, 560, 3, '255,96,20', uOut(t / 7), (1.15 - t / 62) * fade);
-        uRing(ctx, x, GROUND + 4, 90 + uOut(t / 26) * 980, 26 * (1 - t / 26), '255,140,60', 1 - t / 26);
+        // 烧焦的坑：中间发红，边上翘起石板
+        { ctx.save(); ctx.translate(x, GROUND + 12); ctx.scale(1, 0.2); const q = uOut(t / 6) * 230 + 1, g = ctx.createRadialGradient(0, 0, 0, 0, 0, q), hot = Math.max(0, 1 - t / 74); g.addColorStop(0, `rgba(${Math.round(60 + 195 * hot)},${Math.round(14 + 130 * hot)},${Math.round(8 + 50 * hot)},0.95)`); g.addColorStop(0.4, `rgba(${Math.round(30 + 170 * hot)},${Math.round(8 + 44 * hot)},8,0.9)`); g.addColorStop(0.72, 'rgba(14,6,8,0.85)'); g.addColorStop(1, 'rgba(14,6,8,0)'); ctx.globalAlpha = fade; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, q, 0, TAU); ctx.fill(); ctx.restore(); }
+        uRing(ctx, x, GROUND + 4, 90 + uOut(t / 26) * 980, 26 * (1 - t / 26), '255,140,60', Math.pow(Math.max(0, 1 - t / 26), 1.8));
         // 大爆炸：身后一团大的，两边各一团小的
         fbDraw(ctx, 'ground', t * 0.46, x - 290, GROUND + 14, 780, 430, { ay: 1, a: 0.9 * fade, flip: 1 });
         fbDraw(ctx, 'ground', (t - 4) * 0.4, x + 330, GROUND + 14, 900, 350, { ay: 1, a: 0.85 * fade });
         fbDraw(ctx, 'ground', t * 0.36, x, GROUND + 22, 1180, 850, { ay: 1, a: fade });
+        uSlabs(ctx, x, GROUND + 8, 24, 250, 31, t, [255, 140, 60], [20, 11, 14], -1, Math.max(0.12, 1 - t / 70), uEase(uSpan(k, RA_END - 26, RA_END - 2)));
         uGlow(ctx, x, GROUND - 120, 900, '255,110,40', Math.max(0, 0.9 - t / 34));
         uFireWall(ctx, x - 620, x + 620, GROUND + 6, 150 * uSpan(t, 8, 24) * (1 - uSpan(t, 44, 80)), s, { step: 44, seed: 9, env: u => Math.pow(uHash(Math.floor(u * 9) + 4), 0.8) * Math.sin(u * Math.PI) });
       }
@@ -137,6 +147,8 @@ ACT.red_ult = {
       const d = F.face, o = F.opp, s = k * 0.55;
       if (k < RA_UP) {
         const n = raN(k), q = RA_HIT[n - 1], t = k - q, y = GROUND - (n % 2 ? 168 : 118), x = o.x - d * 10;
+        // 腰带高的气浪：每一拳往后推出一圈
+        if (t < 9) { ctx.save(); ctx.translate(x + d * 30, y); ctx.rotate(Math.PI / 2); uRing(ctx, 0, 0, 24 + uOut(t / 9) * (74 + n * 7), 5, '255,170,90', 0.8 * (1 - t / 9), 0.3); ctx.restore(); }
         // 每一拳：拳头处一团火炸开，火从背后喷出去
         for (let j = Math.max(0, n - 3); j < n; j++) { const tt = k - RA_HIT[j], yy = GROUND - (j % 2 ? 118 : 168), L = 130 + j * 30; if (tt > 13) continue;
           uFlame(ctx, x + d * 22, yy, L * (0.55 + 0.45 * uOut(tt / 4)), tt * 1.5 + j * 7, { rot: d * (Math.PI / 2 - 0.12 + 0.24 * uHash(j)), a: 1 - uSpan(tt, 4, 13), wide: 0.62 });
@@ -155,11 +167,16 @@ ACT.red_ult = {
       if (k >= RA_UP && k < RA_UP + 34) { const t = k - RA_UP, x = F.ux + d * 74;  uSparks(ctx, x, GROUND - 190, 46, 5, t, { dir: -Math.PI / 2, spread: 0.7, sp: 1.6 }); uRocks(ctx, x, GROUND, 14, 9, t, { sz: 0.7 });
         const p = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); uFlame(ctx, p[0], p[1] + 10, 130, s * 1.5, { a: 1 }); }
       if (k > RA_UP + 14 && k < 118) { const p = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); uFlame(ctx, p[0], p[1] + 10, 90, s * 1.4, {}); }
+      // 对手身上还带着火，飞的时候往后拖
+      if (k > RA_UP + 6 && k < RA_LAND) { const e = k < RA_DOWN ? 1 : 1.5, sk = o.sk; if (sk) for (let i = 0; i < 4; i++) { const h = i < 2 ? (i ? sk.hdB : sk.hdF) : null, p = h ? toWorld(o, h[0], h[1]) : [o.x + (i - 2.5) * 34, o.y - 70 + 14 * (i % 2)]; uFlame(ctx, p[0], p[1] + 6, (34 + 22 * uHash(i + 2)) * e, s * 1.3 + i * 6, { rot: Math.sin(k * 0.1 + i) * 0.25, a: 0.8, flip: i % 2 }); } }
+      // 近处的云从镜头前掠过，挡住一点下沿
+      if (k > RA_UP + 16 && k < RA_DOWN + 11) U.screen(() => { const rel = U.c.y - RA_TOP, a = uSpan(k, RA_UP + 18, RA_SKY) * (1 - uSpan(k, RA_DOWN + 2, RA_DOWN + 11)), sun = uSpan(k, 118, 160); uClouds(ctx, 520 - rel * 0.42, 360, 700 + k * 2.6, '#12040a', '#8a2c22', a * 0.92); if (sun > 0) { ctx.globalCompositeOperation = 'lighter'; uClouds(ctx, 520 - rel * 0.42, 360, 700 + k * 2.6, '#000000', '#a03410', a * sun * 0.45); } });
       if (k >= RA_DOWN && k < RA_LAND) { const p = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]); uGlow(ctx, p[0], p[1], 200, '255,200,120', 0.7); }
       if (k >= RA_LAND) {
         const t = k - RA_LAND, x = F.x + d * 30;
         fbDraw(ctx, 'boom', t * 0.55, x, GROUND - 235, 640, 640, { a: 0.9 * (1 - uSpan(t, 14, 30)) });
         uGlow(ctx, x, GROUND - 190, 330, '255,170,70', 0.95 * (1 - uSpan(t, 3, 20))); uGlow(ctx, x, GROUND - 150, 210, '255,250,225', 1 - uSpan(t, 2, 15));   // 火球里面最亮、往外变橙，不是一块平的黄
+        uSlabs(ctx, x, GROUND + 14, 15, 250, 37, t, [255, 140, 60], [20, 11, 14], 1, Math.max(0.12, 1 - t / 70), uEase(uSpan(k, RA_END - 26, RA_END - 2)));
         uRocks(ctx, x, GROUND, 46, 21, t, { sp: 1.15, sz: 1.1 }); uSparks(ctx, x, GROUND - 40, 120, 77, t, { sp: 1.7, life: 70, spread: 1.5 });
         for (let i = 0; i < 2; i++) { const p = toWorld(F, (i ? F.sk.hdB : F.sk.hdF)[0], (i ? F.sk.hdB : F.sk.hdF)[1]); uFlame(ctx, p[0], p[1] + 8, 60, s + i * 9, { a: 1 - uSpan(k, RA_END - 20, RA_END) }); }
       }
@@ -170,7 +187,7 @@ ACT.red_ult = {
         if (dv > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 44; i++) { const x = -VX + uHash(i + k * 3) * VW, L = 160 + 420 * uHash(i + 9 + k), y = uHash(i + 30 + k * 7) * (H + L) - L; ctx.globalAlpha = 0.16 * dv; ctx.fillStyle = i % 3 ? '#ff9a5a' : '#ffe9d0'; ctx.fillRect(x, y, 1 + 2.4 * uHash(i + 2), L); } ctx.restore(); }
       });
       if (k >= 118 && k < RA_DOWN) { const e = uSpan(k, 122, 150); uBacklit(ctx, F, '#2a0505', 0.42 * e); }
-      uImpact(ctx, U, k, RA_LAND, F, F.x + d * 30, GROUND - 60, '#fff3dc', '#1a0408');
+      uImpact(ctx, U, k, RA_LAND, F, F.x + d * 30, GROUND - 60, '#fff3dc', '#1a0408', '255,112,36');
     }
   }
 };
@@ -178,11 +195,18 @@ function raDrawSun(ctx, F, k) {
   const S = raSun(F, Math.min(k, RA_DOWN)), d = F.face, r = S.r, im = IMG.fx_sun; if (r < 3 || !im) return;
   let x = S.x, y = S.y; const fall = uSpan(k, RA_DOWN, RA_DOWN + 5);
   if (k >= RA_DOWN) { x = lerp(x, F.x + d * 40, fall); y = lerp(F.y - 100 - r * 0.86 - 120, F.y - 60, fall); }
-  uGlow(ctx, x, y, r * 3.4, '255,80,20', 0.75); uGlow(ctx, x, y, r * 2, '255,150,60', 0.8);
+  uRays(ctx, x, y, r * 0.9, r * 4.2, k, '255,150,70', 0.8 * uSpan(r, 60, 230) * (1 - fall * 0.6));
+  uGlow(ctx, x, y, r * 3.4, '255,80,20', 0.75);
+  // 四面八方的火被卷进太阳里：绕着转、越靠近越快
+  if (k < RA_DOWN) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; const m = lite() ? 60 : 130, e = uSpan(k, 118, 130); for (let i = 0; i < m; i++) { const u = (uHash(i) + (k - 118) * (0.012 + 0.014 * uHash(i + 3))) % 1, R = r * 0.95 + (1 - u) * (1 - u) * (240 + 420 * uHash(i + 6)), an = uHash(i + 9) * TAU + u * u * 3.4 + k * 0.01, R2 = R + 8 + 34 * (1 - u), a2 = an - 0.05 - 0.1 * u; ctx.globalAlpha = e * Math.sin(u * Math.PI) * 0.9; ctx.strokeStyle = i % 4 ? '#ff8a34' : '#ffe7a8'; ctx.lineWidth = 0.8 + 2 * uHash(i + 12); ctx.beginPath(); ctx.moveTo(x + Math.cos(an) * R, y + Math.sin(an) * R * 0.92); ctx.lineTo(x + Math.cos(a2) * R2, y + Math.sin(a2) * R2 * 0.92); ctx.stroke(); } ctx.restore(); }
+  uGlow(ctx, x, y, r * 2, '255,150,60', 0.8);
   // 日冕：火舌绕一圈，往外甩；下坠时全往上拖成尾巴
   const n = lite() ? 22 : 40;
   for (let i = 0; i < n; i++) { const a = i / n * TAU + k * 0.012, up = lerp(a, Math.sin(a) * 0.35, fall), L = r * (0.42 + 0.62 * uHash(i) * uHash(i + 60)) * (1 + fall * 2.4 * (0.5 + 0.5 * Math.cos(a))); uFlame(ctx, x + Math.sin(a) * r * 0.86, y - Math.cos(a) * r * 0.86, L, k * (0.5 + 0.3 * uHash(i + 7)) + i * 5.7, { rot: up + (uHash(i + 3) - 0.5) * 0.5, flip: i % 2, wide: 2.3, a: 0.8 }); }
   ctx.save(); ctx.translate(x, y); ctx.save(); ctx.rotate(k * 0.01); ctx.drawImage(im, -r, -r, r * 2, r * 2); ctx.restore();
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.4; ctx.rotate(-k * 0.017 + 2); ctx.drawImage(im, -r * 0.99, -r * 0.99, r * 1.98, r * 1.98); ctx.restore();
-  uGlow(ctx, x, y, r * 1.45, '255,205,120', 0.62);
+  // 边缘化开，不留一条硬边
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x, y, r * 0.78, x, y, r * 1.2); g.addColorStop(0, 'rgba(255,150,50,0)'); g.addColorStop(0.45, 'rgba(255,185,90,0.62)'); g.addColorStop(1, 'rgba(255,90,20,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 1.2, 0, TAU); ctx.fill();
+  ctx.restore();
+  uGlow(ctx, x, y, r * 1.45, '255,205,120', 0.42);
 }

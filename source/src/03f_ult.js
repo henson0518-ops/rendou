@@ -9,6 +9,7 @@ const HELD_POSE = {
   jolt: P({ lean: -0.42, bob: 4, hd: -0.5, aF: [1.15, 0.5], aB: [0.7, 0.7], lF: [0.55, -0.3], lB: [-0.35, -0.35] }),     // 挨了一拳往后仰
   fold: P({ lean: 0.95, bob: 6, hd: 0.35, aF: [1.5, 0.2], aB: [1.3, 0.3], lF: [1.1, -0.5], lB: [0.7, -0.4] }),           // 肚子挨拳折起来
   limp: P({ lean: -0.3, hd: -0.45, aF: [2.3, 0.35], aB: [-1.0, -0.2], lF: [0.55, -0.8], lB: [-0.35, -0.5] }),            // 飘在空中，四肢松开
+  hang: P({ lean: 0.12, hd: 0.12, aF: [2.6, 0.35], aB: [-2.5, -0.3], lF: [0.75, -1.25], lB: [-0.35, -0.75] }),            // 被倒提着：手往下垂，腿一屈一伸
   plant: P({ lean: 0.05, hd: 0, aF: [1.7, 0.7], aB: [-1.6, 0.6], lF: [0.35, -0.55], lB: [-0.4, -0.2] })                  // 倒插在地里
 };
 
@@ -205,21 +206,79 @@ function uFill(ctx, col) { ctx.fillStyle = col; ctx.fillRect(-VX - 60, -60, VW +
 
 // 终结一击的冲击帧：打中后画面停住的那一小段，先白底黑剪影（带放射墨线），再褪开露出爆炸
 const uHitAge = (k, q) => k < q ? -1 : k === q ? Math.max(0, 22 - game.hitstop) : 22 + (k - q);
-function uImpact(ctx, U, k, q, F, x, y, paper, ink) {
+function uImpact(ctx, U, k, q, F, x, y, paper, ink, hue = '255,120,40') {
   const e = uHitAge(k, q); if (e < 0 || e > 26) return;
   const a = e < 10 ? 1 : 1 - (e - 10) / 16;
   U.screen(() => { ctx.globalAlpha = a; uFill(ctx, paper); });
   if (e < 10) {
+    // 底色从爆心往外由亮变深，第二层细线带颜色；地上裂开、碎块飞起，都是剪影
+    { const g = ctx.createRadialGradient(x, y, 60, x, y, 900); g.addColorStop(0, `rgba(${hue},0)`); g.addColorStop(0.3, `rgba(${hue},0.16)`); g.addColorStop(1, `rgba(${hue},0.85)`); ctx.fillStyle = g; ctx.fillRect(x - 1800, y - 1400, 3600, 2800); }
+    ctx.save(); ctx.translate(x, y); ctx.fillStyle = `rgba(${hue},0.75)`;
+    for (let i = 0; i < 80; i++) { const an = i / 80 * TAU + (uHash(i + 31 + (e >> 1) * 5) - 0.5) * 0.1, r = 190 + 330 * uHash(i * 5 + (e >> 1)), w = 0.003 + 0.009 * uHash(i + 18); ctx.beginPath(); ctx.moveTo(Math.cos(an) * r, Math.sin(an) * r); ctx.lineTo(Math.cos(an - w) * 1700, Math.sin(an - w) * 1700); ctx.lineTo(Math.cos(an + w) * 1700, Math.sin(an + w) * 1700); ctx.fill(); }
+    ctx.restore();
+    { const gy = GROUND + 8, rk = [parseInt(ink.slice(1, 3), 16), parseInt(ink.slice(3, 5), 16), parseInt(ink.slice(5, 7), 16)]; uCracks(ctx, x, gy, 520, 3, hue, 0.45 + e * 0.05, 0.5); uSlabs(ctx, x, gy, 16, 170, 7, 3 + e * 0.5, rk, rk, -1, 0); uRocks(ctx, x, GROUND, 34, 13, 4 + e * 0.7, { sz: 1.5, lit: rk, dark: rk }); }
     ctx.save(); ctx.translate(x, y); ctx.fillStyle = ink;
     for (let i = 0; i < 46; i++) { const an = i / 46 * TAU + (uHash(i + (e >> 1) * 7) - 0.5) * 0.12, r = 300 + 260 * uHash(i * 3 + (e >> 1)), w = 0.006 + 0.022 * uHash(i + 8); ctx.beginPath(); ctx.moveTo(Math.cos(an) * r, Math.sin(an) * r); ctx.lineTo(Math.cos(an - w) * 1700, Math.sin(an - w) * 1700); ctx.lineTo(Math.cos(an + w) * 1700, Math.sin(an + w) * 1700); ctx.fill(); }
     ctx.restore(); drawFighter(ctx, F, ink); drawFighter(ctx, F.opp, ink);
   }
 }
+// ---------- 细节 ----------
+// 砸地后翘起来的地板：薄薄的碎板从坑边往外掀，朝着爆心的断面被照亮，越往上越暗。side：-1 只画坑后面那圈（人身后），1 只画前面那圈（矮，不挡人）
+function uSlabs(ctx, x, y, n, R, seed, t, lit, dark, side, hot, sink = 0) {
+  if (t < 0 || sink >= 1) return; if (lite()) n = Math.ceil(n * 0.6);
+  ctx.save(); ctx.beginPath(); ctx.rect(x - 900, y - 400, 1800, 400 + (side > 0 ? 60 : 8)); ctx.clip();
+  for (let i = 0; i < n; i++) {
+    const h = j => uHash(seed + i * 13.1 + j), u = ((i + 0.8 * h(0)) / n - 0.5) * 2, cs = Math.sin(u * 1.5), r = R * (0.8 + 0.35 * h(1)), bx = x + cs * r, by = y + side * Math.sqrt(Math.max(0, 1 - cs * cs)) * r * 0.17;
+    const up = uOut((t - h(2) * 3) / 6) * (1 - sink) * (10 + 50 * h(3) * h(4) * (0.4 + 0.6 * Math.abs(cs))) * (side > 0 ? 0.45 : 1), w = 12 + 34 * h(5) * h(12), out = cs * up * (0.5 + 0.9 * h(6)); if (up < 1.5) continue;
+    // 上沿是碎开的折线
+    const m = 5, top = []; for (let j = 0; j <= m; j++) { const q = j / m; top.push([bx - w * 0.8 + w * 1.6 * q + out, by - up * (0.45 + 0.75 * Math.sin(Math.PI * (0.12 + 0.76 * q)) * (0.55 + 0.6 * h(20 + j)))]); }
+    const g = ctx.createLinearGradient(bx - out * 0.3, by + 2, bx + out, by - up), glow = hot * (0.45 + 0.55 * h(7));
+    g.addColorStop(0, uMix(dark, lit, 0.08 + 0.75 * glow)); g.addColorStop(0.45, uMix(dark, lit, 0.05 + 0.26 * glow)); g.addColorStop(1, uMix(dark, lit, 0.03 + 0.07 * glow));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(bx - w, by + 6); for (const q of top) ctx.lineTo(q[0], q[1]); ctx.lineTo(bx + w, by + 6); ctx.fill();
+    // 断口的厚度：上沿一条细亮边，板面几道裂纹
+    ctx.lineJoin = 'round'; ctx.strokeStyle = uMix(dark, lit, 0.2 + 0.6 * glow); ctx.lineWidth = 1.2; ctx.beginPath(); top.forEach((q, j) => j ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke();
+    ctx.strokeStyle = uMix(dark, [0, 0, 0], 0.6); ctx.lineWidth = 0.9; ctx.beginPath(); for (let j = 1; j < 3; j++) { const q = top[j + 1]; ctx.moveTo(q[0], q[1]); ctx.lineTo(lerp(q[0], bx, 0.45) + (h(30 + j) - 0.5) * w * 0.6, lerp(q[1], by, 0.5)); ctx.lineTo(bx + (h(33 + j) - 0.5) * w, by); } ctx.stroke();
+  }
+  ctx.restore();
+}
+// 光束：从光源往外散的一道道光，长短宽窄不一、慢慢转
+function uRays(ctx, x, y, r0, R, k, rgb, a, n = 16) {
+  if (a <= 0.01) return; if (lite()) n >>= 1;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x, y, r0, x, y, R); g.addColorStop(0, `rgba(${rgb},0.5)`); g.addColorStop(0.45, `rgba(${rgb},0.16)`); g.addColorStop(1, `rgba(${rgb},0)`); ctx.fillStyle = g;
+  for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { const an = i / n * TAU + (uHash(i + 2) - 0.5) * 0.5 + k * 0.0022 * (i % 2 ? 1 : -1), w = (0.02 + 0.07 * uHash(i + 9)) * (j ? 0.45 : 1); ctx.globalAlpha = a * (0.35 + 0.65 * uHash(i + 4)) * (0.8 + 0.2 * Math.sin(k * 0.07 + i * 2)); ctx.beginPath(); ctx.moveTo(x + Math.cos(an) * r0 * 0.6, y + Math.sin(an) * r0 * 0.6); ctx.lineTo(x + Math.cos(an - w) * R, y + Math.sin(an - w) * R); ctx.lineTo(x + Math.cos(an + w) * R, y + Math.sin(an + w) * R); ctx.fill(); }
+  ctx.restore();
+}
+// 天边划过的流星（屏幕坐标）：头亮尾细
+function uMeteors(ctx, k, n, seed, dir, rgb, a) {
+  if (a <= 0.01) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < n; i++) {
+    const T = 26 + 26 * uHash(seed + i), q = (k + uHash(seed + i + 9) * T) / T, c = Math.floor(q), u = q - c, h = j => uHash(seed + i * 7.3 + c * 3.1 + j), L = 70 + 170 * h(1), an = 0.5 + 0.22 * h(2);
+    const x = -VX + h(3) * VW + dir * u * 420, y = -40 + h(4) * 330 + u * 420 * Math.tan(an), tx = x - dir * Math.cos(an) * L, ty = y - Math.sin(an) * L, g = ctx.createLinearGradient(x, y, tx, ty);
+    g.addColorStop(0, 'rgba(255,250,235,1)'); g.addColorStop(0.12, `rgba(${rgb},0.8)`); g.addColorStop(1, `rgba(${rgb},0)`);
+    const w = 0.8 + 1.7 * h(5), nx = -Math.sin(an) * w, ny = dir * Math.cos(an) * w; ctx.globalAlpha = a * Math.sin(u * Math.PI) * (0.4 + 0.6 * h(6)); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x + nx, y + ny); ctx.lineTo(tx, ty); ctx.lineTo(x - nx, y - ny); ctx.fill();
+  }
+  ctx.restore();
+}
+// 雷雨：斜着的雨丝（屏幕坐标），闪电时被照亮
+function uRain(ctx, k, n, a, fl) {
+  if (a <= 0.01) return; if (lite()) n >>= 1;
+  ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = '#a9c6f5';
+  for (let L = 0; L < 3; L++) { ctx.globalAlpha = a * (0.12 + 0.1 * L + 0.3 * fl); ctx.lineWidth = 0.7 + 0.55 * L; ctx.beginPath(); for (let i = L; i < n; i += 3) { const v = 24 + 9 * L + 6 * uHash(i), len = 20 + 15 * L, y = ((uHash(i + 40) * 900 + k * v) % (H + 80)) - 60, x = -VX - 40 + ((uHash(i + 7 + Math.floor((uHash(i + 40) * 900 + k * v) / (H + 80))) * (VW + 160))) - y * 0.12; ctx.moveTo(x, y); ctx.lineTo(x - len * 0.12, y + len); } ctx.stroke(); }
+  ctx.restore();
+}
+// 雨点打在地上溅起的小水花（世界坐标）
+function uSplash(ctx, k, n, a) {
+  if (a <= 0.01) return; if (lite()) n >>= 1;
+  ctx.save(); ctx.strokeStyle = '#bcd6ff'; ctx.lineWidth = 1;
+  for (let i = 0; i < n; i++) { const T = 9 + 6 * uHash(i), q = (k + uHash(i + 5) * T) / T, c = Math.floor(q), u = q - c, x = -VX + uHash(i * 3.7 + c) * VW, y = GROUND + 6 + 70 * uHash(i * 5.1 + c), r = 2 + 9 * u; ctx.globalAlpha = a * (1 - u) * 0.55; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.24, 0, 0, TAU); if (u < 0.6) { ctx.moveTo(x - 2, y - 2); ctx.lineTo(x - 3 - 6 * u, y - 5 - 9 * u); ctx.moveTo(x + 2, y - 2); ctx.lineTo(x + 3 + 6 * u, y - 4 - 8 * u); } ctx.stroke(); }
+  ctx.restore();
+}
 // 奥义开场（眼部特写）那一秒里先把这一招要用的大图画一遍：解码、换色都在这时候做完，演出中间不会卡一下
 const ULT_WARM = {};
 function ultWarm(id) {
   if (ULT_WARM[id]) return; const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d');
-  const L = id === 'red' ? [() => IMG.fx_flame, () => IMG.fx_boom, () => IMG.fx_ground, () => IMG.fx_sun, () => uCloudImg('#1a0509', '#6b2320'), () => uCloudImg('#12040a', '#8a2c22')]
+  const L = id === 'red' ? [() => IMG.fx_flame, () => IMG.fx_boom, () => IMG.fx_ground, () => IMG.fx_sun, () => uCloudImg('#1a0509', '#6b2320'), () => uCloudImg('#12040a', '#8a2c22'), () => uCloudImg('#000000', '#a03410'), () => uCloudImg('#000000', '#c24412')]
     : [() => fbImg('ground', BLUE), () => IMG.fx_moon, ...GB_CLOUDS.map(c => () => uCloudImg(c[4], c[5])), () => uCloudImg('#04060e', '#2a3a66'), () => uCloudImg('#03040a', '#33477c'), () => uCloudImg('#000000', '#5f8fe0')];
   const i = ULT_WARM[id + 'n'] || 0; if (i >= L.length) { ULT_WARM[id] = true; return; }   // 一帧做一张
   const im = L[i](); if (im) x.drawImage(im, 0, 0, 8, 8); ULT_WARM[id + 'n'] = i + 1;

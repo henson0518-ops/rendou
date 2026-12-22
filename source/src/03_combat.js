@@ -657,11 +657,11 @@ function holdSwing(F, th, R) {
   o.heldRot = Math.atan2(cx * F.face * o.face, -cy);
 }
 // 倒栽葱：对手从头顶翻成头朝下，夹在胸前；k 0→1；land = 落地那一下压得更低（头杵进地里）
-function holdPile(F, k, land) {
+function holdPile(F, k, land, dx = 48) {
   const o = F.opp; if (o.state !== 'held') return;
   F.holdTh = -Math.PI / 2;
   const e = k * k * (3 - 2 * k);
-  o.x = clamp(F.x + F.face * 48 * e, ARENA_L, ARENA_R);
+  o.x = clamp(F.x + F.face * dx * e, ARENA_L, ARENA_R);
   o.y = F.y - (land ? 70 : 315 - 190 * e) + (o.sk ? o.sk.hipH : 100);   // 倒过来后胯在安皇胸口下面，头在他膝盖那儿
   o.heldRot = Math.PI * e;
 }

@@ -62,7 +62,7 @@ ACT.gold_ult = {
     if (k === GB_BOLT) { ultHit(F, o, { src: 'bulk', dmg: 22, hitstop: 10, sfx: 'hitM' }); sfx('ult_g2'); game.shake = 16; }
     if (k >= GB_DIVE && k < GB_LAND) { const q = uIn((k - GB_DIVE) / (GB_LAND - GB_DIVE)); F.y = lerp(GB_Y, GROUND, q); F.face = Math.floor((k - GB_DIVE) / 3) % 2 ? -d : d; }
     if (k === GB_DIVE) sfx('ult_g3');
-    if (k >= 14 && k < GB_LAND) holdPile(F, clamp((k - 14) / 12, 0, 1));
+    if (k >= 14 && k < GB_LAND) { holdPile(F, clamp((k - 14) / 12, 0, 1), 0, uKey(k, [[26, 48], [46, 88], [GB_DIVE, 88], [GB_DIVE + 8, 66], [GB_LAND, 48]])); if (k > 24) o.heldPose = 'hang'; }   // 升空后把人往前提开，两个人看得清楚
     if (k === GB_LAND) {
       F.face = d; F.y = GROUND; F.x = F.uc;
       ultHit(F, o, { src: 'bulk', dmg: 112, hitstop: 18, sfx: 'heavy', heavy: true }); game.shake = 32; sfx('ult_g4'); sfx('boneL');
@@ -79,7 +79,7 @@ ACT.gold_ult = {
     if (F.ultLock < 0 || F.ultMiss) return goldRushPose(F, f); const k = f - F.ultLock;
     if (k < 14) { const a = Math.PI / 2 + F.holdTh; return P({ lean: a > 1 ? -0.1 : 0.1, bob: 8, aF: [a, 0.1], aB: [a - 0.2, 0.15], lF: [0.6, -0.45], lB: [-0.5, -0.2], hd: -0.1 }); }
     if (k < GB_JMP) return P({ lean: 0.12, bob: 14 + 26 * uSpan(k, 18, 28), aF: [2.0, 0.7], aB: [1.85, 0.8], lF: [1.0, -1.5], lB: [-0.7, -1.1], hd: 0.12 });
-    if (k < GB_LAND) return P({ lean: 0.05, aF: [2.0, 0.7], aB: [1.85, 0.8], lF: k < GB_DIVE ? [0.9, -1.5] : [1.3, -1.9], lB: [-0.3, -1.2], hd: 0.1 });
+    if (k < GB_LAND) return P({ lean: 0.05 - 0.12 * uSpan(k, 40, 60), aF: [lerp(2.0, 1.62, uSpan(k, 30, 46)), lerp(0.7, 0.25, uSpan(k, 30, 46))], aB: [lerp(1.85, 1.35, uSpan(k, 30, 46)), lerp(0.8, 0.3, uSpan(k, 30, 46))], lF: k < GB_DIVE ? [0.9, -1.5] : [1.3, -1.9], lB: [-0.3, -1.2], hd: 0.1 });
     if (k < 158) return P({ lean: 0.18, bob: 34, aF: [1.6, 0.7], aB: [1.4, 0.8], lF: [1.4, -2.0], lB: [-0.9, -1.4], hd: 0.25 });
     if (k < 182) return P({ lean: 0.05, bob: 6, aF: [0.5, 0.6], aB: [-0.3, 0.5], lF: [0.4, -0.4], lB: [-0.4, -0.2], hd: 0.1 });
     return G_FLEX;
@@ -103,6 +103,7 @@ ACT.gold_ult = {
           const rel = U.c.y - (GB_Y - 130);   // 0 = 到顶，越大越低
           ctx.globalAlpha = sky; const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#02040d'); g.addColorStop(0.55, '#0a1634'); g.addColorStop(1, '#1d3666'); uFill(ctx, g);
           for (let i = 0; i < 130; i++) { ctx.globalAlpha = sky * (0.2 + 0.75 * uHash(i + 50)) * (0.75 + 0.25 * Math.sin(k * 0.12 + i)); ctx.fillStyle = uHash(i + 5) > 0.8 ? '#bcd6ff' : '#fff'; const z = 0.9 + uHash(i + 80) * uHash(i + 81) * 2.4; ctx.fillRect(-VX + uHash(i + 20) * VW, uHash(i) * 620 - rel * 0.05, z, z); }
+          uMeteors(ctx, k, 4, 70, -d, '150,190,255', sky * uSpan(k, GB_TOP - 6, GB_TOP + 6) * 0.8);
           gbMoon(ctx, W / 2 + d * 20, 316 + rel * 0.14, 262, sky, k);
           for (const [y, h, p, v, a, b] of GB_CLOUDS) { const y0 = y - rel * p, fg = ctx.createLinearGradient(0, y0 + h * 0.5, 0, y0 + h * 0.95); fg.addColorStop(0, 'rgba(8,16,38,0)'); fg.addColorStop(1, a); ctx.globalAlpha = sky; ctx.fillStyle = fg; ctx.fillRect(-VX - 60, y0 + h * 0.5, VW + 120, H * 2); uClouds(ctx, y0, h, k * v + p * 900, a, b, sky); }
           // 云里闷着的闪电
@@ -114,16 +115,19 @@ ACT.gold_ult = {
       if (k >= GB_BOLT && k < GB_LAND) { const t = k - GB_BOLT; uGlow(ctx, F.x, F.y - 150, 420, '80,150,255', 0.8); }
       if (k >= GB_DIVE && k < GB_LAND) {   // 下坠：身后拖一条雷柱
         uPillar(ctx, F.x, F.y - 1500, F.y - 60, 74, k, uSpan(k, GB_DIVE, GB_DIVE + 6)); }
+      if (k >= GB_LAND) uSplash(ctx, k, 60, uSpan(k, GB_LAND, GB_LAND + 14) * (1 - uSpan(k, GB_END - 26, GB_END - 4)));
+      if (k >= GB_LAND && k < GB_END - 16) { const e = 0.9 * (1 - uSpan(k, GB_LAND + 40, GB_END - 16)); uRim(ctx, F, '#9cc8ff', 0, -4, e); if (k > GB_POP) uRim(ctx, F.opp, '#9cc8ff', 0, -4, e); }   // 身后的雷光勾边
       if (k >= GB_LAND) { const t = k - GB_LAND, fade = 1 - uSpan(k, GB_END - 26, GB_END);
-        ctx.globalAlpha = fade; uCracks(ctx, x0, GROUND + 10, 620, 9, '80,160,255', uOut(t / 6), (1.25 - t / 75) * fade); uRing(ctx, x0, GROUND + 4, 60 + uOut(t / 26) * 1000, 26 * (1 - t / 26), '120,180,255', 1 - t / 26);
-        fbDraw(ctx, 'ground', t * 0.36, x0, GROUND + 20, 1180, 860, { ay: 1, a: fade, tint: BLUE }); fbDraw(ctx, 'ground', t * 0.46, x0 - 310, GROUND + 14, 680, 400, { ay: 1, a: 0.85 * fade, tint: BLUE, flip: 1 }); fbDraw(ctx, 'ground', (t - 5) * 0.4, x0 + 390, GROUND + 14, 820, 330, { ay: 1, a: 0.8 * fade, tint: BLUE }); }
+        ctx.globalAlpha = fade; uCracks(ctx, x0, GROUND + 10, 620, 9, '80,160,255', uOut(t / 6), (1.25 - t / 75) * fade); uRing(ctx, x0, GROUND + 4, 60 + uOut(t / 26) * 1000, 26 * (1 - t / 26), '120,180,255', Math.pow(Math.max(0, 1 - t / 26), 1.8));
+        fbDraw(ctx, 'ground', t * 0.36, x0, GROUND + 20, 1180, 860, { ay: 1, a: fade, tint: BLUE }); fbDraw(ctx, 'ground', t * 0.46, x0 - 310, GROUND + 14, 680, 400, { ay: 1, a: 0.85 * fade, tint: BLUE, flip: 1 }); fbDraw(ctx, 'ground', (t - 5) * 0.4, x0 + 390, GROUND + 14, 820, 330, { ay: 1, a: 0.8 * fade, tint: BLUE });
+        uSlabs(ctx, x0, GROUND + 8, 24, 235, 53, t, [160, 200, 255], [11, 14, 26], -1, Math.max(0.12, 1 - t / 70), uEase(uSpan(k, GB_END - 28, GB_END - 4))); }
       if (k > GB_TOP - 14 && k < GB_LAND) { const e = uSpan(k, GB_TOP - 14, GB_TOP); for (const [dx, dy] of [[-4, -2], [3, -3], [0, 3]]) { uRim(ctx, F, '#dcebff', dx, dy, 0.8 * e); uRim(ctx, F.opp, '#dcebff', dx, dy, 0.8 * e); } }   // 月光从背后勾边
     },
     front(ctx, F, k, U) {
       const d = F.uf, o = F.opp, x0 = clamp(F.uc + d * 40, ARENA_L, ARENA_R), cy = F.y - 150;
       if (k > 16 && k < GB_JMP) uGroundArcs(ctx, F.x, 3, 240, k, uSpan(k, 16, 28));
       if (k >= GB_JMP && k < GB_JMP + 30) { const t = k - GB_JMP; uRocks(ctx, F.uc, GROUND, 22, 15, t, { lit: [150, 190, 255], dark: [14, 17, 30] }); uSparks(ctx, F.uc, GROUND, 40, 8, t, { blue: 1, life: 26, spread: 1.4 }); fbDraw(ctx, 'ground', 6 + t * 0.6, F.uc, GROUND + 10, 460, 220, { ay: 1, tint: BLUE, a: 0.6 }); }
-      { const e = uSpan(k, GB_TOP - 16, GB_TOP) * (1 - uSpan(k, GB_BOLT - 1, GB_BOLT + 1)) * 0.34 + (k > GB_BOLT + 12 && k < GB_LAND ? 0.2 : 0); uBacklit(ctx, F, '#071129', e); uBacklit(ctx, o, '#071129', e); }   // 逆光：正面压暗
+      { const e = uSpan(k, GB_TOP - 16, GB_TOP) * (1 - uSpan(k, GB_BOLT - 1, GB_BOLT + 1)) * 0.22 + (k > GB_BOLT + 12 && k < GB_LAND ? 0.2 : 0); uBacklit(ctx, F, '#071129', e); uBacklit(ctx, o, '#071129', e); }   // 逆光：正面压暗
       // 月下：几道细电先绕上身，再一道天雷劈下来
       if (k > GB_TOP && k < GB_LAND) { const c = uSpan(k, GB_TOP, GB_BOLT); for (let i = 0; i < 3; i++) { const s = (k >> 1) * 2.7 + i * 11; if (uHash(s) < 0.25 + 0.75 * c) uBolt(ctx, F.x + (uHash(s + 1) - 0.5) * 190, cy - 130 + 330 * uHash(s + 2), F.x + (uHash(s + 3) - 0.5) * 190, cy - 130 + 330 * uHash(s + 4), s, { w: 1.4 + 1.4 * c, br: 2, lv: 5, a: 0.5 + 0.5 * c }); } }
       if (k >= GB_BOLT && k < GB_DIVE + 4) { const t = k - GB_BOLT; uPillar(ctx, F.x, cy - 900, cy + 40, 84 * (1 - t / 18), k, 1 - uSpan(t, 6, 16)); uSparks(ctx, F.x, cy, 70, 23, t, { blue: 1, life: 34, sp: 1.2 }); }
@@ -132,6 +136,7 @@ ACT.gold_ult = {
         for (let j = 0; j < 2; j++) for (const [w, c, al] of [[16, '#2f6dff', 0.25], [6, '#7fbaff', 0.6], [2.4, '#ffffff', 1]]) { ctx.beginPath(); for (let i = 0; i <= 46; i++) { const a = i * 0.34 + k * 1.1 + j * Math.PI, r = 74 + i * 2.6, x = F.x + Math.cos(a) * r + (uHash(i + k * 7 + j) - 0.5) * 14, y = F.y - 10 - i * 15 + Math.sin(a) * r * 0.2; if (Math.sin(a) < -0.2) ctx.moveTo(x, y); else i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.globalAlpha = al; ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); }
         ctx.restore(); uGlow(ctx, F.x, F.y - 20, 210, '150,200,255', 0.9); }
       if (k >= GB_LAND) { const t = k - GB_LAND; uPillar(ctx, x0, -120, GROUND + 6, 165 * (1 - uIn(t / 30)), k, 1 - uSpan(t, 12, 30)); uGroundArcs(ctx, x0, 12, 640, k, 1 - uSpan(t, 14, 62)); uRocks(ctx, x0, GROUND, 50, 51, t, { sp: 1.2, lit: [170, 208, 255], dark: [12, 15, 28] }); uSparks(ctx, x0, GROUND - 40, 130, 61, t, { blue: 1, sp: 1.8, life: 66, spread: 1.6 });
+        uSlabs(ctx, x0, GROUND + 14, 15, 235, 57, t, [160, 200, 255], [11, 14, 26], 1, Math.max(0.12, 1 - t / 70), uEase(uSpan(k, GB_END - 28, GB_END - 4)));
         // 坑沿：盖住插进地里的头
         if (k < GB_POP) {   // 坑沿：一圈大小不一的碎块，遮住插进地里的那一截
           ctx.fillStyle = '#07080e'; ctx.beginPath(); ctx.ellipse(o.x, GROUND + 9, 66, 9, 0, 0, TAU); ctx.fill();
@@ -140,12 +145,13 @@ ACT.gold_ult = {
           if (t > 24) { const s = (k >> 1) * 3.1; if (uHash(s) > 0.5) uBolt(ctx, o.x - 40, GROUND - 60 - 90 * uHash(s + 1), o.x + 40, GROUND - 40 - 110 * uHash(s + 2), s, { w: 1.5, br: 2, lv: 4 }); } } }
       if (k > GB_JMP + 10 && k < GB_DIVE + 12) U.screen(() => { const rel = U.c.y - (GB_Y - 130), a = uSpan(k, GB_JMP + 14, GB_TOP) * (1 - uSpan(k, GB_DIVE + 2, GB_DIVE + 12)); uClouds(ctx, 500 - rel * 1.1, 330, 260 + k * 3.4, '#0a1734', '#86a6df', a * 0.34); uClouds(ctx, 590 - rel * 1.3, 380, 900 + k * 5.2, '#060d20', '#46659f', a * 0.85); });
       U.screen(() => {
+        uRain(ctx, k, 210, uSpan(k, GB_LAND - 2, GB_LAND + 8) * (1 - uSpan(k, GB_END - 26, GB_END - 2)) + 0.8 * uSpan(k, 10, 26) * (k < GB_JMP + 8 ? 1 : 0), k >= GB_LAND ? Math.max(0, 1 - (k - GB_LAND) / 26) : 0);
         uEmbers(ctx, 34, k, 0.6 * uSpan(k, GB_LAND, GB_LAND + 10) * (1 - uSpan(k, GB_END - 24, GB_END)), true);
         const dv = uSpan(k, GB_JMP + 2, GB_JMP + 6) * (1 - uSpan(k, GB_TOP - 18, GB_TOP - 6)) + (k >= GB_DIVE && k < GB_LAND ? uSpan(k, GB_DIVE + 3, GB_DIVE + 8) : 0);
         if (dv > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 44; i++) { const x = -VX + uHash(i + k * 3) * VW, L = 160 + 420 * uHash(i + 9 + k), y = uHash(i + 30 + k * 7) * (H + L) - L; ctx.globalAlpha = 0.16 * dv; ctx.fillStyle = i % 3 ? '#7fb0ff' : '#f0f7ff'; ctx.fillRect(x, y, 1 + 2.4 * uHash(i + 2), L); } ctx.restore(); }
         const f1 = k >= GB_BOLT ? 0.7 - (k - GB_BOLT) / 6 : 0; if (f1 > 0) { ctx.globalAlpha = f1; ctx.fillStyle = '#e9f3ff'; ctx.fillRect(-VX - 60, -60, VW + 120, H + 120); ctx.globalAlpha = 1; }
       });
-      uImpact(ctx, U, k, GB_LAND, F, x0, GROUND - 60, '#e9f3ff', '#060a1c');
+      uImpact(ctx, U, k, GB_LAND, F, x0, GROUND - 60, '#e9f3ff', '#060a1c', '60,130,255');
     }
   }
 };
