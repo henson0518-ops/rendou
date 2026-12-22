@@ -415,11 +415,13 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await place({ ax: 500, bx: 800 });
   await press('s3');
   ok((await st()).a.a === 'gold_s3', '安皇 O 出爆衣变身');
+  ok(await ev(() => window.__vlog.join() === 'goldBox'), '一按变身就开始喊变身语音 ' + await ev(() => window.__vlog.join()));
   await step(12); await shot('bulk_charge');
-  await step(14); s = await st();
+  await step((await ev(() => __ND.ACT.gold_s3.hitF)) - 14); ok((await st()).a.bulk === 0, '语音说完前还在蓄力，没变身');
+  await step(4); s = await st();
   ok(await ev(() => __ND.game.p1.skillOf('s3')[0] === 'm3' && __ND.game.p1.cd.s3 === 0), '变身后 O 的震地踏不吃变身的冷却');
   ok(s.a.bulk > 850 && s.texts.includes('爆衣变身!!'), '衣服炸开，进入变身 ' + s.a.bulk);
-  ok(await ev(() => window.__vlog.join() === 'goldBox'), '爆衣时喊变身语音 ' + await ev(() => window.__vlog.join()));
+  ok(await ev(() => window.__vlog.join() === 'goldBox'), '变身语音只喊一次 ' + await ev(() => window.__vlog.join()));
   await shot('bulk_burst');
   await step(30); await shot('bulk_idle');
   // 速度 +10%
@@ -484,7 +486,8 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   ok((await st()).a.a === 'red_s3', '隆帝 O 出拳王附身');
   ok(await ev(() => window.__vlog.join() === 'redBox'), '拳王附身时喊「真是的」 ' + await ev(() => window.__vlog.join()));
   await step(10); await shot('box_charge');
-  await step(14); s = await st();
+  await step((await ev(() => __ND.ACT.red_s3.hitF)) - 12); ok((await st()).a.box === 0, '「真是的」说完前还在蓄力，没附身');
+  await step(4); s = await st();
   ok(s.a.box > 850 && s.texts.includes('拳王附身!!'), '戴上拳套，进入拳王附身 ' + s.a.box);
   await shot('box_on');
   await step(20); await shot('box_idle');
