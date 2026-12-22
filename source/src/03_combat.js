@@ -525,8 +525,8 @@ ACT.red_s2 = {
 };
 // 变身蓄力的帧数（60 帧 = 1 秒）：按下就开始喊变身语音，喊到最后一个字最响的那一下马上变身，尾音盖在爆开的声音里。
 // 必须写死帧数，不能读本机解码出来的音频长度，不然两边联机会不同步。换语音时要跟着改这两个数。
-const BOX_CHG = 53;     // 隆帝「真是的」：voiceRedBox.mp3（已剪掉开头约 0.8 秒的小声铺垫）「的」字在约 0.89 秒最响
-const BULK_CHG = 46;    // 安皇变身语音：voiceGoldBox.mp3 第二个字在约 0.77 秒最响
+const BOX_CHG = 62;     // 隆帝「真是的」：voiceRedBox.mp3（只留「真」字前 0.17 秒的铺垫，淡入接上）「的」字在约 1.04 秒最响
+const BULK_CHG = 47;    // 安皇变身语音：voiceGoldBox.mp3 第二个字在约 0.80 秒最响
 ACT.red_s3 = {   // 拳王附身：先喊「真是的」，喊到「的」字拳王上身，戴上红拳套
   dur: BOX_CHG + 22, hitF: BOX_CHG,
   start(F) { F.inv = Math.max(F.inv, BOX_CHG + 6); F.vx = 0; sfx('charge'); AU.voice('redBox'); },   // 蓄力全程无敌，不会被打断
