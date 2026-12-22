@@ -1,5 +1,5 @@
 // ================= 人物身体（除了头） =================
-// 纯画面：只读 F.pose / F.sk，不改任何对战状态。手和脚的位置就是 computeSkel 算出来的那几个点（判定、特效都认它们），
+// 纯画面：不改任何对战状态。画的是 MOTION.view(F)（02c_motion.js）给的连贯动作，判定和特效认的还是 F.pose / F.sk。手和脚的位置由 computeSkel 算，
 // 这里只是把两肩、两胯分开，手肘膝盖按两节骨头重新算（bIK），再一节一节画：外形 → 受光渐变 → 有起伏的暗面 → 高光 → 褶子。
 // 光固定从前上方来（BL），手脚转到哪个角度，明暗都跟着变。没有用图片。
 const BODY = (() => {
@@ -78,39 +78,38 @@ function bIK(a, b, l1, l2, sg) {   // sg>0：关节弯向“顺时针”那一�
   dx /= d; dy /= d; return [a[0] + dx * x - dy * h * sg, a[1] + dy * x + dx * h * sg];
 }
 function bSkel(F, D) {
-  const p = F.pose, s = F.sk, cl = Math.cos(p.lean), sl = Math.sin(p.lean), n = [cl, sl], t = [sl, -cl];
+  const p = F.pose, s = F.sk, q = F.mo, soft = q && F.state !== 'held' && p.ly < 0.5, bd = soft ? q.p[MOTION.BD] : 0, hx = soft ? q.p[MOTION.HX] : 0;
+  // 脊柱是弯的：胯往前送 hx，腰以上再多弯 bd；脖子的位置不变，所以头不会被带跑
+  const cl = Math.cos(p.lean), sl = Math.sin(p.lean), n = [cl, sl], t = [sl, -cl], TL = LIMB.torso + 6;
   const rF = (s.hdF[0] - s.sh[0]) * n[0] + (s.hdF[1] - s.sh[1]) * n[1], rB = (s.hdB[0] - s.sh[0]) * n[0] + (s.hdB[1] - s.sh[1]) * n[1];
-  const tw = bCl((rF - rB) / 80, -1, 1), c = 0.74 - 0.42 * tw;       // 出哪边的拳就把哪边的肩膀送出去
-  const W = D.sw, hy = 7, at = (x, y) => [n[0] * x - t[0] * y, n[1] * x - t[1] * y];
+  const tw = q ? bCl(q.p[MOTION.TW], -1.15, 1.15) : bCl((rF - rB) / 80, -1, 1), c = 0.74 - 0.42 * tw;       // 出哪边的拳就把哪边的肩膀送出去
+  const W = D.sw, at0 = (x, y) => [n[0] * x - t[0] * y, n[1] * x - t[1] * y];
+  const at = (x, y) => { const v = bCl((6 - y) / TL, -0.3, 1.2), o = hx * (1 - v) * (1 - v * 0.4) + Math.sin(Math.PI * bCl(v, 0, 1)) * -bd * 9, a = -bd * Math.cos(Math.PI * bCl(v, 0, 1)) * 0.55, r = at0(o, y); return [r[0] + (n[0] * Math.cos(a) - n[1] * Math.sin(a)) * x, r[1] + (n[0] * Math.sin(a) + n[1] * Math.cos(a)) * x]; };
   const liftF = bCl((s.sh[1] - s.elF[1]) / 27, 0, 1) * 5, liftB = bCl((s.sh[1] - s.elB[1]) / 27, 0, 1) * 5;
-  const k = { c, tw, n, t, at, lean: p.lean };
+  const k = { c, tw, n, t, at, lean: p.lean, sh: s.sh, neck: s.neck, wF: q ? q.wF : 0, wB: q ? q.wB : 0 };
   k.shF = at(-W * c, -LIMB.torso + 9.5 - liftF); k.shB = at(W * c, -LIMB.torso + 8 - liftB);
-  k.hpF = [-6.5 * D.hw, 3]; k.hpB = [6.5 * D.hw, 2];
+  k.hpF = [(-6.5 + 3 * tw) * D.hw + hx, 3]; k.hpB = [(6.5 - 3 * tw) * D.hw + hx, 2];   // 胯跟着拧
   const u = LIMB.up + 3, f = LIMB.fore + 2; const flat = F.y >= GROUND - 2 && Math.abs(p.rot) < 0.3 && p.ly < 0.1, gy = s.hipH - p.bob; k.gy = flat ? gy : null;
   k.hdF = s.hdF; k.hdB = s.hdB; k.ftF = s.ftF; k.ftB = s.ftB; if (flat) { const y = gy - 3; if (k.ftF[1] > y) k.ftF = [k.ftF[0], y]; if (k.ftB[1] > y) k.ftB = [k.ftB[0], y]; }   // 蹲低时脚踩在地上，不陷进去
+  // 远侧那只手打直的时候，从自己的肩膀往外量（不然肩膀送出去了，手却没跟着出去，看着是弯的）
+  if (q && F.state !== 'held' && !(F.act && F.act.ult)) { const e = bCl(1 - p.aB[1] / 0.9, 0, 1); k.hdB = [k.hdB[0] + (k.shB[0] - s.sh[0]) * e, k.hdB[1] + (k.shB[1] - s.sh[1] - 4) * e * 0.5]; }
   k.elF = bIK(k.shF, k.hdF, u, f, p.aF[1] > -0.25 ? 1 : -1); k.elB = bIK(k.shB, k.hdB, u, f, p.aB[1] > -0.25 ? 1 : -1);
   k.knF = bIK(k.hpF, k.ftF, LIMB.thigh + 0.8, LIMB.shin + 0.8, p.lF[1] > 0.25 ? 1 : -1); k.knB = bIK(k.hpB, k.ftB, LIMB.thigh + 0.8, LIMB.shin + 0.8, p.lB[1] > 0.25 ? 1 : -1);
   if (flat) for (const q of [k.knF, k.knB]) if (q[1] > gy - 5) q[1] = gy - 5;
-  // 躯干坐标：v 0=胯 1=肩，u -1=背 1=胸前；q 是正面中线两边
-  const K = 0.84 + 0.2 * c, mid = bCl(0.62 - 0.52 * c, -0.05, 0.6);
-  k.T = (v, u) => { const w = bPw(D.torso, bCl(v, D.torso[0][0], 1.2)), x = (u >= 0 ? u * w[0] : u * w[1]) * K; return at(x, 6 - v * (LIMB.torso + 6)); };
+  // 躯干坐标：v 0=胯 1=肩，u -1=背 1=胸前；q 是正面中线两边。下摆和肚子靠惯性晃
+  const K = 0.84 + 0.2 * c, mid = bCl(0.62 - 0.52 * c, -0.05, 0.6), hem = q ? q.hem : 0, jx = q && D.belly ? bCl(q.bx, -6, 6) : 0, jy = q && D.belly ? bCl(q.by, -5, 5) : 0;
+  k.T = (v, u) => {
+    const w = bPw(D.torso, bCl(v, D.torso[0][0], 1.2)); let x = (u >= 0 ? u * w[0] : u * w[1]) * K, y = 6 - v * TL;
+    if (v < 0.35 && hem && !D.belly) x += hem * (0.35 - v) * 26; if (jx || jy) { const b = Math.max(0, 1 - Math.abs(v - 0.3) / 0.34) * (0.35 + 0.65 * bCl(u, 0, 1)); x += jx * b; y += jy * b; }
+    return at(x, y);
+  };
   k.Q = (v, q) => k.T(v, q < 0 ? mid + q * (1 + mid) : mid + q * (1 - mid)); k.mid = mid;
-  k.sway = bSway(F); return k;
-}
-// 挎包的惯性（只给画面用，记在 WeakMap 里，不进对战状态）
-const BSW = new WeakMap();
-function bSway(F) {
-  let q = BSW.get(F); if (!q) { q = { x: F.x, a: 0, v: 0, f: -1 }; BSW.set(F, q); }
-  if (q.f !== FRAME) {
-    const dx = bCl((F.x - q.x) * F.face, -14, 14); q.x = F.x; q.f = FRAME;
-    const ta = -dx * 0.085 - (F.pose.lean * 0.35); q.v += (ta - q.a) * 0.1; q.v *= 0.8; q.a += q.v;
-  }
-  return { a: q.a + Math.sin(FRAME * 0.07) * 0.035 };
+  k.sway = q ? { a: q.hem * 1.5 + Math.sin(FRAME * 0.07) * 0.035 } : { a: -p.lean * 0.3 }; return k;
 }
 // ---------- 手 ----------
 function bCapsule(c, x0, y0, x1, y1, r0, r1) { const a = Math.atan2(y1 - y0, x1 - x0); c.beginPath(); c.arc(x0, y0, r0, a + Math.PI / 2, a - Math.PI / 2); c.arc(x1, y1, r1, a - Math.PI / 2, a + Math.PI / 2); c.closePath(); }
-function bHand(c, el, hd, m, near, kind, wrap, S = 1) {
-  c.save(); c.translate(hd[0], hd[1]); c.rotate(Math.atan2(hd[1] - el[1], hd[0] - el[0])); c.scale(S, S); c.lineJoin = 'round'; c.lineCap = 'round';
+function bHand(c, el, hd, m, near, kind, wr = 0, S = 1) {   // wr：手腕慢半拍的角度
+  c.save(); c.translate(hd[0], hd[1]); c.rotate(Math.atan2(hd[1] - el[1], hd[0] - el[0]) + wr); c.scale(S, S); c.lineJoin = 'round'; c.lineCap = 'round';
   const fillS = (g) => { c.fillStyle = g; c.fill(); }, o = (w = 1.6) => { c.strokeStyle = m.d; c.lineWidth = w * 2 * BO; c.stroke(); };
   const skin = () => { const g = c.createLinearGradient(0, -11, 0, 11); g.addColorStop(0, m.l); g.addColorStop(0.45, m.b); g.addColorStop(1, m.s); return g; };
   if (kind === 'fist') {
@@ -139,12 +138,11 @@ function bHand(c, el, hd, m, near, kind, wrap, S = 1) {
     bCurve(c, [[-10, -6], [-3, -8], [5, -8.4], [9.6, -5], [10, 2], [7, 7.6], [0, 8.4], [-10, 6]], true); o(1.3); fillS(skin());
     bCurve(c, [[-3, -6], [2, -8], [6, -13], [10, -15.6], [11.6, -13], [8.5, -8.6], [4, -3], [-1, -2]], true); o(1.1); fillS(m.l);
   }
-  if (wrap) wrap(c, kind);
   c.restore();
 }
 // 拳套：大块皮革，缝线、高光、护腕
-function bGlove(c, el, hd, m, near, cuff) {
-  c.save(); c.translate(hd[0], hd[1]); c.rotate(Math.atan2(hd[1] - el[1], hd[0] - el[0])); c.scale(1.24, 1.24); c.lineJoin = 'round';
+function bGlove(c, el, hd, m, near, cuff, wr = 0) {
+  c.save(); c.translate(hd[0], hd[1]); c.rotate(Math.atan2(hd[1] - el[1], hd[0] - el[0]) + wr * 0.6); c.scale(1.24, 1.24); c.lineJoin = 'round';
   bPoly(c, [[-15, -7.6], [-5, -9], [-5, 9], [-15, 7.6]]); c.strokeStyle = m.d; c.lineWidth = 2.8 * BO; c.stroke(); let g = c.createLinearGradient(0, -9, 0, 9); g.addColorStop(0, cuff.l); g.addColorStop(0.6, cuff.b); g.addColorStop(1, cuff.s); c.fillStyle = g; c.fill();
   c.strokeStyle = cuff.d; c.lineWidth = 1; for (const x of [-12, -8.6]) { c.beginPath(); c.moveTo(x, -8); c.quadraticCurveTo(x + 1.4, 0, x, 8); c.stroke(); }
   const P = [[-6, -9], [0, -12], [8, -13.6], [16, -12], [20.4, -6], [21, 1], [18, 8], [11, 12], [2, 11.6], [-6, 9]];
@@ -269,7 +267,7 @@ function bareTorso(c, k, m) {
   bFold(c, k.Q(1.04, -0.36), k.Q(0.94, -0.03), 1, 0.9, s); bFold(c, k.Q(1.04, 0.34), k.Q(0.94, 0.05), -1, 0.9, s); chin(c, k, s, 0.65);
 }
 // ---------- 哪种手：拳 / 立掌 / 张开 ----------
-const handKind = (F, far, G) => { const st = F.state; if (st === 'launched' || st === 'down' || st === 'ko' || st === 'stun') return 'open'; const a = far ? F.pose.aB : F.pose.aF; if (G && F.pose.prop) return 'fist'; if (G && st === 'action') { const e = a[1] < 0.75 && a[0] > 0.6; if (e) return /grab|s1|n1|n2/.test(F.actName || '') ? 'palm' : 'open'; } if (G && a[1] < 0.3 && a[0] > 1) return 'open'; return 'fist'; };
+const handKind = (F, far, G) => { const st = F.state; if (st === 'launched' || st === 'down' || st === 'ko' || st === 'stun') return 'open'; const a = far ? F.pose.aB : F.pose.aF; if (G && (F.pose.prop || /_md/.test(F.actName || ''))) return 'fist'; if (G && st === 'action') { const e = a[1] < 0.75 && a[0] > 0.6; if (e) return /grab|s1|n1|n2/.test(F.actName || '') ? 'palm' : 'open'; } if (G && a[1] < 0.3 && a[0] > 1) return 'open'; return 'fist'; };
 const D = {};
 function mixHex(a, b, t) { const f = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16); return '#' + [0, 1, 2].map(i => Math.round(bLerp(f(a, i), f(b, i), t)).toString(16).padStart(2, '0')).join(''); }
 const SKB = {}; for (const q in SK) { const m = SK[q]; SKB[q] = M(mixHex(m.b, m.s, 0.45), m.b, mixHex(m.s, m.d, 0.25), m.d, null, { h: m.l }); }
@@ -283,7 +281,7 @@ D.red = {
     S.fold(c, 0.1, -0.9, 0.4, 0.6, -3, 1.4, j.s); S.fold(c, 0.5, -0.95, 0.74, 0.5, -3, 1.4, j.s); S.fold(c, 0.86, 0.9, 0.66, -0.3, 2, 1.2, j.s);
     if (!far) { S.fold(c, 0.16, 0.2, 0.42, 0.75, -2, 1, j.l); S.fold(c, 0.56, -0.3, 0.76, 0.6, -2, 0.8, j.l); }
     wire(c, [S.p(0.89, -0.98), S.p(0.93, 0), S.p(0.89, 0.98)], j.s, 1.1);   // 袖口的车线
-    if (F.boxT > 0) bGlove(c, e, h, far ? MT.gloveb : MT.glove, !far, MT.tape); else bHand(c, e, h, m, !far, handKind(F, far));
+    if (F.boxT > 0) bGlove(c, e, h, far ? MT.gloveb : MT.glove, !far, MT.tape, far ? k.wB : k.wF); else bHand(c, e, h, m, !far, handKind(F, far), far ? k.wB : k.wF);
   },
   leg(c, F, k, far) {
     const m = far ? MT.blkb : MT.blk, [A, B] = legPair(c, k, far, { t: LEG_N.t, s: [[0, 9.2, 9.4], [0.4, 8.8, 10.2], [0.8, 8.2, 9], [1, 6.4, 6.8]] }, m, m);
@@ -313,7 +311,7 @@ D.gold = {
     const j = far ? MT.cowb : MT.cow, s = far ? k.shB : k.shF, e = far ? k.elB : k.elF, h = far ? k.hdB : k.hdF, m = far ? SKB.gold : SK.gold;
     const [A] = bareArm(c, s, e, h, ARM_G, m, far), S = new Bone(s, A.p(0.84, 0), [[0, 13, 13.4], [0.5, 14, 13.2], [1, 14.4, 14]], 1, 0.05);
     S.line(c, 3.4, j.d); S.fill(c, j, W1, 0); cowBone(c, S, COWA, far ? COWKB : COWK); S.fold(c, 0.16, -0.8, 0.7, 0.2, -3, 1.3, j.s); S.fold(c, 0.6, 0.9, 0.76, -0.4, 3, 1.1, j.s); wire(c, [S.p(0.86, -0.98), S.p(0.9, 0), S.p(0.86, 0.98)], j.s, 1.1);
-    bHand(c, e, h, m, !far, handKind(F, far, 1), null, 1.1);
+    bHand(c, e, h, m, !far, handKind(F, far, 1), far ? k.wB : k.wF, 1.1);
   },
   leg(c, F, k, far) {
     const m = far ? MT.denimb : MT.denim, [A, B] = legPair(c, k, far, LEG_G, m, m); thighFold(c, A, m.s); area(c, [A.p(0.3, 0.55), A.p(0.55, 0.62), A.p(0.84, 0.4), A.p(0.7, -0.05), A.p(0.4, 0.1)], m.l, 0.5); kneeFold(c, A, B, m.s, m.l); ankleFold(c, B, m.s, m.l); area(c, [B.p(0.16, 0.5), B.p(0.4, 0.55), B.p(0.62, 0.3), B.p(0.4, 0.05), B.p(0.18, 0.1)], m.l, 0.35);
@@ -338,8 +336,8 @@ D.gold = {
     poly(c, pQ(k, [[1.1, -0.26], [1.04, -0.52], [0.84, -0.5], [0.72, -0.2], [0.92, -0.18]]), j.l, j.d, 1.5); poly(c, pQ(k, [[1.1, 0.3], [1.04, 0.6], [0.84, 0.62], [0.74, 0.3], [0.92, 0.22]]), j.l, j.d, 1.5);
     chin(c, k, '#33261d', 0.5);
   },
-  bulk: { torso: TOR_X, sw: 24, hw: 1.3,
-    arm(c, F, k, far) { const m = far ? SKB.gold : SK.gold; bareArm(c, far ? k.shB : k.shF, far ? k.elB : k.elF, far ? k.hdB : k.hdF, ARM_X, m, far); bHand(c, far ? k.elB : k.elF, far ? k.hdB : k.hdF, m, !far, handKind(F, far, 1), null, 1.14); },
+  bulk: { belly: true, torso: TOR_X, sw: 24, hw: 1.3,
+    arm(c, F, k, far) { const m = far ? SKB.gold : SK.gold; bareArm(c, far ? k.shB : k.shF, far ? k.elB : k.elF, far ? k.hdB : k.hdF, ARM_X, m, far); bHand(c, far ? k.elB : k.elF, far ? k.hdB : k.hdF, m, !far, handKind(F, far, 1), far ? k.wB : k.wF, 1.14); },
     leg(c, F, k, far) { const m = far ? SKB.gold : SK.gold, s = far ? MT.navyb : MT.navy, [A, B] = legPair(c, k, far, { t: [[0, 13, 14], [1, 10, 10]], s: [[0, 9.4, 9.4], [0.32, 8.6, 11.8], [1, 6.4, 6.6]] }, m, m, [W0, W0]); B.fold(c, 0.1, -0.5, 0.6, -0.7, -2, 1, m.s); B.fold(c, 0.12, 0.3, 0.8, 0.2, 1, 0.8, m.s); if (!far) B.fold(c, 0.14, 0.5, 0.6, 0.52, 1, 1.3, m.h);
       const S = new Bone(far ? k.hpB : k.hpF, A.p(0.86, 0), [[0, 15, 16], [0.5, 16.4, 16], [1, 16.6, 16]], 1, 0.08); S.line(c, 3.4, s.d); S.fill(c, s, W2); S.fold(c, 0.05, 0.4, 0.9, 0.3, 2, 1.6, s.s); S.fold(c, 0.1, -0.35, 0.95, -0.4, -2, 1.7, s.s); if (!far) { S.fold(c, 0.2, 0.6, 0.85, 0.66, 1, 1.3, s.l); } wire(c, [S.p(0.9, -1), S.p(0.94, 0), S.p(0.9, 1)], s.s, 1.1); bShoe(c, far ? k.knB : k.knF, far ? k.ftB : k.ftF, D.gold.slide, far, k.gy); },
     body(c, F, k) { neck(c, k, SK.gold, 11); bareTorso(c, k, SK.gold); const s = MT.navy, top = [k.T(0.11, -1.02), k.T(0.05, -0.5), k.T(0.015, 0), k.T(0.0, 0.5), k.T(0.02, 1.0)];   // 裤头被肚子压着，前面低后面高
@@ -348,7 +346,8 @@ D.gold = {
 };
 // ---------- 总入口 ----------
 const def = F => { const B = D[F.ch.id]; return F.bulkT > 0 && B.bulk ? B.bulk : B; };
-function draw(ctx, F, tint) {
+function draw(ctx, F0, tint) {
+  const F = MOTION.view(F0);
   const X = def(F), p = F.pose, k = bSkel(F, X);
   ctx.save();
   if (X !== D[F.ch.id]) { ctx.translate(F.x, F.y); ctx.scale(BULK_SIZE, BULK_SIZE); ctx.translate(-F.x, -F.y); }   // 变身后体型放大 20%（以脚底为中心）
@@ -373,13 +372,13 @@ function sil(c, F, k, X, col) {
   for (const s of ['B', 'F']) {
     const h = k['hd' + s], e = k['el' + s], a = k['ft' + s], q = k['kn' + s], g = F.boxT > 0, hk = g ? '' : handKind(F, s === 'B', F.ch.id === 'gold');
     bone(k['sh' + s], e, sleeve); bone(e, h, L.f); bone(k['hp' + s], q, thigh); bone(q, a, shin); at(a, shoeAng(q, a, k.gy), SHOE_SIL);
-    at(h, Math.atan2(h[1] - e[1], h[0] - e[0]), g ? GLOVE_SIL : hk === 'open' ? OPEN_SIL : hk === 'palm' ? PALM_SIL : FIST_SIL);
+    at(h, Math.atan2(h[1] - e[1], h[0] - e[0]) + (s === 'B' ? k.wB : k.wF) * (g ? 0.6 : 1), g ? GLOVE_SIL : hk === 'open' ? OPEN_SIL : hk === 'palm' ? PALM_SIL : FIST_SIL);
   }
   if (F.ch.id === 'red') at(k.T(0.17, -1.04), k.lean + k.sway.a * 0.6, [[-12, -12], [8, -12], [8, 14], [-12, 14]].flatMap((q, i, A) => [q, [(q[0] + A[(i + 1) % 4][0]) / 2, (q[1] + A[(i + 1) % 4][1]) / 2]]));
   add(tOut(k, -0.1)); c.fillStyle = col; c.fill();
 }
 const SHOE_SIL = [[-12, 3], [-12, -5], [-9, -12], [5, -11], [10, -5], [21, -2], [28, 3], [28, 7], [10, 10], [-12, 10], [-15, 6]], FIST_SIL = [[-11, -7], [-3, -10], [3, -13.5], [11, -14], [15.5, -8], [16, 0], [15, 7], [10, 11.5], [2, 11], [-11, 7.5]];
 const GLOVE_SIL = [[-19, -10], [-5, -14], [8, -20], [18, -18], [26, -8], [27, 3], [21, 13], [8, 16], [-6, 13], [-19, 10]], OPEN_SIL = [[-11, -7], [-2, -10], [6, -17], [12, -16], [21, -10], [24, 0], [21, 10], [12, 11.5], [2, 10.5], [-11, 7.5]], PALM_SIL = [[-11, -7], [-8, -20], [-4, -26], [6, -30], [13, -25], [12, -9], [18, -5], [13, 6], [7, 10.5], [-11, 7.5]];
-return { draw, skel: F => bSkel(F, def(F)) };
+return { draw, skel: F => { const V = MOTION.view(F); return Object.assign(bSkel(V, def(V)), { V }); } };
 })();
 function drawFighter(ctx, F, tint) { BODY.draw(ctx, F, tint); }
