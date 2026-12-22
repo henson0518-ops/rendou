@@ -89,7 +89,7 @@ class Fighter {
     if (this.jgWin > 0) this.jgWin--; if (this.jgLock > 0) this.jgLock--; if (this.paraT > 0) this.paraT--; if (this.shockImm > 0) this.shockImm--;
     if (this.shock > 0 && --this.shockT <= 0) this.shock = 0;
     if (this.burn > 0) this.burnTick();
-    if ((this.shock > 0 || this.paraT > 0) && this.hp > 0 && FRAME % (this.paraT > 0 ? 3 : 10 - this.shock * 2) === 0) {
+    if (this.shock > 0 && this.paraT <= 0 && this.hp > 0 && FRAME % (10 - this.shock * 2) === 0) {
       const a = rnd(TAU), r = rnd(28, 58), cy = this.y - 120, pa = this.paraT > 0;
       boltFx(this.x + Math.cos(a) * r, cy + Math.sin(a) * r * 1.6, this.x + rnd(-20, 20), cy + rnd(-70, 70), pa ? '#cff6ff' : '#fff3a0', pa ? 8 : 6, pa ? 2.6 : 1.5);
     }
@@ -133,7 +133,6 @@ class Fighter {
   bulkTick() {
     if (this.hp > 0 && FRAME % 5 === 0) {   // 油汗往下滴
       part({ x: this.x + rnd(-30, 30), y: this.y - rnd(90, 230), vx: rnd(-0.6, 0.6), vy: rnd(-1.5, 0), grav: 0.32, drag: 0.99, life: 34, size: rnd(2.5, 4), type: 'dot', col: '#d8f1ff' });
-      if (FRAME % 20 === 0) part({ x: this.x + rnd(-34, 34), y: this.y - rnd(90, 230), type: 'star', col: '#fffbe8', size: rnd(5, 9), life: 14, vr: 0.2, glow: true });
     }
     if (this.hp > 0 && FRAME % 9 === 0) part({ x: this.x + rnd(-26, 26), y: this.y - rnd(120, 200), vx: rnd(-0.4, 0.4), vy: rnd(-1.6, -0.8), life: 30, size: rnd(5, 9), type: 'smoke', col: 'rgba(255,245,235,', grow: 0.4, drag: 0.97 });
     if (--this.bulkT === 0) {
@@ -404,7 +403,7 @@ class Fighter {
 }
 
 function renderFighter(ctx, F) {
-  for (const g of F.ghosts) { ctx.globalAlpha = g.life / 14 * 0.4; drawFighter(ctx, g, F.ch.col); }
+  for (const g of F.ghosts.slice(-3)) { ctx.globalAlpha = g.life / 14 * 0.26; drawFighter(ctx, g, F.ch.col); }
   ctx.globalAlpha = 1;
   if (F.hidden > 0) return;
   const UV = ultView();   // 奥义演出里不画平时的气场光

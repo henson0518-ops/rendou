@@ -30,7 +30,7 @@ function startMatch(o) {
     g.stage = mt.st;
     g.p1 = new Fighter(mt.hc, 0, mt.hn); g.p2 = new Fighter(mt.gc, 1, mt.gn);
     g.ai1 = g.ai2 = null; g.me = NET.side === 0 ? g.p1 : g.p2;
-    FRAME = 0; UID = 1; SRND.seed(mt.seed); swingReset();
+    FRAME = 0; UID = 1; SRND.seed(mt.seed); fxReset();
   } else {
     g.stage = o.stage === 'random' ? (Math.random() < 0.5 ? 'roof' : 'mall') : o.stage;
     const other = o.pc === 'red' ? 'gold' : 'red';
@@ -181,13 +181,16 @@ function render() {
   if (g.zoom > 0) { const z = 1 + g.zoom * 0.05, cx = clamp(g.zx, W * 0.2, W * 0.8), cy = clamp(g.zy, H * 0.3, H * 0.8); ctx.translate(cx, cy); ctx.scale(z, z); ctx.translate(-cx, -cy); }
   const UV = ultView(), base = UV ? ctx.getTransform() : null;   // 奥义演出中：镜头、背景、前景都由演出接管（03f_ult.js）
   if (UV) ultCam(ctx, UV); else vfxCamera(ctx);
+  fxFrame();   // 特效推进一格
   drawStageBg(ctx, g.stage, K);
   if (!UV || UV.y > GROUND - 200) drawStageAnim(ctx, g.stage);   // 飞上天时不画地砖倒影
   if (!UV) drawStageDim(ctx);
   drawBloodFloor(ctx);
   drawLiveFloor(ctx);   // 雷、火雷留下的焦痕
   if (UV) ultLayer(ctx, UV, 'back', base);
+  if (!UV) fxDraw(ctx, -1);   // 地裂、地上的光
   drawShadow(ctx, g.p1); drawShadow(ctx, g.p2);
+  if (!UV) fxDraw(ctx, 0);   // 平A / 跳跃 / 技能特效：人后面那层（03e_fx.js）
   for (const e of g.ents) if (e.under) e.draw(ctx);
   const order = g.p2.state === 'held' ? [g.p1, g.p2] : g.p1.state === 'held' ? [g.p2, g.p1] : (g.p2.state === 'action' || g.p1.state === 'hit' || g.p1.state === 'launched') ? [g.p1, g.p2] : [g.p2, g.p1];   // 被抓着抡的人画在前面
   for (const f of order) {
@@ -196,11 +199,9 @@ function render() {
     if (cy) { ctx.save(); ctx.beginPath(); ctx.rect(-VX - 900, -4000, VW + 1800, 4000 + cy); ctx.clip(); renderFighter(ctx, f); ctx.restore(); } else renderFighter(ctx, f);
     if (jx) ctx.restore();
   }
-  if (!UV) for (const f of order) drawTrails(ctx, f);
-  drawSwings(ctx, order);   // 平A 拳风 / 腿风弧光
-  if (!UV) drawLive(ctx);   // 实时火焰、电弧（跟着手、身体和飞行道具走）
+  if (!UV) drawLive(ctx);   // 灼烧、感电（身上的火苗和电流）
   for (const e of g.ents) if (!e.under) e.draw(ctx);
-  if (!UV) drawParts(ctx);
+  if (!UV) { fxDraw(ctx, 1); drawParts(ctx); }   // 平A / 跳跃 / 技能特效：人前面那层
   if (UV) ultLayer(ctx, UV, 'front', base);
   if (g.mode === 'fight') { drawEmote(ctx, g.p1); drawEmote(ctx, g.p2); }
   ctx.restore();

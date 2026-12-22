@@ -34,6 +34,7 @@ function fbImg(name, tint) {
   const im = IMG['fx_' + name]; if (!im || !tint) return im;
   const id = name + tint; if (FB_TINT[id]) return FB_TINT[id];
   const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d');
+  if (tint === 'crim' || tint === 'dust') { tintPaint(x, im, tint); return (FB_TINT[id] = c); }   // 深红火 / 沙尘（03e_fx.js）
   x.drawImage(im, 0, 0); x.globalCompositeOperation = 'color';
   const S = FB[name];
   for (let i = 0; i < S.n; i++) {   // 有火光的帧是电蓝；后面只剩烟的帧退成灰蓝，不然满屏都是颜料蓝
