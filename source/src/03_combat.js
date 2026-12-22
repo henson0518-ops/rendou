@@ -303,7 +303,7 @@ function n6ProjAlive(F) { for (const e of game.ents) if ((e instanceof N6Flame |
 const N_TIMES = { red: [0, 7, 14, 22, 31, 41], gold: [0, 10, 21, 34, 48, 62] };   // 连按节奏（电脑和测试用）
 window.__N_TIMES = N_TIMES;   // 测试用
 
-// 出招时垫的属性音效（见 synthAtk）：招式放某个音效的那一下，再加一层火 / 电的声音。键是「角色_招式」，值是 { 招式里原来的音效名: 属性音效 }
+// 出招时垫的属性音效（真实录音，见 01_core.js 的 loadAtk）：招式放某个音效的那一下，再加一层火 / 电的声音。键是「角色_招式」，值是 { 招式里原来的音效名: 属性音效 }
 // 不要用打击类的音效名（hit / hitM / heavy / crush / flesh …）当触发，那些打中时也会响，会重复
 const ELEM_SFX = {
   red_n1: { swing: 'rj' }, red_n2: { swing: 'rj' }, red_n3: { swing: 'rj' }, red_n4: { swing: 'rh' }, red_n5: { swing: 'ru' }, red_n6: { swing: 'rj', fire: 'rb' }, red_airk: { swing: 'rj' },
