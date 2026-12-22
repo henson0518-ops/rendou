@@ -8802,29 +8802,40 @@ function drawSelMoves() {
     + `<div class="md"><p><b>${m.name}</b><kbd>${selKey(id, SELF.skill)}</kbd>${m.cost ? `<em>${m.cost} 气</em>` : ''}</p><span>${m.desc}</span></div>`;
   for (const b of box.querySelectorAll('button')) b.onclick = () => { SELF.skill = b.dataset.k; sfx('select'); drawSelMoves(); };
 }
-// 每帧画两个人物（只在选人页开着时）
+// 隆帝身后的太阳、安皇身后的月亮：就是两人奥义里的那一颗，选人时先亮个相
+function selSun(x, cx, cy, r, t, full) {
+  const im = IMG.fx_sun; if (!im) return;
+  uGlow(x, cx, cy, r * 3.1, '255,80,20', 0.7); uGlow(x, cx, cy, r * 1.9, '255,150,60', 0.6);
+  const n = full ? 18 : 0; for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 0.004, L = r * (0.4 + 0.5 * uHash(i)); uFlame(x, cx + Math.sin(a) * r * 0.86, cy - Math.cos(a) * r * 0.86, L, t * (0.4 + 0.2 * uHash(i + 7)) + i * 5.7, { rot: a + (uHash(i + 3) - 0.5) * 0.5, flip: i % 2, wide: 2.3, a: 0.75 }); }
+  x.save(); x.translate(cx, cy); x.save(); x.rotate(t * 0.004); x.drawImage(im, -r, -r, r * 2, r * 2); x.restore(); x.globalCompositeOperation = 'lighter'; x.globalAlpha = 0.35; x.rotate(2 - t * 0.006); x.drawImage(im, -r * 0.99, -r * 0.99, r * 1.98, r * 1.98);
+  x.globalAlpha = 1; const g = x.createRadialGradient(0, 0, r * 0.78, 0, 0, r * 1.2); g.addColorStop(0, 'rgba(255,150,50,0)'); g.addColorStop(0.45, 'rgba(255,185,90,0.6)'); g.addColorStop(1, 'rgba(255,90,20,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, r * 1.2, 0, TAU); x.fill(); x.restore();
+}
+// 画两个人物（只在选人页开着时；一秒 30 次就够，没选中的那个更少）
 function drawSelect() {
-  SELF.t++; const t = SELF.t;
+  SELF.t++; const t = SELF.t; if (t & 1 && t > 4) return;
   for (const id of ['red', 'gold']) {
-    const c = SELF.cv[id], F = SELF.fig[id], on = SETTINGS.pc === id; if (!c || !c.clientWidth) continue;
-    if (!on && t > 30 && t % 4 && SELF.pop[id] <= 0) continue;   // 没选中的那个不用每帧画
+    const c = SELF.cv[id], F = SELF.fig[id], on = SETTINGS.pc === id, red = id === 'red'; if (!c || !c.clientWidth) continue;
+    if (!on && t > 40 && t % 8 && SELF.pop[id] <= 0) continue;
     const dpr = Math.min(1.5, window.devicePixelRatio || 1), w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     if (SELF.pop[id] > 0) SELF.pop[id]--;
-    F.state = SELF.pop[id] > 0 ? 'win' : 'idle'; F.st++; if (F.updatePose) F.updatePose();
-    const x = c.getContext('2d'), k = h / 330, cx = w * (id === 'red' ? 0.34 : 0.66);   // 人物约占满高度，站在外侧，字放在内侧
-    const X0 = -cx / k, X1 = (w - cx) / k, rgb = F.ch.rgb, a = on ? 1 : 0.35;
-    x.setTransform(1, 0, 0, 1, 0, 0); let g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, id === 'red' ? '#2a0e10' : '#0d1020'); g.addColorStop(1, id === 'red' ? '#0c070b' : '#171207'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    x.setTransform(k, 0, 0, k, cx, h - GROUND * k + 34 * k);   // 脚压到下沿外一点，像半身海报
-    x.save(); x.globalCompositeOperation = 'lighter'; g = x.createRadialGradient(0, GROUND - 150, 10, 0, GROUND - 150, 330); g.addColorStop(0, `rgba(${rgb},${0.5 * a})`); g.addColorStop(1, `rgba(${rgb},0)`); x.fillStyle = g; x.fillRect(X0, GROUND - 400, X1 - X0, 500); x.restore();
-    if (on) {
-      if (id === 'red') uFireWall(x, X0 - 20, X1 + 20, GROUND + 26, 200, t * 0.42, { a: 0.75, env: q => 0.5 + 0.5 * Math.abs(q - (id === 'red' ? 0.34 : 0.66)) * 1.6 });
-      else { const s = Math.floor(t / 5), q = 1 - (t % 5) / 7; for (let i = 0; i < 2; i++) uBolt(x, X0 + (X1 - X0) * uHash(s + i * 9), GROUND - 340, X0 + (X1 - X0) * uHash(s * 3 + i), GROUND + 10, s * 5 + i, { w: 3, a: q * 0.8, br: 4 }); uGlow(x, 0, GROUND, 330, '80,150,255', 0.4, 0.4); }
+    F.state = SELF.pop[id] > 0 ? 'win' : 'idle'; F.st += 2; if (F.updatePose) { F.updatePose(); F.updatePose(); }
+    const x = c.getContext('2d'), k = h / 272, cx = w * (red ? 0.33 : 0.67), d = red ? 1 : -1;   // 人物站满高度，靠外侧，字放在内侧
+    const X0 = -cx / k, X1 = (w - cx) / k, T = GROUND - 262;
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; let g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, red ? '#1a0608' : '#050914'); g.addColorStop(1, red ? '#3a120c' : '#101d3c'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.setTransform(k, 0, 0, k, cx, h - (GROUND + 12) * k);
+    if (red) { selSun(x, -d * 34, GROUND - 168, 104, t, on); uFireWall(x, X0 - 20, X1 + 20, GROUND + 20, on ? 128 : 70, t * 0.42, { a: on ? 0.8 : 0.4 }); }
+    else {
+      x.save(); x.translate(-W / 2, 0); gbMoon(x, W / 2 - d * 34, GROUND - 172, 104, 1, t * 0.6); x.restore();   // 月亮的薄云按整个视野铺，挪到视野正中再画，免得露出边
+      if (on) { const s = Math.floor(t / 6), q = 1 - (t % 6) / 8; for (let i = 0; i < 2; i++) uBolt(x, X0 + (X1 - X0) * (0.1 + 0.8 * uHash(s + i * 9)), T - 40, X0 + (X1 - X0) * (0.1 + 0.8 * uHash(s * 3 + i)), GROUND + 6, s * 5 + i, { w: 3, a: q * (i ? 0.5 : 0.85), br: 4 }); }
+      uGlow(x, 0, GROUND + 4, 420, '80,150,255', on ? 0.5 : 0.25, 0.22);
     }
+    x.fillStyle = 'rgba(0,0,0,0.5)'; x.beginPath(); x.ellipse(F.x, GROUND + 2, 62, 9, 0, 0, TAU); x.fill();
+    uRim(x, F, red ? '#ffb060' : '#bcd8ff', -d * 2.6, -1.6, on ? 0.95 : 0.5);   // 逆光的亮边
     drawFighter(x, F, null);
-    if (!on) { x.globalAlpha = 0.5; drawFighter(x, F, '#0a070c'); x.globalAlpha = 1; }
-    if (on) { if (id === 'red') uFireWall(x, X0 - 20, X1 + 20, GROUND + 44, 90, t * 0.5 + 40, { a: 0.8, seed: 31 }); else { const s = Math.floor(t / 4); uBolt(x, -70 * F.face, GROUND - 30, 80 * F.face, GROUND - 150 - 60 * uHash(s), s, { w: 2.2, a: 0.8 * (1 - (t % 4) / 6), br: 4, amp: 0.6 }); } }
-    x.setTransform(1, 0, 0, 1, 0, 0);
+    if (on && red) uFireWall(x, X0 - 20, X1 + 20, GROUND + 34, 62, t * 0.5 + 40, { a: 0.8, seed: 31 });
+    if (on && !red) { const s = Math.floor(t / 4); uBolt(x, -90, GROUND + 2, 96, GROUND - 6, s, { w: 2.2, a: 0.8 * (1 - (t % 4) / 6), br: 5, amp: 0.4 }); }
+    if (!on) { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = 'rgba(6,4,8,0.58)'; x.fillRect(0, 0, w, h); }
   }
 }
 const selOpen = () => $('scrSelect').classList.contains('show');
