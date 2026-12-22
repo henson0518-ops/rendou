@@ -2,11 +2,11 @@
 const game = {
   mode: 'boot', phase: 'none', p1: null, p2: null, ai1: null, ai2: null, ents: [], parts: [],
   hitstop: 0, shake: 0, slow: 0, flash: 0, cutin: null, react: null, reactKey: null, fin: null, vs: null, round: 1, timer: 99 * 60, phaseT: 0,
-  stage: 'roof', paused: false, demo: false, train: null, online: false, me: null, comboPop: null, comboRate: null, koWinner: null, koPend: false, winSet: false, last: null,
+  stage: 'roof', paused: false, demo: false, train: null, online: false, me: null, comboPop: null, comboRate: null, koWinner: null, koPend: false, winSet: false, last: null, log: [], koMv: null,   // log：每回合怎么赢的（胜负画面上列出来），koMv：最后打死人的那一招
   zoom: 0, zx: 0, zy: 0,
   onKO(def, att) {
     if (this.phase !== 'fight') return;
-    this.phase = 'ko'; this.phaseT = 0; this.koWinner = att.hp > 0 ? att : null; this.winSet = false;
+    this.phase = 'ko'; this.phaseT = 0; this.koMv = att.actName; this.koWinner = att.hp > 0 ? att : null; this.winSet = false;
     this.slow = 60; this.hitstop = 18; this.flash = 0.7;
     // K.O. 声分三段，跟着画面走：致命一击先来一下小声的重击；完整的 K.O. 声等画面停顿结束、开始慢镜头时再响
     // （奥义打死的等奥义放完、受击画面出来那一下，见 reactTick）；人摔到地上再一声低沉的轰响（Fighter.onLand）
@@ -42,7 +42,7 @@ function startMatch(o) {
   g.p1.opp = g.p2; g.p2.opp = g.p1;
   // 训练场：不计时、不分回合、打不死，选项（假人动作 / 气 / 冷却 / 回血）从 SETTINGS.train 拷一份到对局上
   g.train = o.train && !o.online ? Object.assign({ last: 0, hits: 0, dmg: 0, best: 0, calm: 0 }, SETTINGS.train) : null;
-  g.round = 1; g.parts = []; g.fin = null; g.reactKey = null; g.mode = o.demo ? 'demo' : 'fight';
+  g.round = 1; g.log = []; g.koMv = null; g.parts = []; g.fin = null; g.reactKey = null; g.mode = o.demo ? 'demo' : 'fight';
   g.paused = false; g.last = o;
   g.vs = o.demo || g.train ? null : { t: 0 };   // 开场 VS 画面（训练场不播）
   startRound(); updateTouch();
@@ -52,7 +52,7 @@ function startDemo() {
 }
 function startRound() {
   const g = game;
-  g.p1.reset(); g.p2.reset(); g.ents = []; g.phase = 'intro'; g.phaseT = 0; g.timer = 99 * 60;
+  g.p1.reset(); g.p2.reset(); g.ents = []; g.phase = 'intro'; g.phaseT = 0; g.timer = 99 * 60; g.koMv = null;
   g.cutin = null; g.react = null; g.koPend = false; g.hitstop = 0; g.slow = 0; g.flash = 0; g.koWinner = null; g.winSet = false; g.comboPop = null; g.comboRate = null; g.zoom = 0;
   P1IN.clear(); NIN[0].clear(); NIN[1].clear();
   if (g.train) { g.phase = 'fight'; for (const f of [g.p1, g.p2]) { f.setState('idle'); f.en = 100; } }   // 训练场直接开打
@@ -78,6 +78,7 @@ function refreshTrain() {
 }
 function endRound() {
   const w = game.koWinner; if (w) w.wins++;
+  game.log.push({ w: w ? w.side : -1, mv: game.phase === 'timeup' ? 'time' : game.koMv, hp: w ? Math.max(0, w.hp / w.maxHp) : 0, s: 99 - Math.ceil(game.timer / 60) });
   if (game.p1.wins >= 2 || game.p2.wins >= 2 || game.round >= 5) return endMatch();
   game.round++; startRound();
 }

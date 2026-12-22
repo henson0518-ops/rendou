@@ -3,7 +3,7 @@
 const VS_DUR = 170, VS_OUT = 18, VS_SKIP = 30;    // 开场 VS 画面总长 / 最后多少帧是两半分开的退场 / 多少帧后可以点击跳过（只限人机）
 const CUT_DUR = 108, CUT_DUR_RED = 124, CUT_PHOTO = 40;        // 奥义演出总长；前 40 帧是原来的眼部特写，之后换成照片
 const REACT_DUR = 110;                      // 被奥义打中后的受击画面
-const FIN_WIN = 210, FIN_LOSE = 200, FIN_SKIP = 40;   // 胜利画面 / 失败画面 / 播放多少帧后可以点击跳过
+const FIN_WIN = 300, FIN_LOSE = 270, FIN_SKIP = 40;   // 胜利画面 / 失败画面 / 播放多少帧后可以点击跳过
 const ULT_SRC = { fist: 1, bulk: 1 };       // 这些伤害来源算“被奥义打中”（普攻和小技能不算）
 // 照片裁切时对准的位置（0~1，相对整张图）
 const PIC_FOCUS = { vsA: [0.48, 0.38], vsB: [0.45, 0.45], ultA: [0.5, 0.45], ultB: [0.5, 0.5], hitA: [0.5, 0.5], hitB: [0.45, 0.55], winA: [0.5, 0.42], winB: [0.5, 0.3], loseA: [0.5, 0.4], loseB: [0.5, 0.32] };
@@ -69,7 +69,7 @@ function finaleTick() {
     if (f.t >= FIN_WIN) { f.part = 1; f.t = 0; }
   } else {
     if (f.t === 4) sfx('lose');
-    if (f.t === 52) sfx('crack');
+    if (f.t === 58) sfx('crack');
     if (f.t >= FIN_LOSE) endFinale();
   }
 }
@@ -528,40 +528,124 @@ function drawFinale(ctx) {
     ctx.restore();
   }
 }
+// 赢家说的话、输家的收尾：开打前后各一句，按这一场的情况挑
+const WIN_SAY = { red: ['火还没烧完，你就倒了', '下一个，谁来'], gold: ['雷一响，就该认输了', '眼镜都没掉，你就倒了'] };
+// 这一招叫什么（game.log / koMv 里存的是动作代号）；没有代号的（飞出去的火球打中）就只写「一击」
+function moveName(mv) {
+  if (!mv) return '一击'; if (mv === 'time') return '时间到'; const [id, k] = mv.split('_'), ch = CHARS[id]; if (!ch || !k) return '一击';
+  if (k[0] === 'n') return '六连击'; const m = ch.skills[k] || ch.skills[k.replace(/[a-z]$/, '')]; return m ? m.name.replace('奥义·', '') : '一击';
+}
+// 胜利印章上的字跟着战况走：一局没丢是完胜，最后只剩一口气是险胜
+const winWord = (w, l) => { const L = game.log[game.log.length - 1]; return l.wins === 0 ? '完胜' : L && L.hp < 0.15 ? '险胜' : '胜利'; };
+// 背景里一个极淡的大字，慢慢往上飘
+function ghostWord(ctx, s, x, y, size, rgb, a) { ctx.save(); ctx.font = `900 ${size}px ${FD}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const g = ctx.createLinearGradient(0, y - size * 0.5, 0, y + size * 0.5); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},${a * 0.15})`); ctx.fillStyle = g; ctx.fillText(s, x, y); ctx.restore(); }
+// 照片板两边的细长切片：同一张照片错开的位置，跟着主板一前一后滑进来
+function sliver(ctx, key, ch, x, y, w, h, off, a, im) {
+  im = im || IMG[key]; if (!im || a <= 0) return; ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y); slabPath(ctx, w, h, 0.09); ctx.save(); ctx.clip(); picDraw(ctx, key, im, -260 - off, -h * 0.62, 520, h * 1.24, 1.25);
+  ctx.fillStyle = `rgba(${ch.rgb},0.22)`; ctx.fillRect(-w * 2, -h, w * 4, h * 2); ctx.fillStyle = 'rgba(6,4,8,0.38)'; ctx.fillRect(-w * 2, -h, w * 4, h * 2); ctx.restore(); ctx.strokeStyle = 'rgba(228,205,158,0.55)'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore();
+}
+// 照片板四角的包角和板底的一行字
+function slabTrim(ctx, w, h, k, text, cold) {
+  if (k <= 0) return; const s = h * 0.09, L = 44 * easeOut(k), o = 18; ctx.save(); ctx.globalAlpha *= clamp(k, 0, 1); ctx.strokeStyle = cold ? '#c3cede' : '#f4deb0'; ctx.lineWidth = 3; ctx.lineJoin = 'miter';
+  for (const [sx, sy] of [[-1, -1], [1, 1]]) { const x = sx * (w / 2 + o) - sy * s, y = sy * (h / 2 + o); ctx.beginPath(); ctx.moveTo(x - sx * L, y); ctx.lineTo(x, y); ctx.lineTo(x + sy * L * 0.18, y - sy * L); ctx.stroke(); }
+  ctx.textAlign = 'center'; const y = h / 2 - 34; hair(ctx, -w / 2, w / 2 - s, y - 24, 0.55, cold ? '150,165,190' : '201,165,102'); thinText(ctx, text, -s * 0.7, y, 17, cold ? 'rgba(206,216,232,0.85)' : 'rgba(240,222,184,0.95)', 5); ctx.restore();
+}
+// 每回合一行：第几回合、谁拿下、用哪一招收的、赢的人还剩多少血
+function roundRows(ctx, x, y, w, t, cold) {
+  const L = game.log.slice(-3), n0 = game.log.length - L.length, N = '一二三四五';
+  L.forEach((r, i) => {
+    const k = easeOut((t - i * 9) / 12); if (k <= 0) return; const W0 = r.w === 0 ? game.p1 : r.w === 1 ? game.p2 : null, yy = y + i * 46, rgb = W0 ? W0.ch.rgb : '150,150,150';
+    ctx.save(); ctx.globalAlpha *= k; ctx.translate(x + (1 - k) * 60, yy); const g = ctx.createLinearGradient(-w / 2, 0, w / 2, 0); g.addColorStop(0, `rgba(${rgb},${cold ? 0.16 : 0.34})`); g.addColorStop(0.55, 'rgba(12,9,14,0.62)'); g.addColorStop(1, 'rgba(12,9,14,0.2)');
+    ctx.beginPath(); ctx.moveTo(-w / 2 + 4, -19); ctx.lineTo(w / 2 + 4, -19); ctx.lineTo(w / 2 - 4, 19); ctx.lineTo(-w / 2 - 4, 19); ctx.closePath(); ctx.fillStyle = g; ctx.fill(); ctx.fillStyle = `rgba(${rgb},0.95)`; ctx.fillRect(-w / 2 - 1, -19, 3, 38);
+    ctx.textAlign = 'left'; thinText(ctx, `第${N[n0 + i]}回合`, -w / 2 + 18, 1, 16, 'rgba(216,189,136,0.95)', 2);
+    const im = W0 && IMG[W0.ch.head]; if (im) { ctx.save(); ctx.beginPath(); ctx.arc(-w / 2 + 128, 0, 16, 0, TAU); ctx.fillStyle = '#17121a'; ctx.fill(); ctx.clip(); const s = 40 / im.width; ctx.drawImage(im, -w / 2 + 108, -im.height * s * 0.52, 40, im.height * s); ctx.restore(); ctx.strokeStyle = `rgba(${rgb},0.9)`; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(-w / 2 + 128, 0, 16, 0, TAU); ctx.stroke(); }
+    thinText(ctx, W0 ? moveName(r.mv) : '平手', -w / 2 + 158, 1, 19, '#f6efe2', 2);
+    if (W0) { const bx = w / 2 - 150, bw = 126, q = clamp((t - i * 9 - 8) / 22, 0, 1); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(bx, 5, bw, 5); const h = ctx.createLinearGradient(bx, 0, bx + bw, 0); h.addColorStop(0, `rgba(${rgb},0.9)`); h.addColorStop(1, '#fff0cc'); ctx.fillStyle = h; ctx.fillRect(bx, 5, bw * Math.max(0.015, r.hp) * easeOut(q), 5); ctx.textAlign = 'right'; thinText(ctx, `剩余体力 ${Math.max(1, Math.round(r.hp * 100 * easeOut(q)))}%`, bx + bw, -8, 13, 'rgba(230,216,190,0.85)', 1); }
+    ctx.restore();
+  });
+}
+function statRow(ctx, A, x, y, t, cold) {   // 三个数字从零滚上来
+  const k = clamp(t / 14, 0, 1); if (k <= 0) return; ctx.save(); ctx.globalAlpha *= k; ctx.textAlign = 'center'; const q = easeOut(t / 34), secs = game.log.reduce((a, r) => a + r.s, 0);
+  [[Math.round(A.stats.maxCombo * q), '最高连击'], [Math.round(A.stats.dmg * q), '总伤害'], [Math.round(secs * q), cold ? '撑过秒数' : '用时秒数']].forEach(([v, n], i) => { const X = x + (i - 1) * 158; thinText(ctx, String(v), X, y, 42, cold ? '#d3dcea' : '#f6efe2', 1, FN, 600); thinText(ctx, n, X, y + 36, 15, cold ? 'rgba(160,174,198,0.9)' : 'rgba(216,189,136,0.95)', 4); if (i) { ctx.fillStyle = cold ? 'rgba(150,165,190,0.3)' : 'rgba(201,165,102,0.35)'; ctx.fillRect(X - 79, y - 16, 1, 52); } });
+  ctx.restore();
+}
+// 逐字打出来的一句话
+function typeLine(ctx, s, x, y, size, t, col) { const n = clamp(Math.floor(t / 3.2), 0, s.length); if (n <= 0) return; ctx.save(); ctx.textAlign = 'center'; thinText(ctx, s.slice(0, n), x, y, size, col, size * 0.22); ctx.restore(); }
+
+// 胜利画面：隆帝在左，身后一轮烈日、脚下前后两层火；安皇在右，身后是月亮和云海、一道道雷。两个人的版面左右相反
 function drawWinCard(ctx, w, l, t) {
-  const ch = w.ch, key = ch.pics.win, imp = t >= 26 ? Math.max(0, 1 - (t - 26) / 14) : 0, px = 372, a = clamp(t / 10, 0, 1), sw = slabW(IMG[key]), tr = w.id === 'red' ? 0.3 : 0.13;
+  const ch = w.ch, red = w.id === 'red', key = ch.pics.win, imp = t >= 26 ? Math.max(0, 1 - (t - 26) / 14) : 0, D = red ? 1 : -1, px = red ? 366 : 934, tx = red ? 930 : 296, a = clamp(t / 10, 0, 1), sw = slabW(IMG[key]), rise = easeOut((t - 4) / 70);
   ctx.save(); ctx.translate((hash01(t * 2.3) - 0.5) * 16 * imp, (hash01(t * 4.1) - 0.5) * 12 * imp);
-  photoBg(ctx, key, ch, w.id === 'red' ? 0.68 : 0.76); ctx.globalAlpha = a;
-  let g = ctx.createLinearGradient(-VX, 0, W + VX, H * 0.4); g.addColorStop(0, `rgba(${ch.rgb},${tr})`); g.addColorStop(0.5, `rgba(${ch.rgb},0.04)`); g.addColorStop(1, 'rgba(8,6,10,0.7)'); ctx.fillStyle = g; ctx.fillRect(-VX - 30, -30, VW + 60, H + 60);
-  if (w.id !== 'red') { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#7f8fc4'; ctx.fillRect(-VX - 30, -30, VW + 60, H + 60); ctx.restore(); }
-  uRays(ctx, px, 330, 120, 1500, t * 0.004, '255,226,170', 0.10, 14);
-  elemBack(ctx, w.id, px, H + 10, t, clamp((t - 6) / 20, 0, 1));
-  const k = easeOut((t - 2) / 16); ctx.save(); ctx.translate(px - (1 - k) * 900, 352); slab(ctx, key, ch, sw, 620, t, { shine: ((t - 40) % 130) / 46 }); if (t < 20 && t > 12) { ctx.save(); slabPath(ctx, sw, 620); ctx.fillStyle = `rgba(255,250,238,${(20 - t) / 8 * 0.8})`; ctx.fill(); ctx.restore(); } ctx.restore();
-  ctx.save(); ctx.globalAlpha = a; if (w.id === 'red') uEmbers(ctx, 46, t, 0.9); else uEmbers(ctx, 40, t, 0.8, true); ctx.restore();
-  // 右边：名字最大，印章砸在旁边，下面一行战绩
-  const tx = 930, nk = easeOut((t - 14) / 14); ctx.textAlign = 'center';
+  photoBg(ctx, key, ch, red ? 0.72 : 0.8); ctx.globalAlpha = a; let g;
+  if (red) {
+    g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(40,6,8,0.75)'); g.addColorStop(0.55, 'rgba(96,22,12,0.42)'); g.addColorStop(1, 'rgba(150,50,14,0.4)'); ctx.fillStyle = g; ctx.fillRect(-VX - 30, -30, VW + 60, H + 60);
+    ghostWord(ctx, '炎', tx + 40, 380 - t * 0.12, 660, '255,120,50', 0.085);
+    selSun(ctx, px + 250, 236 + (1 - rise) * 170, 168, t, false); uRays(ctx, px + 250, 236, 180, 1500, t * 0.003, '255,196,120', 0.1, 16);
+    ctx.save(); ctx.globalAlpha *= 0.62; uFireWall(ctx, -VX - 40, W + VX + 40, H + 60, 300, t * 0.3 + 9, { a: 0.7 }); ctx.restore();
+  } else {
+    g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(5,9,24,0.88)'); g.addColorStop(0.6, 'rgba(14,30,66,0.72)'); g.addColorStop(1, 'rgba(24,52,104,0.6)'); ctx.fillStyle = g; ctx.fillRect(-VX - 30, -30, VW + 60, H + 60);
+    ghostWord(ctx, '雷', tx - 20, 380 - t * 0.12, 660, '110,170,255', 0.085);
+    { const mx = px - 300, my = 176 + (1 - rise) * 120, r = 124, im = IMG.fx_moon; uGlow(ctx, mx, my, r * 4.2, '90,135,225', 0.4); uGlow(ctx, mx, my, r * 1.9, '175,205,255', 0.45); if (im) { ctx.save(); ctx.translate(mx, my); ctx.rotate(-0.18); ctx.drawImage(im, -r, -r, r * 2, r * 2); ctx.restore(); } }
+    const s = Math.floor(t / 7), q = 1 - (t % 7) / 9, fl = uHash(s * 1.7) > 0.62 ? q : 0; uClouds(ctx, 470, 320, t * 0.7, '#0c1730', fl > 0 ? '#c9deff' : '#5f7fb8', 0.75);
+    for (let i = 0; i < 3; i++) { const x = px - 420 + i * 390; uBolt(ctx, x + uHash(s + i * 9) * 130, -40, x + 20 + uHash(s * 3 + i) * 160, H + 10, s * 5 + i, { w: 4.5, a: a * q * (i === s % 3 ? 1 : 0.35), rgb: '90,170,255', br: 6 }); }
+    if (fl > 0) uGlow(ctx, px - 200, 120, 900, '150,190,255', 0.16 * fl, 0.6);
+  }
+  // 照片板：主板砸进来，两边的切片晚一点跟上
+  const k = easeOut((t - 2) / 16), y0 = 344, k2 = easeOut((t - 10) / 20), k3 = easeOut((t - 15) / 22);
+  sliver(ctx, key, ch, px + D * (sw / 2 + 58) - D * (1 - k2) * 1100, y0 + 34, 58, 500, D * 52 + t * 0.1, k2); sliver(ctx, key, ch, px - D * (sw / 2 + 52) - D * (1 - k3) * 900, y0 - 30, 44, 450, -D * 46 - t * 0.1, k3 * 0.85);
+  ctx.save(); ctx.translate(px - D * (1 - k) * 900, y0); slab(ctx, key, ch, sw, 590, t, { shine: ((t - 40) % 130) / 46 });
+  if (t < 20 && t > 12) { ctx.save(); slabPath(ctx, sw, 590); ctx.fillStyle = `rgba(255,250,238,${(20 - t) / 8 * 0.8})`; ctx.fill(); ctx.restore(); } slabTrim(ctx, sw, 590, (t - 22) / 14, ch.tag); ctx.restore();
+  // 前景：火苗 / 地面电弧压在照片板下沿前面，人就站在里面
+  if (red) { uFireWall(ctx, -VX - 40, px + 330, H + 34, 210, t * 0.44, { a: 0.95 * clamp((t - 8) / 20, 0, 1) }); ctx.save(); ctx.globalAlpha *= 0.5; uFireWall(ctx, px + 300, W + VX + 40, H + 46, 120, t * 0.44 + 4, { a: 0.8 }); ctx.restore(); uEmbers(ctx, 60, t, 0.95); }
+  else { uClouds(ctx, 610, 190, t * 1.5 + 300, '#0b142a', '#7fa0d8', 0.9); ctx.save(); ctx.globalAlpha *= clamp((t - 8) / 20, 0, 1); for (let i = 0; i < 4; i++) { const s = i * 7.7 + (t >> 2) * 2.3, x = px - 260 + i * 150; uBolt(ctx, x, 650 + 30 * uHash(s), x + 120 + 90 * uHash(s + 2), 640 + 50 * uHash(s + 3), s, { w: 3, a: 0.75 * uHash(s + 5), rgb: '110,180,255', br: 4 }); } ctx.restore(); uEmbers(ctx, 46, t, 0.85, true); }
+  // 文字那一侧垫一层暗，字才清楚
+  g = ctx.createRadialGradient(tx, 350, 60, tx, 350, 520); g.addColorStop(0, 'rgba(8,5,9,0.66)'); g.addColorStop(0.6, 'rgba(8,5,9,0.42)'); g.addColorStop(1, 'rgba(8,5,9,0)'); ctx.fillStyle = g; ctx.fillRect(tx - 520, -60, 1040, H + 120);
+  const nk = easeOut((t - 14) / 14); ctx.textAlign = 'center';
   if (nk > 0) {
-    const size = Math.min(150, 460 / Math.max(2, [...w.name].length) * 0.82), sk = (t - 26) / 7;
-    ctx.save(); ctx.globalAlpha *= nk; ctx.translate((1 - nk) * 120, 0); thinText(ctx, '最终胜者', tx, 188, 22, '#ead2a0', 14); hair(ctx, tx - 250, tx + 250, 216, 0.9);
-    goldText(ctx, w.name, tx, 312, size, { sp: size * 0.08, shine: (t - 34) / 40 }); hair(ctx, tx - 250, tx + 250, 408, 0.9); ctx.restore();
-    const nw = size * [...w.name].length * 1.08; sealStamp(ctx, '胜利', Math.min(W + VX * 0.5 - 60, tx + nw / 2 + 62), 262, 44, sk);
-    const s = clamp((t - 38) / 14, 0, 1); if (s > 0) { ctx.save(); ctx.globalAlpha *= s; [[`${w.wins} : ${l.wins}`, '回合比分'], [String(w.stats.maxCombo), '最高连击'], [String(w.stats.dmg), '总伤害']].forEach(([v, n], i) => { const x = tx + (i - 1) * 168; thinText(ctx, v, x, 462, 44, '#f6efe2', 1, FN, 600); thinText(ctx, n, x, 502, 16, 'rgba(216,189,136,0.9)', 5); if (i) { ctx.fillStyle = 'rgba(201,165,102,0.35)'; ctx.fillRect(x - 84, 446, 1, 58); } }); ctx.restore(); }
+    const size = Math.min(132, 440 / Math.max(2, [...w.name].length) * 0.82), n = [...w.name].length;
+    ctx.save(); ctx.globalAlpha *= nk; ctx.translate(D * (1 - nk) * 120, 0); thinText(ctx, '最终胜者', tx, 96, 21, '#ead2a0', 14); hair(ctx, tx - 250, tx + 250, 122, 0.9);
+    goldText(ctx, w.name, tx, 204, size, { sp: size * 0.08, shine: (t - 34) / 40 }); hair(ctx, tx - 250, tx + 250, 286, 0.9); ctx.restore();
+    sealStamp(ctx, winWord(w, l), tx + size * n * 0.54 + 58, 160, 40, (t - 26) / 7);
+    const q = clamp((t - 34) / 12, 0, 1); if (q > 0) { ctx.save(); ctx.globalAlpha *= q; thinText(ctx, `${w.wins} : ${l.wins}  击败 ${l.name}`, tx, 316, 22, '#f3e4c4', 4); ctx.restore(); }
+    statRow(ctx, w, tx, 372, t - 42); roundRows(ctx, tx, 462, 480, t - 60); typeLine(ctx, `「${WIN_SAY[w.id][l.wins === 0 ? 1 : 0]}」`, tx, 606, 23, t - 96, '#f6e7c6');
   }
   ctx.restore();
   if (t >= 26 && t < 34) { ctx.fillStyle = `rgba(255,246,228,${(34 - t) / 8 * 0.35})`; ctx.fillRect(-VX, 0, VW, H); }
   const wk = (t - (FIN_WIN - 16)) / 16; if (wk > 0) { ctx.fillStyle = `rgba(8,8,12,${wk})`; ctx.fillRect(-VX, 0, VW, H); }
 }
+// 失败画面：雨夜。照片先褪色，再从裂纹处断成几块慢慢错开，碎玻璃往下掉；地上积水映着倒影；隆帝剩几缕将熄的火星，安皇剩断断续续的电
+const SHARDS = [[[-1, -1], [0.35, -1], [0.12, -0.1], [-1, 0.22]], [[0.35, -1], [1, -1], [1, 0.12], [0.12, -0.1]], [[-1, 0.22], [0.12, -0.1], [0.3, 1], [-1, 1]], [[0.12, -0.1], [1, 0.12], [1, 1], [0.3, 1]]], SHARD_MV = [[-7, -3, -0.008], [9, -6, 0.014], [-5, 9, -0.012], [13, 16, 0.03]];
 function drawLoseCard(ctx, l, t) {
-  const ch = l.ch, key = ch.pics.lose, gim = grayPic(key), px = 372, a = clamp(t / 12, 0, 1);
-  ctx.save(); photoBg(ctx, key, ch, 0.78); let g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(26,36,54,0.75)'); g.addColorStop(1, 'rgba(5,7,11,0.9)'); ctx.fillStyle = g; ctx.fillRect(-VX - 30, -30, VW + 60, H + 60);
-  uGlow(ctx, px, 120, 700, '120,150,200', 0.16, 0.8); uRain(ctx, t, 90, 0.6, 0);
-  const k = easeOut((t - 2) / 20), tilt = 0.035 * easeOut((t - 50) / 12), drop = 14 * easeOut((t - 50) / 12); ctx.save(); ctx.globalAlpha = a; ctx.translate(px, 352 + (1 - k) * 60 + drop); ctx.rotate(tilt);
-  slab(ctx, key, ch, 520, 610, t, { gim, gray: clamp((t - 14) / 44, 0, 0.94), cold: true, edge: 0.12 }); ctx.save(); slabPath(ctx, 520, 610); ctx.clip(); cracks(ctx, 210, 210, 23, (t - 52) / 10, 240, 0.8); ctx.restore(); ctx.restore();
-  uRain(ctx, t + 40, 40, 0.5, 0);
-  const tx = 930, nk = easeOut((t - 18) / 16); ctx.textAlign = 'center';
-  if (nk > 0) { ctx.save(); ctx.globalAlpha *= nk; const size = Math.min(130, 460 / Math.max(2, [...l.name].length) * 0.7); hair(ctx, tx - 230, tx + 230, 224, 0.6, '150,165,190'); goldText(ctx, l.name, tx, 312, size, { sp: size * 0.08, cols: ['#f2f6fb', '#d5dde8', '#8492a6', '#aebaca', '#5c6879'] }); hair(ctx, tx - 230, tx + 230, 400, 0.6, '150,165,190'); ctx.restore();
-    sealStamp(ctx, '败北', tx + size * [...l.name].length * 0.54 + 58, 268, 40, (t - 34) / 8, '#3d4654');
-    const sub = '胜败乃兵家常事', n = clamp(Math.floor((t - 56) / 4), 0, sub.length); if (n > 0) thinText(ctx, sub.slice(0, n), tx, 448, 24, 'rgba(206,216,232,0.85)', 8); }
+  const ch = l.ch, red = l.id === 'red', key = ch.pics.lose, gim = grayPic(key), D = red ? 1 : -1, px = red ? 366 : 914, tx = red ? 930 : 350, a = clamp(t / 12, 0, 1), bk = 58, FLOOR = 648;
+  const fl = t >= 72 && t < 90 ? (1 - (t - 72) / 18) * (t % 5 < 3 ? 1 : 0.4) : t >= 176 && t < 190 ? (1 - (t - 176) / 14) * 0.6 : 0, brk = clamp((t - bk) / 60, 0, 1);
+  ctx.save(); photoBg(ctx, key, ch, 0.8); let g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(26,36,54,0.75)'); g.addColorStop(0.85, 'rgba(8,12,20,0.9)'); g.addColorStop(1, 'rgba(5,7,11,0.95)'); ctx.fillStyle = g; ctx.fillRect(-VX - 30, -30, VW + 60, H + 60);
+  ctx.globalAlpha = a; ghostWord(ctx, '败', tx, 372 + t * 0.1, 620, '150,172,210', 0.05); uClouds(ctx, -60, 300, t * 0.5, '#0b1120', fl > 0 ? '#cfe0ff' : '#34425e', 0.6, true);
+  if (fl > 0) { uGlow(ctx, tx + D * 120, 40, 800, '170,195,240', 0.3 * fl, 0.6); uBolt(ctx, tx + D * 150, -30, tx + D * 40, 300, 7 + (t > 170 ? 5 : 0), { w: 3, a: fl * 0.8, rgb: '150,185,240', br: 5 }); }
+  uGlow(ctx, px, 120, 700, '120,150,200', 0.16, 0.8); uRain(ctx, t, 90, 0.6, fl);
+  // 湿地：一条亮边、倒影、雨点溅起的圈
+  g = ctx.createLinearGradient(0, FLOOR - 14, 0, H); g.addColorStop(0, 'rgba(60,78,108,0)'); g.addColorStop(0.2, 'rgba(52,68,96,0.55)'); g.addColorStop(1, 'rgba(10,14,22,0.95)'); ctx.fillStyle = g; ctx.fillRect(-VX - 30, FLOOR - 14, VW + 60, H);
+  if (gim) { ctx.save(); ctx.beginPath(); ctx.rect(-VX, FLOOR, VW, H - FLOOR); ctx.clip(); for (let i = 0; i < 9; i++) { const y = FLOOR + i * 8, o = Math.sin(t * 0.09 + i * 0.9) * (2 + i * 1.1); ctx.save(); ctx.beginPath(); ctx.rect(-VX, y, VW, 8.5); ctx.clip(); ctx.globalAlpha = a * 0.34 * (1 - i / 11); ctx.translate(px + o - 20 * D, FLOOR * 2 - 344); ctx.scale(1, -1); picDraw(ctx, key, gim, -250, -290, 500, 600, 1.02); ctx.restore(); } ctx.restore(); }
+  ctx.save(); ctx.translate(0, FLOOR - GROUND + 2); uSplash(ctx, t, 26, 0.7); ctx.restore();
+  // 照片板：碎开以前是整块，碎开以后按四块分别错位
+  const k = easeOut((t - 2) / 20), w = 500, h = 580, gray = clamp((t - 14) / 40, 0, 0.94), hitS = t >= bk && t < bk + 10 ? (1 - (t - bk) / 10) * 7 : 0, S = o => slab(ctx, key, ch, w, h, t, Object.assign({ gim, gray, cold: true, edge: 0.12 }, o));
+  ctx.save(); ctx.translate(px + (hash01(t * 3.1) - 0.5) * hitS, 336 + (1 - k) * 60 + (hash01(t * 5.7) - 0.5) * hitS);
+  if (t < bk) S(); else SHARDS.forEach((p, i) => { const [mx, my, mr] = SHARD_MV[i], e = 0.35 + 0.65 * easeOut(brk), W2 = w / 2 + 80, H2 = h / 2 + 40, bx = 0.12 * W2, by = -0.1 * H2; ctx.save(); ctx.translate(bx + mx * e, by + my * e + (i === 3 ? brk * brk * 10 : 0)); ctx.rotate(mr * e); ctx.translate(-bx, -by); ctx.beginPath(); p.forEach(([x, y], j) => { ctx[j ? 'lineTo' : 'moveTo'](x * W2, y * H2); }); ctx.closePath(); ctx.save(); ctx.clip(); S(); ctx.restore(); ctx.restore(); });
+  if (t >= bk) {   // 裂口的亮边和飞出去的碎玻璃
+    ctx.save(); ctx.globalAlpha *= 0.6; slabPath(ctx, w, h); ctx.clip(); cracks(ctx, 0.12 * (w / 2 + 80), -0.1 * (h / 2 + 40), 23, (t - bk) / 8, 150, 0.8); ctx.restore();
+    const u = t - bk; for (let i = 0; i < 22; i++) { const A = uHash(i * 3.3) * TAU, v = 3 + 7 * uHash(i + 9), x = 40 + Math.cos(A) * v * u * 0.9, y = -30 + Math.sin(A) * v * u * 0.55 - 2 * u + 0.16 * u * u; if (y > FLOOR - 336) continue; const r = 5 + 11 * uHash(i + 4), q = u * 0.09 * (uHash(i + 2) - 0.5) * 4 + i; ctx.save(); ctx.translate(x, y); ctx.rotate(q); ctx.scale(1, 0.35 + 0.65 * Math.abs(Math.cos(q * 1.7))); ctx.beginPath(); ctx.moveTo(-r, r * 0.5); ctx.lineTo(r * 0.2, -r); ctx.lineTo(r, r * 0.6); ctx.closePath(); ctx.fillStyle = `rgba(200,218,244,${0.22 + 0.5 * Math.abs(Math.sin(q * 2))})`; ctx.fill(); ctx.strokeStyle = 'rgba(240,247,255,0.8)'; ctx.lineWidth = 0.8; ctx.stroke(); ctx.restore(); }
+  }
+  slabTrim(ctx, w, h, t < bk ? (t - 24) / 12 : 1 - (t - bk) / 6, ch.tag, true); ctx.restore();
+  // 余下的一点火 / 电
+  if (red) { ctx.save(); ctx.globalAlpha *= 0.55 * clamp(1 - t / 200, 0.15, 1); uEmbers(ctx, 16, t * 0.6, 0.8); ctx.restore(); } else if (uHash(Math.floor(t / 9) * 2.1) > 0.55) { const s = Math.floor(t / 3); uBolt(ctx, px - 180, 610, px + 60 + 120 * uHash(s), 630, s, { w: 2, a: 0.55 * (1 - (t % 9) / 9), rgb: '110,170,240', br: 3 }); }
+  uRain(ctx, t + 40, 40, 0.5, fl);
+  const nk = easeOut((t - 18) / 16); ctx.textAlign = 'center';
+  if (nk > 0) {
+    const size = Math.min(116, 430 / Math.max(2, [...l.name].length) * 0.7), L = game.log[game.log.length - 1];
+    ctx.save(); ctx.globalAlpha *= nk; hair(ctx, tx - 230, tx + 230, 122, 0.6, '150,165,190'); goldText(ctx, l.name, tx, 202, size, { sp: size * 0.08, cols: ['#f2f6fb', '#d5dde8', '#8492a6', '#aebaca', '#5c6879'] }); hair(ctx, tx - 230, tx + 230, 280, 0.6, '150,165,190'); ctx.restore();
+    sealStamp(ctx, '败北', tx + size * [...l.name].length * 0.54 + 54, 164, 36, (t - 34) / 8, '#3d4654');
+    const q = clamp((t - 44) / 14, 0, 1); if (q > 0) { ctx.save(); ctx.globalAlpha *= q; thinText(ctx, L && L.mv === 'time' ? '时间耗尽' : `倒在「${moveName(L && L.mv)}」之下`, tx, 312, 21, 'rgba(214,224,240,0.95)', 4); ctx.restore(); }
+    statRow(ctx, l, tx, 370, t - 60, true); roundRows(ctx, tx, 460, 460, t - 76, true); typeLine(ctx, '胜败乃兵家常事', tx, 604, 23, t - 116, 'rgba(206,216,232,0.9)');
+  }
   ctx.restore();
   const q = Math.max(clamp(1 - t / 10, 0, 1), clamp((t - (FIN_LOSE - 12)) / 12, 0, 1)); if (q > 0) { ctx.fillStyle = `rgba(8,8,12,${q})`; ctx.fillRect(-VX, 0, VW, H); }
 }
