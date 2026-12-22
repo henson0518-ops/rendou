@@ -302,7 +302,7 @@ const ULT_WARM = {};
 function ultWarm(id) {
   if (ULT_WARM[id]) return; const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d');
   const L = id === 'red' ? [() => IMG.fx_flame, () => IMG.fx_boom, () => IMG.fx_ground, () => IMG.fx_sun, () => uCloudImg('#1a0509', '#6b2320'), () => uCloudImg('#12040a', '#8a2c22'), () => uCloudImg('#000000', '#a03410'), () => uCloudImg('#000000', '#c24412')]
-    : [() => fbImg('ground', BLUE), () => IMG.fx_moon, ...GB_CLOUDS.map(c => () => uCloudImg(c[4], c[5])), () => uCloudImg('#04060e', '#2a3a66'), () => uCloudImg('#03040a', '#33477c'), () => uCloudImg('#000000', '#5f8fe0')];
+    : [() => IMG.fx_moon, ...GB_CLOUDS.map(c => () => uCloudImg(c[4], c[5])), () => uCloudImg('#04060e', '#2a3a66'), () => uCloudImg('#03040a', '#33477c'), () => uCloudImg('#000000', '#5f8fe0')];
   const i = ULT_WARM[id + 'n'] || 0; if (i >= L.length) { ULT_WARM[id] = true; return; }   // 一帧做一张
   const im = L[i](); if (im) x.drawImage(im, 0, 0, 8, 8); ULT_WARM[id + 'n'] = i + 1;
 }
