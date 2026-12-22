@@ -22,7 +22,7 @@ if (!process.argv[2]) {   // 不带参数：一组常见情况挨个跑，最后
     const d = JSON.parse(execFileSync(process.execPath, [__filename, JSON.stringify(Object.assign({ dur: 150 }, o))]).toString());
     const fz = id => Object.entries(d.why[id]).filter(([k]) => !/:ko$/.test(k)).reduce((a, [, v]) => a + v, 0);
     const fzN = Math.max(fz('A'), fz('B')), all = d.A.screenFrames;
-    if (d.mismatches || d.A.errs.length || d.B.errs.length) bad++;
+    if (d.mismatches || d.desync[0] || d.desync[1] || d.A.errs.length || d.B.errs.length) bad++;
     console.log(`${name} | ${d.mismatches}/${d.hashChecks} | ${d.A.D} | ${d.A.rollbacks} / ${Math.max(d.A.maxRb, d.B.maxRb)} | ${fzN}（${(100 * fzN / all).toFixed(2)}%）| ${Math.max(d.A.maxFrozenRun, d.B.maxFrozenRun)} 帧`);
   }
   if (bad) { console.log('有不同步或报错'); process.exitCode = 1; } else console.log('全部同步');
@@ -157,6 +157,7 @@ if (!NA.game.online) { console.log(JSON.stringify({ err: 'no start', pa: NA.NET.
 fightAt = T;
 const H = { A: new Map(), B: new Map() }, ST = { A: { max: 0, over100: 0, over400: 0 }, B: { max: 0, over100: 0, over400: 0 } };
 // 画面帧：记录每次 rAF 之间“对战帧号”前进了几帧（0 = 这一帧画面没动 → 玩家看到的“卡一下”）
+const DESYNC = { A: false, B: false };   // 游戏自己发现的不同步（再来一场会清零，所以这里记着）
 const WHY = { A: {}, B: {} };
 const VF = { A: { prev: 0, freeze: 0, freezeRun: 0, maxRun: 0, jump2: 0, n: 0 }, B: { prev: 0, freeze: 0, freezeRun: 0, maxRun: 0, jump2: 0, n: 0 } };
 let rounds = 0; const TOT = { A: { rb: 0, mx: 0, w: 0, sl: 0 }, B: { rb: 0, mx: 0, w: 0, sl: 0 } };
@@ -165,7 +166,8 @@ while (T - fightAt < OPT.dur * 1000) {
   await runUntil(T + 1000 / OPT.hz);
   for (const id of ['A', 'B']) {
     const N = clients[id].ctx.__ND, n = N.NET, v = VF[id];
-    for (const [f, h] of n.hashes) H[id].set(f, h);
+    for (const [f, h] of n.hashes) H[id].set(n.mid + ':' + f, h);   // 要带上是哪一把：再来一场帧号会从头数，只按帧号记会拿上一把的去比这一把的
+    if (n.desync) DESYNC[id] = true;
     if (N.game.mode === 'fight' && N.game.online) {
       const s = ST[id]; s.max = Math.max(s.max, n.stall);
       const d = n.nf - v.prev; v.n++;
@@ -181,7 +183,7 @@ addTot();
 let same = 0, diff = 0;
 for (const [f, h] of H.A) if (H.B.has(f)) { if (H.B.get(f) === h) same++; else diff++; }
 const pct = (a, p) => { const b = a.slice().sort((x, y) => x - y); return b.length ? +b[Math.floor(b.length * p)].toFixed(2) : 0; };
-const out = { opt: OPT, nf: NA.NET.nf, hp: [NA.game.p1.hp, NA.game.p2.hp], hashChecks: same + diff, mismatches: diff, desync: [NA.NET.desync, NB.NET.desync], matches: rounds };
+const out = { opt: OPT, nf: NA.NET.nf, hp: [NA.game.p1.hp, NA.game.p2.hp], hashChecks: same + diff, mismatches: diff, desync: [DESYNC.A, DESYNC.B], matches: rounds };
 for (const id of ['A', 'B']) {
   const n = clients[id].ctx.__ND.NET, v = VF[id];
   out[id] = { D: n.D, rtt: Math.round(n.rtt), rollbacks: TOT[id].rb, maxRb: TOT[id].mx, waits: TOT[id].w, slow: TOT[id].sl, maxStall: Math.round(ST[id].max), screenFrames: v.n, frozen: v.freeze, frozenPct: +(100 * v.freeze / Math.max(1, v.n)).toFixed(2), maxFrozenRun: v.maxRun, skip2: v.jump2, cpuP50: pct(clients[id].frameMs, 0.5), cpuP99: pct(clients[id].frameMs, 0.99), cpuMax: pct(clients[id].frameMs, 0.9999), errs: clients[id].errs.slice(0, 3), warns: clients[id].warns.slice(0, 3) };

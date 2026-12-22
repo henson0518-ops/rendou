@@ -184,6 +184,17 @@ function synthJump(id, mode, sr, R = Math.random) {
   return [outL, outR];
 }
 
+// ================= 平A / 技能的属性音效：真实录音拼出来的（只出声，不碰对战状态） =================
+// 垫在原来的挥拳 / 打击声上面一层，让每招听得出是「火」还是「电」，而且打起来更实。
+// 素材全部来自 BigSoundBank 的 CC0 真实录音（汽油起火、大火噼啪、喷灯、淬火、电焊电弧、电网放电、电击、变压器、拳击、挥动风声、鞭子），
+// 拼法见 assets/sfx_atk/make_sfx_atk.py；每种两份 mp3（data URI 在 SFX_ATK 里，build.py 打包进来），开声音时解码，播放时随机挑一份。
+//   隆帝（火）rj 火刺拳 / rh 火勾拳 / ru 火上勾·升龙 / rb 炎·重拳 / rr 火拳突进 / rd 流星俯冲 / rm 火焰地雷 / rx 火焰命中
+//   安皇（电）gj 电掌 / gk 电旋腿 / gg 电摔 / gs 雷电突进 / gw 电鞭 / gl 落雷 / gb 肌肉电流 / gx 电击命中
+//   重的招和命中都垫了真拳头的低频（280Hz 以下），打击感更实
+const ATK_KINDS = ['rj', 'rh', 'ru', 'rb', 'rr', 'rd', 'rm', 'rx', 'gj', 'gk', 'gg', 'gs', 'gw', 'gl', 'gb', 'gx'];
+const ULT_KINDS = ['ult_rp', 'ult_rx', 'ult_rc', 'ult_r1', 'ult_r2', 'ult_r3', 'ult_gp', 'ult_gs', 'ult_gb', 'ult_gm', 'ult_gc', 'ult_g1', 'ult_g2', 'ult_g3', 'ult_g4', 'ult_gh', 'ult_g5'];   // 奥义的大音效（同一批真实录音拼的，见 make_sfx_ult.py）。隆帝：贴身重拳 / 第十拳 / 蓄力往里吸 / 上勾冲天 / 太阳和俯冲 / 砸地爆炸；安皇：抓住 / 蓄电 / 起跳 / 天雷 / 下坠 / 砸地雷
+const ATK_VOL = { rj: 0.4, rh: 0.45, ru: 0.48, rb: 0.55, rr: 0.42, rd: 0.48, rm: 0.42, rx: 0.45, gj: 0.4, gk: 0.45, gg: 0.52, gs: 0.45, gw: 0.48, gl: 0.55, gb: 0.5, gx: 0.45 };   // 素材都调到差不多的响度（约 -15 LUFS），重招和命中再大一点
+
 // ================= 音效（WebAudio 合成，无需外部文件） =================
 const AU = {
   ctx: null, master: null, sfx: null, mus: null, nb: null,
@@ -206,7 +217,7 @@ const AU = {
     // 打击 / 喷血 / 骨裂 / 跳跃音效都是逐个采样算出来的，一共要算两三秒（手机上更久）。
     // 放在后台线程（Worker）里算，主线程不卡：画面照常走，联机时也不会因为这一下让对手等。先算每种的第一份，马上就能用；
     // 其余的随后陆续补上。还没算好的那种这次就先不响。浏览器不让开后台线程时，退回主线程一份一份慢慢算。
-    this.impS = {}; this.bloodS = {}; this.boneS = []; this.boneL = []; this.jmpS = {};
+    this.impS = {}; this.bloodS = {}; this.boneS = []; this.boneL = []; this.jmpS = {}; this.atkS = {}; for (const k of [...ATK_KINDS, ...ULT_KINDS]) this.atkS[k] = [];
     const jsr = Math.min(c.sampleRate, 32000), first = [], rest = [];   // 跳跃音效用 32kHz，省一半时间
     for (const k in this.IMPACT) { this.impS[k] = []; first.push(['imp', k]); for (let i = 1; i < 4; i++) rest.push(['imp', k]); }
     for (const k in this.BLOOD) { this.bloodS[k] = []; first.push(['blood', k]); for (let i = 1; i < 3; i++) rest.push(['blood', k]); }
@@ -214,7 +225,7 @@ const AU = {
     for (const id of ['red', 'gold']) for (const m of ['jump', 'land', 'air']) { this.jmpS[id + m] = []; first.push(['jmp', [id, m]]); }
     this.genSfx(first.concat(rest), jsr);
     this.initMs = performance.now() - t0;   // 测试用：开声音这一下主线程花了多久
-    this.resume(); this.loadVoice();
+    this.resume(); this.loadVoice(); this.loadAtk();
   },
   // 收到一份算好的音效：做成 AudioBuffer，放进对应的那一组（播放时从组里随机挑一份）
   putSfx(job, ch, sr) {
@@ -422,6 +433,16 @@ const AU = {
     const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = L[(Math.random() * L.length) | 0];
     s.playbackRate.value = rnd(r0, r1); g.gain.value = vol; s.connect(g); g.connect(this.sfx); s.start(c.currentTime + delay);
   },
+  // 奥义音效单独走一条线：不跟着语音压低，也不和别的音效挤在同一个压缩器里；一响就把音乐和别的声音往下按一把，这一下才显得重
+  ult(L, v) {
+    if (!L || !L.length) return; const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), g = c.createGain(), o = Object.assign({ v: 1, r: 1, duck: 0 }, v);
+    if (!this.ultBus) { this.ultBus = c.createGain(); this.ultBus.gain.value = 1.3; try { const k = c.createDynamicsCompressor(); k.threshold.value = -2; k.knee.value = 3; k.ratio.value = 12; k.attack.value = 0.003; k.release.value = 0.09; this.ultBus.connect(k); k.connect(this.master); } catch (e) { this.ultBus.connect(this.master); } }
+    s.buffer = L[(Math.random() * L.length) | 0]; s.playbackRate.value = o.r; g.gain.value = o.v; s.connect(g); g.connect(this.ultBus); s.start(t);
+    // 重击一响，前面还没放完的尾巴全部让开：这一下前面是干净的
+    if (o.solo) for (const [q, w] of this.ultOn || []) { try { q.gain.cancelScheduledValues(t); q.gain.setValueAtTime(q.gain.value, t); q.gain.linearRampToValueAtTime(0, t + 0.012); w.stop(t + 0.03); } catch (e) { /* ignore */ } }
+    this.ultOn = (o.solo ? [] : (this.ultOn || []).slice(-6)).concat([[g, s]]);
+    if (o.duck) for (const [n, lo, hi] of [[this.mus, 0.03, 0.2], [this.sfx, 0.4, 0.9]]) { n.gain.cancelScheduledValues(t); n.gain.setValueAtTime(n.gain.value, t); n.gain.linearRampToValueAtTime(lo, t + 0.02); n.gain.setValueAtTime(lo, t + o.duck); n.gain.linearRampToValueAtTime(hi, t + o.duck + 0.7); }
+  },
   resume() { try { if (this.ctx && this.ctx.state === 'suspended') { const r = this.ctx.resume(); if (r && r.catch) r.catch(() => {}); } } catch (e) { /* ignore */ } },
   o(type, f0, f1, dur, vol, delay = 0, dest) {
     const c = this.ctx, t = c.currentTime + Math.max(0, delay);
@@ -455,6 +476,18 @@ const AU = {
         const bin = atob(VOICE[k].split(',')[1]), u8 = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
         const ok = b => { this.vbuf[k] = b; }, pr = this.ctx.decodeAudioData(u8.buffer, ok, () => {});
+        if (pr && pr.catch) pr.catch(() => {});
+      } catch (e) { /* ignore */ }
+    }
+  },
+  // 平A / 技能的属性音效：真实录音的 mp3，开声音时解码进 atkS（解码失败的那份就不响）
+  loadAtk() {
+    if (this.aLoaded || !this.ctx || typeof SFX_ATK !== 'object' || !SFX_ATK) return; this.aLoaded = true;
+    for (const k of [...ATK_KINDS, ...ULT_KINDS]) for (const uri of (SFX_ATK[k] || [])) {
+      try {
+        const bin = atob(uri.split(',')[1]), u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        const ok = b => { this.atkS[k].push(b); }, pr = this.ctx.decodeAudioData(u8.buffer, ok, () => {});
         if (pr && pr.catch) pr.catch(() => {});
       } catch (e) { /* ignore */ }
     }
@@ -529,6 +562,9 @@ const SOUNDS = {
   // 跳跃 / 落地（见 synthJump）：隆帝是火焰“呼——”地燃起 + 噼啪，安皇是放电“啪嚓” + 电弧滋滋声
   jumpred: a => a.buf(a.jmpS.redjump, 0.42, 0, 0.95, 1.05), airred: a => a.buf(a.jmpS.redair, 0.4, 0, 0.95, 1.05), landred: a => a.buf(a.jmpS.redland, 0.34, 0, 0.95, 1.05),
   jumpgold: a => a.buf(a.jmpS.goldjump, 0.38, 0, 0.95, 1.05), airgold: a => a.buf(a.jmpS.goldair, 0.36, 0, 0.95, 1.05), landgold: a => a.buf(a.jmpS.goldland, 0.3, 0, 0.95, 1.05),
+  // 平A / 技能的属性音效（真实录音，见 loadAtk）：垫在原来的挥拳 / 打击声上面一层，火是隆帝、电是安皇；出招时由 ELEM_SFX 触发，打中时 el_rx / el_gx
+  ...Object.fromEntries(ULT_KINDS.map(k => [k, (a, v) => a.ult(a.atkS[k], v)])),
+  ...Object.fromEntries(ATK_KINDS.map(k => [`el_${k}`, a => a.buf(a.atkS[k], ATK_VOL[k] || 0.32, 0, 0.94, 1.06)])),
   dash: a => a.n(0.18, 0.3, 'bandpass', 700, 2600, 0, 1.5),
   land: a => a.n(0.08, 0.22, 'lowpass', 600, 200),
   fire: a => { a.n(0.5, 0.45, 'lowpass', 700, 2600, 0, 0.7); a.o('sawtooth', 90, 45, 0.45, 0.12); },
@@ -574,7 +610,14 @@ const SOUNDS = {
   win: a => { [523, 659, 784, 1046].forEach((f, i) => a.o('square', f, f, 0.16, 0.08, i * 0.12)); },
   lose: a => { [392, 330, 262, 196].forEach((f, i) => a.o('triangle', f, f, 0.25, 0.1, i * 0.18)); }
 };
-const sfx = n => AU.play(n);
+// 出招过程中（招式的 start / run 里）谁在放音效：用来按招式垫一层属性音效（ELEM_SFX 在 03_combat.js）。只读对战状态，只出声
+let SFX_F = null;
+function sfx(n) {
+  AU.play(n);
+  const F = SFX_F; if (!F || !F.actName || typeof ELEM_SFX !== 'object') return;
+  const key = F.actName.startsWith(F.id + '_') ? F.actName : F.id + '_' + F.actName, E = ELEM_SFX[key];
+  if (E && E[n]) AU.play('el_' + E[n]);
+}
 
 // ================= 输入 =================
 class Input {
