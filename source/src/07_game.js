@@ -569,7 +569,7 @@ function loop(now) {
   // 省一半的活，手机不容易过热降频，也不会因为多画一遍挤掉下一帧
   if (!stepped && !needDraw) return;
   needDraw = false; LOOPN.draws++;
-  updateTouchCd(); updateEmoCd();
+  updateTouchCd(); updateEmoCd(); updateCine();
   render();
 }
 
@@ -714,6 +714,12 @@ function updateTouch() {
   }
 }
 const lastCd = {};
+// 奥义眼睛条 / 照片 / 整段奥义 / 受击画面 / K.O. 之后：触屏按键、暂停、表情全部淡出，别盖住演出；演出一完马上淡回来（纯界面，只读对战状态）
+let cineOn = false;
+function updateCine() {
+  const g = game, UV = ultView(), on = g.mode === 'fight' && !LE.on && !!(g.cutin || (g.react && g.react.t >= 0) || (UV && ultHideHud(UV)) || ((g.phase === 'ko' || g.phase === 'timeup') && g.phaseT > 20));
+  if (on === cineOn) return; cineOn = on; rootEl.classList.toggle('cine', on);
+}
 // 触屏技能键：按住「防」时显示进阶技，空中显示空中技
 function updateTouchCd() {
   if (!touchEl.classList.contains('show') || !game.me) return;
@@ -748,7 +754,7 @@ function buildSelect() {
         <div class="tag">${ch.tag}</div>
         <div class="desc">${ch.desc}</div>
         <ul class="sk">
-          <li><kbd>${KL[0]}</kbd><b>普攻三连</b><span>${id === 'red' ? '拳·拳·火焰回旋踢' : '拳·拳·雷鸣飞膝'}</span></li>
+          <li><kbd>${KL[0]}</kbd><b>六连击</b><span>${id === 'red' ? '刺拳、直拳、勾拳，第六下接炎·重拳' : '重掌、鞭腿、锁抱，第六下过肩摔'}</span></li>
           <li><kbd>${KL[1]}</kbd><b>${s.s1.name}</b><span>${s.s1.desc}</span></li>
           <li><kbd>${KL[2]}</kbd><b>${s.s2.name}</b><span>${s.s2.desc}</span></li>
           <li><kbd>${KL[3]}</kbd><b>${s.s3.name}</b><span>${s.s3.desc}</span></li>

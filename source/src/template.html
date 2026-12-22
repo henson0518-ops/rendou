@@ -265,6 +265,10 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 #btnFullF.show{display:block}
 .btn.fullsel{position:absolute;right:0;top:0;z-index:1;font-size:calc(var(--u)*1.15);padding:calc(var(--u)*.4) calc(var(--u)*1.1);letter-spacing:.05em}
 
+/* 演出时（奥义、受击画面、K.O.）按键淡出，不盖住画面；按键还在原处，按住摇杆不会断 */
+#touch .tb,#touch .tstick,#touch .tglow,#btnPause,#btnFullF,#btnEmo{transition:opacity .16s}
+#root.cine #touch .tb,#root.cine #touch .tstick,#root.cine #touch .tglow,#root.cine #btnPause,#root.cine #btnFullF,#root.cine #btnEmo,#root.cine #emoPanel{opacity:0!important;animation:none}
+
 /* 触屏按键：深色玻璃底 + 彩色光圈，按下发光 */
 #touch{position:absolute;inset:0;z-index:4;display:none;pointer-events:none}
 #touch.show{display:block}
@@ -589,12 +593,12 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
         <button class="btn" id="btnGo">开 战 !</button>
       </div>
       <div class="help" id="help">
-        <b>键盘：</b>A/D 移动 · W 或 K 跳（空中再按可二段跳）· S 按住防御 · J 普攻（连按打出三段）· L 冲刺（按住后退键为后撤步）· U / I / O 技能 · 空格 奥义（气到60）· P 暂停<br>
+        <b>键盘：</b>A/D 移动 · W 或 K 跳（空中再按可二段跳）· S 按住防御 · J 普攻（连按打出六段）· L 冲刺（按住后退键为后撤步）· U / I / O 技能 · 空格 奥义（气到 75）· P 暂停<br>
         <b>手机：</b>左下摇杆往左 / 右推动移动、「防御」按住防御；右下「攻击」普攻、「跳跃」「替身」（平时是冲刺，被连打时发动替身术）和三个技能键，「奥义」气满后发光可用<br>
         <b>进阶技：</b>按住 S（手机按住「防」）再按 U / I / O 出进阶技；跳到空中按 I（手机「技2」）出空中技。按住「防」时技能键会换成进阶技的名字<br>
         <b>完美防御：</b>攻击打到前一瞬间才按下防御 → 不掉血、马上能动、回8气，近身出招的对手会露出「破绽」。一直乱按防御不算<br>
         <b>反击：</b>趁对手出招时打中他，伤害和硬直更高 · <b>撞墙：</b>重击把人打到场地边缘会弹回来，可以继续追打<br>
-        <b>隆帝·灼烧：</b>火焰招式叠灼烧（最多3层，持续掉血），叠满后用火焰回旋踢、升龙炎拳等重击打中 → 「爆燃」追加60伤害<br>
+        <b>隆帝·灼烧：</b>火焰招式叠灼烧（最多3层，持续掉血），叠满后用炎·重拳、升龙炎拳等重击打中 → 「爆燃」追加20伤害<br>
         <b>安皇·感电：</b>雷电招式叠感电，叠满3层后在地面被打中 → 「麻痹」1秒左右动不了。皮带看破能化解任何非奥义攻击，奶牛铃铛可以先插好再瞬移回去<br>
         <b>其他：</b>被连打时按「替身 / L」消耗25气发动替身术脱身 · 普攻打中后可以直接接技能（也能接进阶技）· 电脑难度「极限」会对空、看破和完美防御，「噩梦」更难：对手出招打空就马上反打，平A打中会再接一段，最后接奥义 · 3局2胜，每局99秒<br>
         <b>联机：</b>标题页点「联机对战」，一人创建房间，另一人加入（或者直接点开邀请链接）即可实时对打

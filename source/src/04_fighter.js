@@ -121,7 +121,7 @@ class Fighter {
       if (this.combo >= 4 && game.mode !== 'demo') game.comboRate = { side: this.opp.side, n: this.combo, t: 90 };
       this.combo = 0; this.juggle = 0; this.wallUsed = false; this.n6Pop = false;
     }
-    if (this.hpGhost > this.hp && this.combo === 0) this.hpGhost = Math.max(this.hp, this.hpGhost - Math.max(2, (this.hpGhost - this.hp) * 0.05));
+    if (this.hpGhost > this.hp && (this.combo === 0 || this.hp <= 0)) this.hpGhost = Math.max(this.hp, this.hpGhost - Math.max(2, (this.hpGhost - this.hp) * 0.05));
     if (this.hpGhost < this.hp) this.hpGhost = this.hp;
     for (const g of this.ghosts) g.life--;
     this.ghosts = this.ghosts.filter(g => g.life > 0);

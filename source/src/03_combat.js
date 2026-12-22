@@ -243,7 +243,8 @@ function applyHit(att, def, p) {
   game.shake = Math.max(game.shake, p.shake || 0, ULT_SRC[p.src] && big ? 22 : dmg >= 90 ? 18 : dmg >= 55 ? 13 : dmg >= 30 ? 7 : 4);
   if (big && !p.clean) { game.zoom = 1; game.zx = hx; game.zy = hy; }
   if (!p.clean && (dmg >= 70 || (ULT_SRC[p.src] && big))) impactFrame(hx, hy, { red: '255,120,60', gold: '255,220,120' }[att.id]);
-  if (!p.clean) popText(def.x + rnd(-14, 14), def.y - 250, '-' + dmg, dmg >= 55 ? '#ffd23a' : '#fff', dmg >= 55 ? 30 : 24, 36);
+  if (!p.clean) { const n = def.combo % 5;   // 连着打的伤害数字左右错开、上下错开，不叠成一团（纯画面）
+    popText(def.x + [0, 46, -46, 78, -78][n] + rnd(-4, 4), def.y - 246 - [0, 16, 16, -8, -8][n], '-' + dmg, dmg >= 55 ? '#ffd23a' : '#fff', dmg >= 55 ? 30 : 24, 36); }
   if (def.combo >= 2) game.comboPop = { side: att.side, n: def.combo, dmg: def.comboDmg, t: 70 };
   if (att.state === 'action') { att.hitSer = att.actSerial; att.hitAt = att.actF; }
   if (linked) att.link = null;   // 接上了   // 记下这一招打中了（技能取消用）

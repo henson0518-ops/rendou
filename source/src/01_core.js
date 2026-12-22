@@ -198,6 +198,7 @@ const ATK_VOL = { rj: 0.4, rh: 0.45, ru: 0.48, rb: 0.55, rr: 0.42, rd: 0.48, rm:
 // ================= 音效（WebAudio 合成，无需外部文件） =================
 const AU = {
   ctx: null, master: null, sfx: null, mus: null, nb: null,
+  volM: 0.2, volS: 0.9,   // 平时的音量（= 上限 × 玩家在设置里调的百分比，applyVolume 里改）；语音 / 奥义压低别的声音后回到这里，不会把玩家调小的音量弹回最大
   sfxOn: true, musOn: true, playing: false, timer: null, step: 0, nextT: 0,
   init() {
     if (this.ctx) { this.resume(); return; }
@@ -441,7 +442,7 @@ const AU = {
     // 重击一响，前面还没放完的尾巴全部让开：这一下前面是干净的
     if (o.solo) for (const [q, w] of this.ultOn || []) { try { q.gain.cancelScheduledValues(t); q.gain.setValueAtTime(q.gain.value, t); q.gain.linearRampToValueAtTime(0, t + 0.012); w.stop(t + 0.03); } catch (e) { /* ignore */ } }
     this.ultOn = (o.solo ? [] : (this.ultOn || []).slice(-6)).concat([[g, s]]);
-    if (o.duck) for (const [n, lo, hi] of [[this.mus, 0.03, 0.2], [this.sfx, 0.4, 0.9]]) { n.gain.cancelScheduledValues(t); n.gain.setValueAtTime(n.gain.value, t); n.gain.linearRampToValueAtTime(lo, t + 0.02); n.gain.setValueAtTime(lo, t + o.duck); n.gain.linearRampToValueAtTime(hi, t + o.duck + 0.7); }
+    if (o.duck) for (let [n, lo, hi] of [[this.mus, 0.15, this.volM], [this.sfx, 0.45, this.volS]]) { n.gain.cancelScheduledValues(t); n.gain.setValueAtTime(n.gain.value, t); lo *= hi; n.gain.linearRampToValueAtTime(lo, t + 0.02); n.gain.setValueAtTime(lo, t + o.duck); n.gain.linearRampToValueAtTime(hi, t + o.duck + 0.7); }
   },
   resume() { try { if (this.ctx && this.ctx.state === 'suspended') { const r = this.ctx.resume(); if (r && r.catch) r.catch(() => {}); } } catch (e) { /* ignore */ } },
   o(type, f0, f1, dur, vol, delay = 0, dest) {
@@ -511,7 +512,8 @@ const AU = {
       s.connect(g); g.connect(this.master); s.start();
       this.vNow = { stop: () => { const n = c.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0.0001, n + 0.08); s.stop(n + 0.1); } };
       // 说话时把音乐和其他音效压低，免得盖住人声：0.15 秒慢慢压下去，说完 0.8 秒慢慢回来（不再一下子掉没）
-      for (const [node, lo, hi] of [[this.mus, 0.08, 0.2], [this.sfx, 0.55, 0.9]]) {
+      for (let [node, lo, hi] of [[this.mus, 0.4, this.volM], [this.sfx, 0.6, this.volS]]) {
+        lo *= hi;
         node.gain.cancelScheduledValues(t); node.gain.setValueAtTime(node.gain.value, t); node.gain.linearRampToValueAtTime(lo, t + 0.15);
         node.gain.setValueAtTime(lo, t + Math.max(0.16, d - 0.2)); node.gain.linearRampToValueAtTime(hi, t + d + 0.6);
       }
