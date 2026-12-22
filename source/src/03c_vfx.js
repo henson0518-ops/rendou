@@ -51,7 +51,7 @@ function stageDimTarget() {
     if (F.state === 'ultwait') return 1;
     if (F.state === 'action' && F.act) {
       if (F.act.ult && F.actF < (F.act.lastSpawn || 0) + 30) return 1;
-      if ((F.actName === 'gold_s3' || F.actName === 'red_s3') && F.actF < 34) return 0.7;
+      if ((F.actName === 'gold_s3' || F.actName === 'red_s3') && F.actF < F.act.hitF + 12) return 0.7;
     }
   }
   return 0;

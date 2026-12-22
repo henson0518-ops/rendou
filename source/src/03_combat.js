@@ -523,13 +523,17 @@ ACT.red_s2 = {
     return P({});
   }
 };
-ACT.red_s3 = {   // 拳王附身：拳王上身，戴上红拳套
-  dur: 44, hitF: 22,
-  start(F) { F.inv = Math.max(F.inv, 28); F.vx = 0; sfx('charge'); AU.voice('redBox'); },   // 隆帝本人：「真是的」
+// 变身蓄力的帧数 = 变身语音说完的时间（60 帧 = 1 秒）：按下就开始说，话音一落马上变身。
+// 必须写死帧数，不能读本机解码出来的音频长度，不然两边联机会不同步。换语音时要跟着改这两个数。
+const BOX_CHG = 127;    // 隆帝「真是的」：voiceRedBox.mp3 人声在约 2.11 秒处说完
+const BULK_CHG = 62;    // 安皇变身语音：voiceGoldBox.mp3 人声在约 1.03 秒处说完
+ACT.red_s3 = {   // 拳王附身：先喊完「真是的」，话音一落拳王上身，戴上红拳套
+  dur: BOX_CHG + 22, hitF: BOX_CHG,
+  start(F) { F.inv = Math.max(F.inv, BOX_CHG + 6); F.vx = 0; sfx('charge'); AU.voice('redBox'); },   // 蓄力全程无敌，不会被打断
   run(F, f) {
     F.vx *= 0.6;
-    if (f < 22) { const a = f * 0.6; fireAt(F.x + Math.cos(a) * 55, F.y - 120 + Math.sin(a) * 70, 2, 1); }
-    if (f === 22) {
+    if (f < BOX_CHG) { const a = f * 0.6, k = 0.6 + 0.6 * f / BOX_CHG; fireAt(F.x + Math.cos(a) * 55, F.y - 120 + Math.sin(a) * 70, f > BOX_CHG - 30 ? 3 : 2, k); }
+    if (f === BOX_CHG) {
       F.boxT = BOX_DUR; F.atkAcc = 0;
       for (const hd of [F.sk.hdF, F.sk.hdB]) { const q = toWorld(F, hd[0], hd[1]); part({ x: q[0], y: q[1], type: 'ring', col: '#ff5a4a', life: 14, size: 8, grow: 6, glow: true }); fireAt(q[0], q[1], 6, 1.2); }
       part({ x: F.x, y: F.y - 130, type: 'flash', col: '255,110,70', life: 16, size: 260, glow: true });
@@ -542,8 +546,8 @@ ACT.red_s3 = {   // 拳王附身：拳王上身，戴上红拳套
     }
   },
   pose(F, f) {
-    if (f < 22) return P({ lean: -0.1, bob: 8, aF: [0.5, 2.4], aB: [0.6, 2.3], lF: [0.5, -0.7], lB: [-0.45, -0.35], hd: -0.1 });
-    return f < 40 ? P({ lean: -0.05, aF: [2.9, 0.15], aB: [0.7, 2.3], lF: [0.35, -0.15], lB: [-0.3, -0.1], hd: -0.15 }) : P({});
+    if (f < BOX_CHG) return P({ lean: -0.1, bob: 8, aF: [0.5, 2.4], aB: [0.6, 2.3], lF: [0.5, -0.7], lB: [-0.45, -0.35], hd: -0.1 });
+    return f < BOX_CHG + 18 ? P({ lean: -0.05, aF: [2.9, 0.15], aB: [0.7, 2.3], lF: [0.35, -0.15], lB: [-0.3, -0.1], hd: -0.15 }) : P({});
   }
 };
 ACT.red_ult = {   // 奥义·炎拳王百裂拳：冲到面前百裂拳，最后冠军上勾
@@ -651,16 +655,16 @@ ACT.gold_s2 = {
   },
   pose(F, f) { return f < 10 ? P({ lean: -0.1, aF: [0.15, -0.4], aB: [0.6, 1.6], prop: 'coil' }) : f < 31 ? P({ lean: 0.25, aF: [1.5, 0.05], aB: [-0.3, 0.9], lF: [0.7, -0.5], lB: [-0.55, 0], prop: 'belt' }) : P({ prop: 'coil' }); }
 };
-ACT.gold_s3 = {   // 爆衣变身：蓄力 → 衣服炸开，进入 15 秒肌肉形态
-  dur: 46, hitF: 24,
-  start(F) { F.inv = Math.max(F.inv, 30); F.vx = 0; sfx('charge'); },
+ACT.gold_s3 = {   // 爆衣变身：先喊完变身语音（蓄力），话音一落衣服炸开，进入 15 秒肌肉形态
+  dur: BULK_CHG + 22, hitF: BULK_CHG,
+  start(F) { F.inv = Math.max(F.inv, BULK_CHG + 6); F.vx = 0; sfx('charge'); AU.voice('goldBox'); },   // 安皇本人的变身语音；蓄力全程无敌
   run(F, f) {
     F.vx *= 0.6;
-    if (f < 24) {
+    if (f < BULK_CHG) {
       if (f % 3 === 0) part({ x: F.x + rnd(-40, 40), y: F.y - rnd(20, 200), vy: -rnd(2, 4), type: 'spark', col: '#ffd9a0', size: 2.5, life: 14, glow: true, drag: 0.95 });
-      if (f % 6 === 0) part({ x: F.x, y: F.y - 120, type: 'ring', col: '#ffcf8a', life: 10, size: 90 - f * 2.5, grow: -3, glow: true });
+      if (f % 6 === 0) part({ x: F.x, y: F.y - 120, type: 'ring', col: '#ffcf8a', life: 10, size: 90 - 60 * f / BULK_CHG, grow: -3, glow: true });
     }
-    if (f === 24) {
+    if (f === BULK_CHG) {
       F.bulkT = BULK_DUR;
       const cols = ['#efe2c4', '#f4f1e8', '#6b3519', '#1e1714', '#efe2c4', '#f4f1e8'];
       for (let i = 0; i < 26; i++) part({ x: F.x + rnd(-24, 24), y: F.y - rnd(80, 190), vx: rnd(-10, 10), vy: rnd(-13, -3), grav: 0.45, drag: 0.98, vr: rnd(-0.35, 0.35), rot: rnd(TAU), life: rnd(50, 80) | 0, size: rnd(7, 13), type: 'leaf', col: cols[i % cols.length] });
@@ -668,7 +672,7 @@ ACT.gold_s3 = {   // 爆衣变身：蓄力 → 衣服炸开，进入 15 秒肌�
       part({ x: F.x, y: F.y - 130, type: 'flash', col: '255,200,140', life: 16, size: 260, glow: true });
       for (let i = 0; i < 10; i++) part({ x: F.x, y: F.y - 130, type: 'streak', rot: rnd(TAU), size: rnd(70, 140), life: rnd(9, 14) | 0, col: '#ffe0b0', glow: true, drag: 1 });
       game.shake = Math.max(game.shake, 14); game.flash = Math.max(game.flash, 0.25);
-      sfx('crack'); sfx('heavy'); AU.voice('goldBox');   // 安皇本人的变身语音
+      sfx('crack'); sfx('heavy');
       popText(F.x, F.y - 300, '爆衣变身!!', '#ffb36b', 36, 60);
       lightRays(F.x, F.y - 130, '255,210,140', 36, 380); lightPillar(F.x, '255,205,130', 26, 60);
       embers(F.x, F.y - 130, 16, '#ffe6a8', 60); impactFrame(F.x, F.y - 130, '255,215,150');
@@ -677,8 +681,8 @@ ACT.gold_s3 = {   // 爆衣变身：蓄力 → 衣服炸开，进入 15 秒肌�
     }
   },
   pose(F, f) {
-    if (f < 24) { const sh = Math.sin(f * 2.1) * 0.04; return P({ lean: 0.28 + sh, bob: 12, aF: [0.55, 1.25], aB: [0.35, 1.45], lF: [0.7, -0.9], lB: [-0.55, -0.4], hd: 0.15 }); }
-    return f < 42 ? P({ lean: -0.08, bob: 4, aF: [2.05, 1.45], aB: [2.35, 1.3], lF: [0.45, -0.2], lB: [-0.4, -0.1], hd: -0.12 }) : P({});
+    if (f < BULK_CHG) { const sh = Math.sin(f * 2.1) * 0.04; return P({ lean: 0.28 + sh, bob: 12, aF: [0.55, 1.25], aB: [0.35, 1.45], lF: [0.7, -0.9], lB: [-0.55, -0.4], hd: 0.15 }); }
+    return f < BULK_CHG + 18 ? P({ lean: -0.08, bob: 4, aF: [2.05, 1.45], aB: [2.35, 1.3], lF: [0.45, -0.2], lB: [-0.4, -0.1], hd: -0.12 }) : P({});
   }
 };
 ACT.gold_ult = {   // 奥义·霸王断骨摔：爆衣冲上去擒住对手 → 抡起来往前砸 → 抡过头顶往身后砸 → 跳起倒栽葱打桩
