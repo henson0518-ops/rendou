@@ -24,14 +24,14 @@ Object.assign(AU, {
     if (hot) return 'last';
     return this.mList === 'last' && g.phase !== 'intro' ? 'last' : 'fight';
   },
-  // 现在音乐该有多大声、用几秒走到：[音量, 秒]。只有放奥义时退到没有，别的时候都一直听得见
+  // 现在音乐该有多大声、用几秒走到：[音量, 秒]。一直听得见，放奥义时只轻一点，让打击声在前面（用户试过没有音乐的，说还是有比较好）
   musLevel(now) {
     const g = game;
     if (!this.musOn) return [0, 0.6];
     if (g.mode === 'finale') return [0.75, 2.5];
     if (g.mode !== 'fight') return [1, 2];
     const ult = g.cutin || g.react || [g.p1, g.p2].some(F => F && F.actName === F.id + '_ult'); if (ult) this.mUlt = now;
-    if (ult || (this.mUlt !== undefined && now - this.mUlt < 0.4)) return [0, 0.9];
+    if (ult || (this.mUlt !== undefined && now - this.mUlt < 0.4)) return [0.8, 1.2];
     if (g.paused) return [0.6, 0.8];
     if (g.phase === 'ko' || g.phase === 'timeup') return [0.8, 1.5];
     return [1, 2.2];

@@ -953,7 +953,13 @@ const AU = {
     if (!AC) return;
     try { this.ctx = new AC(); } catch (e) { return; }
     const c = this.ctx, t0 = performance.now();
-    this.master = c.createGain(); this.master.gain.value = 0.7; this.master.connect(c.destination);
+    this.master = c.createGain(); this.master.gain.value = 0.7;
+    // 最后一道：好几样声音叠到顶时（奥义砸地 + 音乐）圆滑地收住，不会削成“咔啦”的爆音；平时（0.85 以下）原样通过，也不增加延迟
+    try {
+      const pre = c.createGain(), sh = c.createWaveShaper(), cv = new Float32Array(4097); pre.gain.value = 0.5;
+      for (let i = 0; i < 4097; i++) { const x = (i / 2048 - 1) * 2, a = Math.abs(x); cv[i] = Math.sign(x) * (a < 0.85 ? a : 0.85 + 0.14 * Math.tanh((a - 0.85) / 0.14)); }
+      sh.curve = cv; this.master.connect(pre); pre.connect(sh); sh.connect(c.destination);
+    } catch (e) { this.master.connect(c.destination); }
     // 音效先过一个压缩器再进总音量：打击音效叠了好几层，压一下免得爆音（语音压低音效用的是 this.sfx 的音量，不受影响）
     this.sfx = c.createGain(); this.sfx.gain.value = 0.9;
     try { const k = c.createDynamicsCompressor(); k.threshold.value = -14; k.knee.value = 10; k.ratio.value = 5; k.attack.value = 0.002; k.release.value = 0.12; this.sfx.connect(k); k.connect(this.master); } catch (e) { this.sfx.connect(this.master); }
@@ -1181,7 +1187,7 @@ const AU = {
     const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = L[(Math.random() * L.length) | 0];
     s.playbackRate.value = rnd(r0, r1); g.gain.value = vol; s.connect(g); g.connect(this.sfx); s.start(c.currentTime + delay);
   },
-  // 奥义音效单独走一条线：不跟着语音压低，也不和别的音效挤在同一个压缩器里；一响就把别的声音往下按一把（音乐在奥义时本来就退掉了），这一下才显得重
+  // 奥义音效单独走一条线：不跟着语音压低，也不和别的音效挤在同一个压缩器里；一响就把别的声音往下按一把（音乐不按，它在奥义时本来就轻一点），这一下才显得重
   ult(L, v) {
     if (!L || !L.length) return; const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), g = c.createGain(), o = Object.assign({ v: 1, r: 1, duck: 0 }, v);
     if (!this.ultBus) { this.ultBus = c.createGain(); this.ultBus.gain.value = 1.3 * this.volS / 0.9; try { const k = c.createDynamicsCompressor(); k.threshold.value = -2; k.knee.value = 3; k.ratio.value = 12; k.attack.value = 0.003; k.release.value = 0.09; this.ultBus.connect(k); k.connect(this.master); } catch (e) { this.ultBus.connect(this.master); } }
@@ -1436,14 +1442,14 @@ Object.assign(AU, {
     if (hot) return 'last';
     return this.mList === 'last' && g.phase !== 'intro' ? 'last' : 'fight';
   },
-  // 现在音乐该有多大声、用几秒走到：[音量, 秒]。只有放奥义时退到没有，别的时候都一直听得见
+  // 现在音乐该有多大声、用几秒走到：[音量, 秒]。一直听得见，放奥义时只轻一点，让打击声在前面（用户试过没有音乐的，说还是有比较好）
   musLevel(now) {
     const g = game;
     if (!this.musOn) return [0, 0.6];
     if (g.mode === 'finale') return [0.75, 2.5];
     if (g.mode !== 'fight') return [1, 2];
     const ult = g.cutin || g.react || [g.p1, g.p2].some(F => F && F.actName === F.id + '_ult'); if (ult) this.mUlt = now;
-    if (ult || (this.mUlt !== undefined && now - this.mUlt < 0.4)) return [0, 0.9];
+    if (ult || (this.mUlt !== undefined && now - this.mUlt < 0.4)) return [0.8, 1.2];
     if (g.paused) return [0.6, 0.8];
     if (g.phase === 'ko' || g.phase === 'timeup') return [0.8, 1.5];
     return [1, 2.2];
