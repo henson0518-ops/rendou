@@ -192,7 +192,7 @@ function synthJump(id, mode, sr, R = Math.random) {
 //   安皇（电）gj 电掌 / gk 电旋腿 / gg 电摔 / gs 雷电突进 / gw 电鞭 / gl 落雷 / gb 肌肉电流 / gx 电击命中
 //   重的招和命中都垫了真拳头的低频（280Hz 以下），打击感更实
 const ATK_KINDS = ['rj', 'rh', 'ru', 'rb', 'rr', 'rd', 'rm', 'rx', 'gj', 'gk', 'gg', 'gs', 'gw', 'gl', 'gb', 'gx'];
-const ULT_KINDS = ['ult_rp', 'ult_rx', 'ult_rc', 'ult_r1', 'ult_r2', 'ult_r3', 'ult_gp', 'ult_gc', 'ult_g1', 'ult_g2', 'ult_g3', 'ult_g4'];   // 奥义的大音效（同一批真实录音拼的，见 make_sfx_ult.py）。隆帝：贴身重拳 / 第十拳 / 蓄力往里吸 / 上勾冲天 / 太阳和俯冲 / 砸地爆炸；安皇：抓住 / 蓄电 / 起跳 / 天雷 / 下坠 / 砸地雷
+const ULT_KINDS = ['ult_rp', 'ult_rx', 'ult_rc', 'ult_r1', 'ult_r2', 'ult_r3', 'ult_gp', 'ult_gm', 'ult_gc', 'ult_g1', 'ult_g2', 'ult_g3', 'ult_g4'];   // 奥义的大音效（同一批真实录音拼的，见 make_sfx_ult.py）。隆帝：贴身重拳 / 第十拳 / 蓄力往里吸 / 上勾冲天 / 太阳和俯冲 / 砸地爆炸；安皇：抓住 / 蓄电 / 起跳 / 天雷 / 下坠 / 砸地雷
 const ATK_VOL = { rj: 0.4, rh: 0.45, ru: 0.48, rb: 0.55, rr: 0.42, rd: 0.48, rm: 0.42, rx: 0.45, gj: 0.4, gk: 0.45, gg: 0.52, gs: 0.45, gw: 0.48, gl: 0.55, gb: 0.5, gx: 0.45 };   // 素材都调到差不多的响度（约 -15 LUFS），重招和命中再大一点
 
 // ================= 音效（WebAudio 合成，无需外部文件） =================

@@ -59,6 +59,7 @@ ACT.gold_ult = {
     if (k < GB_JMP) F.y = GROUND; else if (k < GB_DIVE) F.y = lerp(GROUND, GB_Y, uOut((k - GB_JMP) / (GB_TOP - GB_JMP))) + (k > GB_TOP ? Math.sin((k - GB_TOP) * 0.07) * 8 : 0);
     if (k > GB_JMP) F.x = lerp(F.x, F.uc, 0.1);
     if (k === GB_JMP) { ultStop(10); AU.play('ult_g1', { duck: 0.4, solo: 1 }); }
+    if (k === GB_BOLT - 46) AU.play('ult_gm');   // 冲出云层、见到月亮的那一刻
     if (k === GB_BOLT - 18) AU.play('ult_gc');
     if (k === GB_BOLT) { ultHit(F, o, { src: 'bulk', dmg: 22, vib: [90, 30, 90] }); ultStop(GB_BSTOP); ultPunch(W / 2, H / 2, 0.8, d); AU.play('ult_g2', { duck: 1.1, solo: 1 }); }
     if (k >= GB_DIVE && k < GB_LAND) { const q = uIn((k - GB_DIVE) / (GB_LAND - GB_DIVE)); F.y = lerp(GB_Y, GROUND, q); F.face = Math.floor((k - GB_DIVE) / 3) % 2 ? -d : d; }
