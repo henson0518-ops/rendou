@@ -269,7 +269,7 @@ function uXray(ctx, U, k, q, F, x, y, stop, hold, who = 3) {   // who：谁身�
 }
 // 骨头：半透明、发蓝光，外面一层柔光；头骨按真的比例画（颧骨、眼窝、鼻孔、牙），不是贴一个骷髅头图案
 function uBones(ctx, F, a) {
-  const s = F.sk, W0 = p => toWorld(F, p[0], p[1]), hh = (F.ch.headH || 100), th = F.pose.lean, up = [Math.sin(th), -Math.cos(th)], bulk = F.bulkT > 0 ? 1.35 : 1;
+  const b = BODY.skel(F), V = b.V, s = b, W0 = p => toWorld(V, p[0], p[1]), hh = (F.ch.headH || 100), th = F.pose.lean, up = [Math.sin(th), -Math.cos(th)], bulk = F.bulkT > 0 ? 1.35 : 1;
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const L = [], add = (pts, w) => L.push([pts.map(W0), w * bulk]);
   add([[0, 0], s.knF], 4); add([s.knF, s.ftF], 3); add([[0, 0], s.knB], 3.4); add([s.knB, s.ftB], 2.6);
