@@ -27,14 +27,13 @@ function uKey(k, K) {
 }
 
 // ---------- 序列图：火焰（循环）/ 空中爆炸 / 地面爆炸 ----------
-const FB = { flame: { n: 24, c: 6, w: 128, h: 256, loop: true }, boom: { n: 22, c: 6, w: 256, h: 256 }, ground: { n: 24, c: 6, w: 352, h: 256 } };
+const FB = { flame: { n: 24, c: 6, w: 128, h: 256, loop: true }, boom: { n: 22, c: 6, w: 256, h: 256 }, ground: { n: 24, c: 6, w: 352, h: 256 }, hit: { n: 15, c: 5, w: 236, h: 192 } };
 const FB_TINT = {};
 // 换色：把火的颜色整张换成电的蓝白（只算一次）
 function fbImg(name, tint) {
   const im = IMG['fx_' + name]; if (!im || !tint) return im;
   const id = name + tint; if (FB_TINT[id]) return FB_TINT[id];
   const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d');
-  if (tint === 'crim' || tint === 'dust') { tintPaint(x, im, tint); return (FB_TINT[id] = c); }   // 深红火 / 沙尘（03e_fx.js）
   x.drawImage(im, 0, 0); x.globalCompositeOperation = 'color';
   const S = FB[name];
   for (let i = 0; i < S.n; i++) {   // 有火光的帧是电蓝；后面只剩烟的帧退成灰蓝，不然满屏都是颜料蓝
@@ -44,15 +43,16 @@ function fbImg(name, tint) {
   x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0);
   return (FB_TINT[id] = c);
 }
+const fbCell = (name, tint, i) => { const S = FB[name]; return tintCell(IMG['fx_' + name], name, tint, (i % S.c) * S.w, Math.floor(i / S.c) * S.h, S.w, S.h); };   // 深红火 / 沙尘的第 i 帧（03e_fx.js）
 // 贴第 i 帧（可以是小数，前后两帧叠着过渡）；(ax, ay) 是图里对准 (x, y) 的点
 function fbDraw(ctx, name, i, x, y, w, h, o = {}) {
-  const S = FB[name], im = fbImg(name, o.tint); if (!im) return;
+  const S = FB[name], ram = o.tint === 'crim' || o.tint === 'dust', im = ram ? IMG['fx_' + name] : fbImg(name, o.tint); if (!im) return;
   if (S.loop) i = ((i % S.n) + S.n) % S.n; else if (i < 0 || i >= S.n) return;
   const ax = o.ax === undefined ? 0.5 : o.ax, ay = o.ay === undefined ? 0.5 : o.ay, a = o.a === undefined ? 1 : o.a, i0 = Math.floor(i), fr = i - i0;
   if (a <= 0.004) return;
-  ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.flip) ctx.scale(-1, 1);
+  ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.flip) ctx.scale(-1, 1); if (o.flipY) ctx.scale(1, -1);
   if (o.add) ctx.globalCompositeOperation = 'lighter';
-  const one = (j, al) => { ctx.globalAlpha = al; ctx.drawImage(im, (j % S.c) * S.w + 0.5, Math.floor(j / S.c) * S.h + 0.5, S.w - 1, S.h - 1, -w * ax, -h * ay, w, h); };
+  const one = (j, al) => { ctx.globalAlpha = al; ctx.drawImage(ram ? fbCell(name, o.tint, j) : im, (j % S.c) * S.w + 0.5, Math.floor(j / S.c) * S.h + 0.5, S.w - 1, S.h - 1, -w * ax, -h * ay, w, h); };
   // 爆炸刚炸开的几帧长得太快，前后两帧叠着会在外圈多出一层灰边：改成只画一帧、跟着往外撑
   const early = !S.loop && i0 < 9;
   if (early) { const g = 1 + 0.13 * fr * (1 - i0 / 9); ctx.scale(g, g); }

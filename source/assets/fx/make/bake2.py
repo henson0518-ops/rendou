@@ -1,4 +1,4 @@
-# 火带贴图打包：python3 bake2.py 输出目录（先跑 sim2.py strip 生成 strip.npy）
+# 火带、打击火贴图打包：python3 bake2.py 输出目录（先跑 sim2.py strip 和 sim2.py hit，生成 strip.npy / hit.npy）
 import numpy as np, sys
 from PIL import Image
 a=np.load('strip.npy')[:20].astype(np.float32);n,h,w=a.shape[:3]
@@ -8,3 +8,10 @@ a=np.concatenate([a,a[:,:,:8]],2)      # 右边多留 8 像素接回开头，切
 c=2;H,W=h,w+8;s=np.zeros((H*((n+c-1)//c),W*c,4),np.uint8)
 for i in range(n):s[i//c*H:i//c*H+H,i%c*W:i%c*W+W]=a[i].clip(0,255)
 Image.fromarray(s).save(sys.argv[1]+'/fx_strip.webp','WEBP',quality=62,alpha_quality=66,method=6);print(s.shape)
+
+# 打击火：15 段，每段 236×192，5 列；四边淡出，尾巴的烟淡掉
+a=np.load('hit.npy')[:15,:,6:242].astype(np.float32);n,h,w=a.shape[:3];y=np.arange(h);x=np.arange(w)
+m=np.clip(y/12,0,1)*np.clip((h-1-y)/12,0,1);mx=np.clip(x/8,0,1)*np.clip((w-1-x)/12,0,1);a[...,3]*=m[None,:,None]*mx[None,None]*(1-np.clip((np.arange(n)-10)/6,0,1))[:,None,None]
+c=5;s=np.zeros((h*3,w*c,4),np.uint8)
+for i in range(n):s[i//c*h:i//c*h+h,i%c*w:i%c*w+w]=a[i].clip(0,255)
+Image.fromarray(s).save(sys.argv[1]+'/fx_hit.webp','WEBP',quality=60,alpha_quality=62,method=6);print(s.shape)
