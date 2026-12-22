@@ -412,6 +412,10 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => { const A = __ND.AU; A.init(); window.__vlog = []; const v = A.voice.bind(A); A.voice = (n, vol) => { window.__vlog.push(n); v(n, vol); }; });
   await p.waitForFunction(() => __ND.AU.vbuf.goldUlt && __ND.AU.vbuf.goldWin && __ND.AU.vbuf.redOi, null, { timeout: 5000 }).catch(() => {});
   ok(await ev(() => !!(__ND.AU.vbuf.goldUlt && __ND.AU.vbuf.goldWin && __ND.AU.vbuf.goldBox && __ND.AU.vbuf.goldOi && __ND.AU.vbuf.goldUlt.duration > 0.8 && __ND.AU.vbuf.goldWin.duration > 3 && __ND.AU.vbuf.goldBox.duration > 0.8 && __ND.AU.vbuf.goldOi.duration > 0.8)), '安皇语音能解码 ' + JSON.stringify(await ev(() => Object.fromEntries(Object.entries(__ND.AU.vbuf).map(([k, b]) => [k, +b.duration.toFixed(2)])))));
+  // 平A 的属性音效（安皇：电）
+  await place({ ax: 500, bx: 590 });
+  s = await ev(async () => { const A = __ND.AU, log = []; const p0 = A.play; A.play = function (k, v) { if (k.startsWith('el_')) log.push(k); return p0.call(this, k, v); }; __ND.P1IN.press('atk'); for (let i = 0; i < 14; i++) __ND.tick(); A.play = p0; return log; });
+  ok(s.includes('el_gj') && s.includes('el_gx'), '安皇重掌：出掌垫电掌、打中垫电击命中 ' + JSON.stringify(s));
   await place({ ax: 500, bx: 800 });
   await press('s3');
   ok((await st()).a.a === 'gold_s3', '安皇 O 出爆衣变身');
@@ -481,6 +485,10 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
 
   // ================= 隆帝·拳王附身 =================
   await setup('red');
+  // 平A 的属性音效（隆帝：火）
+  await place({ ax: 500, bx: 590 });
+  s = await ev(async () => { const A = __ND.AU, log = []; const p0 = A.play; A.play = function (k, v) { if (k.startsWith('el_')) log.push(k); return p0.call(this, k, v); }; __ND.P1IN.press('atk'); for (let i = 0; i < 12; i++) __ND.tick(); A.play = p0; return log; });
+  ok(s.includes('el_rj') && s.includes('el_rx'), '隆帝刺拳：出拳垫火刺拳、打中垫火焰命中 ' + JSON.stringify(s));
   await place({ ax: 500, bx: 800 }); await ev(() => { window.__vlog = []; });
   await press('s3');
   ok((await st()).a.a === 'red_s3', '隆帝 O 出拳王附身');
@@ -715,13 +723,16 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   q = await ev(async () => {
     const A = __ND.AU; A.init(); const t0 = performance.now(), n = o => Object.values(o).map(v => v.length).join(',');
     for (let i = 0; i < 150; i++) {
-      const full = Object.values(A.impS).every(v => v.length === 4) && Object.values(A.bloodS).every(v => v.length === 3) && A.boneS.length === 3 && A.boneL.length === 3 && Object.values(A.jmpS).every(v => v.length === 1);
+      const full = Object.values(A.impS).every(v => v.length === 4) && Object.values(A.bloodS).every(v => v.length === 3) && A.boneS.length === 3 && A.boneL.length === 3 && Object.values(A.jmpS).every(v => v.length === 1) && Object.values(A.atkS).every(v => v.length === 2);
       if (full) break;
       await new Promise(r => setTimeout(r, 100));
     }
-    return { initMs: Math.round(A.initMs), waitMs: Math.round(performance.now() - t0), imp: n(A.impS), blood: n(A.bloodS), bone: A.boneS.length + ',' + A.boneL.length, jmp: n(A.jmpS) };
+    return { initMs: Math.round(A.initMs), waitMs: Math.round(performance.now() - t0), imp: n(A.impS), blood: n(A.bloodS), bone: A.boneS.length + ',' + A.boneL.length, jmp: n(A.jmpS), atk: n(A.atkS) };
   });
-  ok(q.initMs < 150 && q.imp === '4,4,4,4' && q.blood === '3,3,3' && q.bone === '3,3' && q.jmp === '1,1,1,1,1,1', '音效在后台算：开声音不卡主线程，几秒内全部算好 ' + JSON.stringify(q));
+  ok(q.initMs < 150 && q.imp === '4,4,4,4' && q.blood === '3,3,3' && q.bone === '3,3' && q.jmp === '1,1,1,1,1,1' && /^2(,2){15}$/.test(q.atk), '音效在后台算：开声音不卡主线程，几秒内全部算好 ' + JSON.stringify(q));
+  // 平A / 技能的属性音效：表里每一项都对得上真实的招式和音效种类；出招、打中时真的会垫这一层
+  q = await ev(() => { const N = __ND, bad = []; for (const [k, m] of Object.entries(N.ELEM_SFX)) { const [id, ...r] = k.split('_'), a = r.join('_'); if (!N.ACT[k] && !N.ACT[a]) bad.push(k); for (const v of Object.values(m)) if (!N.ATK_KINDS.includes(v)) bad.push(k + ':' + v); } return bad; });
+  ok(!q.length, '属性音效表里的招式和种类都存在 ' + JSON.stringify(q));
   // 触屏按键是「图案 + 小字」：每个角色的每一招都有图案（变身、进阶、空中招式也算），「冲」键写作「替身」
   {
     const vmx = require('vm'), fsx2 = require('fs'), ic = {};

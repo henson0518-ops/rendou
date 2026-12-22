@@ -943,5 +943,5 @@ Promise.all([loadImages(ASSETS), loadFonts()]).then(() => {
   show('scrTitle');
   requestAnimationFrame(loop);
   netInit();
-  window.__ND = { game, tick, render, startMatch, startDemo, openSelect, setTrain, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, rbSave, rbLoad, NIN, FXQ, LIVE, LOOPN };
+  window.__ND = { game, tick, render, startMatch, startDemo, openSelect, setTrain, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, ELEM_SFX, ATK_KINDS, rbSave, rbLoad, NIN, FXQ, LIVE, LOOPN };
 });

@@ -907,6 +907,188 @@ function synthJump(id, mode, sr, R = Math.random) {
   return [outL, outR];
 }
 
+// ================= 平A / 技能的属性音效：逐采样合成（纯函数，只出声，不碰对战状态） =================
+// 垫在原来的挥拳 / 打击声上面一层，让每招听得出是「火」还是「电」，而且每一类招式各有自己的样子（不是跳跃音效的翻版）。
+// 隆帝（火，全是噪声做的，没有音调）：
+//   rj 火刺拳  ：拳头带出的一小簇火“唰”——短促的带通扫频，往下落，夹几颗火星
+//   rh 火勾拳  ：一道火弧从左兜到右——扫频先升后降，声音在左右之间移动
+//   ru 火上勾  ：火柱往上窜——带通从低一路扫到高，火苗抖动，火星越往后越尖
+//   rb 炎·重拳 ：煤气点着的“轰”——低通一下张开再慢慢合上，后面拖着翻滚的火焰低吼
+//   rr 火拳突进：连续的喷火——一股持续的火流，被一下一下的出拳切成一段一段
+//   rd 火踵俯冲：流星往下坠——尖细的气流声从高扫到低，带多普勒那样的移动感
+//   rm 火焰地雷：烧红的铁“滋——”——高频嘶声 + 密集的细小冒泡声
+//   rx 火焰命中：打中时一下“噗”地燃起 + 皮肤被烫的嘶声
+// 安皇（电，全是脉冲做的，没有稳定音调）：
+//   gj 电掌    ：掌心一下“啪”的放电，跟着一小段滋滋声
+//   gk 电旋腿  ：电弧转一圈——脉冲越打越密再变稀，声音在左右之间绕
+//   gg 电摔    ：大电流“轰啪”——两下粗的放电 + 低沉的电流嗡嗡
+//   gs 雷电突进：电压往上冲——脉冲越来越密（音高往上爬），最后“啪”一下
+//   gw 电鞭    ：鞭子甩出去的风声 + 鞭梢“啪”地炸开 + 沿着鞭子的电弧
+//   gl 落雷    ：先滋滋蓄电，再一记响雷，后面拖着闪烁的雷鸣
+//   gb 肌肉电流：变身后的大块头——低沉粗重的高压电嗡嗡声，夹着电火花
+//   gx 电击命中：打中时“啪滋滋”——一下放电接一小段电流声
+const ATK_KINDS = ['rj', 'rh', 'ru', 'rb', 'rr', 'rd', 'rm', 'rx', 'gj', 'gk', 'gg', 'gs', 'gw', 'gl', 'gb', 'gx'];
+const ATK_VOL = { rj: 0.3, rh: 0.34, ru: 0.36, rb: 0.4, rr: 0.32, rd: 0.36, rm: 0.3, rx: 0.26, gj: 0.28, gk: 0.32, gg: 0.38, gs: 0.32, gw: 0.34, gl: 0.42, gb: 0.36, gx: 0.26 };   // 垫在原音效上面，比挥拳 / 打击声小一点
+function synthAtk(kind, sr, R = Math.random) {
+  const LEN = { rj: 0.24, rh: 0.38, ru: 0.52, rb: 0.62, rr: 0.5, rd: 0.5, rm: 0.5, rx: 0.32, gj: 0.22, gk: 0.4, gg: 0.52, gs: 0.46, gw: 0.46, gl: 0.8, gb: 0.42, gx: 0.3 };
+  const L = LEN[kind] || 0.3, n = Math.floor(sr * L), TW = Math.PI * 2, red = kind[0] === 'r';
+  const arr = () => new Float32Array(n);
+  const noise = () => { const a = arr(); for (let i = 0; i < n; i++) a[i] = R() * 2 - 1; return a; };
+  const biq = (x, type, fAt, q) => {
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0, b0 = 0, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+    for (let i = 0; i < x.length; i++) {
+      if ((i & 15) === 0) {
+        const f = Math.min(sr * 0.45, Math.max(20, fAt(i / sr))), w = TW * f / sr, cs = Math.cos(w), al = Math.sin(w) / (2 * q), a0 = 1 + al;
+        if (type === 'lp') { b0 = (1 - cs) / 2 / a0; b1 = (1 - cs) / a0; b2 = b0; } else if (type === 'hp') { b0 = (1 + cs) / 2 / a0; b1 = -(1 + cs) / a0; b2 = b0; } else { b0 = al / a0; b1 = 0; b2 = -al / a0; }
+        a1 = -2 * cs / a0; a2 = (1 - al) / a0;
+      }
+      const y = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = y; x[i] = y;
+    }
+    return x;
+  };
+  const env = (t, t0, att, hold, dec) => { const u = t - t0; if (u < 0) return 0; if (u < att) return u / att; if (u < att + hold) return 1; return Math.exp(-(u - att - hold) / dec); };
+  const norm = (x, to = 1) => { let p = 0; for (let i = 0; i < n; i++) p = Math.max(p, Math.abs(x[i])); const g = to / (p || 1); for (let i = 0; i < n; i++) x[i] *= g; return x; };
+  const pg = p => [Math.cos((p + 1) * Math.PI / 4), Math.sin((p + 1) * Math.PI / 4)];
+  const lap = () => { const x = biq(noise(), 'bp', () => 30, 1.2); norm(x, 1); for (let i = 0; i < n; i++) x[i] = Math.tanh(x[i] * 3); return x; };   // 火苗一扑一扑的起伏
+  const flick = (rate, depth, sm) => { const a = arr(); let cur = 1, tgt = 1, cnt = 0; for (let i = 0; i < n; i++) { if (--cnt <= 0) { tgt = 1 - depth * R(); cnt = Math.floor(sr / rate * (0.4 + R() * 1.2)); } cur += (tgt - cur) * sm; a[i] = cur; } return a; };
+  const OL = arr(), OR = arr();
+  // 把单声道层按随时间变化的左右位置加进输出
+  const put = (x, g, panAt) => { for (let i = 0; i < n; i++) { const [a, b] = pg(panAt(i / sr)); OL[i] += x[i] * g * a; OR[i] += x[i] * g * b; } };
+  // 火星：随机频率带通敲出来的极短噼啪；fAt(t) 决定频率范围随时间的变化
+  const crackle = (count, t0, t1, g, fLo, fHi, rise) => {
+    for (let k = 0; k < count; k++) {
+      const t = t0 + (t1 - t0) * Math.pow(R(), 1.3), s0 = Math.floor(t * sr), m = Math.floor(sr * (0.004 + R() * 0.008));
+      const u = (t - t0) / Math.max(0.001, t1 - t0), f = (fLo + (fHi - fLo) * R()) * (rise ? 0.6 + u * 1.2 : 1), a = (Math.pow(R(), 2.5) * 0.85 + 0.15) * g, [gl, gr] = pg(R() * 1.6 - 0.8);
+      const w = TW * Math.min(f, sr * 0.45) / sr, q = 2 + R() * 4, al = Math.sin(w) / (2 * q), a0 = 1 + al, b0 = al / a0, b2 = -al / a0, a1 = -2 * Math.cos(w) / a0, a2 = (1 - al) / a0, dk = sr * (0.0002 + R() * 0.0005);
+      let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      for (let j = 0; j < m && s0 + j < n; j++) { const v0 = (R() * 2 - 1) * Math.exp(-j / dk), y = b0 * v0 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = v0; y2 = y1; y1 = y; const v = (y * 3 + v0 * 0.3) * a; OL[s0 + j] += v * gl; OR[s0 + j] += v * gr; }
+    }
+  };
+  // 电：N 形冲击脉冲（先正后负），wid 毫秒宽
+  const nP = (at, a, wid, pan) => { const s0 = Math.floor(at * sr), w = Math.max(2, Math.floor(sr * wid / 1000)), [gl, gr] = pg(pan); for (let j = 0; j < w * 2 && s0 + j < n; j++) { const u = j / w, v = (u < 1 ? Math.sin(u * Math.PI) : -0.8 * Math.sin((u - 1) * Math.PI)) * a; OL[s0 + j] += v * gl; OR[s0 + j] += v * gr; } };
+  const burst = (t0, A, k, wid, pan) => { let t = t0; for (let q = 0; q < k; q++) { nP(t, A * (0.45 + 0.55 * R()) * (1 - q / k * 0.5), wid * (0.6 + R() * 0.8), pan + R() * 0.3 - 0.15); t += 0.0004 + R() * 0.0022; } };
+  // 电弧：间隔随机抖动的脉冲串；rateAt(t) 每秒多少下，ampAt(t) 音量，panAt(t) 位置；时断时续
+  const arc = (t0, t1, rateAt, ampAt, wid, panAt, gaps = 0.25) => {
+    let t = t0, on = true, flip = t0 + 0.008 + R() * 0.02;
+    while (t < t1) { if (t > flip) { on = R() > gaps; flip = t + 0.003 + R() * (on ? 0.03 : 0.012); } const a = ampAt(t); if (on && a > 0.01) nP(t, a * (0.45 + 0.55 * R()), wid * (0.6 + R() * 0.8), panAt(t) + R() * 0.3 - 0.15); t += (1 / Math.max(20, rateAt(t))) * (0.55 + R() * 0.9); }
+  };
+  const sparks = (count, t0, t1, g) => { for (let k = 0; k < count; k++) { const t = t0 + (t1 - t0) * Math.pow(R(), 1.5), s = Math.floor(t * sr), m = Math.floor(sr * (0.0005 + R() * 0.0018)), f = 3500 + R() * 6500, a = (0.25 + 0.75 * R() * R()) * g, [gl, gr] = pg(R() * 2 - 1); let ph = R() * TW; for (let j = 0; j < m && s + j < n; j++) { ph += TW * f / sr; const v = a * (Math.sin(ph) * 0.5 + (R() * 2 - 1) * 0.5) * Math.exp(-j / (m * 0.3)); OL[s + j] += v * gl; OR[s + j] += v * gr; } } };
+  const hiss = (fc, g, eAt, jit) => { const x = biq(noise(), 'hp', () => fc, 0.7), y = biq(noise(), 'hp', () => fc * 1.08, 0.7), fl = jit ? flick(jit, 0.85, 0.12) : null; for (let i = 0; i < n; i++) { const e = eAt(i / sr) * g * (fl ? fl[i] : 1); OL[i] += x[i] * e; OR[i] += y[i] * e; } };
+  const lowThud = (g, dec, fc = 200) => { const x = biq(noise(), 'lp', () => fc, 0.8); norm(x, 1); for (let i = 0; i < n; i++) { const e = env(i / sr, 0, 0.002, 0.004, dec) * g; OL[i] += x[i] * e; OR[i] += x[i] * e; } };
+  const P0 = R() * 0.4 - 0.2;   // 这一份的整体偏左还是偏右（每份不一样）
+  let wet = 0.22;
+  if (kind === 'rj') {   // 火刺拳：一小簇火“唰”往下落
+    const f0 = 2400 + R() * 900, x = noise(), lp = lap(); for (let i = 0; i < n; i++) x[i] = x[i] * 0.6 + lp[i] * 0.5;
+    biq(x, 'bp', t => 700 + f0 * Math.exp(-t / 0.045), 1.1); norm(x);
+    for (let i = 0; i < n; i++) x[i] *= env(i / sr, 0, 0.004, 0.012, 0.055);
+    put(x, 0.9, () => P0); crackle(5 + ((R() * 4) | 0), 0.01, 0.16, 0.5, 1500, 5000);
+    hiss(3500, 0.12, t => env(t, 0.01, 0.01, 0.02, 0.05)); wet = 0.16;
+  } else if (kind === 'rh') {   // 火勾拳：火弧从一边兜到另一边
+    const x = noise(), lp = lap(), dir = R() < 0.5 ? 1 : -1; for (let i = 0; i < n; i++) x[i] = x[i] * 0.5 + lp[i] * 0.6;
+    biq(x, 'bp', t => 650 + 1700 * Math.sin(Math.min(1, t / 0.24) * Math.PI), 0.9); norm(x);
+    for (let i = 0; i < n; i++) x[i] *= env(i / sr, 0, 0.02, 0.07, 0.09);
+    put(x, 0.9, t => dir * (-0.7 + 1.4 * Math.min(1, t / 0.22)));
+    const b = biq(lap(), 'bp', () => 420, 0.8); norm(b); for (let i = 0; i < n; i++) b[i] *= env(i / sr, 0.02, 0.05, 0.08, 0.12);
+    put(b, 0.45, () => 0); crackle(9, 0.04, 0.3, 0.45, 1400, 4800); wet = 0.24;
+  } else if (kind === 'ru') {   // 火上勾 / 升龙：火柱往上窜
+    const x = noise(), lp = lap(); for (let i = 0; i < n; i++) x[i] = x[i] * 0.55 + lp[i] * 0.55;
+    biq(x, 'bp', t => 320 * Math.pow(10, Math.min(1, t / 0.3)), 1.2); norm(x);
+    const fl = flick(14, 0.55, 0.02);
+    for (let i = 0; i < n; i++) x[i] *= env(i / sr, 0, 0.03, 0.16, 0.14) * fl[i];
+    put(x, 0.9, () => P0);
+    const rumb = biq(noise(), 'lp', () => 160, 0.8); norm(rumb); for (let i = 0; i < n; i++) rumb[i] *= env(i / sr, 0, 0.01, 0.05, 0.1);
+    put(rumb, 0.4, () => 0); crackle(16, 0.03, 0.45, 0.5, 1200, 4200, true);
+    hiss(2600, 0.18, t => env(t, 0.1, 0.12, 0.06, 0.12)); wet = 0.28;
+  } else if (kind === 'rb') {   // 炎·重拳 / 拳风：“轰”
+    const x = noise(), lp = lap(); for (let i = 0; i < n; i++) x[i] = x[i] * 0.7 + lp[i] * 0.4;
+    biq(x, 'lp', t => t < 0.03 ? 200 + 2600 * (t / 0.03) : 380 + 2400 * Math.exp(-(t - 0.03) / 0.12), 0.9); norm(x);
+    for (let i = 0; i < n; i++) x[i] *= env(i / sr, 0, 0.006, 0.05, 0.16);
+    put(x, 1, () => P0 * 0.5);
+    const roar = biq(lap(), 'bp', t => 300 + 120 * Math.sin(t * 9), 0.7); norm(roar); for (let i = 0; i < n; i++) roar[i] *= env(i / sr, 0.05, 0.06, 0.12, 0.18);
+    put(roar, 0.55, t => Math.sin(t * 7) * 0.3); lowThud(0.55, 0.08, 150);
+    crackle(14, 0.08, 0.55, 0.45, 1200, 5200); wet = 0.34;
+  } else if (kind === 'rr') {   // 火拳突进：一股火流被出拳切成一段段
+    const x = noise(), lp = lap(); for (let i = 0; i < n; i++) x[i] = x[i] * 0.6 + lp[i] * 0.5;
+    biq(x, 'bp', t => 1100 + 300 * Math.sin(t * 13), 0.6); norm(x);
+    const gate = arr(); let t = 0; while (t < L) { const d = 0.045 + R() * 0.025, s0 = Math.floor(t * sr); for (let j = 0; j < d * sr && s0 + j < n; j++) gate[s0 + j] = 0.35 + 0.65 * Math.exp(-j / (sr * 0.018)); t += d; }
+    for (let i = 0; i < n; i++) x[i] *= gate[i] * env(i / sr, 0, 0.02, 0.28, 0.1);
+    put(x, 0.85, t => Math.sin(t * 22) * 0.25 + P0);
+    const r = biq(noise(), 'lp', () => 220, 0.7); norm(r); for (let i = 0; i < n; i++) r[i] *= env(i / sr, 0, 0.04, 0.25, 0.1);
+    put(r, 0.35, () => 0); crackle(18, 0.02, 0.45, 0.4, 1500, 5000); wet = 0.22;
+  } else if (kind === 'rd') {   // 火踵俯冲：流星从高往低坠
+    const x = noise(), lp = lap(); for (let i = 0; i < n; i++) x[i] = x[i] * 0.7 + lp[i] * 0.4;
+    biq(x, 'bp', t => 500 + 3300 * Math.exp(-t / 0.16), 2.2); norm(x);
+    for (let i = 0; i < n; i++) x[i] *= env(i / sr, 0, 0.05, 0.2, 0.12);
+    put(x, 0.9, t => 0.6 - 1.2 * Math.min(1, t / 0.35));
+    const b = biq(lap(), 'bp', () => 380, 0.7); norm(b); for (let i = 0; i < n; i++) b[i] *= env(i / sr, 0.08, 0.12, 0.12, 0.1);
+    put(b, 0.5, () => 0); crackle(12, 0.05, 0.42, 0.4, 1800, 5500); wet = 0.26;
+  } else if (kind === 'rm') {   // 火焰地雷：烧红的铁“滋——”
+    hiss(3200, 0.55, t => env(t, 0, 0.01, 0.1, 0.18), 30);
+    for (let k = 0; k < 120; k++) { const t = 0.01 + R() * (L * 0.8), s = Math.floor(t * sr), m = Math.floor(sr * (0.001 + R() * 0.003)), f = 2000 + R() * 5000, a = 0.25 * Math.exp(-t / 0.25) * (0.3 + R()), [gl, gr] = pg(R() * 1.4 - 0.7); let ph = 0; for (let j = 0; j < m && s + j < n; j++) { ph += TW * f * (1 + j / m * 0.6) / sr; const v = Math.sin(ph) * a * Math.sin(Math.PI * j / m); OL[s + j] += v * gl; OR[s + j] += v * gr; } }   // 冒泡
+    const p = biq(noise(), 'bp', () => 600, 1); norm(p); for (let i = 0; i < n; i++) p[i] *= env(i / sr, 0, 0.005, 0.02, 0.05);
+    put(p, 0.4, () => P0); wet = 0.2;
+  } else if (kind === 'rx') {   // 火焰命中：“噗”地燃起 + 嘶
+    const x = noise(); biq(x, 'lp', t => t < 0.02 ? 300 + 2200 * t / 0.02 : 500 + 2000 * Math.exp(-(t - 0.02) / 0.06), 0.8); norm(x);
+    for (let i = 0; i < n; i++) x[i] *= env(i / sr, 0, 0.004, 0.02, 0.07);
+    put(x, 0.9, () => P0); hiss(4200, 0.35, t => env(t, 0.01, 0.01, 0.05, 0.1), 45);
+    crackle(7, 0.01, 0.25, 0.45, 1500, 5500); wet = 0.2;
+  } else if (kind === 'gj') {   // 电掌：“啪”一下放电 + 一小段滋滋
+    burst(0.002, 1, 5 + ((R() * 4) | 0), 0.12, P0);
+    arc(0.008, 0.11, () => 130 + 60 * R(), t => 0.55 * env(t, 0.008, 0.005, 0.03, 0.04), 0.3, () => P0);
+    sparks(6, 0.004, 0.14, 0.45); hiss(4000, 0.12, t => env(t, 0, 0.003, 0.02, 0.04), 80); wet = 0.18;
+  } else if (kind === 'gk') {   // 电旋腿：电弧绕一圈
+    const dir = R() < 0.5 ? 1 : -1;
+    arc(0.005, 0.34, t => 120 + 380 * Math.sin(Math.min(1, t / 0.3) * Math.PI), t => 0.6 * env(t, 0, 0.03, 0.18, 0.08), 0.22, t => dir * Math.cos(t / 0.3 * Math.PI) * 0.75, 0.15);
+    burst(0.12 + R() * 0.03, 0.9, 5, 0.1, dir * 0.2);
+    hiss(3600, 0.16, t => env(t, 0, 0.03, 0.16, 0.08), 60); sparks(10, 0.02, 0.32, 0.4); wet = 0.24;
+  } else if (kind === 'gg') {   // 电摔：粗放电 + 低沉电流嗡嗡
+    burst(0.002, 1, 7, 0.35, P0); burst(0.05 + R() * 0.03, 0.8, 6, 0.3, -P0);
+    arc(0.01, 0.38, () => 52 + 10 * R(), t => 0.7 * env(t, 0.01, 0.02, 0.14, 0.1), 0.9, () => 0, 0.1);
+    const h = biq(noise(), 'lp', () => 130, 0.8); norm(h); const rf = flick(10, 0.7, 0.01); for (let i = 0; i < n; i++) h[i] *= env(i / sr, 0.01, 0.03, 0.06, 0.12) * rf[i];
+    put(h, 0.5, () => 0); sparks(12, 0.01, 0.4, 0.45); hiss(3000, 0.15, t => env(t, 0, 0.01, 0.12, 0.1), 50); wet = 0.3;
+  } else if (kind === 'gs') {   // 雷电突进：脉冲越来越密，最后“啪”
+    arc(0.005, 0.38, t => 70 * Math.pow(10, Math.min(1, t / 0.36)), t => 0.55 * Math.min(1, 0.25 + t / 0.3), 0.25, t => P0 + Math.sin(t * 30) * 0.2, 0.12);
+    burst(0.38, 1, 8, 0.15, P0); hiss(3200, 0.2, t => Math.min(1, t / 0.35) * env(t, 0, 0.01, 0.37, 0.05), 70);
+    sparks(10, 0.15, 0.44, 0.45); wet = 0.24;
+  } else if (kind === 'gw') {   // 电鞭：风声 + 鞭梢炸响 + 沿鞭电弧
+    const w = noise(); biq(w, 'bp', t => 1400 + 3800 * Math.min(1, t / 0.15), 1.6); norm(w); for (let i = 0; i < n; i++) w[i] *= env(i / sr, 0, 0.1, 0.03, 0.03);
+    put(w, 0.5, t => -0.6 + 1.2 * Math.min(1, t / 0.16));
+    burst(0.155, 1, 9, 0.06, 0.55);
+    arc(0.16, 0.42, () => 260 + 120 * R(), t => 0.5 * env(t, 0.16, 0.005, 0.08, 0.08), 0.15, t => 0.55 - (t - 0.16) * 2.5, 0.3);
+    sparks(12, 0.15, 0.42, 0.45); wet = 0.22;
+  } else if (kind === 'gl') {   // 落雷：蓄电 → 响雷 → 闪烁的雷鸣
+    arc(0.0, 0.09, t => 150 + 2500 * t, t => 0.35 * (t / 0.09), 0.15, () => P0, 0.2);
+    burst(0.09, 1, 9, 0.5, P0); burst(0.105, 0.85, 7, 0.35, -P0 * 0.5); burst(0.13 + R() * 0.02, 0.7, 6, 0.25, P0 * 0.3);
+    const rb = biq(noise(), 'lp', () => 110, 0.7); norm(rb); const rf = flick(8, 0.75, 0.004); for (let i = 0; i < n; i++) rb[i] *= env(i / sr, 0.1, 0.04, 0.1, 0.25) * rf[i];
+    put(rb, 0.75, t => Math.sin(t * 3) * 0.3);
+    arc(0.12, 0.5, () => 200 + 100 * R(), t => 0.35 * env(t, 0.12, 0.01, 0.1, 0.12), 0.2, () => R() * 1.4 - 0.7, 0.4);
+    sparks(22, 0.09, 0.7, 0.45); hiss(4500, 0.2, t => env(t, 0.09, 0.01, 0.15, 0.2), 40); wet = 0.42;
+  } else if (kind === 'gb') {   // 肌肉电流：低沉粗重的高压电嗡嗡
+    lowThud(0.6, 0.07, 180);
+    arc(0.01, 0.34, () => 95 + 15 * R(), t => 0.75 * env(t, 0.005, 0.02, 0.16, 0.09), 1.2, () => P0, 0.08);
+    sparks(9, 0.02, 0.34, 0.4); hiss(2500, 0.12, t => env(t, 0.01, 0.02, 0.15, 0.08), 35); wet = 0.26;
+  } else if (kind === 'gx') {   // 电击命中：“啪滋滋”
+    burst(0.001, 1, 6, 0.1, P0);
+    arc(0.01, 0.22, () => 170 + 60 * R(), t => 0.6 * env(t, 0.01, 0.004, 0.05, 0.06), 0.22, () => P0, 0.2);
+    sparks(9, 0.003, 0.24, 0.5); hiss(4500, 0.15, t => env(t, 0, 0.003, 0.05, 0.06), 90); wet = 0.18;
+  }
+  // 电的脉冲先过一个高通（去掉直流和闷声，只留“啪”和“滋”），火不用
+  if (!red) { biq(OL, 'hp', () => 140, 0.7); biq(OR, 'hp', () => 140, 0.7); }
+  // 短混响：左右延时不同，听起来有空间
+  const rev = (x, offs) => {
+    const y = arr(), pre = Math.floor(sr * 0.01), combs = [1557, 1617, 1491, 1422].map(d => ({ b: new Float32Array(Math.floor((d + offs) * sr / 44100 * 0.7)), i: 0, lp: 0 }));
+    for (let i = 0; i < n; i++) { const inp = i >= pre ? x[i - pre] : 0; let acc = 0; for (const c of combs) { const o = c.b[c.i]; c.lp = o * 0.7 + c.lp * 0.3; c.b[c.i] = inp + c.lp * 0.68; c.i = (c.i + 1) % c.b.length; acc += o; } y[i] = acc * 0.25; }
+    for (const d of [225, 556]) { const b = new Float32Array(Math.floor((d + offs * 0.3) * sr / 44100)); let k = 0; for (let i = 0; i < n; i++) { const o = b[k], v = y[i] + o * 0.5; b[k] = v; y[i] = o - v * 0.5; k = (k + 1) % b.length; } }
+    return y;
+  };
+  const rL = rev(OL, 0), rR = rev(OR, 23);
+  let pk = 0; const outL = arr(), outR = arr();
+  for (let i = 0; i < n; i++) { outL[i] = Math.tanh((OL[i] + rL[i] * wet) * 1.2); outR[i] = Math.tanh((OR[i] + rR[i] * wet) * 1.2); pk = Math.max(pk, Math.abs(outL[i]), Math.abs(outR[i])); }
+  const fade = Math.floor(sr * 0.04);
+  for (let i = 0; i < n; i++) { const g = (0.92 / (pk || 1)) * (i > n - fade ? (n - i) / fade : 1); outL[i] *= g; outR[i] *= g; }
+  return [outL, outR];
+}
+
 // ================= 音效（WebAudio 合成，无需外部文件） =================
 const AU = {
   ctx: null, master: null, sfx: null, mus: null, nb: null,
@@ -929,12 +1111,13 @@ const AU = {
     // 打击 / 喷血 / 骨裂 / 跳跃音效都是逐个采样算出来的，一共要算两三秒（手机上更久）。
     // 放在后台线程（Worker）里算，主线程不卡：画面照常走，联机时也不会因为这一下让对手等。先算每种的第一份，马上就能用；
     // 其余的随后陆续补上。还没算好的那种这次就先不响。浏览器不让开后台线程时，退回主线程一份一份慢慢算。
-    this.impS = {}; this.bloodS = {}; this.boneS = []; this.boneL = []; this.jmpS = {};
+    this.impS = {}; this.bloodS = {}; this.boneS = []; this.boneL = []; this.jmpS = {}; this.atkS = {};
     const jsr = Math.min(c.sampleRate, 32000), first = [], rest = [];   // 跳跃音效用 32kHz，省一半时间
     for (const k in this.IMPACT) { this.impS[k] = []; first.push(['imp', k]); for (let i = 1; i < 4; i++) rest.push(['imp', k]); }
     for (const k in this.BLOOD) { this.bloodS[k] = []; first.push(['blood', k]); for (let i = 1; i < 3; i++) rest.push(['blood', k]); }
     for (const big of [false, true]) { first.push(['bone', big]); for (let i = 1; i < 3; i++) rest.push(['bone', big]); }
     for (const id of ['red', 'gold']) for (const m of ['jump', 'land', 'air']) { this.jmpS[id + m] = []; first.push(['jmp', [id, m]]); }
+    for (const k of ATK_KINDS) { this.atkS[k] = []; first.push(['atk', k]); rest.push(['atk', k]); }   // 平A / 技能的属性音效：每种两份，播放时随机挑
     this.genSfx(first.concat(rest), jsr);
     this.initMs = performance.now() - t0;   // 测试用：开声音这一下主线程花了多久
     this.resume(); this.loadVoice();
@@ -945,17 +1128,18 @@ const AU = {
     for (let i = 0; i < ch.length; i++) b.getChannelData(i).set(ch[i]);
     const [k, a] = job;
     if (k === 'imp') this.impS[a].push(b); else if (k === 'blood') this.bloodS[a].push(b);
-    else if (k === 'bone') (a ? this.boneL : this.boneS).push(b); else this.jmpS[a[0] + a[1]].push(b);
+    else if (k === 'bone') (a ? this.boneL : this.boneS).push(b); else if (k === 'atk') this.atkS[a].push(b); else this.jmpS[a[0] + a[1]].push(b);
   },
   // 在主线程算一份（退回方案用）：和后台线程里跑的是同一套函数
   runSfx(W, job, sr, jsr) {
     const [k, a] = job;
     if (k === 'jmp') return synthJump(a[0], a[1], jsr);
+    if (k === 'atk') return synthAtk(a, jsr);
     const b = k === 'imp' ? W.makeImpact(a) : k === 'blood' ? W.makeBlood(a) : W.makeBone(a);
     return [b.getChannelData(0)];
   },
   genSfx(jobs, jsr) {
-    const c = this.ctx, sr = c.sampleRate, srOf = j => (j[0] === 'jmp' ? jsr : sr);
+    const c = this.ctx, sr = c.sampleRate, srOf = j => (j[0] === 'jmp' || j[0] === 'atk' ? jsr : sr);
     let left = jobs.slice();
     // 主线程退回方案：每 40 毫秒算一份，不会一下子卡两三秒
     const slow = () => {
@@ -969,7 +1153,7 @@ const AU = {
     let wk = null;
     try {
       // 后台线程的代码：把合成函数原样带过去（它们只用 Math 和数组，不碰页面）；createBuffer 换成只装数据的假对象
-      const src = 'const synthJump = ' + synthJump.toString() + ';\n'
+      const src = 'const synthJump = ' + synthJump.toString() + ';\n' + 'const synthAtk = ' + synthAtk.toString() + ';\n'
         + 'const W = { ctx: null, IMPACT: ' + JSON.stringify(this.IMPACT) + ', BLOOD: ' + JSON.stringify(this.BLOOD) + ',\n'
         + this.makeImpact.toString() + ',\n' + this.makeBlood.toString() + ',\n' + this.makeBone.toString() + ',\n' + this.runSfx.toString() + ' };\n'
         + 'onmessage = e => { const [job, sr, jsr] = e.data;\n'
@@ -1252,6 +1436,8 @@ const SOUNDS = {
   // 跳跃 / 落地（见 synthJump）：隆帝是火焰“呼——”地燃起 + 噼啪，安皇是放电“啪嚓” + 电弧滋滋声
   jumpred: a => a.buf(a.jmpS.redjump, 0.42, 0, 0.95, 1.05), airred: a => a.buf(a.jmpS.redair, 0.4, 0, 0.95, 1.05), landred: a => a.buf(a.jmpS.redland, 0.34, 0, 0.95, 1.05),
   jumpgold: a => a.buf(a.jmpS.goldjump, 0.38, 0, 0.95, 1.05), airgold: a => a.buf(a.jmpS.goldair, 0.36, 0, 0.95, 1.05), landgold: a => a.buf(a.jmpS.goldland, 0.3, 0, 0.95, 1.05),
+  // 平A / 技能的属性音效（见 synthAtk）：垫在原来的挥拳 / 打击声上面一层，火是隆帝、电是安皇；出招时由 ELEM_SFX 触发，打中时 el_rx / el_gx
+  ...Object.fromEntries(ATK_KINDS.map(k => [`el_${k}`, a => a.buf(a.atkS[k], ATK_VOL[k] || 0.32, 0, 0.94, 1.06)])),
   dash: a => a.n(0.18, 0.3, 'bandpass', 700, 2600, 0, 1.5),
   land: a => a.n(0.08, 0.22, 'lowpass', 600, 200),
   fire: a => { a.n(0.5, 0.45, 'lowpass', 700, 2600, 0, 0.7); a.o('sawtooth', 90, 45, 0.45, 0.12); },
@@ -1297,7 +1483,14 @@ const SOUNDS = {
   win: a => { [523, 659, 784, 1046].forEach((f, i) => a.o('square', f, f, 0.16, 0.08, i * 0.12)); },
   lose: a => { [392, 330, 262, 196].forEach((f, i) => a.o('triangle', f, f, 0.25, 0.1, i * 0.18)); }
 };
-const sfx = n => AU.play(n);
+// 出招过程中（招式的 start / run 里）谁在放音效：用来按招式垫一层属性音效（ELEM_SFX 在 03_combat.js）。只读对战状态，只出声
+let SFX_F = null;
+function sfx(n) {
+  AU.play(n);
+  const F = SFX_F; if (!F || !F.actName || typeof ELEM_SFX !== 'object') return;
+  const key = F.actName.startsWith(F.id + '_') ? F.actName : F.id + '_' + F.actName, E = ELEM_SFX[key];
+  if (E && E[n]) AU.play('el_' + E[n]);
+}
 
 // ================= 输入 =================
 class Input {
@@ -2177,6 +2370,7 @@ function applyHit(att, def, p) {
   const tier = dmg >= 90 || (ULT_SRC[p.src] && big) ? 'crush' : dmg >= 55 ? 'heavy' : dmg >= 30 ? 'hitM' : 'hit';
   sfx(p.sfx || tier); if (p.sfx && p.sfx !== tier) sfx(tier === 'hit' ? 'thump' : tier);
   sfx('flesh');   // 拳拳到肉：每一下都垫一声闷肉响
+  if (att && (att.id === 'red' || att.id === 'gold')) sfx(att.id === 'red' ? 'el_rx' : 'el_gx');   // 打中时的属性音效：隆帝烫一下的「噗嗞」，安皇电一下的「啪滋滋」
   if (blood >= 1) sfx(blood >= 3 ? 'bloodX' : blood >= 2 ? 'bloodL' : 'blood');
   if (blood >= 3) sfx('boneL'); else if (blood === 2) sfx('bone');   // 骨头碎裂声：重击一声“咔嚓”，奥义 / KO / 超重击一长串   // 喷血声：中击“噗”，重击“噗嗤”+ 血落地的啪嗒声
   if (def.combo >= 3) AU.play('combo', def.combo);
@@ -2250,6 +2444,17 @@ function n6Loop(F, next) { if (Math.abs(F.opp.x - F.x) > 20) F.face = sgn(F.opp.
 function n6ProjAlive(F) { for (const e of game.ents) if ((e instanceof N6Flame || e instanceof N6Bolt) && e.owner === F && !e.dead) return true; return false; }
 const N_TIMES = { red: [0, 7, 14, 22, 31, 41], gold: [0, 10, 21, 34, 48, 62] };   // 连按节奏（电脑和测试用）
 window.__N_TIMES = N_TIMES;   // 测试用
+
+// 出招时垫的属性音效（见 synthAtk）：招式放某个音效的那一下，再加一层火 / 电的声音。键是「角色_招式」，值是 { 招式里原来的音效名: 属性音效 }
+// 不要用打击类的音效名（hit / hitM / heavy / crush / flesh …）当触发，那些打中时也会响，会重复
+const ELEM_SFX = {
+  red_n1: { swing: 'rj' }, red_n2: { swing: 'rj' }, red_n3: { swing: 'rj' }, red_n4: { swing: 'rh' }, red_n5: { swing: 'ru' }, red_n6: { swing: 'rj', fire: 'rb' }, red_airk: { swing: 'rj' },
+  red_s1: { swing: 'rb' }, red_s2: { fire: 'rr', swing: 'rj' }, red_d1: { throw: 'rm' }, red_d2: { swing: 'ru' }, red_a2: { dash: 'rd' },
+  red_b1: { swing: 'rj' }, red_b2: { swing: 'rj' }, red_b3: { swing: 'rh', fire: 'rb' }, red_bd1: { swing: 'rh' }, red_ba2: { dash: 'rd' },
+  gold_n1: { swing: 'gj' }, gold_n2: { swing: 'gj' }, gold_n3: { swing: 'gk' }, gold_n4: { swing: 'gk' }, gold_n5: { swing: 'gj', zap: 'gg' }, gold_n6: { swing: 'gg' }, gold_airk: { swing: 'gj' },
+  gold_s1: { charge: 'gs', zap: 'gj' }, gold_s2: { whip: 'gw' }, gold_d2c: { whip: 'gw' }, gold_d3w: { teleport: 'gl' }, gold_a2: { thunder: 'gl' },
+  gold_m1: { swing: 'gb' }, gold_m2: { swing: 'gg' }, gold_m3: { thunder: 'gb' }, gold_md1: { swing: 'gb' }, gold_md2c: { swing: 'gb' }, gold_ma2: { land: 'gg' }
+};
 
 // ---------- 隆帝：拳击连打 ----------
 ACT.red_n1 = {   // 刺拳：起手一闪
@@ -5090,7 +5295,7 @@ class Fighter {
     if (this.state === 'action' && this.act && this.act.end) this.act.end(this);
     this.state = 'action'; this.st = 0; this.act = A; this.actName = name; this.actF = 0; this.actSerial++;
     this.hitIds.clear(); this.hitConfirm = false; this.armorHit = false; this.qSk = null;
-    if (A.start) A.start(this, opts);
+    SFX_F = this; if (A.start) A.start(this, opts); SFX_F = null;
   }
   endAct() {
     const A = this.act; if (A && A.end) A.end(this);
@@ -5278,7 +5483,7 @@ class Fighter {
   }
   sAction(inp) {
     const A = this.act, f = this.actF;
-    if (A.run) A.run(this, f, inp);
+    SFX_F = this; if (A.run) A.run(this, f, inp); SFX_F = null;
     if (this.state !== 'action' || this.act !== A) return;
     if (game.phase === 'fight') {
       if (A.normal) {
@@ -5321,7 +5526,7 @@ class Fighter {
     // 拳王附身：攻速 +20%，每 5 帧出招动作多走 1 帧（奥义和冲刺不加速）
     if (this.boxT > 0 && !A.ult && A !== ACT.dash && (this.atkAcc += BOX_ATK) >= 1) {
       this.atkAcc -= 1;
-      if (this.actF < A.dur) { if (A.run) A.run(this, this.actF, inp); if (this.state !== 'action' || this.act !== A) return; this.actF++; }
+      if (this.actF < A.dur) { SFX_F = this; if (A.run) A.run(this, this.actF, inp); SFX_F = null; if (this.state !== 'action' || this.act !== A) return; this.actF++; }
     }
     this.normWalk(inp);
     this.physics(A.noGrav);
@@ -7192,7 +7397,7 @@ Promise.all([loadImages(ASSETS), loadFonts()]).then(() => {
   show('scrTitle');
   requestAnimationFrame(loop);
   netInit();
-  window.__ND = { game, tick, render, startMatch, startDemo, openSelect, setTrain, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, rbSave, rbLoad, NIN, FXQ, LIVE, LOOPN };
+  window.__ND = { game, tick, render, startMatch, startDemo, openSelect, setTrain, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, NET, netHost, netJoin, netLeave, netAgain, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, ELEM_SFX, ATK_KINDS, rbSave, rbLoad, NIN, FXQ, LIVE, LOOPN };
 });
 
 // ================= 照片演出：开场 VS 画面 / 奥义画面 / 受击画面 / 胜利画面 / 失败画面 =================

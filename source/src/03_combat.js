@@ -228,6 +228,7 @@ function applyHit(att, def, p) {
   const tier = dmg >= 90 || (ULT_SRC[p.src] && big) ? 'crush' : dmg >= 55 ? 'heavy' : dmg >= 30 ? 'hitM' : 'hit';
   sfx(p.sfx || tier); if (p.sfx && p.sfx !== tier) sfx(tier === 'hit' ? 'thump' : tier);
   sfx('flesh');   // 拳拳到肉：每一下都垫一声闷肉响
+  if (att && (att.id === 'red' || att.id === 'gold')) sfx(att.id === 'red' ? 'el_rx' : 'el_gx');   // 打中时的属性音效：隆帝烫一下的「噗嗞」，安皇电一下的「啪滋滋」
   if (blood >= 1) sfx(blood >= 3 ? 'bloodX' : blood >= 2 ? 'bloodL' : 'blood');
   if (blood >= 3) sfx('boneL'); else if (blood === 2) sfx('bone');   // 骨头碎裂声：重击一声“咔嚓”，奥义 / KO / 超重击一长串   // 喷血声：中击“噗”，重击“噗嗤”+ 血落地的啪嗒声
   if (def.combo >= 3) AU.play('combo', def.combo);
@@ -301,6 +302,17 @@ function n6Loop(F, next) { if (Math.abs(F.opp.x - F.x) > 20) F.face = sgn(F.opp.
 function n6ProjAlive(F) { for (const e of game.ents) if ((e instanceof N6Flame || e instanceof N6Bolt) && e.owner === F && !e.dead) return true; return false; }
 const N_TIMES = { red: [0, 7, 14, 22, 31, 41], gold: [0, 10, 21, 34, 48, 62] };   // 连按节奏（电脑和测试用）
 window.__N_TIMES = N_TIMES;   // 测试用
+
+// 出招时垫的属性音效（见 synthAtk）：招式放某个音效的那一下，再加一层火 / 电的声音。键是「角色_招式」，值是 { 招式里原来的音效名: 属性音效 }
+// 不要用打击类的音效名（hit / hitM / heavy / crush / flesh …）当触发，那些打中时也会响，会重复
+const ELEM_SFX = {
+  red_n1: { swing: 'rj' }, red_n2: { swing: 'rj' }, red_n3: { swing: 'rj' }, red_n4: { swing: 'rh' }, red_n5: { swing: 'ru' }, red_n6: { swing: 'rj', fire: 'rb' }, red_airk: { swing: 'rj' },
+  red_s1: { swing: 'rb' }, red_s2: { fire: 'rr', swing: 'rj' }, red_d1: { throw: 'rm' }, red_d2: { swing: 'ru' }, red_a2: { dash: 'rd' },
+  red_b1: { swing: 'rj' }, red_b2: { swing: 'rj' }, red_b3: { swing: 'rh', fire: 'rb' }, red_bd1: { swing: 'rh' }, red_ba2: { dash: 'rd' },
+  gold_n1: { swing: 'gj' }, gold_n2: { swing: 'gj' }, gold_n3: { swing: 'gk' }, gold_n4: { swing: 'gk' }, gold_n5: { swing: 'gj', zap: 'gg' }, gold_n6: { swing: 'gg' }, gold_airk: { swing: 'gj' },
+  gold_s1: { charge: 'gs', zap: 'gj' }, gold_s2: { whip: 'gw' }, gold_d2c: { whip: 'gw' }, gold_d3w: { teleport: 'gl' }, gold_a2: { thunder: 'gl' },
+  gold_m1: { swing: 'gb' }, gold_m2: { swing: 'gg' }, gold_m3: { thunder: 'gb' }, gold_md1: { swing: 'gb' }, gold_md2c: { swing: 'gb' }, gold_ma2: { land: 'gg' }
+};
 
 // ---------- 隆帝：拳击连打 ----------
 ACT.red_n1 = {   // 刺拳：起手一闪

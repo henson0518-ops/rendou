@@ -52,7 +52,7 @@ class Fighter {
     if (this.state === 'action' && this.act && this.act.end) this.act.end(this);
     this.state = 'action'; this.st = 0; this.act = A; this.actName = name; this.actF = 0; this.actSerial++;
     this.hitIds.clear(); this.hitConfirm = false; this.armorHit = false; this.qSk = null;
-    if (A.start) A.start(this, opts);
+    SFX_F = this; if (A.start) A.start(this, opts); SFX_F = null;
   }
   endAct() {
     const A = this.act; if (A && A.end) A.end(this);
@@ -240,7 +240,7 @@ class Fighter {
   }
   sAction(inp) {
     const A = this.act, f = this.actF;
-    if (A.run) A.run(this, f, inp);
+    SFX_F = this; if (A.run) A.run(this, f, inp); SFX_F = null;
     if (this.state !== 'action' || this.act !== A) return;
     if (game.phase === 'fight') {
       if (A.normal) {
@@ -283,7 +283,7 @@ class Fighter {
     // 拳王附身：攻速 +20%，每 5 帧出招动作多走 1 帧（奥义和冲刺不加速）
     if (this.boxT > 0 && !A.ult && A !== ACT.dash && (this.atkAcc += BOX_ATK) >= 1) {
       this.atkAcc -= 1;
-      if (this.actF < A.dur) { if (A.run) A.run(this, this.actF, inp); if (this.state !== 'action' || this.act !== A) return; this.actF++; }
+      if (this.actF < A.dur) { SFX_F = this; if (A.run) A.run(this, this.actF, inp); SFX_F = null; if (this.state !== 'action' || this.act !== A) return; this.actF++; }
     }
     this.normWalk(inp);
     this.physics(A.noGrav);
