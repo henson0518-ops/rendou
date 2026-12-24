@@ -435,6 +435,25 @@ function cancelFx(F, n) {
 //   松开：光弧收拢，化成光尘往前散掉。
 // =====================================================================
 const GUARD = new WeakMap();
+// 防守体力（只读 gst）：光弧本身就是体力条——越用越短、从冷白慢慢变成橙红，快用完时弧上一直留着裂纹、还会轻轻发抖；脚边另有一条细细的光，写清楚还剩多少
+const grdLow = F => clamp(1 - F.gst / GRD.max, 0, 1);
+const GRD_RAMP = [[190, 228, 255], [255, 224, 170], [255, 150, 90]];
+function grdCol(u) { const v = clamp((u - 0.3) / 0.6, 0, 1) * 2, i = v < 1 ? 0 : 1, k = v - i, a = GRD_RAMP[i], b = GRD_RAMP[i + 1]; return a.map((x, j) => Math.round(lerp(x, b[j], k))).join(','); }
+function drawGrdBar(ctx, F, m) {
+  const want = F.hp > 0 && F.gst < GRD.max - 1 && F.state !== 'stun' && F.state !== 'held' && !(game.phase === 'ko'); m.bar = clamp((m.bar || 0) + (want ? 0.14 : -0.07) * m.dt, 0, 1); if (m.bar <= 0) return;
+  const w = 46, y = GROUND + 17, k = clamp(F.gst / GRD.max, 0, 1), low = F.gst < GRD.low, a = m.bar * (low ? 0.75 + 0.25 * Math.sin(FRAME * 0.45) : 0.8), rgb = grdCol(1 - k);
+  ctx.save(); ctx.lineCap = 'round'; const seg = (hw, lw, st, al) => { ctx.globalAlpha = al; ctx.strokeStyle = st; ctx.lineWidth = lw; ctx.beginPath(); for (let i = 0; i <= 10; i++) { const x = lerp(-hw, hw, i / 10); ctx[i ? 'lineTo' : 'moveTo'](F.x + x, y + 5 * (1 - (x / w) * (x / w))); } ctx.stroke(); };
+  seg(w, 5, 'rgba(8,8,16,1)', a * 0.55); if (k > 0.02) { ctx.globalCompositeOperation = 'lighter'; seg(w * k, 6, `rgb(${rgb})`, a * 0.22); ctx.globalCompositeOperation = 'source-over'; seg(w * k, 2.4, `rgb(${rgb})`, a); } ctx.restore();
+}
+// 破防：光弧整道碎开——断成一截截弧片往后飞，边飞边转边暗，中间留一条横着裂开的光
+function guardShatter(F) {
+  const d = F.face, x = F.x + d * 52, y = F.y - 112, H = 118, n = lite() ? 7 : 13, L = [];
+  for (let i = 0; i < n; i++) { const t = -0.94 + 1.88 * (i + 0.5) / n, bx = 18 * (1 - t * t); L.push({ x: x + d * bx, y: y + t * H, a: Math.atan2(H, -d * 36 * t), l: 188 / n * fxRnd(0.35, 0.62), vx: -d * fxRnd(1.5, 7.5) + d * (i % 3 === 0 ? 7 : 0), vy: t * 4 + fxRnd(-4.5, 1), r: fxRnd(-0.22, 0.22), w: fxRnd(1.6, 3.4), f: fxRnd(24, 40) }); }
+  fxShade(F.x, F.y - 110, 330, 0.4, 16); fxGlowPop(x, y, 120, '255,196,150', 0.8, 9); fxRingPop(x, y, d > 0 ? 0 : Math.PI, 14, 150, 15, '255,214,180', 4, 1, 0.3, 0.8);
+  fxAdd({ z: 1, life: 40, draw(c, t) { c.globalCompositeOperation = 'lighter'; c.lineCap = 'round'; for (const p of L) { if (t >= p.f) continue; const g = (1 - Math.pow(0.9, t)) / 0.1, k = 1 - t / p.f, px = p.x + p.vx * g, py = p.y + p.vy * g + 0.13 * t * t, a = p.a + p.r * g, q = Math.abs(Math.cos(t * 0.35 + p.x)), u = Math.cos(a) * p.l * (0.45 + 0.55 * q), v = Math.sin(a) * p.l * (0.45 + 0.55 * q); for (const [w, al, s] of [[p.w * 3.4, 0.2, '255,140,80'], [p.w, 0.95 * k + 0.05, t < 5 ? '255,250,240' : '255,206,168']]) { c.globalAlpha = al * k; c.strokeStyle = `rgb(${s})`; c.lineWidth = w; c.beginPath(); c.moveTo(px - u, py - v); c.quadraticCurveTo(px + v * 0.14, py - u * 0.14, px + u, py + v); c.stroke(); } } } });
+  fxAdd({ z: 1, life: 9, draw(c, t) { const k = 1 - t / 9; c.globalCompositeOperation = 'lighter'; c.globalAlpha = k; c.fillStyle = '#fff3e6'; c.translate(x, y); c.rotate(-0.3 * d); c.beginPath(); c.ellipse(0, 0, 150 * uOut(t / 3), 2.6 * k, 0, 0, TAU); c.fill(); } });
+  fxSparks(x, y, 18, d > 0 ? Math.PI : 0, 1.1, { sp: 0.9 }); fxPuff(F.x, GROUND - 3, 6, { dir: d > 0 ? Math.PI : 0, spread: 0.5, sp: 1.6, sz: 0.9, a: 0.4 });
+}
 const easeOutCubic = t => 1 - (1 - t) * (1 - t) * (1 - t);
 function guardMem(F) {
   let m = GUARD.get(F);
@@ -447,7 +466,7 @@ function guardGeo(F, m) {
   const open = m.on ? easeOutCubic(m.a) : 0.6 + 0.4 * m.a;
   const hk = m.hitT / 16 * m.hitK, pk = m.perfT / 22;
   const hand = toWorld(F, F.sk.hdF[0], F.sk.hdF[1]);
-  const cx = F.x + f * (46 + pk * 14 * (1 - pk)) * sc, cy = Math.min(F.y - 110 * sc, hand[1]), H = 125 * sc * open;
+  const cx = F.x + f * (46 + pk * 14 * (1 - pk)) * sc, cy = Math.min(F.y - 110 * sc, hand[1]), H = 125 * sc * open * (1 - 0.42 * grdLow(F));
   const bow = (16 - hk * 26 + pk * 10) * sc;
   return { sc, f, open, hk, pk, cx, cy, H, bow, pt: (t, off = 0, b = bow) => [cx + f * (b * (1 - t * t) + off), cy + t * H] };
 }
@@ -460,6 +479,7 @@ function guardStep(F, m, dt) {
   if (on && F.flash > m.flashLast && F.blockstun <= 3) { m.perfT = 22; m.perfSpawn = true; }   // 完美防御
   m.last = F.blockstun; m.flashLast = F.flash;
   if (on && !m.on && m.a < 0.3) m.upT = 12;          // 刚举起来：划光 + 气浪
+  if (!on && m.on && F.state === 'stun' && F.gImm > GRD.imm) { m.a = 0; m.bar = 0; m.cracks = []; m.motes = []; }   // 破防：弧已经碎了（guardShatter），不再慢慢淡掉
   if (!on && m.on && m.a > 0.4) m.dropSpawn = true;  // 刚松开：化成光尘
   m.on = on;
   // 举防约 7 帧展开，松开约 12 帧淡出；中途反悔从当前进度接着走
@@ -477,7 +497,7 @@ function guardStep(F, m, dt) {
 function drawGuardBack(ctx, F) {
   const m = guardMem(F);
   const dt = Math.max(0, Math.min(3, FRAME - m.f)); m.f = FRAME;   // 按对战帧推进，和刷新率无关；回滚倒退时不动
-  guardStep(F, m, dt);
+  m.dt = dt; guardStep(F, m, dt); drawGrdBar(ctx, F, m);
   if (m.a <= 0) return;
   const G = guardGeo(F, m), a = m.on ? easeOutCubic(m.a) : m.a * m.a, f = G.f;
   const col = G.pk > 0 ? '#fff4d6' : '#d8eeff', breathe = 0.5 + 0.5 * Math.sin(FRAME * 0.09);
@@ -498,7 +518,8 @@ function drawGuard(ctx, F) {
   if (m.a <= 0 && !busy) return;
   const G = guardGeo(F, m), { sc, f, hk, pk, cx, cy, H, bow, pt } = G;
   const a = m.on ? easeOutCubic(m.a) : m.a * m.a, gold = pk > 0, lite = VFX2.lite;
-  const c3 = gold ? '255,228,160' : '190,228,255';
+  const c3 = gold ? '255,228,160' : grdCol(grdLow(F)), worn = m.on && F.gst < GRD.low;
+  if (worn && !m.cracks.length) for (let i = 0; i < 2; i++) { const segs = []; let t = i ? 0.42 : -0.5, o = 0; for (let k = 0; k < 4; k++) { segs.push([t, o]); t += rnd(-0.1, 0.1); o += f * rnd(3, 9); } m.cracks.push({ segs, life: 14 }); }   // 快用完：裂纹一直在
   // ---- 生成（只在画面层）----
   if (m.on && m.a >= 1 && !lite && Math.random() < 0.35) { const t = rnd(-0.9, 0.9), q = pt(t); m.motes.push({ x: q[0] + rnd(-6, 6), y: q[1], vx: f * rnd(0.1, 0.5), vy: rnd(-0.9, -0.3), life: rnd(30, 55) | 0, max: 55, r: rnd(1.2, 2.6) }); }
   if (m.dropSpawn) { m.dropSpawn = false; for (let i = 0; i < (lite ? 8 : 22); i++) { const t = rnd(-1, 1), q = pt(t); m.motes.push({ x: q[0], y: q[1], vx: f * rnd(0.8, 2.6), vy: rnd(-1.2, 0.2), life: rnd(18, 34) | 0, max: 34, r: rnd(1.4, 3) }); } }

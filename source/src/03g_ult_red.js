@@ -1,3 +1,5 @@
+// 三个奥义都防不住，只能躲。冲上去抓人的那两个：对手自己跳起来了，就只抓得到这么高；被打飞在半空的照样抓得到
+const ULT_TOP = 120, ultTop = o => (o.grounded || COMBO_ST.has(o.state) || DOWN_ST.has(o.state) ? -210 : -ULT_TOP);
 // 奥义通用：贴身命中（中间几下不打死人、不出普通火花），打完对手仍处在 held
 function ultHit(F, o, p) {
   const vb = p.vib; if (vb) FXQ.on ? FXQ.fx.push(() => vibrateHit(vb)) : vibrateHit(vb);   // 手机震动
@@ -23,7 +25,7 @@ ACT.red_ult = {
     if (f === 14) { sfx('dash'); sfx('fire'); }
     if (f >= 14 && f < 34 && F.ultLock < 0 && !F.ultMiss) {
       const rel = (o.x - F.x) * F.face; F.vx = rel > 80 ? F.face * 26 : 0; if (f % 2 === 0) F.addGhost();
-      const r = F.strike('urush', { x0: 0, x1: 110, y0: -210, y1: -30 }, { src: 'fist', dmg: 30, type: 'stun', stunT: 80, noScale: true, otg: true, keep: 1, clean: 1, mute: 1, hitstop: 6 });
+      const r = F.strike('urush', { x0: 0, x1: 110, y0: ultTop(o), y1: -30 }, { src: 'fist', dmg: 30, type: 'stun', stunT: 80, unblock: true, noScale: true, otg: true, keep: 1, clean: 1, mute: 1, hitstop: 6 });
       if (r === 'hit') { F.ultLock = f; ultGrab(F, o, 'jolt'); F.ux = clamp(F.x, 170, W - 170); ultStop(RA_STOP[0]); AU.play('ult_rp', { v: 0.95 }); }
       else if (r) F.ultMiss = true;
     }

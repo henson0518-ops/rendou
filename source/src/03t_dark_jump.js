@@ -1,51 +1,59 @@
-// ================= 暗黑汶帝 · 活的墨影（三）：起跳 / 二段跳 / 落地 =================
-// 用户 12-23：「跳跃特效呢」。跳得多，所以比技能轻：墨细、时间短、压在人后面，三个样子一眼分得开——
-// 起跳=脚把影子里的墨扯起来，拉成两根丝，拉断了弹回去；二段跳=在空中踩开一小片墨，往两边溅、往下滴；
-// 落地=墨贴着地往两边泼出去，前头卷一下就散。戴口罩时多一根墨、多一点光。只画画面，不碰对战状态。
+// ================= 暗黑汶帝 · 起跳 / 二段跳 / 落地：影子弹射 =================
+// 用户 12-24：上一版（一根根描了亮边的墨）「像贴图」，三种新样子里选了「1 影子弹射」。
+// 起跳=影子先吸到脚下，人从影子里弹出去，影子粘着脚被扯长、扯断，下半截塌回地上；
+// 二段跳=把自己的影子踩在脚下当台阶，影子被蹬得往下塌，散成烟；落地=影子贴着地冲回脚下，撞在一起再滚开一圈。
+// 不像贴图靠四样：没有描边，只有厚薄和受光面；烟尘贴着地的透视滚；先快后慢，各散各的；地上有影有光。
+// 烟、尘、丝都在一张小图 fx_jump 里（assets/fx/make/jump_smoke.py 算的），每帧只贴图。只画画面，不碰对战状态。
+const JF_SW = 340, JF_SH = 400, JF_SF = 330, JF_SN = [];   // 影子快照的大小，脚底在 (170, 330)
+let JF_I = 0;
+// 一团烟：k 0 刚冒出来～1 散光，s 哪种样子，rot 转，sx / sy 顺着 rot 拉长压扁
+function jfPuff(c, dust, s, k, x, y, r, a, rot, sx, sy) { const im = IMG.fx_jump; if (!im || a <= 0.01 || k >= 1 || r < 2) return; const T = c.getTransform(), p = Math.cos(rot), q = Math.sin(rot); c.transform(p * sx, q * sx, -q * sy, p * sy, x, y); c.globalAlpha = Math.min(1, a); r *= 0.86; c.drawImage(im, (dust ? 384 : 0) + (s & 3) * 96 + 7, Math.min(7, Math.max(0, k) * 8 | 0) * 96 + 7, 82, 82, -r, -r, r * 2, r * 2); c.setTransform(T); }
+// 一道丝，从 A 到 B，半宽 w。q：0 飘带，1 / 2 扯长的影子（A 是根）
+function jfSilk(c, q, x0, y0, x1, y1, w, a, flip) { const im = IMG.fx_jump, l = Math.hypot(x1 - x0, y1 - y0); if (!im || a <= 0.01 || l < 3) return; const T = c.getTransform(), p = (x1 - x0) / l, s = (y1 - y0) / l; c.transform(p, s, -s * flip, p * flip, x0, y0); c.globalAlpha = Math.min(1, a); c.drawImage(im, q === 1 ? 384 : 0, (q === 2 ? 1032 : 960) + 0.5, 320, 71, 0, -w, l, w * 2); c.setTransform(T); }
+// 飞出去的几团烟：各有各的初速，d 每帧剩多少速度，del 晚几帧，st 跑得快时拉长多少
+function jfCloud(n, f) { if (lite() || fxBusy()) n = Math.ceil(n * 0.55); const L = []; let life = 0; for (let i = 0; i < n; i++) { const p = f(i); p.s = Math.random() * 4 | 0; life = Math.max(life, p.del + p.life); L.push(p); }
+  fxAdd({ z: 0, life, draw(c, t) { for (const p of L) { const u = t - p.del; if (u < 0 || u >= p.life) continue; const k = u / p.life, dk = Math.pow(p.d, u), g = (1 - dk) / (1 - p.d), st = 1 + p.st * Math.min(2.2, dk * Math.hypot(p.vx, p.vy) * 0.09); jfPuff(c, 0, p.s, 0.04 + 0.96 * Math.pow(k, 0.8), p.x + p.vx * g, p.y + p.vy * g, lerp(p.r0, p.r1, uOut(k * 1.15)), p.a * Math.min(1, (u + 0.6) / 1.6) * (1 - k * k * k), Math.atan2(p.vy, p.vx), st, 1 / Math.sqrt(st)); } } }); }
+// 贴着地滚出去的一圈：远的半圈在人后面，近的在前面、淡一点，身体不会被挡
+function jfRoll(dust, x, y, o) { const n = Math.ceil(o.n * (lite() || fxBusy() ? 0.55 : 0.8)), sd = Math.random() * 90, L = []; for (let i = 0; i < n; i++) { const h = j => uHash(sd + i * 7.3 + j), a = (i + 0.7 * h(1)) / n * TAU; L.push({ ca: Math.cos(a), sa: Math.sin(a), R: o.R * (0.72 + 0.45 * h(2)), sz: o.sz * (0.7 + 0.6 * h(3)), lf: o.life * (0.72 + 0.28 * h(4)), up: o.up * (0.4 + h(5)), s: h(6) * 4 | 0, r: h(7) * TAU }); } L.sort((p, q) => p.sa - q.sa);
+  for (const z of [0, 1]) fxAdd({ z, life: o.life, delay: o.delay, draw(c, t) { for (const p of L) { if (p.sa > 0.25 !== (z === 1) || t >= p.lf) continue; const k = t / p.lf, g = 1 - Math.pow(1 - Math.min(1, k * 1.1), 3.2), r = lerp(o.r0, p.R, g), sz = p.sz * (0.42 + 0.75 * uOut(k * 1.2)); jfPuff(c, dust, p.s, 0.06 + 0.9 * k, x + p.ca * r + (o.vx || 0) * t, y + p.sa * r * 0.2 - sz * 0.35 - p.up * uOut(k), sz * (1 + 0.16 * p.sa), o.a * (z ? 0.72 : 1) * Math.min(1, (t + 0.8) / 1.5) * Math.pow(1 - k, 0.75), p.r + (p.ca < 0 ? -1.5 : 1.5) * g, 1.15, 0.9); } } }); }
+// 地面上：r0 → r1 冲开（或收回）的一圈；暗下去的一块；人后面一层软光，影子在黑房子前面才看得见
+const jfRing = (x, r0, r1, life, a, o = {}) => fxAdd({ z: -1, life, delay: o.delay, rt: Math.random() * TAU, draw(c, t, q) { const im = IMG.fx_jump, k = t / life, r = lerp(r0, r1, uOut(Math.min(1, k * 1.25))); if (!im) return; c.translate(x + (o.vx || 0) * t, GROUND + 8); c.scale(1, 0.2); c.rotate(q.rt); c.globalAlpha = a * Math.min(1, (t + 1) / 2) * Math.pow(1 - k, 0.9); c.drawImage(im, Math.min(3, k * 4 | 0) * 192, 768, 192, 192, -r, -r, r * 2, r * 2); } });
+const jfDark = (x, R, a, life, f) => fxAdd({ z: -1, life, draw(c, t) { c.globalAlpha = a * Math.min(1, (t + 1) / 2) * Math.pow(1 - t / life, 0.8); c.translate(x, GROUND + 8); c.scale(1, 0.17); drawGlow(c, smokeSprite('8,4,16'), R * 0.3, R * 0.3, R * 1.45 * f(t)); } });
+const jfBack = (x, y, R, sy, a, life) => fxAdd({ z: 0, life, draw(c, t) { fxGlow(c, x, y, R * (0.6 + 0.4 * uOut(t / 5)), RGB.dark, a * Math.min(1, (t + 0.5) / 1.5) * Math.pow(1 - t / life, 1.4), sy); } });
+// 他自己的影子：第一次画时照现在的姿势存一小张（几张轮着用），放大画边就是软的；散的时候用烟的样子一口口啃掉
+function jfSnap(F) { const Z = 0.36, i = JF_I = (JF_I + 1) % 6, w = Math.round(JF_SW * Z), h = Math.round(JF_SH * Z), cv = JF_SN[i] || (JF_SN[i] = document.createElement('canvas')); if (cv.width !== w) { cv.width = w; cv.height = h; } const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); g.setTransform(Z, 0, 0, Z, (170 - F.x) * Z, (JF_SF - F.y) * Z); drawFighter(g, F, '#120a22'); return cv; }
+function jfBite(cv, low) { const g = cv.getContext('2d'), Z = cv.width / JF_SW; g.setTransform(Z, 0, 0, Z, 0, 0); g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 2; i++) jfPuff(g, 0, Math.random() * 4 | 0, 0.25, fxRnd(90, 250), lerp(60, 350, Math.pow(Math.random(), low ? 0.6 : 1.4)), fxRnd(34, 70), 0.85, Math.random() * TAU, 1, 1); g.globalCompositeOperation = 'source-over'; }
+// f(t) 给 [x, 脚底 y, 宽, 高]
+function jfShade(F, life, t0, low, f) { fxAdd({ z: 0, life, step(q) { if (q.cv && q.t > t0) jfBite(q.cv, low); }, draw(c, t, q) { if (!q.cv) q.cv = jfSnap(F); const [x, y, w, h] = f(t, uOut(t / 7)), u = t / life; c.globalAlpha = 0.95 * (1 - u * u * u); c.drawImage(q.cv, x - w / 2, y - h * JF_SF / JF_SH, w, h); } }); }
 
-// 脚后面拖着的墨丝：记住脚走过的地方，越旧越细，松劲了散开。只跟着这一跳
-function dkFootInk(F, foot, W, n, life, sd) {
-  const H = []; fxAdd({ z: 0, life: n + life, step(q, dt) { if (F.hidden) q.dead = true; if (q.end === undefined) { const p = fxPt(F, foot), l = H[H.length - 1]; if (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > 5) H.push([p[0], p[1] + 6]); if (H.length > 11) H.shift(); if (F.state !== 'air') q.end = 0; } if (q.end !== undefined || q.t > n) q.end = (q.end || 0) + dt; }, draw(c, t, q) {
-    if (H.length < 3) return; const br = q.end ? ikDie(q.end, 0, life) : 0, m = H.length - 1; if (br >= 0.8) return;
-    c.save(); ikStroke(c, ikLine(v => { const f = v * m, i = Math.min(m - 1, Math.floor(f)), u = f - i, a = H[i], b = H[i + 1]; return [lerp(a[0], b[0], u) + (1 - v) * 7 * Math.sin(v * 6 - t * 0.4 + sd), lerp(a[1], b[1], u) + (1 - v) * t * 0.5, W * Math.pow(0.12 + 0.88 * v, 1.2) * (v > 0.94 ? 0.7 : 1)]; }, 10), sd, { n: 6, tw: 0.7, t, br, soft: 1 }); c.restore();
-  } });
-}
-// 墨后面一层很软的紫光：背景是黑房子时，墨的样子才看得出来
-const dkBack = (x, y, R, sy, a, life) => fxAdd({ z: -1, life, draw(c, t) { fxGlow(c, x, y, R * (0.5 + 0.5 * uOut(t / 5)), RGB.dark, a * clamp(t / 1.5, 0, 1) * Math.pow(1 - t / life, 1.2), sy); } });
 function dkJump(F, x, y, air) {
-  const hot = F.maskT > 0, sd = Math.random() * 60, dir = Math.abs(F.vx) > 1 ? sgn(F.vx) : 0;
-  if (air) { dkSkip(F, x, y + 6, dir, hot, sd); return; }
-  // 地上那摊影子：先被扯得一缩，再慢慢淡掉
-  fxAdd({ z: -1, life: 26, draw(c, t) { ikPool(c, x, (74 - 34 * uOut(t / 7)) * (0.7 + 0.3 * uOut(t / 2)), sd, t, clamp((26 - t) / 15, 0, 1), { lit: (hot ? 0.8 : 0.45) * Math.max(0, 1 - t / 9) }); } });
-  // 被脚扯起来的墨：下头连着影子，上头粘着脚；拉到头就从中间断，断口弹回地上
-  const T = 8; [['ftF', 1, 20], ['ftB', -1, 15]].concat(hot ? [['hip', 0, 11]] : []).forEach(([l, s, W], i) => fxAdd({ z: 0, life: 25, step(q) { if (q.t <= T && !F.hidden) { const p = l === 'hip' ? [F.x - F.face * 10, F.y - 40] : fxPt(F, l); q.e = [p[0], p[1] + 8]; } }, draw(c, t, q) {
-    if (!q.e) return; const u = clamp((t - T) / 15, 0, 1), bx = x + s * 20 - dir * 4, top = [lerp(q.e[0], bx + dir * 26 + s * 10, uIn(u)), lerp(q.e[1], GROUND + 6, u * u)], h = GROUND + 10 - top[1]; if (h < 24) return; const thin = clamp(h / 260, 0, 0.72);
-    ikStroke(c, ikLine(v => { const e = v * v * (3 - 2 * v); return [lerp(bx, top[0], e) + s * 15 * Math.sin(Math.PI * v) * (1 - u) + 5 * Math.sin(v * 8 - t * 0.6 + i * 2) * v, lerp(GROUND + 10, top[1], v), W * (1.15 * Math.pow(1 - v, 2.2) + (1 - thin) * 0.55 + 0.25 * Math.pow(v, 6)) * (1 - 0.5 * u)]; }, 11), sd + i * 23, { n: i ? 7 : 9, tw: i % 2 ? -1.1 : 1.1, t, br: ikDie(t, T, 16), hot: (hot ? 1 : 0.75) * Math.max(0, 1 - t / 10), side: s || 1, soft: 1 });
-  } }));
-  dkBack(x, GROUND - 46, 120, 0.85, hot ? 0.85 : 0.65, 20);
-  // 影子边上翻起来的一小圈，矮，往外歪
-  if (!lite()) ikBurst(x, GROUND + 6, { n: hot ? 7 : 5, a: -Math.PI / 2, sp: 2.2, v: hot ? 19 : 15, g: 1.4, W: 18, soft: 1, sd: sd + 90, hot: hot ? 0.6 : 0.2, life: 24, delay: 1, k: 6 });
-  dsDrops(x, GROUND - 10, hot ? 9 : 6, -Math.PI / 2, 0.8, 0.75, 0); for (const s of [0, Math.PI]) fxPuff(x + (s ? -14 : 14), GROUND - 3, 3, { dir: s, spread: 0.3, sp: 1.7, sz: 0.8, a: 0.34, rgb: '96,66,92', life: 24 }); fxFloorLight(x, 170, RGB.dark, hot ? 0.6 : 0.4, 14);
-  dkFootInk(F, 'ftF', hot ? 8 : 6.5, 15, 12, sd + 7);
+  const hot = F.maskT > 0, m = hot ? 1.18 : 1, dir = Math.abs(F.vx) > 1 ? sgn(F.vx) : 0; if (air) { dkStep(F, x, y, dir, m, hot); return; }
+  jfBack(x, GROUND - 24, 150 * m, 0.7, hot ? 0.8 : 0.6, 18); jfBack(x + dir * 14, GROUND - 95, 125 * m, 1, hot ? 0.75 : 0.55, 22);
+  // 影子先被吸到脚下，再跟着人站起来
+  jfDark(x, 120 * m, 0.95, 28, t => 1.2 - 0.65 * uOut(t / 5) + 0.4 * uOut((t - 9) / 9)); jfRing(x, 185 * m, 60, 9, 0.9);
+  jfShade(F, 15, 4, true, (t, g) => [x + dir * 8 * g, GROUND + 8, 340 * (1.04 - 0.24 * g), 400 * (0.9 + 0.24 * g)]);
+  // 粘在两只脚上的影子：下宽上窄，像扯开的湿布；第 T 帧断开，上半截跟着脚走、越来越细，下半截塌回去
+  const T = 9; for (const [l, s, W, f] of [['hip', 0, 62, 1], ['ftF', 1, 44, -1], ['ftB', -1, 40, 1]]) fxAdd({ z: 0, life: 26, draw(c, t, q) {
+    if (t <= T + 8 && !F.hidden) { const p = s ? fxPt(F, l) : [F.x - F.face * 4, F.y - 34]; q.e = [p[0], p[1] + 8]; } if (!q.e) return;
+    const [ex, ey] = q.e, bx = x + s * 15, by = GROUND + 13, H = by - ey, u = clamp((t - T) / 17, 0, 1), w = m * W * (1.05 - 0.35 * clamp(H / 170, 0, 1)), i = s ? 2 : 1; if (H < 12 || u >= 1) return;
+    if (!u) { jfSilk(c, i, bx, by, ex, ey, w, 1, f); if (s >= 0) jfSilk(c, 3 - i, bx - s * 8, by, ex + 3, ey + 14, w * 0.7, 0.8, -f); return; }
+    const up = 1 - uOut(u * 1.8), dn = 1 - uOut(u * 1.25); if (up > 0.04) jfSilk(c, 0, lerp(ex, bx, 0.62 * up), lerp(ey, by, 0.62 * up), ex, ey, w * 0.5 * (0.4 + 0.6 * up), up * 2, f); if (dn > 0.04) jfSilk(c, i, bx, by, lerp(bx, ex, 0.5 * dn) + 10 * u * f, by - H * 0.62 * dn, w * (1 + 0.5 * u), dn * 1.8, f);
+  } });
+  jfRoll(0, x, GROUND + 8, { n: hot ? 15 : 12, r0: 16, R: 92 * m, sz: 44 * m, life: 27, a: 0.85, up: 12 });
+  jfCloud(5, i => ({ del: 3 + i * 1.6, x: x + fxRnd(-12, 12) + dir * i * 5, y: GROUND - 34 - i * 27, vx: fxRnd(-1, 1), vy: -3, d: 0.9, r0: 16, r1: fxRnd(30, 42), life: 16, a: 0.7, st: 0.5 }));
+  jfRoll(1, x, GROUND + 9, { n: 9, r0: 70, R: 150 * m, sz: 34, life: 22, a: 0.4, up: 6, delay: 3 }); fxFloorLight(x, 170 * m, RGB.dark, hot ? 0.8 : 0.5, 14);
 }
-// 二段跳：像踩在水面上，一笔墨绕着脚底甩成一圈往外荡，圈断开、往下坠；另一股被蹬到身后，往下滴
-function dkSkip(F, x, y, dir, hot, sd) {
-  const R = hot ? 112 : 94, b = dir ? -dir : sd < 30 ? 1 : -1, tilt = b * 0.16;
-  dkBack(x, y + 10, hot ? 170 : 145, 0.5, hot ? 1 : 0.85, 19);
-  // 一笔圈：从身后起笔，绕过前面收笔，头粗尾细；近的半圈压得低一点
-  for (let i = 0; i < (hot && !lite() ? 2 : 1); i++) fxAdd({ z: 0, life: 21, delay: i * 1.5, draw(c, t) { const g = uOut(t / 6.5), sw = uOut(t / 5), r = R * (0.3 + 0.7 * g) * (1 - i * 0.34), a0 = i ? 2.2 : -0.5; ikStroke(c, ikLine(v => { const a = a0 + v * 5.3 * sw, X = Math.cos(a) * b * r, Y = Math.sin(a) * r * 0.27; return [x + b * 6 + X, y + 4 + Y + X * tilt + t * t * 0.05 + 4 * Math.sin(v * 13 + t * 0.35), (i ? 7 : 15) * Math.pow(Math.sin(Math.PI * Math.min(0.99, 0.1 + v * 0.88)), 0.7) * (0.6 + 0.55 * Math.max(0, Math.sin(a))) * (1 - 0.3 * g)]; }, 20), sd + i * 41, { n: i ? 6 : 10, tw: 1.4, t, br: ikDie(t, 6, 15), hot: (hot ? 1 : 0.85) * Math.max(0, 1 - t / 12), side: b, soft: 1 }); } });
-  // 蹬出去的墨：往身后斜下方甩，拉成长尾巴
-  ikBurst(x + b * 14, y + 10, { n: hot ? 5 : 4, a: Math.PI / 2 - b * 0.8, sp: 1.1, v: hot ? 13 : 11, g: 0.45, W: 17, soft: 1, sd: sd + 60, hot: 0, life: 23, k: 6, cu: 0.25 });
-  dsDrops(x, y + 6, hot ? 10 : 7, Math.PI / 2 - b * 0.5, 0.9, 0.75, 0);
-  dkFootInk(F, 'ftF', hot ? 8 : 6.5, 10, 9, sd + 7); if (hot) dkFootInk(F, 'ftB', 5.5, 8, 9, sd + 17);
+// 二段跳：把自己的影子踩在脚下当台阶
+function dkStep(F, x, y, dir, m, hot) {
+  jfBack(x, y + 20, 165 * m, 0.7, hot ? 0.95 : 0.8, 18); jfShade(F, 17, 3, false, (t, g) => [x - dir * 16 * g, y + 6 + 96 * g + t * t * 0.1, 340 * (1 + 0.2 * g), 400 * (1 - 0.4 * g)]);
+  const T = 6; for (const [l, W, f] of [['ftF', 26, 1], ['ftB', 20, -1]]) fxAdd({ z: 0, life: 17, draw(c, t, q) { if (t <= T + 5 && !F.hidden) { const p = fxPt(F, l); q.e = [p[0], p[1] + 5]; } if (!q.e) return; const u = clamp((t - T) / 10, 0, 1), k = 1 - uOut(u); if (k < 0.04) return; jfSilk(c, u ? 0 : f > 0 ? 1 : 2, lerp(q.e[0], x + f * 10, k), lerp(q.e[1], y - 30 + 80 * uOut(t / 8), k), q.e[0], q.e[1], m * W * (u ? 0.5 * k + 0.15 : 1), k * 1.6, f); } });
+  jfCloud(hot ? 14 : 11, i => { const a = Math.PI / 2 + fxRnd(-1, 1) * 0.9 + dir * 0.35, v = fxRnd(4, 11) * m; return { del: i * 0.3, x: x + fxRnd(-26, 26), y: y - 10 + fxRnd(-20, 10), vx: Math.cos(a) * v * 1.2, vy: Math.sin(a) * v, d: 0.87, r0: 18, r1: fxRnd(34, 54) * m, life: fxRnd(16, 25), a: 0.8, st: 0.5 }; });
+  const h = clamp(1 - (GROUND - y) / 420, 0.25, 1); jfRing(x, 30, 150 * m, 18, 0.7 * h, { delay: 3 }); jfDark(x, 90, 0.6 * h, 16, () => 1);   // 正下方的地面也动一下，越高越淡
 }
-// 落地：墨从脚下被压出去，贴着地往两边泼，前头卷起来一下就散；往前落时，前面那边泼得远
+// 落地：影子冲回脚下，撞在一起，再滚开一圈；往前落时整圈往前推
 function dkLand(F, x) {
-  const hot = F.maskT > 0, sd = Math.random() * 60, v0 = clamp(F.vx * 0.12, -0.35, 0.35);
-  fxAdd({ z: -1, life: 30, draw(c, t) { ikPool(c, x, (hot ? 112 : 96) * uOut(t / 6), sd, t, clamp((30 - t) / 20, 0, 1), { lit: (hot ? 0.9 : 0.5) * Math.max(0, 1 - t / 10) }); } });
-  for (const s of [-1, 1]) for (let i = 0; i < (lite() ? 2 : hot ? 4 : 3); i++) { const h = uHash(sd + i * 3.1 + s * 7), far = [190, 132, 84, 236][i] * (0.86 + 0.28 * h) * (hot ? 1.08 : 1) * (1 + s * v0), W = [20, 17, 14, 10][i], H = [13, 30, 44, 6][i] * (0.75 + 0.5 * uHash(sd + i * 5 + s)); fxAdd({ z: i === 1 ? 1 : 0, life: 25, delay: i * 0.6, draw(c, t) {
-    const g = uOut(t / 9), tail = 0.62 * uOut((t - 5) / 14), up = H * Math.sin(Math.PI * clamp(0.12 + t / 17, 0, 1)); ikStroke(c, ikLine(v => { const r = lerp(tail, 1, v) * far * g, cu = clamp((v - 0.6) / 0.4, 0, 1); return [x + s * (8 + r - 15 * cu * cu * cu * g * (i === 1 ? 1 : 0.3)), GROUND + 10 + i * 2.5 - up * Math.pow(v, 1.9) + 3.5 * Math.sin(v * 7 + i * 2 - t * 0.5) * v, W * 0.6 * Math.pow(Math.sin(Math.PI * Math.min(0.99, 0.3 + v * 0.69)), 0.85) * (1 - 0.45 * uOut(t / 16))]; }, 12), sd + i * 19 + (s > 0 ? 7 : 0), { n: [9, 8, 6, 5][i], tw: s * 0.9, t, br: ikDie(t, 8, 16), hot: (hot ? 0.9 : 0.6) * Math.max(0, 1 - t / 10), side: -s, soft: 1 });
-  } }); }
-  dkBack(x, GROUND + 2, hot ? 220 : 185, 0.26, hot ? 0.9 : 0.7, 20);
-  for (const s of [0, Math.PI]) { fxPuff(x + (s ? -26 : 26), GROUND - 3, 4, { dir: s, spread: 0.22, sp: 2.2, sz: 0.95, a: 0.38, rgb: '96,66,92', life: 28 }); dsDrops(x + (s ? -20 : 20), GROUND - 6, hot ? 6 : 4, s ? Math.PI + 0.45 : -0.45, 0.6, 0.75, 0); } fxFloorLight(x, 200, RGB.dark, hot ? 0.65 : 0.45, 16);
+  const hot = F.maskT > 0, m = hot ? 1.18 : 1, vx = clamp(F.vx * 0.4, -2.5, 2.5);
+  jfBack(x, GROUND - 8, 210 * m, 0.42, hot ? 0.95 : 0.75, 20); jfDark(x, 165 * m, 0.95, 30, t => 0.45 + 0.6 * uOut(t / 8)); jfRing(x, 230 * m, 80, 6, 0.8); jfRing(x, 40, 215 * m, 22, 1, { vx: vx * 0.3 });
+  jfRoll(0, x, GROUND + 9, { n: hot ? 21 : 17, r0: 22, R: 138 * m, sz: 50 * m, life: 30, a: 0.88, up: 16, vx }); jfRoll(1, x, GROUND + 10, { n: 12, r0: 90, R: 210 * m, sz: 38, life: 25, a: 0.42, up: 8, vx, delay: 3 });
+  fxFloorLight(x, 210 * m, RGB.dark, hot ? 0.85 : 0.55, 16);
 }

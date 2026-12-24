@@ -661,4 +661,4 @@ function dkSlam(F, T) {
 function dkUnmask(F) { const h = headWorld(F), x = F.x; dkPool(x, 110, 34, { grow: 6 }); dkShards(h[0], h[1] + 20, 14, Math.PI / 2, 1.4, 0.7); fxPuff(h[0], h[1] + 16, 7, { rgb: '34,18,58', sp: 1.1, a: 0.55, dir: Math.PI / 2, spread: 0.9 }); fxGlowPop(h[0], h[1], 110, RGB.dark, 0.6, 14, 0); }
 // 开场先把要用的贴图换好色，免得第一刀才算
 const WARM_DARK = [['strip', 'dark'], ['flame', 'dark'], ['hit', 'dark'], ['ground', 'dark']];
-function dkWarm() { if (FX.dkW) return; FX.dkW = true; WARM.q.push(() => dnNebula(), () => dkBladeImg(0), () => dkBladeImg(1), () => dkBladeImg(0, 1), () => dkBladeImg(1, 1), () => dsBladeImg(), () => dkMoonImg(0), () => dkMoonImg(1)); warmAdd(WARM_DARK); }
+function dkWarm() { if (FX.dkW) return; FX.dkW = true; WARM.q.push(() => { const c = document.createElement('canvas'); c.width = c.height = 1; if (IMG.fx_jump) c.getContext('2d').drawImage(IMG.fx_jump, 0, 0, 1, 1); }, () => dnNebula(), () => dkBladeImg(0), () => dkBladeImg(1), () => dkBladeImg(0, 1), () => dkBladeImg(1, 1), () => dsBladeImg(), () => dkMoonImg(0), () => dkMoonImg(1)); warmAdd(WARM_DARK); }

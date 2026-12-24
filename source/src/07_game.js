@@ -5,6 +5,7 @@ const game = {
   stage: 'roof', paused: false, demo: false, train: null, online: false, me: null, comboPop: null, comboRate: null, koWinner: null, koPend: false, koUlt: false, koBy: 'red', winSet: false, last: null, log: [], koMv: null,   // log：每回合怎么赢的（胜负画面上列出来），koMv：最后打死人的那一招
   zoom: 0, zx: 0, zy: 0,
   onKO(def, att, ult) {
+    if (this.phase === 'ko' && this.phaseT === 0 && def === this.koWinner) this.koWinner = null;   // 同一刻互相打倒：平手
     if (this.phase !== 'fight') return;
     this.phase = 'ko'; this.phaseT = 0; this.koMv = att.actName; this.koWinner = att.hp > 0 ? att : null; this.winSet = false;
     this.slow = 60; this.hitstop = 18; this.flash = 0.7;
@@ -161,8 +162,7 @@ function tick() {
   }
   emoteTick(g.p1, i1); emoteTick(g.p2, i2);   // 表情嘲讽（只是画面，回合结束、K.O. 时也能发）
   const live = g.phase === 'fight';
-  g.p1.update(live ? i1 : NOIN);
-  g.p2.update(live ? i2 : NOIN);
+  stepTwo(g.p1, g.p2, live ? i1 : NOIN, live ? i2 : NOIN);   // 见 03_combat.js：同一刻互相打到，两边都中
   separate();
   for (const e of g.ents) e.update();
   g.ents = g.ents.filter(e => !e.dead);
