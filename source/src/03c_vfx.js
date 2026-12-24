@@ -163,6 +163,7 @@ function vfxHit(att, def, x, y, dmg, big, ult, dirX, blood, late) {
   // 手机震动（只是本机的感觉，不影响对战）
   vibrateHit(ult && big ? 90 : big ? 40 : dmg >= 25 ? 18 : 0);
   // 火 / 电 / 气浪：从对手身后喷出去（03e_fx.js）
+  if (late === 4) { bloodFx(x, y, dirX, blood || 0); return; }   // 惊雷安平A：打中的雷在 gPop 里各画各的
   if (late) { if (late === 3) ikNick(att, x, y, dirX || 1); return; }   // 拔刀斩：伤口慢半拍自己爆（03o_dark_basic.js）；3 = 墨影招路过划到的一下（03s_dark_ink2.js）
   fxImpact(att, def, x, y, dirX || 1, big ? (dmg >= 70 || ult ? 3 : 2) : dmg >= 25 ? 1 : 0, S);
   // 喷血最后发，画在火光上面，不会被爆炸的亮光盖掉

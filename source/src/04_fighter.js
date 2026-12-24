@@ -163,7 +163,7 @@ class Fighter {
         if (this.st % 6 === 0 && this.paraT <= 0) { const h = headWorld(this); part({ x: h[0] + rnd(-30, 30), y: h[1] - 60, vy: -0.4, type: 'star', col: '#ffe14d', size: 8, life: 22, vr: 0.2 }); }
         if (this.stunT <= 0) this.setState('idle');
         break;
-      case 'held': this.vx = 0; this.vy = 0; break;   // 被安皇奥义抓着：位置由对方的招式每帧摆好
+      case 'held': this.vx = 0; this.vy = 0; if ((this.opp.actName === 'gold_n6' || this.opp.actName === 'gold_m2') && this.hp > 0 && this.tryEscape(inp)) this.heldRot = 0; break;   // 被安皇奥义抓着：位置由对方的招式每帧摆好
       default: this.vx *= 0.85; this.physics(); break;
     }
     if (NEUTRAL.has(this.state) || this.state === 'air' || this.state === 'action' || this.state === 'whiff') {

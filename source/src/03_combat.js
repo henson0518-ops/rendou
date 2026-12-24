@@ -239,6 +239,7 @@ function landHit(att, def, p) {
   // 喷血分级：轻 / 中 / 重 / 爆（奥义、KO、超重击）；拿刀的那位砍人不见血，飞出来的是影子碎片
   const blood = att.id === 'dark' ? 0 : def.hp <= 0 || vd >= 90 || (ULT_SRC[p.src] && big) ? 3 : vd >= 55 ? 2 : vd >= 30 ? 1 : 0;
   if (!p.clean) vfxHit(att, def, hx, hy, dmg, big, !!ULT_SRC[p.src], dirX, blood, p.late);   // 特效 2.0 + 喷血（纯画面）
+  if (!p.clean && att.id === 'gold' && !ULT_SRC[p.src]) { const nm = p.src || att.actName, late = p.late; fxq(() => gPop(att, def, nm, hx, hy, dirX, late)); }   // 惊雷安：对手被打成什么样、镜头往哪推（03j_spirit.js）
   // 打击音效分级：轻 / 中 / 重 / 爆；招式自带音效时再垫一层肉感；连击越多越亮；反击加一声重音
   const six = p.type === 'knock' && (p.src === 'n6far' || att.actName === att.id + '_n6');   // 平A第六下（近身或飞出去的月牙）
   def.n6Snd = six && att.id === 'red' && def.hp > 0 ? 1 : 0;   // 被隆帝第六下打倒：落地或弹起的那一帧要响一声低沉的火爆（只用来挑声音）
@@ -247,7 +248,7 @@ function landHit(att, def, p) {
   sfx(p.sfx || tier); if (p.sfx && p.sfx !== tier) sfx(tier === 'hit' ? 'thump' : tier);
   // 加厚：按招式本来的伤害分（连到后面伤害打折，声音不打折）。平A前五下和空中踢不加；第六下、技能按中 / 重 / 爆加
   if (def.hp <= 0) { /* K.O. 有自己的一整套，不再加厚 */ }
-  else if (six) { if (att.id === 'red') sfx('n6hit'); else if (p.src) sfx('thH'); }   // 安皇过肩摔的那一声留到砸地那一帧（ACT.gold_n6）
+  else if (six) { if (att.id === 'red') sfx('n6hit'); else if (p.src) sfx('thH'); }   // 惊雷安过肩摔的那一声在砸地那一帧（ACT.gold_n6）
   else if (!ULT_SRC[p.src] && !(att.act && att.act.normal && !p.src) && !/airk$|_ult$/.test(att.actName || '')) { const b = p.dmg || 0; if (b >= 90) sfx('thX'); else if (b >= 55) sfx('thH'); else if (b >= 25) sfx('thM'); }
   sfx('flesh');   // 拳拳到肉：每一下都垫一声闷肉响
   if (att && ATK_HIT[att.id]) sfx(ATK_HIT[att.id]);   // 打中时的属性音效：隆帝烫一下的「噗嗞」，安皇电一下的「啪滋滋」
@@ -354,12 +355,12 @@ function addShock(def) {
 const ACT = {};
 // 平A 六段（借鉴刀光连段：一下接一下不停，角度不断变，最后交叉 X 再一记大月牙收尾）。两人风格分开：
 //   隆帝：快拳连打的拳击风格（火）——刺拳、刺拳、直拳、勾拳、上勾、交叉双拳 + 炎·重拳，出手快、单下轻
-//   安皇：慢而重、带抓摔的蛮力风格（电）——重掌、反手掌、回旋鞭腿、跳劈、交叉锁抱、过肩摔，出手慢、单下重
+//   惊雷安：灵活、控制、带点搞笑（电）——正反手两巴掌、回旋鞭腿、跳劈、电绳捆人、过肩摔，快快重，最后一摔最重
 // 每一招的火 / 电 / 气浪在 03i_moves.js 的 FXM 里编排（纯画面），这里只有对战。
 // 平A 自己不往前冲：按住前进就边打边往前走（NORM_WALK），不按就站在原地打，按住后退边打边退（见 04_fighter.js）。
-const N6_LOOP = 18, N6_POP_STUN = 30, RED_POP = 5, RED_LOOP = 9;
+const N6_POP_STUN = 30, RED_POP = 5, RED_LOOP = 9;
 // 第六下打中时再按过平A：对手弹起来站着踉跄（N6_POP_STUN 帧硬直，每段连招只弹一次），然后自动转身从第一下接着打。
-// N6_LOOP：安皇从抓住算第几帧接第一下；RED_POP / RED_LOOP：隆帝炎·重拳打中后第几帧弹起 / 接第一下
+// 惊雷安的写在 GTH；RED_POP / RED_LOOP：隆帝炎·重拳打中后第几帧弹起 / 接第一下
 function n6PopOpp(F, pullX) {
   const o = F.opp;
   if (!(o.hp > 0 && !o.n6Pop && (o.state === 'launched' || o.state === 'down'))) return false;
@@ -371,7 +372,7 @@ function n6PopOpp(F, pullX) {
 function n6Loop(F, next) { if (Math.abs(F.opp.x - F.x) > 20) F.face = sgn(F.opp.x - F.x); F.beginAct(next); }
 // 第六下远程月牙（N6Flame / N6Bolt）还在飞：平A途中按的技能先等它打中（或飞完）再出，打中了就带 link 接得上
 function n6ProjAlive(F) { for (const e of game.ents) if ((e instanceof N6Flame || e instanceof N6Bolt || e instanceof N6Shade) && e.owner === F && !e.dead) return true; return false; }
-const N_TIMES = { red: [0, 7, 14, 22, 31, 41], gold: [0, 10, 21, 34, 48, 62], dark: [0, 9, 18, 29, 42, 55] };   // 连按节奏（电脑和测试用）
+const N_TIMES = { red: [0, 7, 14, 22, 31, 41], gold: [0, 7, 15, 28, 40, 50], dark: [0, 9, 18, 29, 42, 55] };   // 连按节奏（电脑和测试用）
 window.__N_TIMES = N_TIMES;   // 测试用
 
 // 出招时垫的属性音效（真实录音，见 01_core.js 的 loadAtk）：招式放某个音效的那一下，再加一层火 / 电的声音。键是「角色_招式」，值是 { 招式里原来的音效名: 属性音效 }
@@ -440,87 +441,106 @@ ACT.red_n6 = {   // 收尾：双拳交叉打出 X，再一记炎·重拳，火�
   }
 };
 
-// ---------- 安皇：慢而重的蛮力 + 抓摔 ----------
-ACT.gold_n1 = {   // 重掌：推出去的一巴掌，起手一闪。第 4 帧打到（原来第 5 帧，极限的电脑刚好来得及防，惊雷安在极限才特别吃亏）
-  dur: 19, chain: 9, next: 'gold_n2', normal: true, hitF: 4, threat: { range: 135, kind: 'melee' },
-  run(F, f) { if (f === 1) sfx('swing'); if (f >= 4 && f <= 6) F.strike('n1', { x0: 18, x1: 100, y0: -175, y1: -95 }, { dmg: 19, stun: 22, kb: 1.6 }); },
-  pose(F, f) { return f < 4 ? P({ lean: -0.15, bob: 2, aF: [2.9, 0.25], aB: [0.6, 1.6] }) : f < 12 ? P({ lean: 0.38, bob: 10, aF: [1.15, 0.1], aB: [0.3, 1.8], lF: [0.7, -0.6], lB: [-0.6, -0.1] }) : P({}); }   // 举掌过头 → 劈下
+// ---------- 惊雷安（注释里的「安皇」）：左右开弓两巴掌 → 回旋腿 → 劈腿 → 电绳捆住 → 过肩摔。节奏是「快、快、重 / 重、快、摔」 ----------
+// 手感（12-25 用户「安没有另外两个角色打的爽」）：前两下 3 帧就到，重的两下停得久、震得大；掌和腿带出来的雷舔到哪就打到哪（画法和长度在 03j_spirit.js 的 FXM.gold_n*，这里的 x1 要一起改）
+// 打中的画面（对手被打成什么样、雷怎么炸、镜头往哪推）各下各画：late: 4 → 03j_spirit.js 的 gPop；这里只管停顿、震屏、声音
+const gnHit = (F, k, box, p, snd) => { const r = F.strike(k, box, Object.assign({ fx: 'gold', late: 4, hy: F.opp.y - p.at }, p));   // at：打在离脚多高的地方（巴掌在脸上、鞭腿在腰上）
+  if (r === 'hit' && F.opp.hp > 0) for (const n of snd) sfx(n); return r; };
+ACT.gold_n1 = {   // 正手一巴掌：抡过来扇
+  dur: 14, chain: 6, next: 'gold_n2', normal: true, hitF: 3, threat: { range: 185, kind: 'melee' },
+  run(F, f) { if (f === 1) sfx('swing'); if (f >= 3 && f <= 5) gnHit(F, 'n1', { x0: 10, x1: 150, y0: -185, y1: -85 }, { at: 168, dmg: 15, stun: 18, kb: 1.8, hitstop: 6, shake: 5, sfx: 'crack' }, ['thM']); },
+  pose(F, f) { return f < 2 ? P({ lean: -0.1, bob: 4, aF: [2.6, 0.6], aB: [0.6, 1.5] }) : f < 9 ? P({ lean: 0.38, bob: 9, aF: [1.7, 0.02], aB: [-0.4, 1.2], lF: [0.9, -0.7], lB: [-0.75, -0.05] }) : P({}); }
 };
-ACT.gold_n2 = {   // 反手掌：抡回来
-  dur: 22, chain: 10, next: 'gold_n3', normal: true, hitF: 7, threat: { range: 135, kind: 'melee' },
-  run(F, f) { if (f === 1) sfx('swing'); if (f >= 7 && f <= 9) F.strike('n2', { x0: 15, x1: 104, y0: -175, y1: -90 }, { dmg: 20, stun: 24, kb: 1.8, fx: 'gold' }); },
-  pose(F, f) { return f < 5 ? P({ lean: -0.3, bob: 2, aF: [3.3, 0.5], aB: [3.0, 0.6] }) : f < 14 ? P({ lean: 0.5, bob: 14, aF: [0.85, 0.1], aB: [0.7, 0.2], lF: [0.8, -0.8], lB: [-0.65, -0.2], hd: 0.08 }) : P({}); }   // 双手抡到脑后 → 往斜下砸
+ACT.gold_n2 = {   // 反手再扇回来，从下往上撩
+  dur: 14, chain: 7, next: 'gold_n3', normal: true, hitF: 3, threat: { range: 190, kind: 'melee' },
+  run(F, f) { if (f === 1) sfx('swing'); if (f >= 3 && f <= 5) gnHit(F, 'n2', { x0: 10, x1: 155, y0: -200, y1: -85 }, { at: 160, dmg: 16, stun: 20, kb: 1.8, hitstop: 7, shake: 6, sfx: 'crack' }, ['thM', 'hitM']); },
+  pose(F, f) { return f < 2 ? P({ lean: 0.2, bob: 14, aF: [0.3, 1.0], aB: [0.3, 1.3], lF: [0.7, -0.8], lB: [-0.5, -0.4] }) : f < 9 ? P({ lean: 0.1, bob: 2, aF: [2.2, 0], aB: [-0.7, 0.8], lF: [0.95, -0.6], lB: [-0.8, 0], hd: -0.1 }) : P({}); }
 };
-ACT.gold_n3 = {   // 回旋鞭腿：转一整圈，腿风拉出一个圈
-  dur: 26, chain: 12, next: 'gold_n4', normal: true, hitF: 8, threat: { range: 145, kind: 'melee' },
+ACT.gold_n3 = {   // 回旋鞭腿（重）：转一整圈，腿风拉出一个圈，拦腰抽进去
+  dur: 23, chain: 12, next: 'gold_n4', normal: true, hitF: 7, threat: { range: 205, kind: 'melee' },
   run(F, f) {
-    if (f === 2) sfx('swing');
-    if (f === 6) sfx('swing');
-    if (f >= 8 && f <= 10) F.strike('n3', { x0: 8, x1: 124, y0: -185, y1: -78 }, { dmg: 26, stun: 26, kb: 2.2, fx: 'gold' });
+    if (f === 1) sfx('swing');
+    if (f === 5) sfx('swing');
+    if (f >= 7 && f <= 9) gnHit(F, 'n3', { x0: 0, x1: 172, y0: -185, y1: -70 }, { at: 118, dmg: 29, stun: 27, kb: 3.2, hitstop: 10, shake: 10, sfx: 'hitM' }, ['thH', 'thump']);
   },
   pose(F, f) {
-    if (f < 4) return P({ lean: -0.1, bob: 6, lF: [0.3, -0.3], lB: [-0.6, -0.4], aF: [-0.3, 1.2], aB: [1.2, 1.2] });
-    if (f < 8) return P({ lean: -0.25, bob: 2, lF: [1.1, -1.2], lB: [-0.2, -0.1], aF: [-0.9, 0.6], aB: [0.9, 0.8] });
-    if (f < 17) return P({ lean: -0.4, lF: [1.72, -0.08], lB: [-0.15, -0.05], aF: [-0.8, 0.5], aB: [1.4, 0.6], hd: -0.08 });
+    if (f < 3) return P({ lean: -0.1, bob: 6, lF: [0.3, -0.3], lB: [-0.6, -0.4], aF: [-0.3, 1.2], aB: [1.2, 1.2] });
+    if (f < 7) return P({ lean: -0.25, bob: 2, lF: [1.1, -1.2], lB: [-0.2, -0.1], aF: [-0.9, 0.6], aB: [0.9, 0.8] });
+    if (f < 15) return P({ lean: -0.4, lF: [1.72, -0.08], lB: [-0.15, -0.05], aF: [-0.8, 0.5], aB: [1.4, 0.6], hd: -0.08 });
     return P({});
   }
 };
-ACT.gold_n4 = {   // 跳起来竖着下劈腿
-  dur: 28, chain: 13, next: 'gold_n5', normal: true, hitF: 9, threat: { range: 140, kind: 'melee' },
+ACT.gold_n4 = {   // 跳起来竖着下劈腿（重）：一道雷跟着脚后跟砸到底
+  dur: 24, chain: 11, next: 'gold_n5', normal: true, hitF: 7, threat: { range: 185, kind: 'melee' },
   run(F, f) {
-    if (f === 2) { F.vy = -6.5; sfx('swing'); }   // 原地小跳，往前不往前由玩家按方向决定
-    if (f >= 9 && f <= 11) F.strike('n4', { x0: 12, x1: 112, y0: -210, y1: -45 }, { dmg: 28, stun: 30, kb: 1.8, fx: 'gold' });
+    if (f === 1) { F.vy = -6; sfx('swing'); }   // 原地小跳，往前不往前由玩家按方向决定
+    if (f >= 7 && f <= 9) gnHit(F, 'n4', { x0: 6, x1: 150, y0: -230, y1: -20 }, { at: 150, dmg: 28, stun: 28, kb: 1.4, hitstop: 9, shake: 11, sfx: 'hitM' }, ['thH', 'zap', 'thump']);
   },
   pose(F, f) {
-    return f < 6 ? P({ lean: -0.2, lF: [2.7, -0.15], lB: [-0.3, -0.7], aF: [-1.4, 0.4], aB: [-1.0, 0.5] })
-      : f < 18 ? P({ lean: 0.3, bob: 8, lF: [1.0, -0.05], lB: [-0.4, -0.5], aF: [0.4, 0.6], aB: [0.1, 0.9] }) : P({});
+    return f < 5 ? P({ lean: -0.2, lF: [2.7, -0.15], lB: [-0.3, -0.7], aF: [-1.4, 0.4], aB: [-1.0, 0.5] })
+      : f < 15 ? P({ lean: 0.3, bob: 8, lF: [1.0, -0.05], lB: [-0.4, -0.5], aF: [0.4, 0.6], aB: [0.1, 0.9] }) : P({});
   }
 };
-ACT.gold_n5 = {   // 交叉锁抱：双手交叉打出 X，打中就一把揪过来（下一下过肩摔）
-  dur: 26, chain: 13, next: 'gold_n6', normal: true, hitF: 6, threat: { range: 130, kind: 'melee' },
+ACT.gold_n5 = {   // 电绳捆人：两手甩出两股电，捆住就一把揪过来（下一下过肩摔）
+  dur: 22, chain: 9, next: 'gold_n6', normal: true, hitF: 4, threat: { range: 200, kind: 'melee' },
   run(F, f) {
     if (f === 1) sfx('swing');
-    if (f >= 6 && f <= 8) {
-      const r = F.strike('n5', { x0: 10, x1: 120, y0: -205, y1: -70 }, { dmg: 18, stun: 32, kb: 0, fx: 'gold' });
-      if (r === 'hit') { F.opp.pullX = F.x + F.face * 62; sfx('zap'); popText(F.x, F.y - 300, '抓!', '#ffe680', 26, 36); }
-    }
+    if (f >= 4 && f <= 6 && gnHit(F, 'n5', { x0: 10, x1: 165, y0: -205, y1: -60 }, { at: 130, dmg: 14, stun: 32, kb: 0, hitstop: 6, shake: 5 }, ['zap', 'thM']) === 'hit') { F.opp.pullX = F.x + F.face * 62; popText(F.x, F.y - 300, '抓!', '#ffe680', 26, 36); }
   },
   pose(F, f) {
-    if (f < 3) return P({ lean: 0.05, bob: 4, aF: [-0.6, 1.9], aB: [-0.4, 1.9] });
-    if (f < 9) return P({ lean: 0.3, bob: 6, aF: [1.6, 0.1], aB: [1.25, 0.15], lF: [0.6, -0.5], lB: [-0.5, 0] });
+    if (f < 2) return P({ lean: 0.05, bob: 4, aF: [-0.6, 1.9], aB: [-0.4, 1.9] });
+    if (f < 7) return P({ lean: 0.3, bob: 6, aF: [1.6, 0.1], aB: [1.25, 0.15], lF: [0.6, -0.5], lB: [-0.5, 0] });
     return P({ lean: 0.2, bob: 8, aF: [1.3, 0.9], aB: [1.1, 1.0], lF: [0.6, -0.7], lB: [-0.6, -0.3] });   // 揪住
   }
 };
-ACT.gold_n6 = {   // 收尾：过肩摔！把人从头顶抡到身后砸在地上，落点炸开一道贴地的电光月牙
-  dur: 46, chain: 24, normal: true, n6: true, hitF: 6, threat: { range: 120, kind: 'grab' },
-  cancelF: F => F.hugF >= 0 ? F.hugF + 16 : n6ProjAlive(F) ? 999 : 0,   // 摔中了要等砸到地上才能接技能；跺出去的电光月牙还在飞就等它打中
+// 过肩摔：抓住（轻轻一顿）→ 抡过头顶 → 砸在身后（重重一顿，伤害大半在这一下）。被抡的人由 gnThrow 每帧摆：越过头顶时慢一点，往下砸越来越快
+const GTH = { slam: 12, pop: 15, loop: 18, end: 38 };   // 从抓住算：第几帧砸到地、弹起、接第二轮的第一下
+function gnThrow(F, k) {
+  const o = F.opp, h = o.sk ? o.sk.hipH : 100; let x, up, r;
+  if (k <= 5) { const u = k / 5, e = 1 - (1 - u) * (1 - u); x = lerp(60, 16, e); up = lerp(h, 236, e); r = 1.45 * u * u; }   // 提起来，人往前倒
+  else { const u = (k - 5) / (GTH.slam - 5), e = Math.pow(u, 1.9); x = lerp(16, -104, Math.sin(u * Math.PI / 2)); up = lerp(236, 30, e); r = -1.45 - 0.55 * Math.sin(Math.PI * u) - 0.12 * u; if (k === 6) o.face = F.face; }   // 到了头顶一拧身，仰面朝天砸下去，背先着地，头朝外
+  o.x = clamp(F.x + F.face * x, ARENA_L, ARENA_R); o.y = F.y - up + h; o.heldRot = r; o.vx = o.vy = 0;
+}
+// 抓住：人被提起来，之后每帧由 gnThrow 摆；gnDrop 是砸到地的那一帧；摔到一半自己被打断就放手
+function gnGrab(F, f) { const o = F.opp; F.hugF = f; F.vx = 0; o.setState('held'); o.heldPose = ''; o.face = -F.face; gnThrow(F, 0); sfx('dash'); }
+function gnDrop(F, p) { const o = F.opp; o.setState('launched'); o.y = GROUND - 1; o.pose.rot = -Math.PI / 2; o.pose.ly = 1; o.heldRot = 0; if (applyHit(F, o, Object.assign({ type: 'knock', otg: true, unblock: true, heavy: true, dirX: -F.face, hy: GROUND - 40 }, p)) === 'hit') { sfx('slam'); if (o.hp > 0) sfx('thX'); } }
+function gnLetGo(F) { const o = F.opp; if (F.hugF >= 0 && o && o.state === 'held') { o.setState('launched'); o.vy = -3; o.vx = 0; o.heldRot = 0; o.y = Math.min(o.y, GROUND - 1); } }
+ACT.gold_n6 = {
+  dur: 46, chain: 24, normal: true, n6: true, hitF: 4, threat: { range: 130, kind: 'grab' },
+  cancelF: F => F.hugF >= 0 ? F.hugF + GTH.slam + 2 : n6ProjAlive(F) ? 999 : 0,   // 摔中了要等砸到地上才能接技能；跺出去的电光月牙还在飞就等它打中
   start(F) { F.hugF = -1; F.n6Again = false; },
+  end: gnLetGo,
   lockMove: F => F.hugF >= 0,   // 摔中了站稳不动，方向键不管用
   run(F, f, inp) {
+    const o = F.opp;
     if (f === 1) sfx('swing');
-    // 摔中后再按平A = 要接着连：砸地时对手弹起来，到 N6_LOOP 帧自动转身从第一下接着打（不按就照旧把人摔倒）
-    if (F.hugF >= 0 && !F.n6Again && !F.qSk && inp && f < F.hugF + N6_LOOP && inp.take('atk')) F.n6Again = true;
-    if (F.n6Again && f === F.hugF + N6_LOOP && F.opp.state === 'hit' && !F.qSk) { n6Loop(F, 'gold_n1'); return; }
-    // 对手被锁抱住（还在硬直里）才摔得起来，防不住；没抓住就只是往前扑一下
-    if (f >= 4 && f <= 7 && F.hugF < 0) {
-      const held = F.opp.state === 'hit';
-      const r = F.strike('n6', { x0: 0, x1: 100, y0: -210, y1: -20 }, { dmg: 42, kb: 7, kbY: 3, type: 'knock', unblock: held, fx: 'gold', heavy: true, shock: 1, sfx: 'heavy', hitstop: 12, dirX: held ? -F.face : undefined, hy: F.y - 160 });
-      if (r === 'hit') { F.hugF = f; F.vx = 0; popText(F.x, F.y - 300, '过肩摔!', '#ffe680', 30, 46); if (held) { F.opp.y = Math.min(F.opp.y, F.y - 165); F.opp.x = F.x + F.face * 20; } }   // 举过头顶（高过 150 才不会被挤回前面）
+    if (f >= 4 && f <= 7 && F.hugF < 0) {   // 对手被电绳捆住（还在硬直里）就防不住
+      const held = o.state === 'hit', r = F.strike('n6', { x0: 0, x1: 112, y0: -210, y1: -20 }, { dmg: 10, keep: 1, kb: 0, kbY: -1, type: 'knock', unblock: held, fx: 'gold', late: 4, hitstop: 5, shake: 4, sfx: 'hitM' });
+      if (r === 'hit') { gnGrab(F, f); popText(F.x, F.y - 300, '过肩摔!', '#ffe680', 30, 46); }
     }
     if (f === 8 && F.hugF < 0 && !F.hitIds.has('n6')) {   // 没抓到人（离得远）：一脚跺地，电光月牙贴着地面冲出去，远处也能打中
       sfx('thunder'); game.shake = Math.max(game.shake, 8);
       game.ents.push(new N6Bolt(F));
     }
-    if (F.hugF >= 0 && f === F.hugF + 14) {   // 砸地（对手大约这时落地）
-      sfx('thunder'); if (F.opp.hp > 0) sfx('thH'); game.shake = Math.max(game.shake, 15);
-      // 继续连招：被砸的人弹起来踉跄一下（站着的硬直），可以转身接回平A第一下或技能；每段连招只弹一次，防止无限连
-      const pop = F.n6Again && n6PopOpp(F, null);
-      if (!pop && !F.qSk) knockCry(F.opp);   // 没弹起来 = 这一下就倒地：隆帝「oi！」和砸地的画面、雷声同一帧；弹起来或已经按了技能的先不喊
+    if (F.hugF < 0) return;
+    const k = f - F.hugF;
+    // 摔中后再按平A = 要接着连：砸地以后对手弹起来，自动转身从第一下接着打（不按就照旧把人摔倒）
+    if (!F.n6Again && !F.qSk && inp && k <= GTH.pop && inp.take('atk')) F.n6Again = true;
+    if (k > 0 && k <= GTH.slam && o.state === 'held') {
+      gnThrow(F, k);
+      if (k === 6) sfx('swing');
+      if (k === GTH.slam) gnDrop(F, { dmg: 40, kb: 2.2, kbY: -6, fx: 'gold', late: 4, shock: 1, sfx: 'thunder', hitstop: 13, shake: 17 });   // 砸地
     }
+    if (k === GTH.pop) {   // 继续连招：被砸的人弹起来踉跄一下（站着的硬直），可以转身接回平A第一下或技能；每段连招只弹一次，防止无限连
+      const pop = F.n6Again && n6PopOpp(F, null);
+      if (!pop && !F.qSk && (o.state === 'launched' || o.state === 'down')) knockCry(o);   // 没弹起来 = 这一下就倒地：喊一声；弹起来或已经按了技能的先不喊
+    }
+    if (F.n6Again && k === GTH.loop && o.state === 'hit' && !F.qSk) { n6Loop(F, 'gold_n1'); return; }
+    if (k >= GTH.end) F.endAct();
   },
   pose(F, f) {
     if (f < 4) return P({ lean: 0.35, bob: 12, aF: [1.3, 0.6], aB: [1.1, 0.7], lF: [0.8, -1.0], lB: [-0.6, -0.5] });
-    if (F.hugF >= 0 && f < F.hugF + 26) return f < F.hugF + 11
+    if (F.hugF >= 0 && f < F.hugF + 26) return f < F.hugF + 9
       ? P({ lean: -0.95, bob: 10, aF: [3.05, 0.15], aB: [2.95, 0.2], lF: [0.6, -0.9], lB: [-0.3, -0.6], hd: -0.45 })   // 抡过头顶
       : P({ lean: -0.5, bob: 24, aF: [3.6, 0.3], aB: [3.5, 0.3], lF: [0.9, -1.5], lB: [-0.6, -1.2], hd: -0.2 });     // 往身后砸
     if (f < 20) return P({ lean: 0.5, bob: 6, aF: [1.65, 0.35], aB: [1.5, 0.45], lF: [0.9, -0.7], lB: [-0.8, -0.2] });
@@ -611,11 +631,11 @@ ACT.gold_s1 = {   // 雷电连掌：带电冲到面前（冲刺距离和隆帝�
     if (k < 24) {
       F.vx = (rel > 76 || rel < 0) ? F.face * 4 : F.face * 0.5;
       if (k % 5 === 0) sfx('zap');
-      if (k % 5 < 2) { const i = Math.floor(k / 5); F.strike('p' + i, { x0: 15, x1: 105, y0: -180, y1: -70 }, { dmg: 8, stun: 18, kb: 1.2, fx: 'gold', hitstop: 3, shock: i === 0 || i === 2 ? 1 : 0 }); }
+      if (k % 5 < 2) { const i = Math.floor(k / 5); F.strike('p' + i, { x0: 15, x1: 105, y0: -180, y1: -70 }, { dmg: 8, stun: 18, kb: 1.2, fx: 'gold', hitstop: 4, shake: 5, shock: i === 0 || i === 2 ? 1 : 0 }); }
     } else {
       F.vx *= 0.7;
       if (k === 26) sfx('thunder');
-      if (k >= 26 && k <= 29) F.strike('fin', { x0: 10, x1: 135, y0: -200, y1: -60 }, { dmg: 44, stun: 40, kb: 2.4, kbY: -12, type: 'knock', fx: 'gold', heavy: true, shock: 1, hitstop: 9, sfx: 'thunder' });
+      if (k >= 26 && k <= 29) F.strike('fin', { x0: 10, x1: 135, y0: -200, y1: -60 }, { dmg: 44, stun: 40, kb: 2.4, kbY: -12, type: 'knock', fx: 'gold', heavy: true, shock: 1, hitstop: 12, shake: 15, sfx: 'thunder' });
       if (k >= 42) F.endAct();
     }
   },
@@ -637,7 +657,7 @@ ACT.gold_s2 = {
     if (f >= 10 && f <= 16) {
       F.beltLen = Math.min(360, (f - 9) * 58); F.beltAmp = 10;
       if (f === 10) sfx('whip'); if (f === 15) sfx('crack');
-      F.strike('wh', { x0: 20, x1: 55 + F.beltLen, y0: -145, y1: -60 }, { dmg: 40, stun: 46, kb: 0, unblock: true, pull: true, fx: 'gold', sfx: 'crack', hitstop: 7, shock: 1 });
+      F.strike('wh', { x0: 20, x1: 55 + F.beltLen, y0: -145, y1: -60 }, { dmg: 40, stun: 46, kb: 0, unblock: true, pull: true, fx: 'gold', sfx: 'crack', hitstop: 9, shake: 9, shock: 1 });
     } else if (f > 16 && f <= 30) { F.beltLen = Math.max(0, F.beltLen - 26); F.beltAmp = 22; }
     else if (f > 30) F.beltLen = 0;
   },
@@ -786,7 +806,7 @@ ACT.gold_d1 = {   // 雷蝎尾：蝎尾从背后翻过头顶扎下来，跳过�
     F.vx *= 0.7;
     if (f === 9) sfx('swing');
     if (f === 12) sfx('zap');
-    if (f >= 13 && f <= 17 && F.strike('sc', { x0: 24, x1: 270, y0: -345, y1: -30 }, { dmg: STING.dmg, pop: 1, kb: 0.6, kbY: -12.5, type: 'launch', fx: 'gold', shock: 1, heavy: true, hitstop: 11, sfx: 'thunder' }) === 'hit' && F.opp.hp > 0) F.opp.vx = clamp((F.x + F.face * 92 - F.opp.x) / 26, -7, 7);   // 尾巴往回一带：人落在面前，平A够得着
+    if (f >= 13 && f <= 17 && F.strike('sc', { x0: 24, x1: 270, y0: -345, y1: -30 }, { dmg: STING.dmg, pop: 1, kb: 0.6, kbY: -12.5, type: 'launch', fx: 'gold', shock: 1, heavy: true, hitstop: 12, shake: 14, sfx: 'thunder' }) === 'hit' && F.opp.hp > 0) F.opp.vx = clamp((F.x + F.face * 92 - F.opp.x) / 26, -7, 7);   // 尾巴往回一带：人落在面前，平A够得着
   },
   pose(F, f) { return f < 12 ? P({ lean: -0.1, bob: 16, aF: [0.9, 1.7], aB: [-0.7, 1.0], lF: [0.9, -1.2], lB: [-0.8, -0.6], hd: 0.1 }) : f < 36 ? P({ lean: 0.62, bob: 20, aF: [1.35, 0.1], aB: [-1.2, 0.3], lF: [1.05, -1.0], lB: [-0.95, -0.2], hd: -0.12 }) : P({}); }
 };
@@ -811,7 +831,7 @@ ACT.gold_d2c = {   // 看破后的反击鞭
     if (f >= 2 && f <= 8) {
       F.beltLen = Math.min(380, (f - 1) * 70); F.beltAmp = 8;
       if (f === 4) sfx('crack');
-      F.strike('ctr', { x0: 20, x1: 55 + F.beltLen, y0: -180, y1: -40 }, { dmg: 70, kb: 2.6, kbY: -12.5, type: 'knock', unblock: true, fx: 'gold', shock: 1, heavy: true, hitstop: 10, sfx: 'thunder' });
+      F.strike('ctr', { x0: 20, x1: 55 + F.beltLen, y0: -180, y1: -40 }, { dmg: 70, kb: 2.6, kbY: -12.5, type: 'knock', unblock: true, fx: 'gold', shock: 1, heavy: true, hitstop: 13, shake: 16, sfx: 'thunder' });
     } else if (f > 8 && f <= 22) { F.beltLen = Math.max(0, F.beltLen - 30); F.beltAmp = 20; } else F.beltLen = 0;
   },
   pose(F, f) { return f < 23 ? P({ lean: 0.3, aF: [1.55, 0.05], aB: [-0.3, 0.9], lF: [0.75, -0.5], lB: [-0.6, 0], prop: 'belt' }) : P({ prop: 'coil' }); }
@@ -828,7 +848,7 @@ ACT.gold_d3 = {   // 皮带飞膝：皮带笔直甩出去勾住人，把自己�
       if (f === 2) sfx('swing');
       if (f >= 9 && f <= 14) {
         F.beltLen = Math.min(330, (f - 8) * 62); F.beltAmp = 2; if (f === 9) sfx('whip');
-        if (F.strike('hk', { x0: 16, x1: 50 + F.beltLen, y0: -205, y1: -30 }, { dmg: KNEE.hook, stun: 34, kb: 0, kbY: -5, fx: 'gold', sfx: 'crack', hitstop: 5 }) === 'hit') F.hkF = f;
+        if (F.strike('hk', { x0: 16, x1: 50 + F.beltLen, y0: -205, y1: -30 }, { dmg: KNEE.hook, stun: 34, kb: 0, kbY: -5, fx: 'gold', sfx: 'crack', hitstop: 6, shake: 6 }) === 'hit') F.hkF = f;
       } else if (f > 14) F.beltLen = Math.max(0, F.beltLen - 34);
       if (f >= 42) F.endAct();
       return;
@@ -839,7 +859,7 @@ ACT.gold_d3 = {   // 皮带飞膝：皮带笔直甩出去勾住人，把自己�
       F.vy = 0; F.beltLen = Math.max(0, rel - 30); F.beltAmp = 1;
       if (u >= 2) {
         F.vx = rel > 84 ? d * Math.min(24, rel - 70) : 0; F.y = GROUND - 58 * Math.sin(Math.min(1, (u - 1) / 7) * Math.PI / 2);
-        if (u >= 4 && F.strike('kn', { x0: -12, x1: 104, y0: -215, y1: -6 }, { dmg: KNEE.dmg, pop: 1, kb: 1.6, kbY: -13.5, type: 'launch', fx: 'gold', shock: 1, heavy: true, hitstop: 12, sfx: 'heavy' }) === 'hit') { F.knF = f; F.vx = d * 2; }
+        if (u >= 4 && F.strike('kn', { x0: -12, x1: 104, y0: -215, y1: -6 }, { dmg: KNEE.dmg, pop: 1, kb: 1.6, kbY: -13.5, type: 'launch', fx: 'gold', shock: 1, heavy: true, hitstop: 13, shake: 15, sfx: 'heavy' }) === 'hit') { F.knF = f; F.vx = d * 2; }
       } else F.vx = 0;
       return;
     }
@@ -865,7 +885,7 @@ ACT.gold_a2 = {   // 雷霆落：垂直砸地 + 冲击波
     }
     if (f > 7 && F.grounded && F.landF < 0) {
       F.landF = f; F.vx = 0; sfx('thunder'); game.shake = Math.max(game.shake, 12); game.flash = Math.max(game.flash, 0.16);
-      F.strike('sw', { x0: -175, x1: 175, y0: -90, y1: 10 }, { dmg: 48, kb: 2.4, kbY: -12, type: 'launch', fx: 'gold', shock: 1, heavy: true, hitstop: 9, sfx: 'heavy', hy: GROUND - 50 });
+      F.strike('sw', { x0: -175, x1: 175, y0: -90, y1: 10 }, { dmg: 48, kb: 2.4, kbY: -12, type: 'launch', fx: 'gold', shock: 1, heavy: true, hitstop: 12, shake: 15, sfx: 'heavy', hy: GROUND - 50 });
       for (const e of game.ents) if (e instanceof FireMine && !e.dead && Math.abs(e.x - F.x) < 200) { e.dead = true; hitFx(e.x, GROUND - 10, 'ember', false); }
     }
     if (F.landF >= 0 && f >= F.landF + 16) F.endAct();
@@ -967,7 +987,7 @@ ACT.gold_m1 = {   // 蛮牛冲撞：冲刺中能硬吃一下攻击
     if (f === 6) { sfx('dash'); sfx('swing'); }
     if (f >= 6 && f < 26 && !F.rushHit) {
       F.vx = F.face * 13;
-      const r = F.strike('rush', { x0: 0, x1: 82, y0: -205, y1: -40 }, { dmg: 72, kb: 4.2, kbY: -12, type: 'knock', fx: 'bulk', heavy: true, sfx: 'heavy', hitstop: 9 });
+      const r = F.strike('rush', { x0: 0, x1: 82, y0: -205, y1: -40 }, { dmg: 72, kb: 4.2, kbY: -12, type: 'knock', fx: 'bulk', heavy: true, sfx: 'heavy', hitstop: 13, shake: 17 });
       if (r === 'hit' || r === 'block') F.rushHit = true;
     } else F.vx *= 0.72;
   },
@@ -977,16 +997,17 @@ ACT.gold_m1 = {   // 蛮牛冲撞：冲刺中能硬吃一下攻击
     return P({ lean: 0.3, bob: 6, aF: [0.8, 1.6], aB: [0.3, 1.6] });
   }
 };
-ACT.gold_m2 = {   // 熊抱背摔：扑上去抱住往身后砸，无法防御
-  dur: 58, hitF: 9, threat: { range: 210, kind: 'grab', unblock: true },
+ACT.gold_m2 = {   // 熊抱背摔：扑上去抱住往身后砸，无法防御。和过肩摔同一套抡法（以前人被两个人的碰撞挤在身前，没真的摔到身后）
+  dur: 58, hitF: 9, cancelF: F => F.hugF >= 0 ? F.hugF + GTH.slam + 2 : 99, end: gnLetGo, lockMove: F => F.hugF >= 0, threat: { range: 210, kind: 'grab', unblock: true },
   start(F) { F.hugF = -1; F.vx = 0; },
   run(F, f) {
     if (f === 7) { F.vx = F.face * 9; sfx('swing'); }
     if (f >= 7 && f <= 14 && F.hugF < 0) {
-      const r = F.strike('hug', { x0: 0, x1: 96, y0: -205, y1: -30 }, { dmg: 95, kb: 4.4, kbY: -15, type: 'knock', unblock: true, fx: 'bulk', heavy: true, sfx: 'heavy', hitstop: 14, dirX: -F.face, hy: F.y - 150 });
-      if (r === 'hit') { F.hugF = f; F.vx = 0; game.shake = Math.max(game.shake, 16); popText(F.x, F.y - 300, '背摔!', '#ffb36b', 32, 48); }
+      const r = F.strike('hug', { x0: 0, x1: 96, y0: -205, y1: -30 }, { dmg: 15, keep: 1, kb: 0, kbY: -1, type: 'knock', unblock: true, fx: 'bulk', late: 4, sfx: 'hitM', hitstop: 7, shake: 6, hy: F.y - 150 });
+      if (r === 'hit') { gnGrab(F, f); popText(F.x, F.y - 300, '背摔!', '#ffb36b', 32, 48); }
     }
     if (f > 14 || F.hugF >= 0) F.vx *= 0.7;
+    if (F.hugF >= 0 && f > F.hugF && f <= F.hugF + GTH.slam && F.opp.state === 'held') { const k = f - F.hugF; gnThrow(F, k); if (k === 6) sfx('swing'); if (k === GTH.slam) gnDrop(F, { dmg: 86, kb: 2, kbY: -15, fx: 'bulk', sfx: 'heavy', hitstop: 14, shake: 19, clean: false, late: 4 }); }
   },
   pose(F, f) {
     if (f < 7) return P({ lean: 0.3, bob: 12, aF: [1.3, 0.6], aB: [1.1, 0.7], lF: [0.8, -1.0], lB: [-0.6, -0.5] });
@@ -1002,7 +1023,7 @@ ACT.gold_m3 = {   // 震地踏：跺地放出沿地面冲出去的地裂冲击�
     if (f === 14) {
       sfx('heavy'); sfx('thunder'); game.shake = Math.max(game.shake, 13);
       game.ents.push(new Quake(F));
-      F.strike('stomp', { x0: -50, x1: 100, y0: -70, y1: 10 }, { dmg: 35, kb: 1.6, kbY: -12.5, type: 'launch', fx: 'bulk', hitstop: 6, hy: GROUND - 40 });
+      F.strike('stomp', { x0: -50, x1: 100, y0: -70, y1: 10 }, { dmg: 35, kb: 1.6, kbY: -12.5, type: 'launch', fx: 'bulk', hitstop: 9, shake: 14, hy: GROUND - 40 });
     }
   },
   pose(F, f) {
@@ -1017,7 +1038,7 @@ ACT.gold_md1 = {  // 擎天上勾：起手无敌的对空上勾拳
     if (f === 3) { F.vy = -14.5; F.vx = F.face * 2.4; F.y = Math.min(F.y, GROUND - 1); sfx('swing'); }
     if (f >= 3 && f <= 13) {
       const air = !F.opp.grounded;
-      const r = F.strike('up', { x0: -5, x1: 105, y0: -265, y1: -40 }, { dmg: 76, kb: 3, kbY: -15.5, type: 'launch', fx: 'bulk', heavy: true, hitstop: 11, sfx: 'heavy' });
+      const r = F.strike('up', { x0: -5, x1: 105, y0: -265, y1: -40 }, { dmg: 76, kb: 3, kbY: -15.5, type: 'launch', fx: 'bulk', heavy: true, hitstop: 13, shake: 16, sfx: 'heavy' });
       if (r === 'hit' && air) popText(F.opp.x, F.opp.y - 330, '对空!', '#ffcf5a', 30, 46);
     }
     if (f > 5 && F.grounded && F.landF < 0) { F.landF = f; F.vx = 0; dust(F.x, GROUND, 8); sfx('land'); }
@@ -1046,7 +1067,7 @@ ACT.gold_md2c = { // 硬气功后的回敬重拳
   start(F) { if (Math.abs(F.opp.x - F.x) > 4) F.face = sgn(F.opp.x - F.x); F.vx = F.face * 8; sfx('swing'); },
   run(F, f) {
     F.vx *= 0.8;
-    if (f >= 3 && f <= 8) F.strike('kp', { x0: 10, x1: 115, y0: -195, y1: -80 }, { dmg: 80, kb: 3.6, kbY: -12, type: 'knock', unblock: true, fx: 'bulk', heavy: true, hitstop: 12, sfx: 'heavy' });
+    if (f >= 3 && f <= 8) F.strike('kp', { x0: 10, x1: 115, y0: -195, y1: -80 }, { dmg: 80, kb: 3.6, kbY: -12, type: 'knock', unblock: true, fx: 'bulk', heavy: true, hitstop: 14, shake: 17, sfx: 'heavy' });
   },
   pose(F, f) { return f < 3 ? P({ lean: 0.1, aF: [0.6, 1.9], aB: [0.6, 1.6] }) : f < 22 ? P({ lean: 0.45, aF: [1.6, 0.05], aB: [0.2, 1.9], lF: [0.8, -0.5], lB: [-0.7, 0] }) : P({}); }
 };
@@ -1061,7 +1082,7 @@ ACT.gold_ma2 = {  // 泰山压顶：空中斜着用身体压下去，落地震�
     }
     if (f > 8 && F.grounded && F.landF < 0) {
       F.landF = f; F.vx = 0; sfx('heavy'); sfx('land'); game.shake = Math.max(game.shake, 15);
-      F.strike('quake', { x0: -180, x1: 200, y0: -90, y1: 10 }, { dmg: 52, kb: 3, kbY: -13, type: 'launch', fx: 'bulk', heavy: true, hitstop: 9, sfx: 'heavy', hy: GROUND - 50 });
+      F.strike('quake', { x0: -180, x1: 200, y0: -90, y1: 10 }, { dmg: 52, kb: 3, kbY: -13, type: 'launch', fx: 'bulk', heavy: true, hitstop: 13, shake: 18, sfx: 'heavy', hy: GROUND - 50 });
       for (const e of game.ents) if (e instanceof FireMine && !e.dead && Math.abs(e.x - F.x) < 200) { e.dead = true; hitFx(e.x, GROUND - 10, 'ember', false); }
     }
     if (F.landF >= 0 && f >= F.landF + 18) F.endAct();
