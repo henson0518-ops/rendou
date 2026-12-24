@@ -665,7 +665,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
         <b>键盘：</b>A/D 移动 · W 或 K 跳（空中再按可二段跳）· S 按住防御 · J 普攻（连按打出六段）· L 冲刺（按住后退键为后撤步）· U / I / O 技能 · 空格 奥义（气到 75）· P 暂停<br>
         <b>手机：</b>左下摇杆往左 / 右推动移动、「防御」按住防御；右下「攻击」普攻、「跳跃」「替身」（平时是冲刺，被连打时发动替身术）和三个技能键，「奥义」气满后发光可用<br>
         <b>进阶技：</b>按住 S（手机按住「防」）再按 U / I / O 出进阶技；跳到空中按 I（手机按第二个技能键）出空中技。按住「防」时技能键会换成进阶技的名字<br>
-        <b>完美防御：</b>攻击打到前一瞬间才按下防御 → 不掉血、马上能动、回8气，近身出招的对手会露出「破绽」。一直乱按防御不算<br>
+        <b>完美防御：</b>攻击打到前一瞬间才按下防御 → 不掉血、马上能动、回8气，近身出招的对手会露出「破绽」。一直乱按防御不算。暗黑汶帝的影抓按住防御挡不住，完美防御能弹开<br>
         <b>反击：</b>趁对手出招时打中他，伤害和硬直更高 · <b>撞墙：</b>重击把人打到场地边缘会弹回来，可以继续追打<br>
         <b>焚天隆·灼烧：</b>火焰招式叠灼烧（最多3层，持续掉血），叠满后用炎·重拳、升龙炎拳等重击打中 → 「爆燃」追加20伤害<br>
         <b>惊雷安·感电：</b>雷电招式叠感电，叠满3层后在地面被打中 → 「麻痹」1秒左右动不了。皮带看破能化解任何非奥义攻击，奶牛铃铛可以先插好再瞬移回去<br>
@@ -1674,7 +1674,7 @@ const CHARS = {
     id: 'dark', defName: '暗黑汶帝', tag: '短刀暗影 · 重刀压制型',
     desc: '手里只有一把小刀，砍人的是它的影子。',
     head: 'headD', headM: 'headD2', hitHead: null, noWound: true, cut: 'cutD', pics: { vs: 'vsD', ult: 'ultD', hit: 'hitD', win: 'winD', lose: 'loseD' }, chinX: 0.6, chinXM: 0.46, eyeY: 0.53, headH: 104, headHM: 112,
-    col: '#9a6bff', col2: '#d9c8ff', rgb: '150,100,255', dmgMul: 0.83, skMul: 1.2, cutDur: 126,   // skMul：只加在技能上（用户 12-24「太弱了，加点伤害」），平A、影痕、奥义、瞬影连斩不吃
+    col: '#9a6bff', col2: '#d9c8ff', rgb: '150,100,255', dmgMul: 0.83, skMul: 1.25, cutDur: 126,   // skMul：只加在技能上（用户 12-24「太弱了，加点伤害」；平A 缩短、影抓能被弹开以后 1.2 → 1.25），平A、影痕、奥义、瞬影连斩不吃
     skills: {
       s1: { name: '隔空斩', short: '隔空斩', cost: 20, cd: 330, desc: '多远都打得到：对手身边裂开一小道虚空，跟着他走，停住后影子巨刀冲出来（看准时机跳起来或防御能躲）；打中后再按一次，从裂口走到他面前接平A' },
       s1w: { name: '踏出裂口', short: '走过去', cost: 0, cd: 1, desc: '隔空斩打中以后再按一次：从裂口走出来，站到对手面前' },
@@ -1683,7 +1683,7 @@ const CHARS = {
       ult: { name: '奥义·一刀', short: '奥义', cost: ULT_COST, desc: '打一个响指，时间停住；收刀，天空裂开，把一切都吸进去' },
       d1: { name: '地刺', short: '地刺', cost: 20, cd: 330, desc: '小刀插地，影子窜到对手脚下，影刀刺出来把人挑上天' },
       d2: { name: '挡反', short: '挡反', cost: 15, cd: 300, desc: '巨刀插在身前当盾，正面挡到就马上砍回去；没挡到，刀会往前倒下去砸人' },
-      d3: { name: '影抓', short: '影抓', cost: 20, cd: 360, desc: '影子变成大手，攥住对手拖到面前往地上一摔（无法防御，跳起来能躲）' },
+      d3: { name: '影抓', short: '影抓', cost: 20, cd: 360, desc: '影子变成大手，攥住对手拖到面前往地上一摔（按住防御挡不住；跳起来能躲，看准时机按防御能弹开）' },
       a2: { name: '空中坠斩', short: '坠斩', cost: 15, cd: 220, desc: '巨刀朝下，从空中直直劈到地上' },
       // 变身（戴口罩）期间，七个键换成下面这些（动作在 03n_dark_mask.js；影抓·双手在 03l_dark.js）
       k1: { name: '瞬影连斩', short: '瞬影', cost: 20, cd: 300, desc: '整个人化成黑影，绕着对手闪五下、连砍五刀，停在他身后时刀口一起裂开' },
@@ -1691,7 +1691,7 @@ const CHARS = {
       k3: { name: '影牢', short: '影牢', cost: 25, cd: 420, desc: '对手脚下长出一圈影刀把他关住，手一握，全部合拢（先看得到影子，走开就能躲）' },
       kd1: { name: '刀浪', short: '刀浪', cost: 20, cd: 330, desc: '小刀往地上一划，一排影刀贴着地冲过去，越冲越高，很远也打得到' },
       kd2: { name: '影遁', short: '影遁', cost: 15, cd: 300, desc: '快被打中的那一下化成影子散开，从他背后砍回来；前后都躲得掉，没人打就只是站着' },
-      kd3: { name: '影抓·双手', short: '影抓', cost: 20, cd: 360, desc: '两只大手一起抓，更快更远，摔得更重' },
+      kd3: { name: '影抓·双手', short: '影抓', cost: 20, cd: 360, desc: '两只大手一起抓，更快更远，摔得更重（看准时机按防御也能弹开）' },
       ka2: { name: '黑月坠', short: '黑月坠', cost: 15, cd: 240, desc: '背后升起一轮黑月，连月亮一起劈开，斜着砸到地下，两边都震得到' }
     },
     trait: { name: '影痕', desc: '技能砍中才留下影痕，平A不算；叠满三道，对手自己的影子就站起来砍他一刀' }
@@ -2698,6 +2698,8 @@ function applyHit(att, def, p) {
     game.hitstop = Math.max(game.hitstop, 6);
     return 'block';
   }
+  // 影抓：一直按防御挡不住，看准了按（完美防御）能弹开
+  if (p.grab && def.state === 'guard' && def.face === -dirX && def.grounded && def.jgWin > 0) { handBreak(att, def, dirX, hx, hy); return 'block'; }
   // 防御
   if (!p.unblock && def.state === 'guard' && def.face === -dirX && def.grounded) {
     if (def.jgWin > 0) { justGuard(att, def, p, dirX, hx, hy); return 'block'; }
@@ -2852,6 +2854,12 @@ function justGuard(att, def, p, dirX, hx, hy) {
     stagger(att, def, dirX, JUST.stag);
     popText(att.x, att.y - 305, '破绽!', '#ffb36b', 26, 42);
   }
+}
+// 影抓被完美防御弹开：和挡平A 一样不掉血、马上能动；出手的人被自己的影手带着往前一个踉跄，站在面前愣一会儿（比挡平A 多 6 帧，因为要先被拉过来）
+function handBreak(att, def, dirX, hx, hy) {
+  def.blockstun = 3; def.vx = 0; def.en = Math.min(100, def.en + 8); def.jgWin = 6; def.flash = 7;
+  shieldFx(hx, hy); sfx('parry'); game.hitstop = Math.max(game.hitstop, 9); popText(def.x, def.y - 268, '完美防御!', '#8fe9ff', 28, 46);
+  stagger(att, def, dirX, JUST.stag + 6); popText(att.x, att.y - 305, '破绽!', '#ffb36b', 26, 42);
 }
 // 安皇的感电：叠满 3 层时在地面被打中 → 麻痹
 function addShock(def) {
@@ -6334,17 +6342,17 @@ FXM.red_d3 = { cues: [[4, F => { fxGather(() => fxPt(F, 'hdF'), 90, 14, 12, '255
 // ================= 第三个角色（暗属性，短刀 + 影子巨刀）：招式 + 画法 =================
 // 手里一直是那把小刀，砍人的是它的影子：一把比人还长的黑刀，刃口一线紫白光。黑火（FX_RAMP.dark）和影子都用现成的流体贴图换材质，不另外加图。
 // 判定跟着看得见的刀走：dkCut 里刀尖到哪，ACT 里的 x1 就写到哪，两边要一起改。
-const MASK_DUR = 900, MASK_SPD = 1.08, MASK_DMG = 1.06, MASK_LEN = 1.16;   // 变身（戴口罩）：持续帧数、走速、刀长倍率
+const MASK_DUR = 900, MASK_SPD = 1.08, MASK_DMG = 1.06, MASK_LEN = 1.16, MASK_NLEN = 1.08;   // 变身（戴口罩）：持续帧数、走速、技能的刀长倍率、平A 的刀长倍率（用户 12-24「平a距离比较长」：平A 1.16 → 1.08）
 const MASK_CHG = 78;    // 变身语音 voiceDarkBox.mp3 最后一个重音在约 1.3 秒，那一帧口罩戴上
 const MASK_SKILL = { s1: 'k1', s2: 'k2', s3: 'k3', d1: 'kd1', d2: 'kd2', d3: 'kd3', a2: 'ka2' };   // 变身后技能键换成的招式（写在 03n_dark_mask.js，kd3 在这个文件）
 const DK_POP = 5, DK_LOOP = 13;   // 第六下打中后第几帧弹起 / 接第一下（同 RED_POP / RED_LOOP）
-const dkL = F => F.maskT > 0 ? MASK_LEN : 1;
-// 平A 每一刀的判定盒（朝右，变身后往前的距离乘 MASK_LEN）
+const dkL = F => F.maskT > 0 ? MASK_LEN : 1, dnL = F => F.maskT > 0 ? MASK_NLEN : 1;
+// 平A 每一刀的判定盒（朝右，变身后往前的距离乘 MASK_NLEN）。12-24 六下都缩短一成多；看得见的刀在 03o_dark_basic.js 的 DN_ARC，两边一起改
 const DK_BOX = {
-  n1: { x0: 0, x1: 226, y0: -190, y1: -50 }, n2: { x0: -90, x1: 216, y0: -225, y1: -40 }, n3: { x0: 10, x1: 236, y0: -130, y1: 0 },
-  n4: { x0: -80, x1: 222, y0: -290, y1: -10 }, n5: { x0: 0, x1: 244, y0: -240, y1: -20 }, n6: { x0: 0, x1: 252, y0: -260, y1: 0 }
+  n1: { x0: 0, x1: 200, y0: -190, y1: -50 }, n2: { x0: -90, x1: 191, y0: -225, y1: -40 }, n3: { x0: 10, x1: 209, y0: -130, y1: 0 },
+  n4: { x0: -80, x1: 196, y0: -290, y1: -10 }, n5: { x0: 0, x1: 216, y0: -240, y1: -20 }, n6: { x0: 0, x1: 223, y0: -260, y1: 0 }
 };
-const dkBox = (F, k) => { const b = DK_BOX[k], m = dkL(F); return m === 1 ? b : { x0: b.x0, x1: b.x1 * m, y0: b.y0, y1: b.y1 }; };
+const dkBox = (F, k) => { const b = DK_BOX[k], m = dnL(F); return m === 1 ? b : { x0: b.x0, x1: b.x1 * m, y0: b.y0, y1: b.y1 }; };
 const dkStrike = (F, k, p) => { const r = F.strike(k, dkBox(F, k), Object.assign({ fx: 'dark' }, p)); return r; };
 // 变身后，影子会照着你刚才那一刀再补一刀（晚 ECHO_T 帧）
 const ECHO_T = 7;
@@ -6362,32 +6370,32 @@ const dkEcho = (F, k) => { if (F.maskT > 0) game.ents.push(new ShadeEcho(F, k));
 // ---------- 平A「拔刀斩」：六下六个样子，刀到就爆；第六下背对着收刀，静半拍，留下的伤口一起炸 ----------
 // 命中的画面（伤口、碎片）各画各的，不用普通命中那一套（late: 2），画法在 03o_dark_basic.js，身体怎么动在 02c_motion.js
 ACT.dark_n1 = {   // 压低拔刀：手按在腰上，一下拔出来，平平一刀
-  dur: 18, chain: 9, next: 'dark_n2', normal: true, hitF: 5, threat: { range: 235, kind: 'melee' },
+  dur: 18, chain: 9, next: 'dark_n2', normal: true, hitF: 5, threat: { range: 208, kind: 'melee' },
   run(F, f) { if (f === 3) sfx('el_dl'); if (f >= 5 && f <= 7) dkStrike(F, 'n1', { dmg: 17, stun: 20, kb: 2, hitstop: 7, shake: 2, late: 2 }); if (f === 5) dkEcho(F, 'n1'); },
   pose(F, f) { return f < 4 ? P({ lean: 0.4, bob: 10, aF: [0.2, 1.7], aB: [0.5, 1.2], lF: [1.1, -1.4], lB: [-0.7, -0.6] }) : f < 11 ? P({ lean: 0.62, bob: 6, aF: [1.62, 0], aB: [-0.35, 1.9], lF: [1.3, -1.45], lB: [-1.1, -0.15], hd: -0.3 }) : P({}); }
 };
 ACT.dark_n2 = {   // 仰身反手：从低处往上挑，人往后仰
-  dur: 19, chain: 9, next: 'dark_n3', normal: true, hitF: 6, threat: { range: 230, kind: 'melee' },
+  dur: 19, chain: 9, next: 'dark_n3', normal: true, hitF: 6, threat: { range: 203, kind: 'melee' },
   run(F, f) { if (f === 4) sfx('el_dl'); if (f >= 6 && f <= 8) dkStrike(F, 'n2', { dmg: 17, stun: 20, kb: 1.6, hitstop: 7, shake: 2, late: 2 }); if (f === 6) dkEcho(F, 'n2'); },
   pose(F, f) { return f < 4 ? P({ lean: 0.5, bob: 14, aF: [-0.2, 0.4], aB: [0.7, 1.3], lF: [1.0, -1.3], lB: [-0.55, -0.6] }) : f < 13 ? P({ lean: -0.28, bob: 2, aF: [2.5, 0], aB: [-0.8, 0.6], lF: [0.8, -0.15], lB: [-0.55, -0.7], hd: 0.02 }) : P({}); }
 };
 ACT.dark_n3 = {   // 贴地一刀：整个人压到地上（只是身体探出去，不自己往前冲，移动还是听玩家的）
-  dur: 22, chain: 11, next: 'dark_n4', normal: true, hitF: 6, threat: { range: 285, kind: 'melee' },
+  dur: 22, chain: 11, next: 'dark_n4', normal: true, hitF: 6, threat: { range: 242, kind: 'melee' },
   run(F, f) { if (f === 4) sfx('el_dl'); if (f >= 6 && f <= 8) dkStrike(F, 'n3', { dmg: 20, stun: 23, kb: 2, hitstop: 8, shake: 3, late: 2 }); if (f === 6) dkEcho(F, 'n3'); },
   pose(F, f) { return f < 4 ? P({ lean: 0.4, bob: 20, aF: [-1.0, 0.4], aB: [1.1, 0.9], lF: [1.0, -1.6], lB: [-0.4, -1.2] }) : f < 14 ? P({ lean: 0.95, bob: 14, aF: [1.42, 0], aB: [-1.4, 0.1], lF: [1.45, -1.75], lB: [-1.3, -0.02], hd: -0.6 }) : P({ bob: 8 }); }
 };
 ACT.dark_n4 = {   // 跳起竖切：人拔起来，从头顶一刀划到底
-  dur: 24, chain: 13, next: 'dark_n5', normal: true, hitF: 7, threat: { range: 235, kind: 'melee' },
+  dur: 24, chain: 13, next: 'dark_n5', normal: true, hitF: 7, threat: { range: 208, kind: 'melee' },
   run(F, f) { F.pose.rot = 0.2 * Math.sin(Math.PI * clamp((f - 2) / 10, 0, 1)); if (f === 5) sfx('el_dl'); if (f >= 7 && f <= 9) dkStrike(F, 'n4', { dmg: 21, stun: 25, kb: 1.4, hitstop: 8, shake: 3, late: 2 }); if (f === 7) dkEcho(F, 'n4'); },
   pose(F, f) { if (f < 10) return P({ rot: 0.2 * Math.sin(Math.PI * clamp((f - 2) / 10, 0, 1)), lean: f < 6 ? 0 : 0.35, bob: -112, aF: f < 6 ? [2.9, 0.2] : [1.05, 0], aB: [-1.0, 0.2], lF: [0.9, -1.9], lB: [-0.7, -1.2] }); return f < 17 ? P({ lean: 0.5, bob: 14, aF: [0.7, 0], aB: [-0.8, 0.4], lF: [1.1, -1.6], lB: [-0.6, -0.9], hd: 0.1 }) : P({ bob: 6 }); }
 };
 ACT.dark_n5 = {   // 转身背着砍：背对着他，刀从身后甩过去
-  dur: 23, chain: 13, next: 'dark_n6', normal: true, hitF: 7, threat: { range: 250, kind: 'melee' },
+  dur: 23, chain: 13, next: 'dark_n6', normal: true, hitF: 7, threat: { range: 226, kind: 'melee' },
   run(F, f) { if (f === 5) sfx('el_dl'); if (f >= 7 && f <= 9) dkStrike(F, 'n5', { dmg: 22, stun: 26, kb: 1.8, hitstop: 9, shake: 3, late: 2 }); if (f === 7) dkEcho(F, 'n5'); },
   pose(F, f) { return f < 15 ? P({ lean: 0.06, bob: 8, aF: [1.25, 0], aB: [-0.5, 0.9], lF: [0.8, -0.8], lB: [-0.8, -0.2] }) : P({}); }
 };
 ACT.dark_n6 = {   // 收刀：背对着他慢慢把刀推回去，「咔」一声，身后几道伤口一起炸开，撕出一小道虚空
-  dur: 42, chain: 24, normal: true, n6: true, hitF: 12, threat: { range: 430, kind: 'melee' },
+  dur: 42, chain: 24, normal: true, n6: true, hitF: 12, threat: { range: 390, kind: 'melee' },
   cancelF: F => !F.hitIds.has('n6') && n6ProjAlive(F) ? 999 : 16,
   start(F) { F.n6Again = false; },
   run(F, f, inp) {
@@ -6406,9 +6414,9 @@ ACT.dark_n6 = {   // 收刀：背对着他慢慢把刀推回去，「咔」一�
     return P({ lean: 0.1, bob: 6, aF: [-0.35, 0.9], aB: [0.2, 0.9], lF: [0.5, -0.5], lB: [-0.4, -0.15], hd: 0.1 });
   }
 };
-// 影刀钻进地里往前割：地上一道黑影，露出一截刀尖
+// 影刀钻进地里往前割：地上一道黑影，露出一截刀尖。最远 445，和另外两个人的第六下一样
 class N6Shade extends Ent {
-  constructor(F) { super(F); this.dir = F.face; this.m = F.maskT > 0; this.x = F.x + F.face * 200; this.y = GROUND; this.x0 = this.x; this.vx = F.face * 17; this.life = 14; this.threat = { range: 300, kind: 'proj' }; }
+  constructor(F) { super(F); this.dir = F.face; this.m = F.maskT > 0; this.x = F.x + F.face * 177; this.y = GROUND; this.x0 = this.x; this.vx = F.face * 17; this.life = 12; this.threat = { range: 300, kind: 'proj' }; }
   update() {
     this.t++; this.x += this.vx; const o = this.owner.opp;
     if (overlap({ x: this.x - 34, y: this.y - 118, w: 68, h: 118 }, o.hurt())) {
@@ -6615,22 +6623,24 @@ ACT.dark_d2c = {
   pose(F, f) { return f < 4 ? P({ lean: 0.2, bob: 12, aF: [-0.4, 0.6], aB: [1.2, 1.1], lF: [0.7, -0.8], lB: [-0.6, -0.4] }) : f < 20 ? P({ lean: 0.1, bob: 2, aF: [2.3, 0.05], aB: [-0.6, 0.8], lF: [0.7, -0.4], lB: [-0.6, 0] }) : P({}); }
 };
 // 影抓：手从他脚下的影子里长出来，贴着地伸过去攥住人（跳得高就抓不到），拖到面前往地上一摔
-const HAND = { s: { f0: 12, v: 52, far: 400, dmg: 26, end: 38 }, b: { f0: 9, v: 66, far: 500, dmg: 38, end: 35 } }, HAND_PULL = 12;
+// 克制（用户 12-24「影抓要可以克制」）：平时单独出手先蓄 HAND_SLOW 帧，影子先往前爬，看得见；对手跳起来能躲，看准时机按防御（完美防御）能弹开，一直按着防御照样被抓。
+// 对手正在挨打（连段里接的）不蓄，还是接得上。F.hw：这一次多蓄了几帧
+const HAND = { s: { f0: 12, v: 52, far: 400, dmg: 26, end: 38 }, b: { f0: 9, v: 66, far: 500, dmg: 38, end: 35 } }, HAND_PULL = 12, HAND_SLOW = 6;
 const dkHandX = (H, f) => 70 + Math.max(0, f - H.f0 + 1) * H.v;   // 手伸到多远（离他）
 const dkGrab = (H, S) => ({
-  dur: H.end + 20, hitF: H.f0 + 3, cancelF: F => F.hugF >= 0 ? F.hugF + HAND_PULL + 2 : 99, freeF: F => F.hugF >= 0 ? F.hugF + HAND_PULL + 2 : 99, threat: { range: H.far, kind: 'grab', unblock: true },
-  start(F) { F.hugF = -1; F.vx = 0; sfx('charge'); dkOpen(F, S + 'o'); }, end(F) { holdRelease(F); },
+  dur: H.end + 20 + HAND_SLOW, hitF: H.f0 + 3, eta: (F, d) => H.f0 + F.hw + Math.ceil(Math.max(0, d - 100) / H.v), cancelF: F => F.hugF >= 0 ? F.hugF + HAND_PULL + 2 : 99, freeF: F => F.hugF >= 0 ? F.hugF + HAND_PULL + 2 : 99, threat: { range: H.far, kind: 'grab', unblock: true },
+  start(F) { F.hugF = -1; F.vx = 0; F.hw = COMBO_ST.has(F.opp.state) || F.opp.state === 'down' ? 0 : HAND_SLOW; sfx('charge'); dkOpen(F, S + 'o'); }, end(F) { holdRelease(F); },
   run(F, f) {
-    const o = F.opp; F.vx = 0; if (f === H.f0) sfx('dash');
+    const o = F.opp, h = f - F.hw; F.vx = 0; if (h === H.f0) sfx('dash');
     if (F.hugF < 0) {
-      if (f >= H.f0 && dkHandX(H, f) <= H.far + H.v) { const x = Math.min(H.far, dkHandX(H, f)), r = F.strike('hand', { x0: 40, x1: x, y0: -120, y1: 0 }, { dmg: 14, type: 'stun', stunT: 60, unblock: true, kb: 0, fx: 'dark', late: 2, hitstop: 9, sfx: 'hitM', dt: S + 'm' }); if (r === 'hit' && o.hp > 0) { F.hugF = f; F.hx = (o.x - F.x) * F.face; o.setState('held'); o.heldRot = 0; o.heldPose = 'jolt'; o.vx = o.vy = 0; } }
-      if (F.hugF < 0 && f >= H.end) F.endAct(); return;
+      if (h >= H.f0 && dkHandX(H, h) <= H.far + H.v) { const x = Math.min(H.far, dkHandX(H, h)), r = F.strike('hand', { x0: 40, x1: x, y0: -120, y1: 0 }, { dmg: 14, type: 'stun', stunT: 60, unblock: true, grab: 1, kb: 0, fx: 'dark', late: 2, hitstop: 9, sfx: 'hitM', dt: S + 'm' }); if (r === 'hit' && o.hp > 0) { F.hugF = f; F.hx = (o.x - F.x) * F.face; o.setState('held'); o.heldRot = 0; o.heldPose = 'jolt'; o.vx = o.vy = 0; } }
+      if (F.hugF < 0 && F.state === 'action' && h >= H.end) F.endAct(); return;
     }
     const k = f - F.hugF; if (k >= HAND_PULL + 14) { F.endAct(); return; } if (o.state !== 'held') return;
     if (k < HAND_PULL) { const u = k / HAND_PULL, e = u * u * (3 - 2 * u); o.x = clamp(F.x + F.face * lerp(F.hx, 108, e), ARENA_L, ARENA_R); o.y = GROUND - 62 * Math.sin(Math.PI * Math.min(1, u * 0.62)); o.heldRot = F.face * 0.18 * e; }
     else { o.heldRot = 0; o.y = GROUND - 1; o.setState('hit'); applyHit(F, o, { dmg: H.dmg, type: 'launch', kb: 1.2, kbY: H === HAND.b ? -13 : -11, unblock: true, fx: 'dark', late: 2, heavy: true, hitstop: 9, shake: 11, sfx: 'heavy', dt: S + 't', hy: GROUND - 60 }); sfx('crack'); const x = o.x, two = H === HAND.b; fxq(() => dkDrop(x, two)); }
   },
-  pose(F, f) { const k = F.hugF < 0 ? -1 : f - F.hugF; return k < 0 ? (f < H.f0 ? P({ lean: 0.24, bob: 16, aF: [0.5, 1.8], aB: [0.6, 0.6], lF: [0.8, -1.0], lB: [-0.6, -0.5] }) : P({ lean: 0.3, bob: 10, aF: [0.4, 1.8], aB: [1.62, 0], lF: [0.8, -0.7], lB: [-0.7, -0.1] })) : k < HAND_PULL ? P({ lean: -0.26, bob: 10, aF: [0.4, 1.8], aB: [1.5, 0.9], lF: [0.6, -0.7], lB: [-0.7, -0.2], hd: -0.06 }) : P({ lean: 0.42, bob: 18, aF: [0.3, 1.6], aB: [0.7, 0.1], lF: [0.9, -1.0], lB: [-0.6, -0.4], hd: 0.12 }); }
+  pose(F, f) { const k = F.hugF < 0 ? -1 : f - F.hugF; return k < 0 ? (f < H.f0 + F.hw ? P({ lean: 0.24, bob: 16, aF: [0.5, 1.8], aB: [0.6, 0.6], lF: [0.8, -1.0], lB: [-0.6, -0.5] }) : P({ lean: 0.3, bob: 10, aF: [0.4, 1.8], aB: [1.62, 0], lF: [0.8, -0.7], lB: [-0.7, -0.1] })) : k < HAND_PULL ? P({ lean: -0.26, bob: 10, aF: [0.4, 1.8], aB: [1.5, 0.9], lF: [0.6, -0.7], lB: [-0.7, -0.2], hd: -0.06 }) : P({ lean: 0.42, bob: 18, aF: [0.3, 1.6], aB: [0.7, 0.1], lF: [0.9, -1.0], lB: [-0.6, -0.4], hd: 0.12 }); }
 });
 ACT.dark_d3 = dkGrab(HAND.s, 'd3'); ACT.dark_kd3 = dkGrab(HAND.b, 'kd3');
 // 空中坠斩：空中停一下，刀尖朝下，连人带刀劈到地上
@@ -8169,14 +8179,14 @@ function dnBurst(c, l, R, t, life, sd, al, many) {
 }
 const dnNoHead = c => { for (const F of [game.p1, game.p2]) { const q = headWorld(MOTION.view(F)), k = F.bulkT > 0 ? BULK_SIZE : 1; c.beginPath(); c.rect(-900, -900, 4200, 2600); c.ellipse(F.x + (q[0] - F.x) * k, F.y + (q[1] - F.y) * k, 52 * k, 62 * k, 0, 0, TAU); c.clip('evenodd'); } };   // 爆开的刺绕开两个人的脸
 // ---------- 影子巨刀的刀路 ----------
-// cx / cy 圆心（离他多远、离地多高），rx / ry 半径（ry 小 = 横着扫，看起来是扁的），a0 → a1 从哪扫到哪（0 是正前方，往下为正），t0 → t1 第几帧到第几帧，W 刀光多厚
+// cx / cy 圆心（离他多远、离地多高），rx / ry 半径（ry 小 = 横着扫，看起来是扁的；cx + rx 要和 DK_BOX 的 x1 差不多，别画得比打得到的远），a0 → a1 从哪扫到哪（0 是正前方，往下为正），t0 → t1 第几帧到第几帧，W 刀光多厚
 const DN_ARC = {
-  n1: [{ cx: 18, cy: 100, rx: 214, ry: 54, a0: 2.9, a1: -0.4, t0: 3, t1: 6.8, W: 0.46 }],
-  n2: [{ cx: 34, cy: 128, rx: 194, ry: 200, a0: 2.1, a1: -1.95, t0: 4, t1: 8.4, W: 0.36 }],
-  n3: [{ cx: 40, cy: 20, rx: 236, ry: 34, a0: -2.8, a1: 0.75, t0: 4, t1: 8.2, W: 0.5 }],
-  n4: [{ cx: 6, cy: 146, rx: 226, ry: 232, a0: -2.5, a1: 0.86, t0: 4.8, t1: 8.8, W: 0.42 }],
-  n5: [{ cx: 16, cy: 124, rx: 212, ry: 186, a0: -2.2, a1: 0.85, t0: 3, t1: 5.8, W: 0.34 }, { cx: 16, cy: 124, rx: 222, ry: 200, a0: 1.7, a1: -1.35, t0: 5.8, t1: 9.2, W: 0.4 }],
-  n6: [{ cx: 6, cy: 100, rx: 292, ry: 66, a0: 3.0, a1: -3.7, t0: 2.4, t1: 8.6, W: 0.5 }]
+  n1: [{ cx: 18, cy: 100, rx: 183, ry: 47, a0: 2.9, a1: -0.4, t0: 3, t1: 6.8, W: 0.46 }],
+  n2: [{ cx: 34, cy: 128, rx: 161, ry: 172, a0: 2.1, a1: -1.95, t0: 4, t1: 8.4, W: 0.36 }],
+  n3: [{ cx: 40, cy: 20, rx: 176, ry: 27, a0: -2.8, a1: 0.75, t0: 4, t1: 8.2, W: 0.5 }],
+  n4: [{ cx: 6, cy: 146, rx: 191, ry: 200, a0: -2.5, a1: 0.86, t0: 4.8, t1: 8.8, W: 0.42 }],
+  n5: [{ cx: 16, cy: 124, rx: 186, ry: 165, a0: -2.2, a1: 0.85, t0: 3, t1: 5.8, W: 0.34 }, { cx: 16, cy: 124, rx: 195, ry: 177, a0: 1.7, a1: -1.35, t0: 5.8, t1: 9.2, W: 0.4 }],
+  n6: [{ cx: 6, cy: 100, rx: 230, ry: 53, a0: 3.0, a1: -3.7, t0: 2.4, t1: 8.6, W: 0.5 }]
 };
 const dnEase = u => { u = clamp(u, 0, 1); return u < 0.5 ? 0.5 * Math.pow(u * 2, 1.7) : 1 - 0.5 * Math.pow(2 - u * 2, 1.7); };
 // 一弯刀光：at 尾、ah 头。一整块一次填，不分段，看不出接缝
@@ -8189,7 +8199,7 @@ function dnFan(c, G, m, at, ah, al, thin) {
   c.fillStyle = `rgba(${DKV},0.4)`; shape(u => 11 * fat * tp(u), u => 9 * fat * tp(u)); c.fillStyle = 'rgba(196,150,255,0.75)'; shape(u => 4.5 * fat * tp(u), u => 4.5 * fat * tp(u)); c.fillStyle = '#fff'; shape(u => 1.8 * fat * tp(u), u => 2.2 * fat * tp(u)); c.restore();
 }
 function dnSwing(F, k) {
-  const ser = F.actSerial, d = F.face, m = dkL(F), hot = F.maskT > 0, x0 = F.x, L = DN_ARC[k]; if (k !== 'n6') sfx('swing'); if (k === 'n4' || k === 'n5') sfx('dash');   // 破风声
+  const ser = F.actSerial, d = F.face, m = dnL(F), hot = F.maskT > 0, x0 = F.x, L = DN_ARC[k]; if (k !== 'n6') sfx('swing'); if (k === 'n4' || k === 'n5') sfx('dash');   // 破风声
   L.forEach((G, gi) => { const D = G.t1 - G.t0, flat = G.ry < G.rx * 0.5, hd = p => lerp(G.a0, G.a1, dnEase((p - G.t0) / D)), T = { p: F.actF, off: 0 };
     for (const z of flat ? [0, 1] : [1]) fxAdd({ z, life: 60, step(q, dt) {
       if (z === 0 || !flat) { T.p += dt; if (!dnIsN(F)) T.off += dt / 4; T.x = F.actSerial === ser ? F.x : T.x || x0; } q.dead = T.off >= 1 || T.p > G.t1 + 14;
@@ -8242,7 +8252,7 @@ const DN_BEND = {
 const DN_QK = { n1: [5, 9, 0, 0], n2: [6, 4, -11, 0.02], n3: [7, 9, 2, 0.02], n4: [12, 2, 15, 0.055], n5: [11, 14, -3, 0.05] };   // 震多大、镜头往哪边推（横、竖）、推近多少
 const DN_SND = { n1: ['el_dp', 'thM', 'hitM'], n2: ['el_dp', 'thM', 'hitM', 'thump'], n3: ['el_dp', 'thH', 'thump'], n4: ['el_dp', 'thH', 'heavy', 'thump'], n5: ['el_dp', 'thX', 'hitM', 'thump'] };
 function dnPop(F, k) {   // 刀到的那一帧：伤口、打歪、震、声音一起来
-  const o = F.opp, d = F.face, [n, P] = DN_BEND[k], [qk, px, py, cam] = DN_QK[k]; MOTION.bend(o, P, n, o.face === -d ? 1 : -1); DN_POP[k](F, o, d, dkL(F)); FX.qk = Math.max(FX.qk || 0, qk); FX.px = d * px; FX.py = py;
+  const o = F.opp, d = F.face, [n, P] = DN_BEND[k], [qk, px, py, cam] = DN_QK[k]; MOTION.bend(o, P, n, o.face === -d ? 1 : -1); DN_POP[k](F, o, d, dnL(F)); FX.qk = Math.max(FX.qk || 0, qk); FX.px = d * px; FX.py = py;
   if (cam && VFX2.cam < cam) { VFX2.cam = cam; VFX2.cx = o.x; VFX2.cy = GROUND - 120; VFX2.tilt = 0; }
   if (o.hp > 0) { for (const s of DN_SND[k]) sfx(s); }   // 切开的一声 + 闷重的一声 + 底下的低频，越往后越厚
 }
@@ -8278,7 +8288,7 @@ function dnCrack(x, y, a, len, w) { const sd = Math.random() * 900 | 0; fxAdd({ 
 // ---------- 第六下 ----------
 const DN_SHUT = 19;   // 口子从撕开到合上几帧（画面钟）：再按平A 时，对手弹起来接第一刀之前一定合上
 // 巨刀穿过他的那一格：一条白线横着划过身体，人只是一愣，还没炸
-function dnThru(F) { const o = F.opp, d = F.face, gap = (o.x - F.x) * d; sfx('el_dl'); FX.px = d * 10; FX.qk = Math.max(FX.qk || 0, 4); if (gap < 0 || gap > DK_BOX.n6.x1 * dkL(F) + 34 || o.y < GROUND - 230 || !(o.combo > 0)) return; MOTION.bend(o, DN_BEND.cut[1], DN_BEND.cut[0], o.face === -d ? 1 : -1);
+function dnThru(F) { const o = F.opp, d = F.face, gap = (o.x - F.x) * d; sfx('el_dl'); FX.px = d * 10; FX.qk = Math.max(FX.qk || 0, 4); if (gap < 0 || gap > DK_BOX.n6.x1 * dnL(F) + 34 || o.y < GROUND - 230 || !(o.combo > 0)) return; MOTION.bend(o, DN_BEND.cut[1], DN_BEND.cut[0], o.face === -d ? 1 : -1);
   const ser = F.actSerial; fxAdd({ z: 1, life: 14, step(q) { if (F.actSerial !== ser || dnHit(F, ser, 'n6') || !(o.combo > 0)) q.dead = true; }, draw(c, t) { dnNoHead(c); c.translate(o.x, Math.min(o.y, GROUND) - 104); c.scale(d, 1); c.rotate(-0.06); dnLine(c, 150, t < 3 ? 5.5 - t : 1.3 + 0.5 * Math.sin(t * 2.2), 1, -1, -1 + 2 * uOut(Math.min(1, t / 1.8))); fxGlow(c, 0, 0, 90, DKV, 0.5); } }); }
 function dnBoom(F) {
   const o = F.opp, d = F.face, ser = F.actSerial, hot = F.maskT > 0, m = hot ? 1.12 : 1, x0 = o.x, y0 = Math.min(o.y, GROUND) - 106, sd = Math.random() * 900 | 0, A = -0.1;
@@ -8297,7 +8307,7 @@ function dnBoom(F) {
 }
 // 戴口罩：影子补的那一刀只在第二、四下看得到（伤害每下照算，用户嫌每下都补太重复）；同一条弧，晚 ECHO_T 帧，偏一点
 function dnEcho(F, k) {
-  if (!(F.maskT > 0)) return; if (k === 'n2') dkGhost(F, ECHO_T); const up = k === 'n2', d = F.face, o = F.opp, x = F.x + d * 60, y = GROUND - 132, R = 196;
+  if (!(F.maskT > 0)) return; if (k === 'n2') dkGhost(F, ECHO_T); const up = k === 'n2', d = F.face, o = F.opp, x = F.x + d * 52, y = GROUND - 132, R = 166;
   fxAdd({ z: 1, life: 13, delay: ECHO_T - 3, off: 0, step(q, dt) { if (!dnIsN(F)) q.off += dt / 5; if (q.off >= 1) q.dead = true; }, draw(c, t, q) { const g = uOut(Math.min(1, t / 3.4)), k2 = 1 - clamp((t - 4) / 9, 0, 1), a0 = up ? 1.15 : -1.5, a1 = up ? -1.35 : 1.1, tail = lerp(a0, a1, clamp((t - 3) / 8, 0, 0.8)), hd = lerp(a0, a1, g), n = 18; dnNoHead(c); c.translate(x, y); c.scale(d, 1); c.globalCompositeOperation = 'lighter'; c.globalAlpha = (1 - q.off) * k2; for (const [w, col] of [[8, `rgba(${DKV},0.3)`], [2, `rgb(${DKL})`]]) { c.strokeStyle = col; for (let i = 0; i < n; i++) { const u = (i + 0.5) / n; c.lineWidth = w * Math.sin(Math.PI * u) + 0.1; c.beginPath(); c.arc(0, 0, R, lerp(tail, hd, i / n), lerp(tail, hd, (i + 1.05) / n), hd < tail); c.stroke(); } } } });
 }
 const dnM = (k, from, echo, ex = []) => ({ cues: [[from, F => dnSwing(F, k)], [ACT['dark_' + k].hitF - 1, F => dnSmear(F)], [ACT['dark_' + k].hitF, F => dnSmear(F)], ...(echo ? [[ACT['dark_' + k].hitF, F => dnEcho(F, k)]] : []), ...ex].sort((a, b) => a[0] - b[0]), run(F, M) { if (!M.m.p && dnHit(F, F.actSerial, k)) { M.m.p = 1; dnPop(F, k); } } });
@@ -8630,10 +8640,15 @@ function ikArm(c, f, W, t, o = {}) {   // 胳膊：一股粗的拧着，外面�
   if (!lite()) for (let i = 0; i < 2; i++) ikStroke(c, ikLine(v => { const p = f(Math.min(1, 0.04 + v * 0.96)), w = (W * 0.62 + 10) * Math.sin(v * (8.5 + i * 2.4) - t * 0.5 + i * 2.6) * Math.pow(Math.sin(Math.PI * v), 0.6); return [p[0], Math.min(GROUND + 13, p[1] + w), 6.5 * Math.sin(Math.PI * (0.08 + v * 0.84))]; }, 17), o.sd + 90 + i * 20, { n: 4, tw: 0.6, t, br: o.br });
 }
 function dkHandFx(F, H, two) {
-  const ser = F.actSerial, d = F.face, o = F.opp, s = two ? 1.28 : 1.3;
-  fxAdd({ z: -1, life: H.end + 26, draw(c, t) { ikPool(c, F.x + d * 14, 118 * uOut(t / 9), 23, t, clamp((H.end + 26 - t) / 14, 0, 1), { lit: 0.35 }); } });
+  const ser = F.actSerial, d = F.face, o = F.opp, s = two ? 1.28 : 1.3, hw = F.hw, pf = f => f < H.f0 + hw ? f * H.f0 / (H.f0 + hw) : f - hw;   // hw：平时单独出手多蓄的几帧，画面跟着放慢
+  if (hw) fxAdd({ z: -1, life: H.f0 + hw + 5, step(q) { if (F.actSerial !== ser || F.state !== 'action') q.dead = true; }, draw(c, t) {   // 蓄的时候影子先贴着地往前爬：看得见，来得及跳或者按防御
+    const u = uOut(clamp(t / (H.f0 + hw - 2), 0, 1)), L = 90 + (two ? 250 : 210) * u, k = 1 - clamp((t - H.f0 - hw) / 5, 0, 1), x = F.x + d * 20; c.globalAlpha = k;
+    for (let i = 0; i < (two ? 4 : 3); i++) { const l = L * (1 - 0.13 * Math.abs(i - 1)), g = (i - 1) * 7; ikStroke(c, ikLine(v => [x + d * l * v, GROUND + 7 + g * v + 3 * Math.sin(v * 7 - t * 0.35 + i * 2), (11 - i * 1.5) * Math.sin(Math.PI * (0.12 + v * 0.83))], 12), 260 + i * 9, { n: 5, tw: 0.5, t, flat: 1 }); }
+    fxGlow(c, x + d * L * 0.85, GROUND + 6, 70, DKV, 0.55 * u * k, 0.2);
+  } });
+  fxAdd({ z: -1, life: H.end + hw + 26, draw(c, t) { ikPool(c, F.x + d * 14, 118 * uOut(t / 9), 23, t, clamp((H.end + hw + 26 - t) / 14, 0, 1), { lit: 0.35 }); } });
   for (const z of [0, 1]) fxAdd({ z, life: 100, p: 0, step(q, dt) {
-    const on = F.actSerial === ser && F.state === 'action'; if (on) { q.p = F.actF; q.hug = F.hugF; if (q.hug >= 0 && q.sx === undefined) { q.sx = o.x; if (!z) { ikDim(HAND_PULL + 8, 0.34, 4, 7); ikLight(o, 22, 0.8, F.x); ikPunch(o.x, GROUND - 130, 0.07, 6, d * 8, 0); fxGlowPop(o.x, o.y - 110, 170, DKV, 0.6, 8, 0); dsDrops(o.x + d * 30, o.y - 110, 12, d > 0 ? -0.5 : Math.PI + 0.5, 1.1, 1.1, 1); } } } else q.off = (q.off || 0) + dt; if (q.off > 12 || q.p > H.end + 22) q.dead = true; }, draw(c, t, q) {
+    const on = F.actSerial === ser && F.state === 'action'; if (on) { q.p = pf(F.actF); q.hug = F.hugF < 0 ? -1 : F.hugF - hw; if (q.hug >= 0 && q.sx === undefined) { q.sx = o.x; if (!z) { ikDim(HAND_PULL + 8, 0.34, 4, 7); ikLight(o, 22, 0.8, F.x); ikPunch(o.x, GROUND - 130, 0.07, 6, d * 8, 0); fxGlowPop(o.x, o.y - 110, 170, DKV, 0.6, 8, 0); dsDrops(o.x + d * 30, o.y - 110, 12, d > 0 ? -0.5 : Math.PI + 0.5, 1.1, 1.1, 1); } } } else q.off = (q.off || 0) + dt; if (q.off > 12 || q.p > H.end + 22) q.dead = true; }, draw(c, t, q) {
     const f = q.p, held = q.hug >= 0, k0 = held ? f - q.hug : 0, slam = held && k0 >= HAND_PULL, reach = Math.min(H.far, dkHandX(H, f)), br = Math.max(q.off ? ikDie(q.off, 0, 12) : 0, held ? ikDie(k0, HAND_PULL + 1, 13) : ikDie(f, H.f0 + H.far / H.v + 2, 15)); if (br >= 1) return; const x0 = F.x + d * 14, y0 = GROUND + 9;
     if (f < H.f0) { if (z || f < 4) return; for (let i = 0; i < 4; i++) { const u = clamp((f - 4 - i * 0.7) / 4, 0, 1) * (1 - 0.65 * uIn(clamp((f - H.f0 + 3) / 3, 0, 1))); ikStroke(c, ikSpine(x0 + d * (-34 + i * 27), y0, -Math.PI / 2 - d * (0.5 - i * 0.12), 96 * u + 6, 34, 1, t + i * 5, { m: 8, bend: d * 1.7, ph: i * 2 }), 40 + i * 9, { n: 7, tw: 0.6, t }); } return; }   // 先从影子里冒出几根指尖
     let hx, hy, gr, rot = 0; if (held && !slam) { hx = o.x - d * 64 * s * 0.8; hy = o.y - (two ? 66 : 84); gr = clamp(k0 / 3 + 0.45, 0, 1); rot = two ? -0.05 : -0.1; } else if (held) { const u = uOut((k0 - HAND_PULL + 1) / 3); hx = F.x + d * 60; hy = GROUND - lerp(100, 40, u); gr = 1 - 0.5 * u; rot = 0.3 * u; } else { hx = x0 + d * Math.max(20, reach - 128 * s); hy = GROUND - 70 - 16 * Math.sin(f * 0.5); gr = 0.12; }
@@ -8886,7 +8901,7 @@ class Fighter {
     this.jgWin = 0; this.jgLock = 0; this.clT = 0; this.clLock = 0; this.clSer = -1; this.clF = 0; this.stagT = 0; this.landT = -1; this.actT = 0; this.whN = 0; this.whBig = 0; this.whNx = null; this.whQ = null; this.wallUsed = false; this.liveT = 0; this.liveHits = 0; this.landF = -1;
     this.bulkT = 0;   // 安皇爆衣变身剩余帧数
     this.boxT = 0; this.atkAcc = 0;   // 隆帝拳王附身剩余帧数、攻速累计
-    this.maskT = 0; this.hugF = -1; this.gkT = 0; this.gkS = -1; this.gkH = -1; this.gkX = 0; this.gkD = 1; this.gkF = 0; this.gkQ = 0; this.mark = 0; this.markT = 0; this.markCd = 0;   // 暗：戴口罩剩余帧数；mark 是身上被砍的影痕
+    this.maskT = 0; this.hugF = -1; this.hw = 0; this.gkT = 0; this.gkS = -1; this.gkH = -1; this.gkX = 0; this.gkD = 1; this.gkF = 0; this.gkQ = 0; this.mark = 0; this.markT = 0; this.markCd = 0;   // 暗：戴口罩剩余帧数；mark 是身上被砍的影痕
     this.pose = clonePose(this.introPose()); computeSkel(this);
   }
   get grounded() { return this.y >= GROUND && this.vy >= 0; }
@@ -9384,16 +9399,16 @@ function drawShadow(ctx, F) {
 const LEVELS = {
   easy: { think: [30, 52], react: 26, block: 0.12, sub: 0.06, skill: 0.22, combo: 0.45, aggr: 0.45, ult: 0.3, dodge: 0.12, cancel: 0, anti: 0.06, parry: 0, jg: 0, cl: 0.01, adv: 0.15 },
   normal: { think: [16, 30], react: 15, block: 0.36, sub: 0.25, skill: 0.42, combo: 0.8, aggr: 0.62, ult: 0.6, dodge: 0.35, cancel: 0.3, dk: -5, anti: 0.28, parry: 0.1, jg: 0.03, cl: 0.05, adv: 0.35 },
-  hard: { think: [7, 15], react: 8, block: 0.64, sub: 0.5, skill: 0.6, combo: 1, aggr: 0.78, ult: 0.9, dodge: 0.6, cancel: 0.75, dk: 4, anti: 0.6, parry: 0.25, jg: 0.1, cl: 0.12, adv: 0.55 },
-  hell: { think: [4, 9], react: 5, block: 0.78, sub: 0.7, skill: 0.7, combo: 1, aggr: 0.84, ult: 1, dodge: 0.75, cancel: 0.95, dk: 1, anti: 0.85, parry: 0.4, jg: 0.2, cl: 0.18, adv: 0.7 },
+  hard: { think: [7, 15], react: 8, block: 0.64, sub: 0.5, skill: 0.6, combo: 1, aggr: 0.78, ult: 0.9, dodge: 0.6, cancel: 0.75, dk: 1, anti: 0.6, parry: 0.25, jg: 0.1, cl: 0.12, adv: 0.55 },
+  hell: { think: [4, 9], react: 5, block: 0.78, sub: 0.7, skill: 0.7, combo: 1, aggr: 0.84, ult: 1, dodge: 0.75, cancel: 0.95, dk: 0, anti: 0.85, parry: 0.4, jg: 0.2, cl: 0.18, adv: 0.7 },
   // 噩梦：反应更快，而且会动脑子（smart）：看打中没有再决定连不连、第六下打中再接一轮、对手出招落空或被防住就马上反打、奥义只在打中后接
-  nightmare: { think: [2, 6], react: 3, block: 0.94, sub: 0.9, skill: 0.75, combo: 1, aggr: 0.86, ult: 1, dodge: 0.92, cancel: 1, dk: 1, anti: 1, parry: 0.55, jg: 0.3, cl: 0.26, adv: 0.8, smart: true }
+  nightmare: { think: [2, 6], react: 3, block: 0.94, sub: 0.9, skill: 0.75, combo: 1, aggr: 0.86, ult: 1, dodge: 0.92, cancel: 1, dk: -2, anti: 1, parry: 0.55, jg: 0.3, cl: 0.26, adv: 0.8, smart: true }
 };
 class AI {
   constructor(me, lv) {
     this.me = me; this.L = LEVELS[lv] || LEVELS.normal; this.inp = new Input(); this.plan = null; this.wait = 30; this.threat = null; this.subDone = false;
     this.aaRoll = null; this.trapSeen = {}; this.stanceSeen = -1; me.isAI = true;
-    this.near = me.id === 'dark' ? 172 : 92; this.keep = me.id === 'dark' ? 150 : 80;   // 多近开始平A、离多远要跟上去：拿巨刀的人不用贴那么近
+    this.near = me.id === 'dark' ? 152 : 92; this.keep = me.id === 'dark' ? 133 : 80;   // 多近开始平A、离多远要跟上去：拿巨刀的人不用贴那么近
   }
   can(k) { const me = this.me, [, sk] = me.skillOf(k); if (me.cd[sk.cdKey || k] > 0) return false; return me.en >= sk.cost; }
   tick() {
@@ -9429,7 +9444,7 @@ class AI {
       if (r === 'guard') { inp.down = true; this.plan = null; return; }
       if (r === 'jguard') {   // 卡着出手的瞬间才按防御 → 完美防御（AI 只通过按键操作角色，联机测试机器人也用它）
         const A = op.act;
-        if (op.state === 'action' && A && op.actName === this.threat.act) { if (op.actF >= (A.hitF || 4) - this.threat.off) inp.down = true; this.plan = null; return; }
+        if (op.state === 'action' && A && op.actName === this.threat.act) { if (op.actF >= (A.eta ? A.eta(op, dist) - 4 : A.hitF || 4) - this.threat.off) inp.down = true; this.plan = null; return; }
       }
       if (r === 'clash') {   // 抢招：看着对方平A快到了才按技能
         const A = op.act; if (op.state === 'action' && A && op.actName === this.threat.act && op.actF >= (A.hitF || 4) - this.threat.off) { const k = this.clashKey(dist); if (k) { if (k[0] === 'd') inp.down = true; inp.press('s' + k[1]); } this.threat.resp = 'done'; this.plan = null; return; }
@@ -9501,7 +9516,7 @@ class AI {
   chooseResp(th, dist) {
     const L = this.L, r = Math.random(), me = this.me, op = me.opp;
     if (th.kind === 'tele') return 'none';
-    if (th.unblock) { if (th.kind === 'grab') return r < L.dodge ? 'jump' : 'none'; return r < L.dodge ? 'back' : 'none'; }
+    if (th.unblock) { if (th.kind === 'grab') return Math.random() < L.jg ? 'jguard' : r < L.dodge ? 'jump' : 'none'; return r < L.dodge ? 'back' : 'none'; }
     if (th.kind === 'melee' && !th.far) {
       if (me.id !== 'red' && dist < 200 && this.can('d2') && r < L.parry) return 'parry';
       if (Math.random() < L.jg) return 'jguard';
@@ -9718,7 +9733,7 @@ class Dummy {
     const inp = this.own; inp.left = inp.right = false;
     inp.down = this.mode === 'guard' && game.phase === 'fight';
     if (this.mode === 'jump' && game.phase === 'fight' && this.me.grounded && NEUTRAL.has(this.me.state) && FRAME % 50 === 0) inp.press('jump');
-    if (this.mode === 'poke' && game.phase === 'fight' && NEUTRAL.has(this.me.state)) { const me = this.me, dx = me.opp.x - me.x, d = Math.abs(dx), near = me.id === 'dark' ? 150 : me.id === 'red' ? 130 : 105; if (d > near + 6) inp[dx > 0 ? 'right' : 'left'] = true; else if (FRAME % 90 === 0) inp.press('atk'); }
+    if (this.mode === 'poke' && game.phase === 'fight' && NEUTRAL.has(this.me.state)) { const me = this.me, dx = me.opp.x - me.x, d = Math.abs(dx), near = me.id === 'dark' ? 133 : me.id === 'red' ? 130 : 105; if (d > near + 6) inp[dx > 0 ? 'right' : 'left'] = true; else if (FRAME % 90 === 0) inp.press('atk'); }
   }
 }
 
@@ -12732,7 +12747,7 @@ function doorOpen(c, t) {
 // 同步方式是“帧锁定”：双方各自跑同一套模拟，只交换每一帧的按键；某一帧双方的按键都到了才往前算，
 // 所以两边结果完全一致。为了手感，对手按键没到时先猜着往前算，猜错了读档重算（“回滚”，见下面 rbRedo），
 // 自己的按键只延后 D 帧（通常 2 帧，网络特别慢时才加大）。
-const PROTO = 5;   // 2：回滚联机；3：按键码里带表情（发表情的那帧多一个字，和旧版本不互通）；4：第三个角色，进房后才选角色（见 08b_pick.js）；5：暗黑汶帝平A 不叠影痕
+const PROTO = 6;   // 2：回滚联机；3：按键码里带表情（发表情的那帧多一个字，和旧版本不互通）；4：第三个角色，进房后才选角色（见 08b_pick.js）；5：暗黑汶帝平A 不叠影痕；6：他的平A 缩短，影抓能用完美防御弹开
 const NET = {
   room: null, status: 'init', conn: false, err: null, me: null, peers: [], pres: {},
   role: null, phase: 'idle', code: null, opp: null, mt: null, mid: null, note: '', pk: null,

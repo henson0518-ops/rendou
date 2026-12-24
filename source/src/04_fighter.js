@@ -49,7 +49,7 @@ class Fighter {
     this.jgWin = 0; this.jgLock = 0; this.clT = 0; this.clLock = 0; this.clSer = -1; this.clF = 0; this.stagT = 0; this.landT = -1; this.actT = 0; this.whN = 0; this.whBig = 0; this.whNx = null; this.whQ = null; this.wallUsed = false; this.liveT = 0; this.liveHits = 0; this.landF = -1;
     this.bulkT = 0;   // 安皇爆衣变身剩余帧数
     this.boxT = 0; this.atkAcc = 0;   // 隆帝拳王附身剩余帧数、攻速累计
-    this.maskT = 0; this.hugF = -1; this.gkT = 0; this.gkS = -1; this.gkH = -1; this.gkX = 0; this.gkD = 1; this.gkF = 0; this.gkQ = 0; this.mark = 0; this.markT = 0; this.markCd = 0;   // 暗：戴口罩剩余帧数；mark 是身上被砍的影痕
+    this.maskT = 0; this.hugF = -1; this.hw = 0; this.gkT = 0; this.gkS = -1; this.gkH = -1; this.gkX = 0; this.gkD = 1; this.gkF = 0; this.gkQ = 0; this.mark = 0; this.markT = 0; this.markCd = 0;   // 暗：戴口罩剩余帧数；mark 是身上被砍的影痕
     this.pose = clonePose(this.introPose()); computeSkel(this);
   }
   get grounded() { return this.y >= GROUND && this.vy >= 0; }

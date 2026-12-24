@@ -148,6 +148,8 @@ function applyHit(att, def, p) {
     game.hitstop = Math.max(game.hitstop, 6);
     return 'block';
   }
+  // 影抓：一直按防御挡不住，看准了按（完美防御）能弹开
+  if (p.grab && def.state === 'guard' && def.face === -dirX && def.grounded && def.jgWin > 0) { handBreak(att, def, dirX, hx, hy); return 'block'; }
   // 防御
   if (!p.unblock && def.state === 'guard' && def.face === -dirX && def.grounded) {
     if (def.jgWin > 0) { justGuard(att, def, p, dirX, hx, hy); return 'block'; }
@@ -302,6 +304,12 @@ function justGuard(att, def, p, dirX, hx, hy) {
     stagger(att, def, dirX, JUST.stag);
     popText(att.x, att.y - 305, '破绽!', '#ffb36b', 26, 42);
   }
+}
+// 影抓被完美防御弹开：和挡平A 一样不掉血、马上能动；出手的人被自己的影手带着往前一个踉跄，站在面前愣一会儿（比挡平A 多 6 帧，因为要先被拉过来）
+function handBreak(att, def, dirX, hx, hy) {
+  def.blockstun = 3; def.vx = 0; def.en = Math.min(100, def.en + 8); def.jgWin = 6; def.flash = 7;
+  shieldFx(hx, hy); sfx('parry'); game.hitstop = Math.max(game.hitstop, 9); popText(def.x, def.y - 268, '完美防御!', '#8fe9ff', 28, 46);
+  stagger(att, def, dirX, JUST.stag + 6); popText(att.x, att.y - 305, '破绽!', '#ffb36b', 26, 42);
 }
 // 安皇的感电：叠满 3 层时在地面被打中 → 麻痹
 function addShock(def) {

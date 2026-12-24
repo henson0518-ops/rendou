@@ -36,7 +36,14 @@ load().then(ND => {
   ok(dmg('dark_d1', 420) > 30, '地刺：从远处的对手脚下刺上来'); ok(dmg('dark_d1', 420, { h: 330 }, 60, (i, a, b) => { b.y = GR - 330; b.vy = 0; }) === 0, '地刺：跳得高就躲开');
   { [a, b] = set(120); a.beginAct('dark_d2'); run(5); b.beginAct('red_n1'); run(70); ok(a.maxHp - a.hp === 0 && b.maxHp - b.hp > 30, '挡反：挡住再砍回去 ' + Math.round(b.maxHp - b.hp)); }
   { [a, b] = set(300); a.beginAct('dark_d3'); run(130, () => { g.ai2.inp.down = true; }); const n = b.maxHp - b.hp; ok(n > 25, '影抓：防御也抓得到 ' + Math.round(n)); ok(Math.abs(a.x - b.x) < 260, '影抓：拖到面前 ' + Math.round(Math.abs(a.x - b.x))); g.ai2.inp.down = false; }
-  ok(dmg('dark_d3', 300, { h: 260 }, 40) === 0, '影抓：跳起来能躲');
+  // 影抓的克制（用户 12-24「影抓要可以克制」）：平时单独出手看得见再抓到；跳起来能躲；看准时机按防御弹开，他被拉到面前愣住；一直按着照样被抓；连段里接的不变慢
+  for (const [act, m, T] of [['dark_d3', 0, 18], ['dark_kd3', 1, 15]]) { const nm = m ? '双手影抓' : '影抓', go = (d, f, n = 60) => { [a, b] = set(d, { mask: m }); a.beginAct(act); let at = -1, st = 0, x = 0; run(n, i => { f(i, g.ai2.inp); if (at < 0 && b.state === 'held') at = i; if (a.stagT > st && !x) x = i; st = a.stagT; }); g.ai2.inp.down = false; g.ai2.inp.clear(); return { at, x, d: Math.abs(a.x - b.x), lost: b.maxHp - b.hp }; };
+    for (const d of [100, 380]) { const r = go(d, () => {}); ok(r.at >= T - 1 && r.at <= T + 8, `${nm}：距离 ${d}，出手到抓住 ${r.at} 帧`);
+      let w = 0; for (let k = 0; k < 40; k++) { const q = go(d, (i, I) => { I.down = i >= k; }); if (q.x) { w++; if (q.lost !== 0 || q.d > 200) ok(false, `${nm}弹开后掉了血或没拉近`); } } ok(w >= 10 && w <= 13, `${nm}：距离 ${d}，完美防御有 ${w} 帧按得中`);
+      let j = 0; for (let k = 0; k < 24; k++) if (go(d, (i, I) => { if (i === k) I.press('jump'); }).at < 0) j++; ok(j >= (m ? 6 : 8), `${nm}：距离 ${d}，有 ${j} 帧起跳躲得掉`); }
+    ok(go(300, (i, I) => { I.down = true; }).at > 0, `${nm}：一直按着防御照样被抓`);
+    { [a, b] = set(300, { mask: m }); a.beginAct(act); let free = 0, busy = 0; run(120, i => { g.ai2.inp.down = i >= 12 && i < 40; if (a.stagT > 0 || a.state === 'hit') { busy++; if (['idle', 'walk', 'guard'].includes(b.state) && !b.blockstun) free++; } }); g.ai2.inp.down = false; ok(free >= 24 && free <= 45, `${nm}：弹开以后，对手有 ${free} 帧可以反打`); }
+    { [a, b] = set(120, { mask: m }); b.setState('hit'); b.hitstun = 60; a.beginAct(act); let at = -1; run(40, i => { if (at < 0 && b.state === 'held') at = i; }); ok(at >= 0 && at <= T - 5, `${nm}：连段里接的还是快，${at} 帧`); } }
   ok(dmg('dark_a2', 80, { ah: 260 }) > 30, '空中坠斩打得到');
 
   // 变身
@@ -53,8 +60,8 @@ load().then(ND => {
   for (const back of [0, 1]) { [a, b] = M(110, { ax: 640 }); if (back) a.face = -1; a.beginAct('dark_kd2'); run(4); b.beginAct('red_n1'); const s0 = Math.sign(a.x - b.x); run(60); ok(a.hp === a.maxHp && b.maxHp - b.hp > 40, '影遁：' + (back ? '背后' : '正面') + '挨打也闪掉，砍回去 ' + Math.round(b.maxHp - b.hp)); if (!back) ok(Math.sign(a.x - b.x) !== s0, '影遁：人到了他背后'); }
   { [a, b] = M(110, { ax: 90 }); b.x = 60; a.x = 170; a.face = -1; b.face = 1; a.beginAct('dark_kd2'); run(4); b.beginAct('red_n1'); run(60); ok(a.x >= 0 && a.x <= 1280 && b.maxHp - b.hp > 40, '影遁：对手背后是墙也不出界'); }
   ok(dmg('dark_kd2', 110, { mask: 1 }) === 0, '影遁：没人打就什么都不做');
-  ok(dmg('dark_kd3', 330, { mask: 1 }) > 40, '双手影抓'); { const n = dmg('dark_ka2', 150, { mask: 1, ah: 220 }); ok(n > 60 && n < 110, '黑月坠：劈中再震一下 ' + Math.round(n)); ok(dmg('dark_ka2', 330, { mask: 1, ah: 220 }) > 30, '黑月坠：落地两边都震得到'); }
-  ok(dmg('dark_n1', 235, { mask: 1 }) > 0 && dmg('dark_n1', 262) === 0, '戴上口罩刀更长');
+  ok(dmg('dark_kd3', 330, { mask: 1 }) > 40, '双手影抓'); { const n = dmg('dark_ka2', 150, { mask: 1, ah: 220 }); ok(n > 60 && n < 118, '黑月坠：劈中再震一下 ' + Math.round(n)); ok(dmg('dark_ka2', 330, { mask: 1, ah: 220 }) > 30, '黑月坠：落地两边都震得到'); }
+  ok(dmg('dark_n1', 225) > 0 && dmg('dark_n1', 235) === 0 && dmg('dark_n1', 240, { mask: 1 }) > 0 && dmg('dark_n1', 252, { mask: 1 }) === 0, '平A 第一下：打到 229，戴上口罩 245'); ok(dmg('dark_n6', 440) > 0 && dmg('dark_n6', 452) === 0, '第六下飞出去的那道：最远 445，和另外两个人一样');
 
   // 接招要顺：打中后很快就能接，早按的不丢，他去接别的招时延迟的爆开照样发生
   const flow = (act, d, mask, key, at) => { const [a, b] = set(d, { mask }); a.beginAct(act); const ser = a.actSerial; let h = -1, got = -1, n = 0; for (let i = 0; i < 200 && got < 0; i++) { if (h >= 0 && i === h + at) ND.P1IN.press(key); ND.tick(); if (h < 0 && b.hp < b.maxHp) h = i; if (a.state === 'action' && a.actSerial !== ser) got = i - h; } return { got, a, b }; };
@@ -72,9 +79,9 @@ load().then(ND => {
     { const r = mk('dark_n6', 420); ok(r[0] === 0 && r[1] > 0, `影痕：${w}第六下远处那道打中也不叠`); } { const r = mk('airk', 60, { ah: 120 }); ok(r[0] === 0 && r[1] > 0, `影痕：${w}空中平A打中也不叠`); }
     { const r = mk('dark_s1', 300); ok(r[0] === 1 && r[1] > 0, `影痕：${w}隔空斩打中叠一道`); } { const r = mk('dark_a2', 100, { ah: 220 }); ok(r[0] >= 1, `影痕：${w}空中技能打中照样叠`); } }
 
-  // 技能加两成（skMul，用户 12-24「太弱了，加点伤害」）：平A、瞬影连斩不加
+  // 技能加两成半（skMul，用户 12-24「太弱了，加点伤害」）：平A、瞬影连斩不加
   { const ch = set(100)[0].ch, m = ch.skMul, two = (act, d, o) => { ch.skMul = 1; const x = dmg(act, d, o); ch.skMul = m; return [x, dmg(act, d, o)]; };
-    for (const [act, d, o] of [['dark_s1', 300], ['dark_s2', 100], ['dark_d1', 200], ['dark_d3', 200], ['dark_a2', 100, { ah: 220 }], ['dark_k2', 150, { mask: 1 }], ['dark_kd1', 300, { mask: 1 }]]) { const [x, y] = two(act, d, o); ok(y > x * 1.12 && y < x * 1.28, `技能加伤：${act.slice(5)} ${Math.round(x)} → ${Math.round(y)}`); }
+    for (const [act, d, o] of [['dark_s1', 300], ['dark_s2', 100], ['dark_d1', 200], ['dark_d3', 200], ['dark_a2', 100, { ah: 220 }], ['dark_k2', 150, { mask: 1 }], ['dark_kd1', 300, { mask: 1 }]]) { const [x, y] = two(act, d, o); ok(y > x * 1.16 && y < x * 1.34, `技能加伤：${act.slice(5)} ${Math.round(x)} → ${Math.round(y)}`); }
     for (const [act, d, o] of [['dark_n1', 100], ['dark_n6', 420], ['dark_k1', 150, { mask: 1 }]]) { const [x, y] = two(act, d, o); ok(x === y && x > 0, `技能加伤：${act.slice(5)} 不加 ${Math.round(x)}`); } }
 
   // 奥义：撞上才演，防住就收
