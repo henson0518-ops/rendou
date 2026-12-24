@@ -6,17 +6,19 @@
 // 同步方式是“帧锁定”：双方各自跑同一套模拟，只交换每一帧的按键；某一帧双方的按键都到了才往前算，
 // 所以两边结果完全一致。为了手感，对手按键没到时先猜着往前算，猜错了读档重算（“回滚”，见下面 rbRedo），
 // 自己的按键只延后 D 帧（通常 2 帧，网络特别慢时才加大）。
-const PROTO = 3;   // 2：回滚联机；3：按键码里带表情（发表情的那帧多一个字，和旧版本不互通）
+const PROTO = 4;   // 2：回滚联机；3：按键码里带表情（发表情的那帧多一个字，和旧版本不互通）；4：第三个角色，进房后才选角色（见 08b_pick.js）
 const NET = {
   room: null, status: 'init', conn: false, err: null, me: null, peers: [], pres: {},
-  role: null, phase: 'idle', code: null, opp: null, mt: null, mid: null, note: '',
-  rtts: [], rtt: 0, piT: 0, seenPi: 0, seenPo: 0, pingT: 0, joinT: 0,
+  role: null, phase: 'idle', code: null, opp: null, mt: null, mid: null, note: '', pk: null,
+  rtts: [], rtt: 0, piT: 0, seenPi: 0, seenPo: 0, joinT: 0,
   stream: false, side: 0, D: 6, nf: 0, mine: new Map(), theirs: new Map(), ack: -1, rAck: -1, rf: 0,
   pend: new Set(), lastProg: 0, stall: 0, lastSent: '', hashes: new Map(), lastHash: null, desync: false,
   bot: null, botLv: null, listKey: '', mode: null, peer: null, p2p: null
 };
 const cleanName = s => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, 8);
 const myName = () => cleanName(SETTINGS.names[SETTINGS.pc]) || CHARS[SETTINGS.pc].defName;
+// 房间列表上的名字：玩家自己改过才报，没改过的是角色名，会先漏出要用谁
+const roomName = () => { const n = myName(); return n === CHARS[SETTINGS.pc].defName ? null : n; };
 const rid = n => { let s = ''; for (let i = 0; i < n; i++) s += 'abcdefghjkmnpqrstuvwxyz23456789'[(Math.random() * 31) | 0]; return s; };
 const median = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 0; };
 
@@ -34,7 +36,7 @@ async function netInit() {
       try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
       let mine = null; try { mine = sessionStorage.getItem('ndHost'); } catch (e) { /* ignore */ }
       // 房主自己在微信里刷新页面时，地址栏里是自己的房间号，不要去加入自己已经关掉的房间
-      if (NET.status === 'ready' && m[1].toLowerCase() !== mine) { showOnline(); p2pJoin(m[1]); }
+      if (NET.status === 'ready' && m[1].toLowerCase() !== mine) { if (DR.shut) loadPeerJS().catch(() => {}); doorThen(() => { showOnline(); p2pJoin(m[1]); }); }   // 铁门还关着：先把联机组件下好，碰了门再进房间，免得门还没开选角色的时间就在走
     }
     return;
   }
@@ -83,26 +85,35 @@ function netProcess() {
 function hostProcess() {
   if (NET.phase === 'wait') {
     const g = NET.peers.find(p => !p.sameTab && p.presence && p.presence.v === PROTO && p.presence.join === NET.code);
-    if (g) { NET.opp = g.peer; NET.phase = 'ping'; NET.pingT = performance.now(); NET.rtts = []; NET.seenPi = NET.seenPo = 0; NET.piT = 0; }
+    if (g) { NET.opp = g.peer; NET.rtts = []; NET.seenPi = NET.seenPo = 0; NET.piT = 0; hostPick(); return; }
+    // 进来的人版本不一样：说清楚该谁刷新，并把连接让出来，他刷新完可以再点一次链接
+    const w = NET.peers.find(p => !p.sameTab && p.presence && p.presence.v && p.presence.v !== PROTO && p.presence.join === NET.code);
+    if (w) {
+      NET.note = verNote(w.presence.v, '朋友'); netUI();
+      if (NET.mode === 'p2p' && NET.p2p && NET.p2p.conn) { const c = NET.p2p.conn; setTimeout(() => { try { c.close(); } catch (e) { /* ignore */ } }, 300); }
+    }
     return;
   }
   const o = oppP();
   if (!o) return;
   if (o.join !== NET.code) { netOppGone(); return; }
-  if (NET.phase === 'ping') { if (NET.rtts.length >= 3 || performance.now() - NET.pingT > 2500) hostStart(o); }
+  if (NET.phase === 'pick') pickTick(performance.now());
   else if (NET.phase === 'start') { if (o.rdy === NET.mt.id) { NET.phase = 'play'; netBegin(NET.mt); } }
-  else if (NET.phase === 'again') { if (o.again === NET.mid) hostStart(o); }
+  else if (NET.phase === 'again') { if (o.again === NET.mid) hostPick(); }   // 再来一局也回到选人页，亮着的是上一把用的，按一下就能接着打
 }
-function hostStart(o) {
+// 两边页面的版本不一样（有一边没刷新），不能对打：招式和同步方式都可能不同
+const verNote = (v, who) => (v < PROTO ? `${who}的页面是旧版本，请他刷新一下再进来` : '你的页面是旧版本，请刷新一下再联机');
+// k：对手最后报上来的
+function hostStart(k, gc, mv) {
   const st = SETTINGS.stage === 'random' ? (Math.random() < 0.5 ? 'roof' : 'mall') : SETTINGS.stage;
   const rtt = NET.rtts.length ? NET.rtt : 220;
   const d = clamp(Math.ceil(rtt / 2 / STEP) - RB_MAX + 3, 2, 12);   // 单程延迟超出回滚能盖住的部分才加输入延迟
   NET.mt = {
     id: rid(6), seed: (Math.random() * 2147483647) | 0, g: NET.opp, d, st,
-    hc: SETTINGS.pc, gc: CHARS[o.pc] ? o.pc : (SETTINGS.pc === 'red' ? 'gold' : 'red'),
-    hn: myName(), gn: cleanName(o.nm) || '对手'
+    hc: SETTINGS.pc, gc, mv,   // gc：判给对手的角色，一定和 hc 不同；mv：刚有人被换掉
+    hn: myName(), gn: cleanName(k.n) || '对手'
   };
-  netSet({ mt: NET.mt, again: null });
+  netSet({ mt: NET.mt, sel: null, again: null });
   NET.phase = 'start';
   netUI();
 }
@@ -110,15 +121,19 @@ function guestProcess() {
   const o = oppP();
   if (!o) return;
   if (!o.host || o.host.c !== NET.code) { netOppGone(); return; }
-  const mt = o.mt;
+  if (o.v !== PROTO) { if (NET.phase === 'joining') netDrop(verNote(o.v, '房主')); return; }
+  const mt = o.mt, S = o.sel;
+  if (S && typeof S === 'object') {
+    if (S.g !== NET.me) { if (NET.phase === 'joining') netDrop('这个房间已经有人了，请朋友另开一个房间'); return; }
+    if ((NET.phase === 'joining' || NET.phase === 'again' || NET.phase === 'pick') && (!NET.pk || NET.pk.id !== S.id)) pickOpen(String(S.id).slice(0, 12), S.st);
+    pickTick(performance.now()); return;
+  }
   if (!mt || typeof mt !== 'object') return;
   if (mt.g !== NET.me) { if (NET.phase === 'joining') netDrop('这个房间已经开始对战了'); return; }
-  if (mt.id !== NET.mid && (NET.phase === 'joining' || NET.phase === 'again')) {
-    if (!CHARS[mt.hc] || !CHARS[mt.gc] || !STAGES[mt.st] || !(mt.d >= 1 && mt.d <= 30)) return;
-    const safe = { id: String(mt.id).slice(0, 12), seed: mt.seed | 0, g: mt.g, d: mt.d | 0, st: mt.st, hc: mt.hc, gc: mt.gc, hn: cleanName(mt.hn) || '对手', gn: cleanName(mt.gn) || myName() };
-    NET.mt = safe; NET.phase = 'play';
-    netSet({ rdy: safe.id, again: null });
-    netBegin(safe);
+  if (mt.id !== NET.mid && NET.phase === 'pick' && !pageAway()) {   // 人还没切回来：先不开打，回来再应
+    if (mt.hc === mt.gc || !CHARS[mt.hc] || !CHARS[mt.gc] || !STAGES[mt.st] || !(mt.d >= 1 && mt.d <= 30)) return;
+    const safe = { id: String(mt.id).slice(0, 12), seed: mt.seed | 0, g: mt.g, d: mt.d | 0, st: mt.st, hc: mt.hc, gc: mt.gc, mv: mt.mv ? 1 : 0, hn: cleanName(mt.hn) || '对手', gn: cleanName(mt.gn) || myName() };
+    pickSet(safe);
   }
 }
 
@@ -128,28 +143,30 @@ function netHost() {
   if (!NET.room) return;
   netReset();
   NET.role = 'host'; NET.code = rid(5); NET.phase = 'wait';
-  netSet({ v: PROTO, nm: myName(), pc: SETTINGS.pc, host: { c: NET.code, st: SETTINGS.stage }, join: null, mt: null, rdy: null, again: null, n: null });
+  netSet({ v: PROTO, nm: roomName(), host: { c: NET.code, st: SETTINGS.stage }, join: null, mt: null, sel: null, pk: null, rdy: null, again: null, n: null });
   netUI();
 }
 function netJoin(peer, code) {
   if (!NET.room) return;
   netReset();
   NET.role = 'guest'; NET.code = String(code).slice(0, 12); NET.opp = peer; NET.phase = 'joining'; NET.joinT = performance.now();
-  netSet({ v: PROTO, nm: myName(), pc: SETTINGS.pc, join: NET.code, host: null, mt: null, rdy: null, again: null, n: null });
-  netUI();
+  netSet({ v: PROTO, join: NET.code, nm: null, host: null, mt: null, sel: null, pk: null, rdy: null, again: null, n: null });
+  netProcess(); netUI();
 }
 function netReset() {
-  NET.role = null; NET.phase = 'idle'; NET.code = null; NET.opp = null; NET.mt = null; NET.mid = null; NET.stream = false; NET.bot = null;
+  NET.role = null; NET.phase = 'idle'; NET.code = null; NET.opp = null; NET.mt = null; NET.mid = null; NET.pk = null; NET.stream = false; NET.bot = null;
   NET.rtts = []; NET.rtt = 0; NET.seenPi = NET.seenPo = 0; NET.note = '';
 }
 function netLeave() {
   netReset();
-  netSet({ host: null, join: null, mt: null, rdy: null, again: null, n: null, pi: null, po: null });
+  netSet({ host: null, join: null, mt: null, sel: null, pk: null, rdy: null, again: null, n: null, pi: null, po: null });
   if (NET.mode === 'p2p') p2pClose();
 }
 function netOppGone() {
-  if (NET.role === 'host' && !NET.stream && (NET.phase === 'ping' || NET.phase === 'start')) {
-    NET.opp = null; NET.phase = 'wait'; NET.mt = null; netSet({ mt: null, pi: null, po: null }); netUI(); return;
+  if (NET.role === 'host' && !NET.stream && (NET.phase === 'pick' || NET.phase === 'start')) {
+    // 还没开打对手就走了：房间留着，邀请链接还能用
+    NET.opp = null; NET.phase = 'wait'; NET.mt = null; NET.pk = null; netSet({ mt: null, sel: null, pk: null, pi: null, po: null });
+    NET.note = '对手离开了，房间还开着，可以请他再点一次链接'; showOnline(); return;
   }
   if (NET.role) netDrop('对手已离开');
 }
@@ -263,7 +280,7 @@ function rbCanGuess() {
   return true;
 }
 function netBegin(mt) {
-  NET.mid = mt.id; NET.side = NET.role === 'host' ? 0 : 1; NET.D = mt.d;
+  NET.pk = null; NET.mid = mt.id; NET.side = NET.role === 'host' ? 0 : 1; NET.D = mt.d;
   NET.nf = 0; NET.mine = new Map(); NET.theirs = new Map(); NET.hashes = new Map(); NET.lastHash = null; NET.desync = false;
   NET.snaps = new Map(); NET.used = new Map(); NET.sigs = new Map(); NET.rbFrom = Infinity; NET.rbN = 0; NET.rbMax = 0; NET.confF = 0; NET.waitN = 0; NET.slowN = 0;
   for (let i = 0; i < NET.D; i++) { NET.mine.set(i, 0); NET.theirs.set(i, 0); }
@@ -335,7 +352,7 @@ function netConfirm() {
 function netHash(F, g, frame) {
   let h = 0;
   const mix = v => { h = (Math.imul(h ^ (v | 0), 0x9E3779B1) + 0x7F4A7C15) | 0; };
-  for (const P of [g.p1, g.p2]) { mix(P.hp * 100); mix(P.x * 100); mix(P.y * 100); mix(P.vx * 100); mix(P.en * 100); mix(P.wins); mix(P.actSerial); mix(P.state.charCodeAt(0) * 31 + P.state.length); mix(P.burn * 7 + P.shock * 3 + P.paraT); mix(P.liveT); mix(P.bulkT); mix(P.boxT * 16 + Math.round(P.atkAcc * 10)); mix(P.emo * 1000 + P.emoT); }
+  for (const P of [g.p1, g.p2]) { mix(P.hp * 100); mix(P.x * 100); mix(P.y * 100); mix(P.vx * 100); mix(P.en * 100); mix(P.wins); mix(P.actSerial); mix(P.maskT); mix(P.mark); mix(P.state.charCodeAt(0) * 31 + P.state.length); mix(P.burn * 7 + P.shock * 3 + P.paraT); mix(P.liveT); mix(P.bulkT); mix(P.boxT * 16 + Math.round(P.atkAcc * 10)); mix(P.emo * 1000 + P.emoT); }
   mix(g.round); mix(g.timer); mix(g.ents.length); mix(frame); mix(g.hitstop);
   mix(g.cutin ? g.cutin.t + 1 : 0); mix(g.react ? g.react.t + 1000 : 0); mix(g.vs ? g.vs.t + 1 : 0);
   NET.hashes.set(F, h); NET.lastHash = [F, h];
@@ -368,6 +385,7 @@ function netPump(now) {
   if (NET.phase === 'joining' && now - NET.joinT > (NET.mode === 'p2p' ? 20000 : 10000)) { netDrop(NET.mode === 'p2p' ? '连不上这个房间，请确认房间号，或者换个网络再试' : '房间已关闭'); return; }
   if (!NET.room) return;
   if (NET.opp && now - NET.piT > 400) { NET.piT = now; netSet({ pi: Date.now() }); }
+  pickTick(now); pickWait(now);
   if (!NET.stream) return;
   const from = NET.rAck + 1; let to = from, s = '';
   while (NET.mine.has(to) && to - from < 300) { const c = NET.mine.get(to); s += c >= 1296 ? '_' + c.toString(36).padStart(3, '0') : (c < 36 ? '0' : '') + c.toString(36); to++; }
@@ -388,7 +406,7 @@ function netUI() {
   const scr = $('scrOnline'); if (!scr) return;
   if ($('scrResult').classList.contains('show') && game.online) {
     const o = oppP(), w = NET.phase === 'again', ow = o && o.again === NET.mid;
-    $('resNote').textContent = w ? (ow ? '马上开始…' : '已邀请对手再来一局，等待对方确认…') : (ow ? '对手想再来一局！' : '');
+    $('resNote').textContent = w ? (ow ? '马上去选角色…' : '已邀请对手再来一局，等待对方确认…') : (ow ? '对手想再来一局！' : '');
     $('btnAgain').disabled = w;
   }
   if (!scr.classList.contains('show')) return;
@@ -412,42 +430,40 @@ function netUI() {
   wxSync();
   if (inv.style.display === 'none') { $('btnWxOpen').style.display = 'none'; wxGuide(false); }
   $('onMain').classList.toggle('dim', !ok);
-  // 我的角色
-  for (const b of document.querySelectorAll('#onPick button')) { b.classList.toggle('on', b.dataset.v === SETTINGS.pc); b.disabled = !!NET.role; }
   for (const b of document.querySelectorAll('#onStage button')) b.disabled = !!NET.role;
   // 房间 / 等待状态
   const wait = $('onWait'), hb = $('btnHost');
   hb.style.display = NET.role ? 'none' : ''; hb.disabled = !ok;
   if (NET.role === 'host') {
     wait.style.display = '';
-    wait.querySelector('span').textContent = NET.phase === 'opening' ? '正在创建房间…' : NET.phase === 'wait' ? (P2P ? '房间已创建，把邀请链接发给朋友…' : '房间已创建，等待对手加入…') : '对手已加入，正在测速并开始…';
+    wait.querySelector('span').textContent = NET.phase === 'opening' ? '正在创建房间…' : NET.phase === 'wait' ? (P2P ? '房间已创建，把邀请链接发给朋友…' : '房间已创建，等待对手加入…') : '对手已加入…';
   } else if (NET.role === 'guest') {
     wait.style.display = '';
     wait.querySelector('span').textContent = P2P ? `正在连接房间 ${NET.code}…` : '正在加入房间…';
   } else wait.style.display = 'none';
   // 房间列表
-  const rooms = NET.peers.filter(p => !p.sameTab && p.presence && p.presence.v === PROTO && p.presence.host && typeof p.presence.host.c === 'string' && !p.presence.mt);
-  const key = rooms.map(p => p.peer + p.presence.host.c + p.presence.nm + p.presence.pc).join('|') + '|' + !!NET.role + ok;
+  const rooms = NET.peers.filter(p => !p.sameTab && p.presence && p.presence.v === PROTO && p.presence.host && typeof p.presence.host.c === 'string' && !p.presence.mt && !p.presence.sel);
+  const odd = !rooms.length && NET.peers.find(p => !p.sameTab && p.presence && p.presence.host && p.presence.v && p.presence.v !== PROTO);
+  const key = rooms.map(p => p.peer + p.presence.host.c + p.presence.nm).join('|') + '|' + !!NET.role + ok + !!odd;
   if (key === NET.listKey) return;
   NET.listKey = key;
   const list = $('onList'); list.textContent = '';
   if (!rooms.length) {
     const e = document.createElement('div'); e.className = 'empty';
-    e.textContent = ok ? '暂时没有房间。点「创建房间」，再让朋友打开这个页面进入「联机对战」。' : '连上之后，这里会显示朋友创建的房间。';
+    e.textContent = odd ? verNote(odd.presence.v, '朋友') : ok ? '暂时没有房间。点「创建房间」，再让朋友打开这个页面进入「联机对战」。' : '连上之后，这里会显示朋友创建的房间。';
     list.appendChild(e); return;
   }
   for (const p of rooms) {
-    const pr = p.presence, ch = CHARS[pr.pc] || CHARS.red;
+    const pr = p.presence;
     const row = document.createElement('div'); row.className = 'room';
-    const im = document.createElement('img'); im.alt = ''; if (IMG[ch.head]) im.src = IMG[ch.head].src;
     const tx = document.createElement('div'); tx.className = 'tx';
-    const b1 = document.createElement('b'); b1.textContent = cleanName(pr.nm) || '玩家';
-    const s1 = document.createElement('span'); s1.textContent = `使用 ${ch.defName}` + (STAGES[pr.host.st] ? ` · ${STAGES[pr.host.st]}` : ' · 随机场地');
+    const b1 = document.createElement('b'); b1.textContent = cleanName(pr.nm) ? `${cleanName(pr.nm)}的房间` : '朋友的房间';
+    const s1 = document.createElement('span'); s1.textContent = (STAGES[pr.host.st] || '随机场地') + ' · 进去后一起选角色';
     tx.append(b1, s1);
     const bt = document.createElement('button'); bt.className = 'btn small'; bt.textContent = '加入';
     bt.disabled = !!NET.role;
     bt.onclick = () => { AU.init(); sfx('select'); NET.note = ''; netJoin(p.peer, pr.host.c); };
-    row.append(im, tx, bt); list.appendChild(row);
+    row.append(tx, bt); list.appendChild(row);
   }
 }
 
@@ -584,7 +600,7 @@ async function p2pHost() {
     if (NET.peer !== pe) return;
     NET.phase = 'wait';
     try { sessionStorage.setItem('ndHost', NET.code); } catch (e) { /* ignore */ }
-    netSet({ v: PROTO, nm: myName(), pc: SETTINGS.pc, host: { c: NET.code, st: SETTINGS.stage } });
+    netSet({ v: PROTO, host: { c: NET.code, st: SETTINGS.stage } });
     netUI();
   });
   pe.on('connection', conn => {
@@ -611,7 +627,7 @@ async function p2pJoin(code) {
   try { Peer = await loadPeerJS(); } catch (e) { netDrop('联机组件加载失败，请检查网络后重试'); return; }
   if (NET.role !== 'guest' || NET.code !== code) return;
   const R = p2pSetup('me');
-  netSet({ v: PROTO, nm: myName(), pc: SETTINGS.pc, join: code });
+  netSet({ v: PROTO, join: code });
   const pe = new Peer(peerOpts()); NET.peer = pe;
   pe.on('open', id => {
     if (NET.peer !== pe) return;
@@ -628,7 +644,7 @@ function shareInvite() {
   if (IN_WX) { wxSync(); wxGuide(true); return; }
   try {
     if (navigator.share && IS_TOUCH) {
-      navigator.share({ title: '忍斗·双雄对决', text: inviteText(), url: inviteLink() })
+      navigator.share({ title: '逆天决', text: inviteText(), url: inviteLink() })
         .catch(e => { if (!e || e.name !== 'AbortError') copyInvite(true); });
       return;
     }

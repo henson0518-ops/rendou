@@ -15,9 +15,9 @@ const reach = (a) => Math.sin(a[0]) * 27 + Math.sin(a[0] + a[1]) * 26;
 function flat(p, o) {
   o[LEAN] = p.lean; o[BOB] = p.bob; o[HD] = p.hd; o[AF] = p.aF[0]; o[AF + 1] = p.aF[1]; o[AB] = p.aB[0]; o[AB + 1] = p.aB[1];
   o[LF] = p.lF[0]; o[LF + 1] = p.lF[1]; o[LB] = p.lB[0]; o[LB + 1] = p.lB[1];
-  o[TW] = cl((reach(p.aF) - reach(p.aB)) / 80, -1, 1); o[HX] = cl(p.lean * 13 + Math.abs(o[TW]) * 2.5, -8, 11); o[BD] = p.lean * 0.42; return o;
+  o[TW] = cl((reach(p.aF) - reach(p.aB)) / 80, -1, 1); o[HX] = cl(p.lean * 13 + Math.abs(o[TW]) * 2.5, -8, 11); o[BD] = p.lean * 0.42; if (p.tw !== undefined) o[TW] = p.tw; if (p.hx !== undefined) o[HX] = p.hx; return o;
 }
-function put(p, o) { flat(p, o); if (p.tw !== undefined) { o[TW] = p.tw; o[HX] = p.hx; } return o; }
+function put(p, o) { return flat(p, o); }
 // ---------- 每招的动作分解（只管看起来怎么动） ----------
 // [第几帧, 改动的部分]，没写的沿用上一格。起手先反方向蓄一下 → 发力（和判定那一帧对上）→ 送过头 → 收回来，正好接下一下
 // tw 拧腰（正：近侧肩送出去），hx 胯前后，其余和 P() 一样
@@ -41,6 +41,15 @@ const KEYS = {
   red_b1: [[0, { ...BOXG, lean: 0.06, bob: 7, aF: [0.45, 2.3], tw: -0.5, hx: -2 }], [3.5, { lean: 0.42, bob: 6, aF: [1.6, 0], aB: [0.45, 2.45], lF: [0.84, -0.52], lB: [-0.64, 0], tw: 1.12, hx: 8 }], [7, { lean: 0.5, bob: 8, aF: [1.64, 0], tw: 1.2 }], [12, { lean: 0.26, bob: 7, aF: [0.95, 1.8], tw: 0.3, hx: 3 }], [22, BOXG]],
   red_b3: [[0, { ...BOXG, tw: -0.3 }], [6, { lean: -0.18, bob: 13, aF: [-0.2, 1.4], aB: [0.7, 2.3], lF: [0.5, -0.8], lB: [-0.66, -0.6], tw: -1.05, hx: -5 }], [11, { lean: -0.32, bob: 17, aF: [-0.55, 1.3], tw: -1.3, hx: -8 }], [13, { lean: 0.26, bob: 9, aF: [1.2, 0.9], aB: [0.4, 2.3], lF: [0.92, -0.62], lB: [-0.82, -0.02], tw: 0.7, hx: 8 }], [15, { lean: 0.52, bob: 10, hd: 0.08, aF: [1.8, 1.05], tw: 1.15, hx: 10 }], [20, { lean: 0.5, bob: 15, hd: 0.14, aF: [2.25, 1.45], tw: 1.3 }], [28, { lean: 0.28, bob: 9, hd: 0.06, aF: [1.2, 2.0], tw: 0.5, hx: 4 }], [40, BOXG]],
   red_ba2: [[0, { lean: 0, bob: 0, hd: 0, aF: [0.8, 1.8], aB: [0.6, 2.0], lF: [0.9, -1.5], lB: [0.1, -1.3], tw: -0.2, hx: 0 }], [5, { lean: -0.26, hd: -0.05, aF: [-0.55, 2.3], aB: [0.95, 1.4], lF: [1.15, -1.95], lB: [0.25, -1.65], tw: -1.15, hx: -4 }], [8, { lean: 0.6, hd: 0.25, aF: [1.05, 0], aB: [0.3, 2.2], lF: [0.1, -0.7], lB: [-0.6, -1.0], tw: 1.12, hx: 6 }], [14, { lean: 0.66, aF: [1.0, 0], lB: [-0.75, -1.1] }], [90, {}]],
+  // 暗：拔刀斩。六下六个样子，手和身体一直在动：蓄 → 扫 → 送过头 → 直接带到下一下的起手（每一招最后几格 = 下一招的第一格）
+  // n2 转一圈、n5 回身、n6 背对着他（TURN）：那一段的角度按转过去以后算
+  dark_n1: [[0, { ...GRD, lean: 0.2, bob: 10, aF: [0.2, 1.9], aB: [0.6, 1.5], lF: [0.7, -0.9], lB: [-0.5, -0.45], tw: -1.0, hx: -5 }], [2.6, { lean: 0.34, bob: 17, hd: -0.08, aF: [-0.55, 1.5], aB: [0.9, 1.1], lF: [0.9, -1.3], lB: [-0.6, -0.8], tw: -1.5, hx: -13 }], [5, { lean: 0.56, bob: 12, hd: -0.3, aF: [1.5, 0.02], aB: [-0.7, 1.0], lF: [1.3, -1.35], lB: [-1.12, -0.06], tw: 1.1, hx: 13 }], [7, { lean: 0.6, bob: 14, hd: -0.32, aF: [1.72, 0], aB: [-1.0, 0.7], lF: [1.36, -1.45], lB: [-1.18, -0.02], tw: 1.5, hx: 17 }], [9.5, { lean: 0.34, bob: 13, hd: -0.1, aF: [1.8, 0.5], aB: [-0.2, 1.1], lF: [0.95, -1.05], lB: [-0.75, -0.3], tw: 1.35, hx: 8 }], [18, GRD]],
+  dark_n2: [[0, { ...GRD, lean: 0.24, bob: 14, aF: [1.75, 0.6], aB: [0.1, 1.2], lF: [0.7, -0.9], lB: [-0.55, -0.45], tw: 1.45, hx: 4 }], [1, { lean: 0.06, bob: 18, hd: 0.05, aF: [0.9, 1.0], aB: [0.6, 1.3], lF: [0.4, -0.9], lB: [-0.4, -0.7], tw: -0.8, hx: 0 }], [3.9, { lean: 0.24, bob: 28, aF: [0.1, 0.6], aB: [0.9, 1.0], lF: [0.8, -1.4], lB: [-0.45, -1.0], tw: 1.4 }], [4, { lean: 0.6, bob: 30, hd: 0.05, aF: [-0.8, 0.2], aB: [1.1, 0.8], lF: [1.1, -1.75], lB: [-0.6, -1.15], tw: 1.45, hx: -6 }], [6, { lean: 0.0, bob: -2, hd: 0, aF: [1.75, 0], aB: [-0.6, 0.7], lF: [0.95, -0.35], lB: [-0.75, -0.25], tw: -0.6, hx: 11 }], [8, { lean: -0.38, bob: -16, hd: -0.1, aF: [2.35, 0], aB: [-1.3, 0.4], lF: [0.7, -0.05], lB: [-0.4, -0.75], tw: -1.5, hx: 16 }], [10.5, { lean: -0.22, bob: -4, hd: -0.04, aF: [2.3, 0.1], aB: [-1.0, 0.6], tw: -1.45, hx: 11 }], [19, GRD]],
+  dark_n3: [[0, { ...GRD, lean: -0.05, bob: 6, aF: [1.9, 0.5], aB: [-0.4, 0.9], lF: [0.8, -0.6], lB: [-0.5, -0.7], tw: -1.1, hx: 3 }], [3.2, { lean: 0.5, bob: 30, hd: -0.15, aF: [-0.4, 0.9], aB: [0.5, 1.2], lF: [1.35, -1.85], lB: [-0.5, -1.55], tw: -1.35, hx: -6 }], [6, { lean: 0.92, bob: 38, hd: -0.5, aF: [1.42, 0], aB: [-1.3, 0.2], lF: [1.62, -1.05], lB: [-1.15, -0.75], tw: 0.8, hx: 13 }], [9, { lean: 0.98, bob: 40, hd: -0.52, aF: [1.05, 0.1], aB: [-1.5, 0.1], lF: [1.6, -0.9], lB: [-1.2, -0.8], tw: 1.35, hx: 15 }], [12, { lean: 0.72, bob: 34, hd: -0.25, aF: [0.2, 0.9], aB: [-0.5, 0.8], lF: [1.3, -1.8], lB: [-0.6, -1.3], tw: 1.0, hx: 6 }], [22, GRD]],
+  dark_n4: [[0, { ...GRD, lean: 0.66, bob: 36, hd: -0.2, aF: [0.2, 1.0], aB: [-0.4, 0.8], lF: [1.25, -1.9], lB: [-0.55, -1.45], tw: 0.9, hx: 2 }], [2, { lean: 0.28, bob: 34, hd: 0, aF: [1.5, 0.8], aB: [1.2, 0.8], lF: [1.1, -1.9], lB: [-0.35, -1.5], tw: -0.6, hx: -5 }], [4.3, { lean: -0.38, bob: -124, hd: -0.12, aF: [3.4, 0.4], aB: [2.9, 0.6], lF: [1.25, -2.1], lB: [-0.05, -1.9], tw: -1.3, hx: -6 }], [5.6, { lean: -0.34, bob: -134, aF: [3.5, 0.2] }], [7.3, { lean: 0.5, bob: -20, hd: 0.05, aF: [1.05, 0], aB: [0.4, 0.4], lF: [1.0, -1.6], lB: [-0.8, -0.9], tw: 1.1, hx: -6 }], [8.6, { lean: 0.52, bob: 38, hd: 0.0, aF: [0.78, 0], aB: [-0.7, 0.4], lF: [1.4, -2.0], lB: [-0.85, -1.05], tw: 1.45, hx: -10 }], [11, { lean: 0.46, bob: 35, aF: [0.66, 0.1], aB: [-0.8, 0.5] }], [13.5, { lean: 0.44, bob: 24, hd: 0.06, aF: [0.7, 0.6], aB: [0.1, 1.0], lF: [1.0, -1.45], lB: [-0.5, -0.95], tw: 1.3, hx: -2 }], [24, GRD]],
+  dark_n5: [[0, { ...GRD, lean: 0.4, bob: 24, aF: [0.7, 0.6], aB: [0.2, 1.1], lF: [0.95, -1.35], lB: [-0.5, -0.95], tw: 1.4, hx: 2 }], [1, { lean: 0.08, bob: 16, hd: 0.05, aF: [1.2, 1.2], aB: [0.7, 1.3], lF: [0.5, -0.9], lB: [-0.4, -0.6], tw: -0.6, hx: 0 }], [2.4, { lean: 0.04, bob: 10, aF: [2.2, 0.8], tw: 1.2 }], [3, { lean: -0.2, bob: 0, hd: 0, aF: [2.9, 0.3], aB: [2.0, 0.9], lF: [0.85, -0.55], lB: [-0.6, -0.3], tw: -1.4, hx: -8 }], [5, { lean: 0.6, bob: 20, hd: 0.06, aF: [0.6, 0], aB: [0.0, 1.0], lF: [1.25, -1.45], lB: [-1.0, -0.25], tw: 1.4, hx: 13 }], [5.8, { lean: 0.58, bob: 21, aF: [0.3, 0.05], tw: 1.45 }], [7.6, { lean: 0.0, bob: 6, hd: -0.05, aF: [2.0, 0], aB: [-0.9, 0.4], lF: [1.25, -0.9], lB: [-1.05, -0.05], tw: -1.1, hx: 15 }], [9.5, { lean: -0.2, bob: 0, hd: -0.08, aF: [2.3, 0], aB: [-1.3, 0.3], lF: [1.2, -0.7], tw: -1.5, hx: 16 }], [13, { lean: -0.02, bob: 8, hd: 0, aF: [1.9, 0.6], aB: [-0.2, 1.0], lF: [0.8, -0.8], lB: [-0.6, -0.4], tw: -1.2, hx: 4 }], [23, GRD]],
+  dark_n6: [[0, { ...GRD, lean: 0.2, bob: 16, aF: [1.5, 1.2], aB: [0.3, 1.1], lF: [0.9, -1.1], lB: [-0.6, -0.6], tw: -1.0, hx: 0 }], [2.4, { lean: 0.62, bob: 32, hd: -0.12, aF: [0.0, 2.0], aB: [1.2, 0.9], lF: [1.25, -1.85], lB: [-0.75, -1.2], tw: -1.6, hx: -14 }], [4.4, { lean: 0.5, bob: 26, hd: -0.15, aF: [1.45, 0], aB: [-0.8, 0.8], lF: [1.35, -1.6], lB: [-1.05, -0.4], tw: 1.4, hx: 10 }], [4.9, { lean: 0.46, bob: 25, tw: 1.6 }], [5, { lean: 0.2, bob: 24, hd: 0.05, aF: [-1.5, 0.05], aB: [0.9, 0.9], lF: [0.9, -1.3], lB: [-0.8, -0.8], tw: -1.4, hx: 0 }], [7.4, { lean: 0.52, bob: 30, hd: -0.05, aF: [1.45, 0], aB: [-1.1, 0.3], lF: [1.45, -1.75], lB: [-1.25, -0.12], tw: 1.4, hx: 16 }], [8.8, { lean: 0.48, bob: 28, hd: 0.0, aF: [1.6, 0.05], aB: [-1.2, 0.3], tw: 1.5, hx: 17 }], [10.4, { lean: 0.28, bob: 20, hd: 0.14, aF: [1.0, 1.3], aB: [0.5, 1.5], lF: [1.1, -1.35], lB: [-0.9, -0.3], tw: 0.2, hx: 8 }], [11.8, { lean: 0.2, bob: 15, hd: 0.26, aF: [0.35, 1.35], aB: [0.55, 1.5], lF: [0.9, -1.0], lB: [-0.72, -0.25], tw: -0.7, hx: 2 }], [19, { lean: 0.1, bob: 7, hd: 0.2, lF: [0.6, -0.55], lB: [-0.5, -0.15], tw: -0.4 }], [27.9, { lean: 0.02, bob: 3, hd: 0.0, aF: [0.45, 1.3], aB: [0.4, 1.4], tw: 0.7, hx: 1 }], [28, { lean: 0.04, bob: 5, hd: 0.04, aF: [-0.1, 1.0], aB: [0.3, 1.2], lF: [0.48, -0.45], lB: [-0.38, -0.1], tw: -0.9, hx: 0 }], [42, GRD]],
+  dark_air: [[0, { lean: 0.0, bob: 0, hd: -0.05, aF: [2.6, 0.7], aB: [0.7, 1.2], lF: [0.8, -1.7], lB: [-0.2, -1.4], tw: -0.8, hx: -2 }], [3, { lean: 0.36, hd: 0.1, aF: [1.2, 0], aB: [-0.8, 0.6], lF: [0.5, -1.2], lB: [-0.6, -1.2], tw: 1.0, hx: 6 }], [7, { lean: 0.44, aF: [0.5, 0], aB: [-1.2, 0.4], tw: 1.2 }], [30, { lean: 0.05, hd: 0, aF: [1.0, 0.9], aB: [-0.4, 0.9], lF: [0.6, -0.7], lB: [-0.3, -0.9], tw: 0.2, hx: 1 }]],
   // 安皇：重，先抡开再砸，身体跟着重量走
   gold_n1: [[0, { ...GRD, lean: 0.0, bob: 5, aF: [1.6, 1.2], aB: [0.6, 1.5], tw: -0.3, hx: -2 }], [2.5, { lean: -0.22, bob: -1, hd: -0.1, aF: [2.95, 0.35], aB: [0.7, 1.2], lF: [0.4, -0.25], lB: [-0.4, -0.05], tw: -0.75, hx: -4 }], [5, { lean: 0.36, bob: 11, hd: 0.02, aF: [1.35, 0.08], aB: [0.0, 1.4], lF: [0.78, -0.68], lB: [-0.66, -0.12], tw: 0.95, hx: 8 }], [7.5, { lean: 0.5, bob: 16, hd: 0.08, aF: [0.72, 0.15], aB: [-0.25, 1.2], tw: 1.15, hx: 8 }], [10.5, { lean: 0.3, bob: 11, hd: 0, aF: [0.5, 0.75], aB: [0.2, 1.1], lF: [0.66, -0.6], lB: [-0.55, -0.15], tw: 0.5, hx: 2 }], [19, GRD]],
   gold_n2: [[0, { ...GRD, lean: 0.12, bob: 8, aF: [1.0, 0.9], aB: [0.9, 1.0], tw: 0.2, hx: 0 }], [3.5, { lean: -0.32, bob: -3, hd: -0.16, aF: [3.15, 0.55], aB: [2.95, 0.65], lF: [0.42, -0.2], lB: [-0.42, -0.05], tw: 0.05, hx: 7 }], [5, { lean: -0.36, hd: -0.18 }], [7, { lean: 0.42, bob: 13, hd: 0.02, aF: [1.35, 0.08], aB: [1.2, 0.18], lF: [0.86, -0.85], lB: [-0.72, -0.2], tw: 0.2, hx: 6 }], [9.5, { lean: 0.68, bob: 21, hd: 0.14, aF: [0.5, 0.2], aB: [0.35, 0.3], lF: [0.92, -1.0], tw: 0.25, hx: 2 }], [13, { lean: 0.42, bob: 15, hd: 0.05, aF: [0.2, 0.7], aB: [0.35, 0.9], lF: [0.7, -0.8], lB: [-0.55, -0.3], tw: 0.4, hx: 0 }], [22, GRD]],
@@ -74,6 +83,8 @@ function track(F, name, f) {
     case 'gold_n6': return F.hugF >= 0 ? [THROW, f - F.hugF] : [N6MISS, f];
     case 'gold_m2': return F.hugF >= 0 ? [THROW, (f - F.hugF) * 1.25] : [M2, f];
     case 'red_d2': case 'gold_md1': case 'red_a2': case 'red_ba2': if (F.landF >= 0) return [LAND, f - F.landF]; break;
+    case 'airk': if (F.id === 'dark') return [KEYS.dark_air, f]; break;
+    case 'dark_a2': case 'dark_ka2': if (F.landF >= 0) return null; break;
     case 'gold_m1': if (F.rushHit && F.hitSer === F.actSerial && f > F.hitAt) return [BUMP, f - F.hitAt]; break;
     case 'red_s2': return f < 6 ? [RUSH0, f] : f < 37 ? [flurry(null, f - 10, 6, [0.45, 2.0], [1.6, 0], 0.4), -1] : [S2END, f];
     case 'red_b2': return f < 6 ? [RUSH0, f] : f < 36 ? [flurry(null, f - 8, 4, [0.6, 2.25], [1.6, 0], 0.36), -1] : [B2END, f];
@@ -95,21 +106,28 @@ const T0 = new Float64Array(N), T1 = new Float64Array(N), T2 = new Float64Array(
 function targets(F, off) {
   const A = F.state === 'action' ? F.act : null;
   if (A && A.pose && !A.ult) {
-    for (let i = 0; i < 5; i++) { const f = Math.min(F.actF + off + i, Math.max(F.actF, (A.dur || 30) - 1)), T = track(F, F.actName, f); if (!T) flat(A.pose(F, f), WIN[i]); else if (T[1] === -1 && !Array.isArray(T[0])) put(T[0], WIN[i]); else sample(T[0], T[1], WIN[i]); }
+    const tn = TURN[F.actName], a = F.actF + off, lim = !tn ? 1e9 : a < tn[0] ? tn[0] - 0.02 : a < tn[1] ? tn[1] - 0.02 : 1e9;   // 要转身的招：只提前看到转身那一刻为止
+    for (let i = 0; i < 5; i++) { const f = Math.min(lim, F.actF + off + i, Math.max(F.actF, (A.dur || 30) - 1)), T = track(F, F.actName, f); if (!T) flat(A.pose(F, f), WIN[i]); else if (T[1] === -1 && !Array.isArray(T[0])) put(T[0], WIN[i]); else sample(T[0], T[1], WIN[i]); }
     return A;
   }
-  flat(F.state === 'held' ? F.pose : F.targetPose(), T0); for (let i = 1; i < 5; i++) WIN[i].set(T0); return A;
+  const q = S.get(F); if (q && q.bn > 0 && (F.state === 'hit' || F.state === 'launched')) { flat(q.bp, T0); if (q.bs < 0) for (const i of [LEAN, HD, HX]) T0[i] = -T0[i]; for (let i = 1; i < 5; i++) WIN[i].set(T0); return A; }
+  flat(F.state === 'held' ? F.pose : dkSpinPose(F, F.targetPose()), T0); for (let i = 1; i < 5; i++) WIN[i].set(T0); return A;
 }
 const at = (c, i) => { const a = cl(c, 0, 3.999), n = a | 0, k = a - n; return WIN[n][i] * (1 - k) + WIN[n + 1][i] * k; };
 function step(F, q, dt, stop) {
   if (F.actSerial !== q.ser) { q.ser = F.actSerial; q.off = 0; }
-  if (stop && F.state === 'action') q.off = Math.min(2.2, q.off + dt * 0.8);   // 打中的停顿里不完全定住：顶到底以后就开始往回收，停顿一放开正好接下一下
+  const tn = F.state === 'action' && TURN[F.actName], fl = tn && F.actF + q.off >= tn[0] && F.actF + q.off < tn[1] ? -1 : 1;
+  if (fl !== q.fl) { q.fl = fl; q.fx = 0.84; mirror(q); } else if (q.fx < 1) q.fx = Math.min(1, q.fx + 0.08 * dt);   // 靠拧腰转过去，人只窄一点点（压扁会像纸片）
+  if (stop && F.state === 'action') q.off = !/^dark_n/.test(F.actName || '') ? Math.min(2.2, q.off + dt * 0.8) : dn5(F) ? Math.min(3.6, q.off + dt * 0.95) : Math.min(Math.max(q.off, F.hitSer === F.actSerial && F.hitAt >= 12 ? 2.2 : 0.8), q.off + dt * 0.4);   // 打中的停顿里不完全定住：顶到底以后就开始往回收，停顿一放开正好接下一下
+  if (q.bn > 0) q.bn -= dt * (stop ? 0.4 : 1);
   const A = targets(F, q.off), st = F.state, act = st === 'action', f = F.actF;
   // 收势（双手回到护脸的架子）放松一点，出手绷紧
   const ease = act && f > 4 && T0[AF + 1] > 1 && T0[AB + 1] > 1 && Math.abs(T0[LF]) < 0.7;
   let k = 0.2, r = 0.52;
   if (act) { if (A && A.ult) { k = 0.62; r = 0.2; } else if (ease) { k = 0.2; r = 0.58; } else { k = 0.46; r = 0.4; } }
-  else if (st === 'hit') { k = 0.3; r = 0.6; } else if (st === 'launched') { k = 0.4; r = 0.4; } else if (st === 'held') { k = 0.7; r = 0.15; } else if (st === 'air' || st === 'land') { k = 0.26; r = 0.5; } else if (st === 'walk') { k = 0.32; r = 0.4; }
+  else if (q.bn > 0 && (st === 'hit' || st === 'launched')) { k = 0.5; r = 0.45; } else if (st === 'hit') { k = 0.3; r = 0.6; } else if (st === 'launched') { k = 0.4; r = 0.4; } else if (st === 'held') { k = 0.7; r = 0.15; } else if (st === 'air' || st === 'land') { k = 0.26; r = 0.5; } else if (st === 'walk') { k = 0.32; r = 0.4; }
+  if (act && F.id === 'dark' && f <= 2 && A && !A.normal && !A.ult) k *= [0.45, 0.6, 0.8][Math.max(0, f)] || 1;   // 接招的头三帧先慢后快，手不会一下子甩到另一边
+  if (st === 'idle' && F.id === 'dark' && dkSpin(F)) { k = 0.44; r = 0.44; }   // 耍刀：动作要脆，甩过头一点再回来
   const mv = (F.x - q.x) * F.face / Math.max(1, dt), ground = F.y >= GROUND - 2; q.x = F.x;
   // 换步：出招时脚下在移动，腿跟着走；冲得快就跑起来
   const legs = act && ground && !(A && A.ult) && Math.abs(T0[LF]) < 1.25 && Math.abs(T0[LB]) < 1.1, sp = Math.abs(mv);
@@ -138,9 +156,15 @@ function step(F, q, dt, stop) {
   spr('bx', cl(-(mv - q.mv) * 0.9 - lv * 26 - q.v[TW] * 5, -7, 7), 0.16, 0.8); spr('by', cl(-(vy - q.vy) * 0.8, -6, 6), 0.18, 0.8);
   spr('hem', cl(-mv * 0.035 - lv * 1.6 - q.v[TW] * 0.35 - vy * 0.012, -0.55, 0.55), 0.14, 0.76); q.mv += (mv - q.mv) * 0.4 * dt; q.vy += (vy - q.vy) * 0.4 * dt;
 }
+const dn5 = F => /^dark_n[1-5]$/.test(F.actName || '') && F.hitSer === F.actSerial && F.hitAt >= F.act.hitF;   // 拔刀斩前五下砍中了：停顿里刀继续扫到底、带过头，不定住（影子补刀、影痕那种停顿不算，免得动作跑到判定前面）
+// 转身：哪几帧是背对着对手的
+const TURN = { dark_n2: [1, 4], dark_n5: [1, 3], dark_n6: [5, 28] };
+function mirror(q) {   // 换到另一边：头、腰、胯反过来，手脚停在原来的地方（两节差不多长，手肘和膝盖换个弯法就行）
+  for (const a of [q.p, q.v, q.g]) { for (const i of [LEAN, HD, TW, HX, BD]) a[i] = -a[i]; for (const i of [AF, AB, LF, LB]) a[i] = -(a[i] + a[i + 1]); }
+}
 function make(F) {
-  const q = { p: flat(F.pose, new Float64Array(N)), v: new Float64Array(N), g: new Float64Array(N), d: new Float64Array(N), h: new Float64Array(N), x: F.x, y: F.y, f: FRAME, hs: 0, run: 0, ph: 0, hl: 0, wF: 0, wB: 0, bx: 0, bxv: 0, by: 0, byv: 0, hem: 0, hemv: 0, mv: 0, vy: 0, ht: F.hurtT || 0, sd: 1, off: 0 };
-  q.g.set(q.p); const o = Object.create(F); o.pose = { lean: 0, bob: 0, ly: 0, rot: 0, hd: 0, aF: [0, 0], aB: [0, 0], lF: [0, 0], lB: [0, 0], prop: null }; o.sk = {}; q.o = o; o.mo = q; return q;
+  const q = { p: flat(F.pose, new Float64Array(N)), v: new Float64Array(N), g: new Float64Array(N), d: new Float64Array(N), h: new Float64Array(N), x: F.x, y: F.y, f: FRAME, hs: 0, run: 0, ph: 0, hl: 0, wF: 0, wB: 0, bx: 0, bxv: 0, by: 0, byv: 0, hem: 0, hemv: 0, mv: 0, vy: 0, ht: F.hurtT || 0, sd: 1, off: 0, fl: 1, fx: 1 };
+  q.g.set(q.p); const o = Object.create(F); o.pose = { lean: 0, bob: 0, ly: 0, rot: 0, hd: 0, aF: [0, 0], aB: [0, 0], lF: [0, 0], lB: [0, 0], prop: null, kn: 0, pk: 0 }; o.sk = {}; q.o = o; o.mo = q; return q;
 }
 // 每次画都来拿：同一个 FRAME 里只推进一次，残影（没有 update 的快照）原样返回
 function view(F) {
@@ -148,12 +172,16 @@ function view(F) {
   let q = S.get(F); const hs = game.hitstop || 0;
   if (!q || FRAME < q.f - 30 || FRAME > q.f + 20) { q = make(F); S.set(F, q); }
   else if (FRAME !== q.f) { const n = cl(FRAME - q.f, 1, 3); for (let i = 0; i < n; i++) step(F, q, 1); q.n = 0; }
-  else if (hs !== q.hs && hs > 0) step(F, q, (q.n = (q.n || 0) + 1) < 3 ? 0.9 : q.n < 5 ? 0.12 : 0.36, true);   // 打中的停顿：头两帧把动作送到底，后面慢慢往里压
+  else if (hs !== q.hs && hs > 0) step(F, q, (q.n = (q.n || 0) + 1) < 3 ? 0.9 : dn5(F) ? 0.42 : q.n < 5 ? 0.12 : 0.36, true);   // 打中的停顿：头两帧把动作送到底，后面慢慢往里压
   q.f = FRAME; q.hs = hs;
   const o = q.o, p = o.pose, b = F.pose, a = q.p;
-  p.lean = a[LEAN]; p.bob = F.state === 'held' ? b.bob : a[BOB]; p.hd = a[HD] + q.hl; p.ly = b.ly; p.rot = b.rot; p.prop = b.prop;
+  p.lean = a[LEAN]; p.bob = F.state === 'held' ? b.bob : a[BOB]; p.hd = a[HD] + q.hl; p.ly = b.ly; p.rot = b.rot; p.prop = b.prop; p.kn = b.kn || 0; p.pk = b.pk || 0;
   p.aF[0] = a[AF]; p.aF[1] = a[AF + 1]; p.aB[0] = a[AB]; p.aB[1] = a[AB + 1]; p.lF[0] = a[LF]; p.lF[1] = a[LF + 1]; p.lB[0] = a[LB]; p.lB[1] = a[LB + 1];
-  computeSkel(o); return o;
+  o.face = F.face * q.fl; o.fsx = q.fx; computeSkel(o); return o;
 }
-return { view, TW, HX, BD };
+// 打歪：画面上推他一把（头、腰、胯、手），弹簧自己会收回来。只动这一层，判定、位置都不变
+function kick(F, v) { const q = S.get(F); if (!q) return; for (const k in v) { const i = { lean: LEAN, bob: BOB, hd: HD, aF: AF, aB: AB, lF: LF, lB: LB, tw: TW, hx: HX }[k]; q.v[i] += v[k]; } }
+// 被砍成某个样子，顶 n 帧再慢慢回来（只动画面；s = -1：从背后砍过来，前后反过来）
+function bend(F, p, n, s) { const q = S.get(F); if (q) { q.bp = p; q.bn = n; q.bs = s; } }
+return { view, kick, bend, TW, HX, BD };
 })();

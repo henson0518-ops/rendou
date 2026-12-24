@@ -11,6 +11,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   const errs = [];
   p.on('pageerror', e => errs.push('PAGEERR ' + e.message + '\n' + e.stack));
   p.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()); });
+  await p.addInitScript(() => { window.__NODOOR = 1; });   // 跳过开场的铁门（门自己的检查在 door.js）
   await p.goto('file://' + path.join(ROOT, 'index.html'));
   await p.waitForTimeout(1500);
   const shot = n => p.screenshot({ path: S + 'mv_' + n + '.png' });
@@ -18,7 +19,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   const ev = (fn, a) => p.evaluate(fn, a);
   // 开一局：我方 pc，对手不动（AI 关掉，由测试替它按键）
   const setup = async (pc) => {
-    await ev(pc => { __ND.SETTINGS.pc = pc; __ND.SETTINGS.stage = 'roof'; __ND.SETTINGS.diff = 'normal'; }, pc);
+    await ev(pc => { __ND.SETTINGS.pc = pc; __ND.SETTINGS.foe = pc === 'red' ? 'gold' : 'red'; __ND.SETTINGS.stage = 'roof'; __ND.SETTINGS.diff = 'normal'; }, pc);   // 对手定死：下面的检查有些要对手是隆帝 / 安皇
     await ev(() => __ND.show('scrSelect')); await p.click('#btnGo'); await p.waitForTimeout(150);
     await ev(() => { const g = __ND.game; g.manual = true; g.vs = null; g.ai2.tick = () => {}; });
     for (let i = 0; i < 200; i++) { if (await ev(() => __ND.game.phase === 'fight')) break; await step(); }
@@ -85,7 +86,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
       await place({ ax: 500, bx: 900 }); await ev(() => __ND.P1IN.press('atk')); await step(4);
       await ev(() => { __ND.KB.left = true; }); const xb = (await st()).a.x; await step(2);
       ok((await st()).a.x < xb, `平A 途中按后退会慢慢往后挪（${pc}）`);
-      const ch = await ev(() => __ND.ACT[__ND.game.p1.actName].chain); await step(ch - 5); await ev(() => __ND.P1IN.press('atk')); await step(3);
+      const ch = await ev(() => { __ND.game.p1.landT = __ND.FRAME; return __ND.ACT[__ND.game.p1.actName].chain; }); await step(ch - 5); await ev(() => __ND.P1IN.press('atk')); await step(3);
       s = await st(); await ev(() => { __ND.KB.left = false; });
       ok(s.a.a === pc + '_n2', `按住后退也能接下一下平A（${pc}）` + JSON.stringify(s.a)); }
     { await place({ ax: 500, bx: 590 }); await ev(() => { __ND.KB.left = true; }); let mc = 0; await chain(3, async () => { mc = Math.max(mc, await ev(() => __ND.game.p2.combo)); return false; }); await ev(() => { __ND.KB.left = false; });
@@ -143,10 +144,10 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   ok(!s.texts.includes('完美防御!'), '连续乱按防御不触发完美防御');
   // 反击：对手出招（连掌蓄电）时打中他
   await place({ ax: 500, bx: 590 });
-  await ev(() => __ND.game.ai2.inp.press('s1')); await step(2);   // 对手是安皇：连掌蓄电时打中他
+  await ev(() => __ND.game.ai2.inp.press('s1')); await step(2); await ev(() => { __ND.game.p2.clT = 0; });   // 对手是安皇：连掌蓄电时打中他（关掉抢招，不然是他抢赢；抢招在 timing.js 里测）
   await ev(() => __ND.P1IN.press('atk')); await step(8);
   s = await st();
-  ok(s.b.hp === 1000 - Math.round(20 * 1.2) && s.texts.includes('反击!'), '反击：伤害 ×1.2 ' + s.b.hp);
+  ok(s.b.hp === 1000 - Math.round(20 * 1.05 * 1.2) && s.texts.includes('反击!'), '反击：伤害 ×1.2 ' + s.b.hp);
   // 撞墙：在场边打出平A 六段
   await place({ ax: 1080, bx: 1170 });
   await chain(6);
@@ -296,7 +297,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   ok(s.a.live > 400 && s.texts.includes('直播开麦!'), '隆帝 ↓O 开播 ' + s.a.live);
   await shot('live');
   await ev(() => __ND.P1IN.press('atk')); await step(10); s = await st();
-  ok(s.b.hp === 1000 - Math.round(20 * 1.1) && s.b.burn === 0, '直播中普攻 ×1.1（不再带灼烧） ' + JSON.stringify(s.b));
+  ok(s.b.hp === 1000 - Math.round(20 * 1.05 * 1.1) && s.b.burn === 0, '直播中普攻 ×1.1（不再带灼烧） ' + JSON.stringify(s.b));
   // 灼烧持续掉血、叠满后重击爆燃
   await ev(() => { __ND.game.p2.burn = 3; __ND.game.p2.burnT = 300; }); await step(60);
   const hpAfterDot = (await st()).b.hp;
@@ -422,6 +423,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   ok(await ev(() => !!(__ND.AU.vbuf.goldUlt && __ND.AU.vbuf.goldWin && __ND.AU.vbuf.goldBox && __ND.AU.vbuf.goldOi && __ND.AU.vbuf.goldUlt.duration > 0.8 && __ND.AU.vbuf.goldWin.duration > 3 && __ND.AU.vbuf.goldBox.duration > 0.8 && __ND.AU.vbuf.goldOi.duration > 0.8)), '安皇语音能解码 ' + JSON.stringify(await ev(() => Object.fromEntries(Object.entries(__ND.AU.vbuf).map(([k, b]) => [k, +b.duration.toFixed(2)])))));
   await p.waitForFunction(() => Object.keys(__ND.AU.mCh).length === 3 && __ND.AU.atkS.ui_lose.length, null, { timeout: 15000 }).catch(() => {});
   ok(await ev(() => Object.keys(__ND.AU.mCh).length === 3), '三条音乐循环都拼好了');
+  ok(await ev(() => { const L = __ND.AU.mLoop; return Math.abs(L.menu.duration - 40) < 0.01 && Math.abs(L.fight.duration - 160 / 3) < 0.01 && Math.abs(L.last.duration - 80 / 3) < 0.01; }), '三条循环的长度都是整小节，互相换的时候对得上拍');
   ok(await ev(() => ['select', 'back', 'ok', 'vs', 'round', 'fight', 'block', 'blockH', 'parry', 'counter', 'win', 'lose'].every(k => __ND.AU.atkS['ui_' + k].length === 1)), '系统音效 12 个都解码好');
   // 平A 的属性音效（安皇：电）
   await place({ ax: 500, bx: 590 });
@@ -558,7 +560,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   // 玩家用隆帝、电脑的安皇爆衣：一样要喊
   await setup('red'); await place({ ax: 400, bx: 800 });
   await ev(() => { window.__vlog = []; const g = __ND.game; g.p2.en = 100; g.p2.cd = {}; g.ai2.tick = () => {}; g.ai2.inp.clear(); g.ai2.inp.press('s3'); });
-  await step(40);
+  for (let i = 0; i < 120 && !(await ev(() => __ND.game.p2.bulkT > 0)); i++) await step();   // 喊完才炸开
   ok(await ev(() => __ND.game.p2.bulkT > 0 && window.__vlog.join() === 'goldBox'), '对手（电脑）的安皇爆衣也喊 ' + await ev(() => window.__vlog.join()));
   // 被平A第 6 下打倒，真的倒到地上那一刻喊一声：隆帝「oi！」、安皇自己的录音；两次之间至少隔 8 秒
   ok(await ev(() => !!(__ND.AU.vbuf.redUlt && __ND.AU.vbuf.redBox && __ND.AU.vbuf.redOi && __ND.AU.vbuf.redUlt.duration > 1.5 && __ND.AU.vbuf.redBox.duration > 1.5 && __ND.AU.vbuf.redOi.duration > 0.8 && __ND.AU.vbuf.redWin && __ND.AU.vbuf.redWin.duration > 1.5)), '隆帝语音能解码（含胜利语音）');
@@ -601,11 +603,11 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => { window.__vlog = []; });
   let u = await ultRun('red');
   ok(await ev(() => window.__vlog[0] === 'redUlt'), '隆帝放奥义先喊「做么一直拍我的脸」 ' + await ev(() => window.__vlog.join()));
-  ok(u.box && u.held > 100 && u.top < -900 && u.view > 200 && u.hp < 760 && u.hp > 600 && u.st !== 'held' && u.end && u.y1 === 615, '隆帝奥义·陨日：戴拳套连打 → 打上夜空 → 砸回地面，最后放手、自己站回地上 ' + JSON.stringify(u));
+  ok(u.box && u.held > 100 && u.top < -900 && u.view > 200 && Math.abs(u.hp - 500) < 20 && u.st !== 'held' && u.end && u.y1 === 615, '隆帝奥义·陨日：戴拳套连打 → 打上夜空 → 砸回地面，最后放手、自己站回地上 ' + JSON.stringify(u));
   await ev(() => { window.__vlog = []; });
   u = await ultRun('gold');
   ok(await ev(() => window.__vlog[0] === 'goldUlt' && !window.__vlog.includes('goldBox')), '安皇放奥义先喊「妈的你」，奥义里爆衣不再喊 ' + await ev(() => window.__vlog.join()));
-  ok(u.bulk && u.held > 100 && u.flip > 3 && u.top < -1300 && u.view > 180 && u.hp < 820 && u.hp > 700 && u.st !== 'held' && u.end && u.y1 === 615, '安皇奥义·天雷坠：爆衣 → 倒提 → 跳上月亮前 → 倒栽葱砸地，最后放手、自己站回地上 ' + JSON.stringify(u));
+  ok(u.bulk && u.held > 100 && u.flip > 3 && u.top < -1300 && u.view > 180 && Math.abs(u.hp - 500) < 20 && u.st !== 'held' && u.end && u.y1 === 615, '安皇奥义·天雷坠：爆衣 → 倒提 → 跳上月亮前 → 倒栽葱砸地，最后放手、自己站回地上 ' + JSON.stringify(u));
   // 奥义中间那几下打不死人，最后一击才 K.O.；靠墙、朝左放也正常收招
   for (const [pc, ax, bx] of [['red', 1180, 1060], ['gold', 90, 160], ['red', 60, 150], ['gold', 1220, 1130]]) {
     await setup(pc); await place({ ax, bx }); await ev(() => { __ND.game.p1.en = 100; __ND.game.p2.hp = 60; __ND.P1IN.press('ult'); });
@@ -642,7 +644,13 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   ok((await ev(() => __ND.game.p2.hurtT)) === 0 && (await st()).b.s === 'idle', '一会儿后换回普通脸');
 
   // ================= 训练场：打假人 =================
-  await ev(() => { __ND.game.mode = 'boot'; __ND.show('scrTitle'); });
+  // ================= 主页：三个人固定，只在开着的时候画，开打后完全不画 =================
+  q = await ev(() => { const H = __ND.HM, on = () => document.getElementById('scrTitle').classList.contains('show'), r = {}; r.fight = !H.L; __ND.startDemo(); __ND.show('scrTitle'); const go = n => { for (let i = 0; i < n; i++) { __ND.tick(); __ND.drawHome(); } }; go(60);
+    r.who = [...document.querySelectorAll('#scrTitle .hero')].map(e => e.dataset.id + (e.querySelector('em').textContent === __ND.SETTINGS.names[e.dataset.id] ? '' : '?')).join(); r.men = Object.keys(H.L.men).length; r.done = !H.jobs; r.none = __ND.game.p1 === null && on(); const t = H.t; go(30); r.run = H.t - t;
+    __ND.show('scrOnline'); go(4); const t2 = H.t; go(30); r.stop = H.t === t2 && H.still; __ND.show('scrTitle'); go(2); return r; });
+  ok(q.fight && q.who === 'red,gold,dark' && q.men === 3 && q.done && q.none && q.run >= 15 && q.run <= 45 && q.stop, '主页三个人固定；没有背后的对打；盖着别的菜单时停住；开打时大图丢掉 ' + JSON.stringify(q));
+  await shot('home');
+  await ev(() => { __ND.startDemo(); __ND.show('scrTitle'); });
   await p.click('#btnTrain'); await p.waitForTimeout(150);
   q = await ev(() => ({ train: document.querySelector('.sel').classList.contains('train'), go: document.getElementById('btnGo').textContent, dummy: getComputedStyle(document.getElementById('segDummy')).display, diff: getComputedStyle(document.getElementById('segDiff')).display }));
   ok(q.train && q.go === '进入训练' && q.dummy !== 'none' && q.diff === 'none', '主页「训练场」→ 选人页换成假人选项 ' + JSON.stringify(q));
@@ -771,11 +779,9 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     ok(q.dash === '替身' && q.atk === '攻击' && q.svgs >= 6, '触屏按键是图案 + 小字，「冲」改成「替身」 ' + JSON.stringify(q));
   }
   // 左手摇杆：往右推就往右走、往左推往左走，推得很轻（中间那一小圈）不动，松手就停；左右键已经去掉
-    // 有人站到触屏按键后面：盖住他的键变淡，走开就恢复，位置不变
-    { const rect = () => ev(() => { const b = document.querySelector('#touch .tb-s1').getBoundingClientRect(); return [b.left, b.top, b.width].map(Math.round).join(); }), thin = () => ev(() => [...document.querySelectorAll('#touch .thru')].map(e => e.dataset.id).join());
-      const go = async x => { await ev(x => { const g = __ND.game; g.ai2.tick = () => {}; g.ai2.inp.clear(); for (const F of [g.p1, g.p2]) { F.setState('idle'); F.vx = 0; } g.p1.x = 640; g.p2.x = x; __ND.P1IN.clear(); }, x); await p.waitForTimeout(250); };
-      await go(560); const r0 = await rect(), t0 = await thin(); await go(1130); const r1 = await rect(), t1 = await thin(); await go(560); const t2 = await thin();
-      ok(!t0 && /s1/.test(t1) && !/down|stick/.test(t1) && !t2 && r0 === r1, '人站到按键后面，那几个键变淡，走开恢复，位置不变 ' + JSON.stringify([t0, t1, t2])); }
+    // 有人站到触屏按键后面：按键一直一个样子，不变淡
+    { const op = () => ev(() => [...document.querySelectorAll('#touch .tb')].map(e => +getComputedStyle(e).opacity).join()); const go = async x => { await ev(x => { const g = __ND.game; g.ai2.tick = () => {}; g.ai2.inp.clear(); for (const F of [g.p1, g.p2]) { F.setState('idle'); F.vx = 0; } g.p1.x = 640; g.p2.x = x; __ND.P1IN.clear(); }, x); await p.waitForTimeout(250); };
+      await go(560); const a = await op(); await go(1130); const b = await op(); ok(a === b, '人站到按键后面，按键不变淡 ' + a + ' / ' + b); }
   q = await ev(() => {
     const g = __ND.game, d = document, st = d.querySelector('#touch .tstick'); if (!st) return { none: true };
     st.getBoundingClientRect = () => ({ left: 100, top: 500, width: 150, height: 150, right: 250, bottom: 650 });

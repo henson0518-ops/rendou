@@ -1,17 +1,18 @@
 // ================= 电脑 AI =================
-// anti：对空概率  parry：安皇看破概率  jg：完美防御概率  adv：用进阶技的积极程度
+// anti：对空概率  parry：安皇看破概率  jg：完美防御概率  cl：抢招概率（两样都会按早按晚，不是每次都成）  adv：用进阶技的积极程度
 const LEVELS = {
-  easy: { think: [30, 52], react: 26, block: 0.12, sub: 0.06, skill: 0.22, combo: 0.45, aggr: 0.45, ult: 0.3, dodge: 0.12, cancel: 0, anti: 0.06, parry: 0, jg: 0, adv: 0.15 },
-  normal: { think: [16, 30], react: 15, block: 0.36, sub: 0.25, skill: 0.42, combo: 0.8, aggr: 0.62, ult: 0.6, dodge: 0.35, cancel: 0.3, anti: 0.28, parry: 0.1, jg: 0, adv: 0.35 },
-  hard: { think: [7, 15], react: 8, block: 0.64, sub: 0.5, skill: 0.6, combo: 1, aggr: 0.78, ult: 0.9, dodge: 0.6, cancel: 0.75, anti: 0.6, parry: 0.25, jg: 0.15, adv: 0.55 },
-  hell: { think: [4, 9], react: 5, block: 0.78, sub: 0.7, skill: 0.7, combo: 1, aggr: 0.84, ult: 1, dodge: 0.75, cancel: 0.95, anti: 0.85, parry: 0.4, jg: 0.4, adv: 0.7 },
+  easy: { think: [30, 52], react: 26, block: 0.12, sub: 0.06, skill: 0.22, combo: 0.45, aggr: 0.45, ult: 0.3, dodge: 0.12, cancel: 0, anti: 0.06, parry: 0, jg: 0, cl: 0.01, adv: 0.15 },
+  normal: { think: [16, 30], react: 15, block: 0.36, sub: 0.25, skill: 0.42, combo: 0.8, aggr: 0.62, ult: 0.6, dodge: 0.35, cancel: 0.3, anti: 0.28, parry: 0.1, jg: 0.03, cl: 0.05, adv: 0.35 },
+  hard: { think: [7, 15], react: 8, block: 0.64, sub: 0.5, skill: 0.6, combo: 1, aggr: 0.78, ult: 0.9, dodge: 0.6, cancel: 0.75, dk: 4, anti: 0.6, parry: 0.25, jg: 0.1, cl: 0.12, adv: 0.55 },
+  hell: { think: [4, 9], react: 5, block: 0.78, sub: 0.7, skill: 0.7, combo: 1, aggr: 0.84, ult: 1, dodge: 0.75, cancel: 0.95, dk: 3, anti: 0.85, parry: 0.4, jg: 0.2, cl: 0.18, adv: 0.7 },
   // 噩梦：反应更快，而且会动脑子（smart）：看打中没有再决定连不连、第六下打中再接一轮、对手出招落空或被防住就马上反打、奥义只在打中后接
-  nightmare: { think: [2, 6], react: 3, block: 0.94, sub: 0.9, skill: 0.75, combo: 1, aggr: 0.86, ult: 1, dodge: 0.92, cancel: 1, anti: 1, parry: 0.55, jg: 0.6, adv: 0.8, smart: true }
+  nightmare: { think: [2, 6], react: 3, block: 0.94, sub: 0.9, skill: 0.75, combo: 1, aggr: 0.86, ult: 1, dodge: 0.92, cancel: 1, anti: 1, parry: 0.55, jg: 0.3, cl: 0.26, adv: 0.8, smart: true }
 };
 class AI {
   constructor(me, lv) {
     this.me = me; this.L = LEVELS[lv] || LEVELS.normal; this.inp = new Input(); this.plan = null; this.wait = 30; this.threat = null; this.subDone = false;
     this.aaRoll = null; this.trapSeen = {}; this.stanceSeen = -1; me.isAI = true;
+    this.near = me.id === 'dark' ? 172 : 92; this.keep = me.id === 'dark' ? 150 : 80;   // 多近开始平A、离多远要跟上去：拿巨刀的人不用贴那么近
   }
   can(k) { const me = this.me, [, sk] = me.skillOf(k); if (me.cd[sk.cdKey || k] > 0) return false; return me.en >= sk.cost; }
   tick() {
@@ -40,14 +41,17 @@ class AI {
     }
     // 威胁反应
     const th = this.scanThreat(dist);
-    if (th) { if (!this.threat || this.threat.id !== th.id) this.threat = { id: th.id, act: th.act, at: FRAME + L.react + (rnd(0, 6) | 0), resp: this.chooseResp(th, dist) }; }
+    if (th) { if (!this.threat || this.threat.id !== th.id) this.threat = { id: th.id, act: th.act, at: FRAME + L.react + (rnd(0, 6) | 0), resp: this.chooseResp(th, dist), off: (rnd(-2, 8) | 0) }; }   // off：打算提前几帧按（有时早、有时晚）
     else if (this.threat && FRAME > this.threat.at + 8) this.threat = null;
     if (this.threat && FRAME >= this.threat.at && neutral) {
       const r = this.threat.resp;
       if (r === 'guard') { inp.down = true; this.plan = null; return; }
       if (r === 'jguard') {   // 卡着出手的瞬间才按防御 → 完美防御（AI 只通过按键操作角色，联机测试机器人也用它）
         const A = op.act;
-        if (op.state === 'action' && A && op.actName === this.threat.act) { if (op.actF >= (A.hitF || 4) - 3) inp.down = true; this.plan = null; return; }
+        if (op.state === 'action' && A && op.actName === this.threat.act) { if (op.actF >= (A.hitF || 4) - this.threat.off) inp.down = true; this.plan = null; return; }
+      }
+      if (r === 'clash') {   // 抢招：看着对方平A快到了才按技能
+        const A = op.act; if (op.state === 'action' && A && op.actName === this.threat.act && op.actF >= (A.hitF || 4) - this.threat.off) { const k = this.clashKey(dist); if (k) { if (k[0] === 'd') inp.down = true; inp.press('s' + k[1]); } this.threat.resp = 'done'; this.plan = null; return; }
       }
       if (r === 'parry') {
         // 来不及摆出看破架势（对手这一下马上就打到了）：改成普通防御，别白白露破绽
@@ -66,13 +70,17 @@ class AI {
   skillCancel(dist) {
     const me = this.me, A = me.act, inp = this.inp;
     if (me.state !== 'action' || !A || A.normal || A.ult || me.hitSer !== me.actSerial || !COMBO_ST.has(me.opp.state)) return false;
+    if (me.actName === 'dark_s1' && me.gkT > 0) {   // 隔空斩打中了：多半从裂口走过去接平A
+      if (this.cxSer !== me.actSerial) { this.cxSer = me.actSerial; this.cx = Math.random() < Math.min(0.95, 0.4 + this.L.cancel * 0.6) ? 's1' : null; }
+      if (this.cx !== 's1') return false; this.cx = null; inp.press('s1'); this.plan = { k: 'combo', n: 6 }; return true;
+    }
     if (this.cxSer !== me.actSerial) {
       this.cxSer = me.actSerial; this.cx = null;
-      if (Math.random() < this.L.cancel * 0.6) {
+      if (Math.random() < this.L.cancel * (me.id === 'dark' ? 0.4 : 0.6)) {
         const low = GROUND - me.y < 60;
         if (low && me.en >= ULT_COST && dist < 330 && Math.random() < this.L.ult * 0.5) this.cx = 'ult';
         else {
-          const list = (low ? (me.id === 'red' ? ['s2', 'd2', 's1'] : ['s2', 's1', 'd1']) : ['a2']).filter(k => this.can(k) && me.id + '_' + me.skillOf(k)[0] !== me.actName);
+          const list = (low ? (me.id === 'red' ? ['s2', 'd2', 's1'] : me.id === 'dark' ? ['s2', 'd1', 's1', 'd3'] : ['s2', 's1', 'd1']) : ['a2']).filter(k => this.can(k) && me.id + '_' + me.skillOf(k)[0] !== me.actName);
           if (list.length && me.cancelN < CANCEL_MAX) this.cx = list[(Math.random() * list.length) | 0];
         }
       }
@@ -87,6 +95,8 @@ class AI {
     const me = this.me, op = me.opp, inp = this.inp, h = GROUND - op.y, front = (op.x - me.x) * me.face > -10;
     if (me.id === 'red') {
       if (this.can('d2') && dist < 150 && h > 40 && op.vy > -7 && front) { inp.down = true; inp.press('s2'); return true; }
+    } else if (me.id === 'dark') {   // 地刺从对手脚下往上刺，正好打跳起来的人
+      if (this.can('d1') && dist > 90 && dist < 420 && h > 40 && h < 190 && op.vy > 0 && front) { inp.down = true; inp.press('s1'); return true; }
     } else if (me.bulkT > 0) {   // 变身后：擎天上勾
       if (this.can('d1') && dist < 160 && h > 40 && op.vy > -7 && front) { inp.down = true; inp.press('s1'); return true; }
     } else if (this.can('d1') && dist > 50 && dist < 270 && h > 60 && front) { inp.down = true; inp.press('s1'); return true; }
@@ -108,21 +118,24 @@ class AI {
     }
   }
   chooseResp(th, dist) {
-    const L = this.L, r = Math.random(), me = this.me;
+    const L = this.L, r = Math.random(), me = this.me, op = me.opp;
     if (th.kind === 'tele') return 'none';
     if (th.unblock) { if (th.kind === 'grab') return r < L.dodge ? 'jump' : 'none'; return r < L.dodge ? 'back' : 'none'; }
-    if (th.kind === 'melee') {
-      if (me.id === 'gold' && dist < 200 && this.can('d2') && r < L.parry) return 'parry';
+    if (th.kind === 'melee' && !th.far) {
+      if (me.id !== 'red' && dist < 200 && this.can('d2') && r < L.parry) return 'parry';
       if (Math.random() < L.jg) return 'jguard';
+      if (op.act && op.act.normal && !op.act.n6 && dist < 230 && Math.random() < L.cl && this.clashKey(dist)) return 'clash';
     }
+    if (th.far) return r < L.block ? 'guard' : r < L.block + L.dodge * 0.6 ? 'jump' : 'none';   // 隔空斩：裂口会跟着人走，走开没用；防住，或看准时机跳起来
     if (th.kind === 'proj') return r < L.block ? 'guard' : (r < L.block + L.dodge * 0.4 ? 'jump' : 'none');
     return r < L.block ? 'guard' : 'none';
   }
+  clashKey(dist) { const L = (this.me.id === 'gold' ? ['s1', 's2'] : ['s2', 's1']).filter(k => this.can(k)); return dist < 230 && L[0] || null; }
   scanThreat(dist) {
     const op = this.me.opp;
     if (op.state === 'action' && op.act && op.act.threat) {
       const t = op.act.threat;
-      if (dist <= t.range && op.actF < op.act.dur - 4) return { id: 'a' + op.actSerial + op.actName, act: op.actName, kind: t.kind, unblock: t.unblock };
+      if (dist <= t.range && op.actF < op.act.dur - 4) return { id: 'a' + op.actSerial + op.actName, act: op.actName, kind: t.kind, unblock: t.unblock, far: t.far && dist > 230 };
     }
     if (op.state === 'ultwait') return { id: 'u' + op.actSerial, kind: 'proj' };
     for (const e of game.ents) {
@@ -135,7 +148,7 @@ class AI {
   }
   think(dist, toward, away) {
     const me = this.me, op = me.opp, L = this.L, R = Math.random;
-    this.wait = rnd(L.think[0], L.think[1]) | 0;
+    this.wait = (rnd(L.think[0], L.think[1]) | 0) + (me.id === 'dark' ? L.dk || 0 : 0);   // dk：第三个人刀长、接招快，难度高时多想几帧，三个人才一样强
     if (op.state === 'down' || op.state === 'getup' || op.state === 'ko' || op.inv > 8) {
       // 对手倒地：隆帝趁机在他起身的位置放蛋地雷
       if (me.id === 'red' && me.boxT <= 0 && op.state === 'down' && dist > 150 && dist < 300 && this.can('d1') && R() < L.adv && !this.myTrap()) { this.plan = { k: 'press', a: 's1', down: true }; return; }
@@ -144,6 +157,8 @@ class AI {
       else this.plan = { k: 'idle', t: 12 };
       return;
     }
+    if (op.stagT > 6 && op.state === 'hit' && R() < L.combo) { const k = this.clashKey(dist); if (k) { this.plan = { k: 'press', a: 's' + k[1] }; return; } }   // 对手被弹开愣着：放技能一定接得上
+    if (op.state === 'whiff' && dist < 210 && R() < L.combo) { this.plan = { k: 'combo', n: 6 }; return; }   // 对手打空了站着收招：上去打
     if (op.state === 'stun' || (op.state === 'hit' && op.hitstun > 14)) {
       if (me.en >= ULT_COST && R() < L.ult) { this.plan = { k: 'press', a: 'ult' }; return; }
       this.plan = { k: 'combo', n: R() < L.combo ? (R() < 0.6 ? 6 : 3) : 2 }; return;
@@ -180,7 +195,7 @@ class AI {
       const left = A.dur - op.actF, active = op.actF > (A.hitF || 4) + 3;
       if (active && left >= 10 && op.hitSer !== op.actSerial && dist < 150) open = true;
     }
-    if (op.state === 'stun' || (op.state === 'hit' && op.hitstun > 10)) open = true;
+    if (op.state === 'stun' || (op.state === 'whiff' && dist < 210) || (op.state === 'hit' && op.hitstun > 10)) open = true;
     if (!open) return false;
     if (this.punSer === op.actSerial + op.state) return false;
     this.punSer = op.actSerial + op.state;
@@ -192,10 +207,11 @@ class AI {
   smartCombo(p, dist, toward) {
     const me = this.me, op = me.opp, inp = this.inp, A = me.act;
     if (!p.started) {
-      if (dist > 92) { inp[toward] = true; if (p.f > 40) this.plan = null; return; }
+      if (dist > this.near) { inp[toward] = true; if (p.f > 40) this.plan = null; return; }
       p.started = FRAME; inp.press('atk'); p.lastSer = -1; return;
     }
-    if (dist > 80 && me.grounded) inp[toward] = true;
+    if (dist > this.keep && me.grounded) inp[toward] = true;
+    if (me.actName === 'dark_s1w' || me.actName === 'dark_s1') { p.started = FRAME; p.i = 0; if (me.actName === 'dark_s1w') inp.press('atk'); return; }   // 正从裂口走出来：先按好平A
     if (me.state !== 'action' || !A) { if (FRAME - p.started > 12) this.plan = null; return; }
     if (!A.normal) { this.plan = null; return; }
     const hit = me.hitSer === me.actSerial, blocked = op.state === 'guard' && op.blockstun > 0;
@@ -204,7 +220,7 @@ class AI {
     if (A.n6) {
       // 第六下：打中了先接一轮（每段连招只能弹一次），弹过了就接奥义 / 技能收尾
       if (!hit) { if (me.actF > 16) this.plan = null; return; }
-      if (!op.n6Pop) { if (me.id === 'gold' || me.actF >= 6) { p.lastSer = me.actSerial; inp.press('atk'); } return; }
+      if (!op.n6Pop) { if (me.id !== 'red' || me.actF >= 6) { p.lastSer = me.actSerial; inp.press('atk'); } return; }
       p.lastSer = me.actSerial;
       const k = this.finisher(); if (k) { if (k[0] === 'd') inp.down = true; inp.press(k === 'ult' ? 'ult' : 's' + k[1]); }
       return;
@@ -217,7 +233,7 @@ class AI {
   finisher() {
     const me = this.me;
     if (me.en >= ULT_COST) return 'ult';
-    const list = (me.id === 'red' ? (me.boxT > 0 ? ['s2', 's3', 's1'] : ['s2', 'd2', 's1']) : (me.bulkT > 0 ? ['s2', 's1', 's3'] : ['s1', 's2'])).filter(k => this.can(k));
+    const list = (me.id === 'red' ? (me.boxT > 0 ? ['s2', 's3', 's1'] : ['s2', 'd2', 's1']) : me.id === 'dark' ? ['s2', 's1', 'd1'] : (me.bulkT > 0 ? ['s2', 's1', 's3'] : ['s1', 's2'])).filter(k => this.can(k));
     return list[0] || null;
   }
   myTrap() { for (const e of game.ents) if (e instanceof FireMine && e.owner === this.me && !e.dead) return e; return null; }
@@ -236,6 +252,13 @@ class AI {
       if (can('s3') && (dist > 220 || me.hp < op.hp)) opts.push('s3', 's3');   // 拳王附身
       if (can('d1') && dist > 200 && dist < 520 && !this.myTrap() && adv()) opts.push('d1');
       if (can('d3') && me.liveT <= 0 && dist > 280 && adv()) opts.push('d3');
+    } else if (me.id === 'dark') {   // 近身两招、影抓拉过来、地刺打远处
+      const m = me.maskT > 0;
+      if (can('s1') && (m ? dist < 260 : dist > 260)) opts.push('s1', 's1');   // 没戴口罩：隔空斩，站远了才用（近了太慢）
+      if (can('s2') && dist < (m ? 420 : 180)) opts.push('s2', 's2');   // 戴口罩：背身斩够得远
+      if (can('s3') && (m ? dist > 140 && dist < 560 && op.grounded : dist > 180 || me.hp < op.hp)) opts.push('s3', 's3', 's3', 's3');   // 戴口罩：影牢
+      if (can('d1') && dist > (m ? 240 : 180) && dist < (m ? 700 : 520) && op.grounded) opts.push('d1');
+      if (can('d3') && dist > 150 && dist < (m ? 480 : 380) && op.grounded && adv()) opts.push('d3', 'd3');
     } else if (me.bulkT > 0) {   // 爆衣变身中：冲撞 / 背摔 / 震地
       if (can('s1') && dist > 140 && dist < 420) opts.push('s1');
       if (can('s2') && dist < 150 && op.grounded) opts.push('s2', 's2');
@@ -266,7 +289,7 @@ class AI {
         inp[toward] = true; if (p.f === 1) inp.press('jump');
         if (p.f >= 8 && !p.att && me.state === 'air') {
           // 空中技：隆帝远一点斜踢下去，安皇在头顶时砸下去
-          const a2 = this.can('a2') && (me.id === 'red' ? dist > 110 && dist < 320 : me.bulkT > 0 ? dist > 60 && dist < 240 : dist < 90);
+          const a2 = this.can('a2') && (me.id === 'red' ? dist > 110 && dist < 320 : me.id === 'dark' ? (me.maskT > 0 ? dist > 40 && dist < 280 : dist > 30 && dist < 170) : me.bulkT > 0 ? dist > 60 && dist < 240 : dist < 90);
           if (a2 && p.a2 === undefined) p.a2 = Math.random() < this.L.adv;
           if (a2 && p.a2) { inp.press('s2'); p.att = true; }
           else if (dist < 160) { inp.press('atk'); p.att = true; }
@@ -277,17 +300,17 @@ class AI {
       case 'combo': {
         if (this.L.smart) { this.smartCombo(p, dist, toward); break; }
         if (!p.started) {
-          if (dist > 92) { inp[toward] = true; if (p.f > 50) this.plan = null; return; }
+          if (dist > this.near) { inp[toward] = true; if (p.f > 50) this.plan = null; return; }
           p.started = FRAME; p.i = 0;
         }
         const el = FRAME - p.started, times = N_TIMES[me.id];   // 平A 六段：按各自的节奏一下一下按
-        if (dist > 80 && me.grounded) inp[toward] = true;   // 平A 不会自己往前冲：对手被打退了就按住前进跟上去
+        if (dist > this.keep && me.grounded) inp[toward] = true;   // 平A 不会自己往前冲：对手被打退了就按住前进跟上去
         if (p.i < p.n && el >= times[p.i]) { inp.press('atk'); p.i++; }
         if (p.i >= p.n && !p.fin) {
           p.fin = true;
           if (Math.random() < this.L.cancel && (me.en < ULT_COST - 30 || me.en >= ULT_COST)) {
             // 连段收尾：隆帝连拳 / 升龙炎拳，安皇雷电连掌 / 皮带鞭
-            const list = me.id === 'red' ? ['s2', 'd2'] : ['s2', 's1'];
+            const list = me.id === 'red' ? ['s2', 'd2'] : ['s2', 's1'];   // 暗：千刃 / 隔空斩
             const s = list[(Math.random() * list.length) | 0];
             if (this.can(s)) p.ender = s;
           }
@@ -301,8 +324,8 @@ class AI {
 }
 
 // ================= 训练场假人 =================
-// 和 AI 一样只通过按键操作角色。stand 站着挨打，guard 一直按住防御，jump 原地跳来跳去，cpu 交给普通难度电脑还手
-const DUMMY_MODES = ['stand', 'guard', 'jump', 'cpu'];
+// 和 AI 一样只通过按键操作角色。stand 站着挨打，guard 一直按住防御，jump 原地跳来跳去，poke 走到跟前、每 1.5 秒出一下平A（练抢招和完美防御的时机），cpu 交给普通难度电脑还手
+const DUMMY_MODES = ['stand', 'guard', 'jump', 'poke', 'cpu'];
 class Dummy {
   constructor(me, mode) {
     this.me = me; this.own = new Input(); this.ai = new AI(me, 'normal'); this.setMode(mode); me.isAI = true;
@@ -314,5 +337,6 @@ class Dummy {
     const inp = this.own; inp.left = inp.right = false;
     inp.down = this.mode === 'guard' && game.phase === 'fight';
     if (this.mode === 'jump' && game.phase === 'fight' && this.me.grounded && NEUTRAL.has(this.me.state) && FRAME % 50 === 0) inp.press('jump');
+    if (this.mode === 'poke' && game.phase === 'fight' && NEUTRAL.has(this.me.state)) { const me = this.me, dx = me.opp.x - me.x, d = Math.abs(dx), near = me.id === 'dark' ? 150 : me.id === 'red' ? 130 : 105; if (d > near + 6) inp[dx > 0 ? 'right' : 'left'] = true; else if (FRAME % 90 === 0) inp.press('atk'); }
   }
 }

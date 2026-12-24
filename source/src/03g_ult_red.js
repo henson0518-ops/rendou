@@ -40,7 +40,7 @@ ACT.red_ult = {
       o.x = F.x + d * (84 + 16 * Math.exp(-since * 0.3)); o.y = GROUND;
     }
     if (k === RA_UP - 19) AU.play('ult_rc');
-    if (k === RA_UP) { ultHit(F, o, { src: 'fist', dmg: 45, vib: [70, 40, 120] }); ultStop(RA_USTOP); ultPunch(W / 2, H / 2, 0.8, d); AU.play('ult_r1', { duck: 1.2, solo: 1 }); o.heldPose = 'limp'; }
+    if (k === RA_UP) { ultHit(F, o, { src: 'fist', dmg: 45, up: 1.91, vib: [70, 40, 120] }); ultStop(RA_USTOP); ultPunch(W / 2, H / 2, 0.8, d); AU.play('ult_r1', { duck: 1.2, solo: 1 }); o.heldPose = 'limp'; }
     if (k > RA_UP && k < RA_DOWN) {   // 打上天
       const t = uOut((k - RA_UP) / (RA_SKY - RA_UP)), cx = clamp(F.ux + d * 90, 300, W - 300);
       o.x = lerp(F.ux + d * 84, cx + d * 95, t); o.y = lerp(GROUND, RA_TOP + 96, t) + Math.sin(k * 0.06) * 6; o.heldRot = -d * (0.35 + (k - RA_UP) * 0.013);
@@ -52,7 +52,7 @@ ACT.red_ult = {
       if (k < RA_LAND) { F.x = lerp(cx - d * 120, cx, Math.min(1, q * 3)); F.y = lerp(RA_TOP - 80, GROUND, q); o.x = lerp(cx + d * 95, cx + d * 30, Math.min(1, q * 3)); o.y = Math.min(GROUND, F.y + 150 * (1 - q)); o.heldRot = -d * 1.4; }
       if (k === RA_LAND) {
         F.x = cx; F.y = GROUND; o.x = cx + d * 60; o.y = GROUND - 1; o.heldRot = 0;
-        ultHit(F, o, { src: 'fist', dmg: 144, keep: 0, type: 'launch', kb: 7, kbY: -17, burn: 1, heavy: true, vib: [120, 60, 260] }); ultStop(RA_LSTOP); ultPunch(W / 2, H * 0.7, 1, d);
+        ultHit(F, o, { src: 'fist', dmg: 144, up: 1.87, keep: 0, type: 'launch', kb: 7, kbY: -17, burn: 1, heavy: true, vib: [120, 60, 260] }); ultStop(RA_LSTOP); ultPunch(W / 2, H * 0.7, 1, d);
         if (o.state === 'held') holdRelease(F);
         game.shake = 12; AU.play('ult_r3', { duck: 2, solo: 1 });
       }

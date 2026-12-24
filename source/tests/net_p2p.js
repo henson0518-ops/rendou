@@ -24,7 +24,7 @@ const CFG = `window.__PEERCFG = { host: '127.0.0.1', port: 9000, path: '/', secu
     const p = await c.newPage();
     p.on('pageerror', e => errs.push(id + ' PAGEERR ' + e.message + '\n' + e.stack));
     p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(id + ' ' + m.type() + ' ' + m.text()); });
-    await p.addInitScript(CFG + (bot ? `window.__NETBOT = ${JSON.stringify(bot)};` : ''));
+    await p.addInitScript('window.__NODOOR = 1;' + CFG + (bot ? `window.__NETBOT = ${JSON.stringify(bot)};` : ''));
     return p;
   };
   const A = await mk('A', 'hard'), B = await mk('B', 'hard');
@@ -38,6 +38,8 @@ const CFG = `window.__PEERCFG = { host: '127.0.0.1', port: 9000, path: '/', secu
   await A.screenshot({ path: S + 'p1_host.png' });
   // B 直接打开邀请链接
   await B.goto(link);
+  await B.waitForFunction(() => __ND.NET.pk, null, { timeout: 15000 }); await B.evaluate(() => document.querySelector('.card.gold').click());   // 联机不能选同一个，朋友换一个
+  for (const p of [A, B]) { await p.waitForFunction(() => __ND.NET.pk, null, { timeout: 15000 }); await p.evaluate(() => document.getElementById('btnGo').click()); }
   await A.waitForFunction(() => __ND.game.online && __ND.game.mode === 'fight', null, { timeout: 15000 });
   await B.waitForFunction(() => __ND.game.online && __ND.game.mode === 'fight', null, { timeout: 15000 });
   const info = await A.evaluate(() => ({ D: __ND.NET.D, rtt: __ND.NET.rtt, me: __ND.NET.me, opp: __ND.NET.opp }));

@@ -53,20 +53,23 @@ const MOCK = ME => `(() => {
         }
       }, 33);
     });
-    await p.addInitScript(MOCK('peer' + id));
+    await p.addInitScript(MOCK('peer' + id) + ';window.__NODOOR = 1;');
     await p.goto('file://' + path.join(ROOT, 'index.html'));
   }
   const A = pages.A, B = pages.B;
   await A.waitForTimeout(2000);
   for (const p of [A, B]) await p.evaluate(() => { __ND.NET.botLv = 'hell'; });
-  await B.evaluate(() => { document.querySelector('#onPick button[data-v=red]').click(); });
   await A.click('#btnOnline'); await B.click('#btnOnline');
   await A.waitForTimeout(300);
-  await A.evaluate(() => { document.querySelector('#onPick button[data-v=gold]').click(); document.querySelector('#onStage button[data-v=mall]').click(); });
+  await A.evaluate(() => { document.querySelector('#onStage button[data-v=mall]').click(); });
   await A.click('#btnHost');
   await B.waitForSelector('#onList .room button', { timeout: 5000 });
   await B.screenshot({ path: S + 'n1_lobby.png' });
   await B.click('#onList .room button');
+  // 进房后两边一起选角色：各选一个，按「就选他」
+  for (const [p, id] of [[A, 'gold'], [B, 'red']]) { await p.waitForFunction(() => __ND.NET.pk, null, { timeout: 8000 }); await p.evaluate(id => document.querySelector('.card.' + id).click(), id); }
+  await A.waitForTimeout(600); await A.screenshot({ path: S + 'n1_pick.png' });
+  for (const p of [A, B]) await p.evaluate(() => document.getElementById('btnGo').click());
   await A.waitForFunction(() => __ND.game.online && __ND.game.mode === 'fight', null, { timeout: 8000 });
   await B.waitForFunction(() => __ND.game.online && __ND.game.mode === 'fight', null, { timeout: 8000 });
   const info = await A.evaluate(() => ({ D: __ND.NET.D, rtt: __ND.NET.rtt, st: __ND.game.stage, p1: __ND.game.p1.id, p2: __ND.game.p2.id, n1: __ND.game.p1.name, n2: __ND.game.p2.name }));
@@ -115,6 +118,8 @@ const MOCK = ME => `(() => {
     const note = await B.evaluate(() => document.getElementById('resNote').textContent);
     console.log('B sees note:', note);
     await B.click('#btnAgain');
+    // 再来一局先回到选人页，亮着上一把的
+    for (const p of [A, B]) { await p.waitForFunction(() => __ND.NET.pk, null, { timeout: 15000 }); await p.evaluate(() => document.getElementById('btnGo').click()); }
     await A.waitForFunction(() => __ND.game.mode === 'fight' && __ND.NET.nf > 30, null, { timeout: 8000 });
     await B.waitForFunction(() => __ND.game.mode === 'fight' && __ND.NET.nf > 30, null, { timeout: 8000 });
     console.log('rematch started', await A.evaluate(() => __ND.NET.mid), await B.evaluate(() => __ND.NET.mid));

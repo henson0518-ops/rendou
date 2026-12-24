@@ -9,6 +9,7 @@
 // 每样东西只存“出生时的参数”，怎么画由年龄 t 算出来。
 const FX = { L: [], T: 0, f: -1, hs: 0, n: 0, mem: new WeakMap() };
 const FX_MAX = 110;
+const FIREK = { fire: 1, crim: 1, dark: 1 };   // 像火一样翻卷的几种材质
 window.__FX = FX;   // 测试用
 function fxReset() { FX.L.length = 0; FX.f = -1; FX.mem = new WeakMap(); fxWarm(); }
 // 变身后用的深红火、沙尘贴图：开场时一张一张先换好色，不要等到第一次打出来才算（会卡一下）
@@ -35,7 +36,7 @@ function fxAdd(o) {
   o.t = -(o.delay || 0); if (o.z === undefined) o.z = 1; if (o.seed === undefined) o.seed = Math.random() * 900 | 0; FX.L.push(o); return o;
 }
 const fxRnd = (a, b) => a + Math.random() * (b - a);
-const RGB = { fire: '255,110,34', crim: '255,48,40', volt: '96,170,255', gold: '255,196,96', air: '255,236,214' };
+const RGB = { dark: '132,74,255', fire: '255,110,34', crim: '255,48,40', volt: '96,170,255', gold: '255,196,96', air: '255,236,214' };
 
 // 柔光：中间亮、边上很慢地化掉，看不出一个圆
 const SOFT = {};
@@ -52,18 +53,17 @@ function fxClock() {
   FX.f = FRAME; FX.hs = hs; return dt;
 }
 function fxFrame() {   // render 开头调用一次
-  const dt = fxClock(); if (!FX.spw && game.p1 && (game.p1.id === 'gold' || game.p2.id === 'gold')) { FX.spw = true; spWarm(); }
+  FX.fr = (FX.fr || 0) + 1; const dt = fxClock(); if (!FX.spw && game.p1 && (game.p1.id === 'gold' || game.p2.id === 'gold')) { FX.spw = true; spWarm(); }
+  if (!FX.dkW && game.p1 && (game.p1.id === 'dark' || game.p2.id === 'dark')) dkWarm();
   if (dt > 0) {
-    FX.T += dt; warmCrim();
+    FX.T += dt; warmCrim(); if (FX.qk) { FX.qk *= Math.pow(0.8, dt); if (FX.qk < 0.3) FX.qk = 0; } if (FX.px || FX.py) { const k = Math.pow(0.7, dt); FX.px *= k; FX.py *= k; if (Math.abs(FX.px) + Math.abs(FX.py) < 0.4) FX.px = FX.py = 0; }
     for (const F of [game.p1, game.p2]) if (F) fxWatch(F, dt);
     for (const o of FX.L) { const t0 = o.t; o.t += dt; if (o.step && o.t > 0) o.step(o, t0 < 0 ? o.t : dt); }
     FX.L = FX.L.filter(o => o.t < o.life && !o.dead);
   }
 }
 function fxDraw(ctx, z) {
-  let on = false;
-  for (const o of FX.L) if (o.z === z && o.t >= 0) { if (!on) { ctx.save(); on = true; } ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; o.draw(ctx, o.t, o); }
-  if (on) ctx.restore();
+  for (const o of FX.L) if (o.z === z && o.t >= 0) { ctx.save(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; o.draw(ctx, o.t, o); ctx.restore(); }   // 每样东西单独存取画布状态：有的画法会平移、旋转
   for (const F of [game.p1, game.p2]) if (F && !F.hidden) { if (z === 0) fxBodyBack(ctx, F); if (z === 1) fxBodyFront(ctx, F); }
 }
 
@@ -81,7 +81,7 @@ function fxWatch(F, dt) {
   for (const n of FX_LIMBS) { const q = fxPt(F, n), L = M.p[n]; M.v[n] = L ? [(q[0] - L[0]) / dt, (q[1] - L[1]) / dt] : [0, 0]; if (M.v[n][0] ** 2 + M.v[n][1] ** 2 > 9000) M.v[n] = [0, 0]; M.p[n] = q; }
   for (const k in M.fire) { M.fire[k] *= Math.pow(0.86, dt); if (M.fire[k] < 0.05) delete M.fire[k]; }
   for (const k in M.zap) { M.zap[k] *= Math.pow(0.84, dt); if (M.zap[k] < 0.05) delete M.zap[k]; }
-  if (F.state !== 'action' || !F.act || (F.hidden && F.actName !== 'gold_d3w')) { M.ser = -1; return; }   // 瞬雷：人藏起来的那几帧，雷牛正要跑
+  if (F.state !== 'action' || !F.act || (F.hidden && !F.act.keepFx && F.actName !== 'gold_d3w')) { M.ser = -1; return; }   // 瞬雷：人藏起来的那几帧，雷牛正要跑
   const C = FXM[F.actName]; if (!C) return;
   if (M.ser !== F.actSerial) { M.ser = F.actSerial; M.cue = 0; M.m = {}; }
   const cu = C.cues || [];
@@ -92,12 +92,16 @@ function fxWatch(F, dt) {
 const fxFire = (M, nm, k) => { M.fire[nm] = Math.max(M.fire[nm] || 0, k); };
 const fxZap = (M, nm, k) => { M.zap[nm] = Math.max(M.zap[nm] || 0, k); };
 function fxBodyBack(ctx, F) {
+  if (maskOn(F) && F.hp > 0 && F.state !== 'ko' && !lite()) dkAura(ctx, F);
+  if (F.id === 'dark') { dkPulse(ctx, F); dkSweep(ctx, F); }
   if (F.boxT > 0 && F.hp > 0 && F.state !== 'ko' && !lite()) {   // 拳王附身：背后几条深红火舌贴着身体往上烧，两头长中间短，不是一圈光
     const t = FX.T, n = fxBusy() ? 2 : 3; for (let i = 0; i < n; i++) { const x = F.x + (i - (n - 1) / 2) * 32 - F.vx * 3, h = 120 + 60 * Math.sin(t * 0.09 + i * 2.1) + (i % 2) * 40; uFlame(ctx, x, F.y - 34, h, t * 0.7 + i * 7, { a: 0.6, wide: 1.25, tint: 'crim', flip: i % 2, rot: clamp(-F.vx * 0.05, -0.6, 0.6) + (i - 1) * 0.08 }); }
     fxGlow(ctx, F.x, F.y - 90, 120, RGB.crim, 0.22);
   }
 }
 function fxBodyFront(ctx, F) {
+  if (F.mark > 0 || F.markCd > 0) dkMarks(ctx, F);
+  if (F.id === 'dark') { dkWall(ctx, F); dkGlint(ctx, F); }
   const M = FX.mem.get(F); if (!M) return;
   for (const n in M.fire) {
     const k = M.fire[n], q = fxPt(F, n), v = M.v[n] || [0, 0], sp = Math.hypot(v[0], v[1]), box = F.boxT > 0;
@@ -116,14 +120,15 @@ function fxBodyFront(ctx, F) {
 
 // ---------- 贴图条：火带 ----------
 const STRIP = { n: 20, c: 2, w: 256, cw: 264, h: 72 };
-const STRIP_ROWS = STRIP.n / STRIP.c, stripRow = (kind, r) => tintCell(IMG.fx_strip, 'strip', kind === 'crim' ? 'crim' : 'dust', 0, r * STRIP.h, STRIP.c * STRIP.cw, STRIP.h);
+const STRIP_ROWS = STRIP.n / STRIP.c, stripRow = (kind, r) => tintCell(IMG.fx_strip, 'strip', kind === 'crim' || kind === 'dark' ? kind : 'dust', 0, r * STRIP.h, STRIP.c * STRIP.cw, STRIP.h);
 function stripImg(kind) {
   const im = IMG.fx_strip; if (!im || kind === 'fire') return im;
   let c; for (let r = 0; r < STRIP_ROWS; r++) c = stripRow(kind, r); return c;
 }
 // 同一套流体贴图换材质：先把局部明暗拉开（褶皱更深、亮的更亮），再按亮度套色。
 // crim 拳王附身：黑红的褶、猩红的身、橙黄到白的芯；dust 肉山掀起来的沙尘
-const FX_RAMP = { burn: [[0, 26, 6, 10], [0.14, 110, 22, 10], [0.32, 226, 70, 14], [0.50, 255, 134, 30], [0.68, 255, 198, 78], [0.84, 255, 240, 176], [1, 255, 254, 240]], crim: [[0, 18, 2, 8], [0.16, 70, 4, 12], [0.36, 176, 14, 14], [0.55, 240, 52, 16], [0.72, 255, 128, 36], [0.86, 255, 214, 120], [1, 255, 250, 226]], dust: [[0, 34, 26, 26], [0.25, 92, 74, 64], [0.5, 158, 134, 112], [0.75, 214, 192, 164], [1, 250, 236, 212]] };
+// dark 黑火：芯子是黑的，亮的是外沿那圈紫
+const FX_RAMP = { dark: [[0, 14, 6, 34], [0.12, 44, 20, 112], [0.23, 112, 62, 236], [0.31, 196, 166, 255], [0.40, 112, 60, 236], [0.54, 34, 14, 84], [0.72, 11, 5, 28], [1, 4, 2, 10]], burn: [[0, 26, 6, 10], [0.14, 110, 22, 10], [0.32, 226, 70, 14], [0.50, 255, 134, 30], [0.68, 255, 198, 78], [0.84, 255, 240, 176], [1, 255, 254, 240]], crim: [[0, 18, 2, 8], [0.16, 70, 4, 12], [0.36, 176, 14, 14], [0.55, 240, 52, 16], [0.72, 255, 128, 36], [0.86, 255, 214, 120], [1, 255, 250, 226]], dust: [[0, 34, 26, 26], [0.25, 92, 74, 64], [0.5, 158, 134, 112], [0.75, 214, 192, 164], [1, 250, 236, 212]] };
 // 一格一格地换（开场时每次只换一格，不会顿一下）；真要用到还没换的那格，当场补上
 const TINT_C = {}, TINT_T = {}, TINT_S = { ground: 0.7, boom: 0.7 };   // TINT_S：大团的烟火本来就糊，存小一号省显存
 function tintTable(id) {
@@ -166,7 +171,7 @@ function stripDraw(ctx, P, kind, st = 1, alpha = 1) {
 // w 半宽，life 每一点活几帧，feed(R, t, dt) 往里喂点（返回 false = 不再喂），rise 往上飘多少，drag 顺着初速滑多远
 function fxRib(o) {
   if (o.kind === 'air') o = Object.assign({ st: 1.5, rise: 8, lick: 0 }, o);
-  const R = Object.assign({ P: [], s: Math.random() * 200, w: 12, len: 0, kind: 'fire', fat: 1, feeding: true, rise: o.kind === 'fire' || o.kind === 'crim' ? 22 : 0 }, o);
+  const R = Object.assign({ P: [], s: Math.random() * 200, w: 12, len: 0, kind: 'fire', fat: 1, feeding: true, rise: FIREK[o.kind] ? 22 : 0 }, o);
   R.life = 400; R.span = o.life || 12; if (o.kind !== 'volt' && o.kind !== 'gold') { R.w *= 1.4; R.span *= 1.2; }
   R.step = (_, dt) => { if (R.feeding && R.feed(R, R.t, dt) === false) R.feeding = false; const P = R.P; while (P.length && FX.T - P[0].b > R.span) P.shift(); if (!R.feeding && !P.length) R.dead = true; };
   R.draw = fxRibDraw; return fxAdd(R);
@@ -199,14 +204,14 @@ function bandPath(ctx, Q, up, dn) {   // 两边半宽不同的带子
   ctx.beginPath(); ctx.moveTo(L[0], L[1]); for (let i = 1; i < n; i++) ctx.lineTo(L[i * 2], L[i * 2 + 1]); for (let i = n - 1; i >= 0; i--) ctx.lineTo(R[i * 2], R[i * 2 + 1]); ctx.closePath();
 }
 function fxRibDraw(ctx, t, R) {
-  const Q = ribPts(R), n = Q.length; if (n < 2) return; const h = Q[n - 1], k0 = Math.max(0, 1 - h[3] * 1.3), fire = R.kind === 'fire' || R.kind === 'crim', al = R.a === undefined ? 1 : R.a;
+  const Q = ribPts(R), n = Q.length; if (n < 2) return; const h = Q[n - 1], k0 = Math.max(0, 1 - h[3] * 1.3), fire = FIREK[R.kind], al = R.a === undefined ? 1 : R.a;
   if (fire) {
     if (k0 > 0.05) for (let i = n - 1, m = 0; i > 0 && m < (lite() || fxBusy() ? 1 : 2) && Q[i][3] < 0.6; i -= Math.max(4, n / 2 | 0), m++) fxGlow(ctx, Q[i][0], Q[i][1], R.w * 3.6 + 18, RGB[R.kind], 0.5 * k0 * al);   // 火光照亮周围
     // 从火带上往上舔的火舌：隔一段一条，刚划过去时冒出来，烧完缩回去；这样是一片火，不是一根绳
-    if (!lite() && !fxBusy() && R.lick !== 0) { const G = R.w > 15 ? 44 : 34; let sN = Math.ceil(Q[0][4] / G) * G; for (let i = 1; i < n; i++) { const q = Q[i]; if (q[4] < sN) continue; sN += G; const j = Math.round(q[4] / G), g = Math.sin(Math.PI * Math.min(1, q[3] * 1.25)); if (g < 0.08 || q[3] > 0.8) continue; uFlame(ctx, q[0], q[1] + q[2] * 0.4, (q[2] * 3.4 + 14) * g * (0.7 + 0.6 * uHash(j + R.seed)), Math.round(FX.T * 0.9 + j * 5.1), { a: 0.9 * al * Math.min(1, g * 1.4), rot: (uHash(j * 3 + R.seed) - 0.5) * 0.9, wide: 1.35, flip: j % 2 === 0, tint: R.kind === 'crim' ? 'crim' : undefined }); } }
+    if (!lite() && !fxBusy() && R.lick !== 0) { const G = R.w > 15 ? 44 : 34; let sN = Math.ceil(Q[0][4] / G) * G; for (let i = 1; i < n; i++) { const q = Q[i]; if (q[4] < sN) continue; sN += G; const j = Math.round(q[4] / G), g = Math.sin(Math.PI * Math.min(1, q[3] * 1.25)); if (g < 0.08 || q[3] > 0.8) continue; uFlame(ctx, q[0], q[1] + q[2] * 0.4, (q[2] * 3.4 + 14) * g * (0.7 + 0.6 * uHash(j + R.seed)), Math.round(FX.T * 0.9 + j * 5.1), { a: 0.9 * al * Math.min(1, g * 1.4), rot: (uHash(j * 3 + R.seed) - 0.5) * 0.9, wide: 1.35, flip: j % 2 === 0, tint: R.kind === 'fire' ? undefined : R.kind }); } }
     const a0 = R.age0 || 0.17; for (const q of Q) q[3] = a0 + (1 - a0) * q[3];   // 一出来就是烧开的火，不是一块实心的
     stripDraw(ctx, thinPts(Q), R.kind, R.st || 1.25, al);
-    if (R.feeding || h[3] < 0.2) fxGlow(ctx, h[0], h[1], R.w * 2.4, R.kind === 'crim' ? '255,120,90' : '255,200,110', 0.5 * k0 * al);
+    if (R.feeding || h[3] < 0.2) fxGlow(ctx, h[0], h[1], R.w * 2.4, R.kind === 'crim' ? '255,120,90' : R.kind === 'dark' ? '176,130,255' : '255,200,110', 0.5 * k0 * al);
     return;
   }
   if (R.kind === 'air') { for (const q of Q) q[3] = 0.34 + 0.66 * q[3]; stripDraw(ctx, thinPts(Q), 'air', R.st, al); return; }   // 气浪：被带起来的沙尘，一卷一卷的
@@ -344,7 +349,7 @@ function fxImpact(att, def, x, y, dir, lv, S) {
     fxBodyZap(def, 2 + lv * 2, 12 + lv * 4);
     fxSparks(x, y, 16 + lv * 10, ang, 0.9, { sp: 0.8 + lv * 0.2, blue: true, life: 18 });
     if (big) { fxRingPop(x, y, ang, 10, 96 + lv * 22, 8, '170,214,255', 6, 0, 0.34); fxSkyBolt(x + d * 20, y, 3.4 + lv, 12, {}); if (gy) { fxGroundZap(x, 200, 5, 0); fxFloorLight(x, 240, RGB.volt, 0.75, 20); } fxPuff(ex, y, 5, { rgb: '72,84,120', dir: ang, spread: 0.8, sp: 1.3, sz: 1.3, a: 0.42, life: 34, delay: 4 }); }
-  } else {   // 肉山：气浪 + 尘土 + 金色电弧，重
+  } else if (S.kind === 'dark') dkImpact(att, def, x, y, d, lv, ang); else {   // 肉山：气浪 + 尘土 + 金色电弧，重
     fxGlowPop(ex, y, 80 + lv * 34, RGB.gold, 0.5, 10, 0);
     fxRingPop(x + d * 14, y, ang, 14, 78 + lv * 26, 9, '255,240,214', 7, 0, 0.32, 0.6);
     fxFan(ex, y, ang, 0.5, 3 + lv, 96 + lv * 40, 11 + lv * 4, 'air', { life: 14 }); if (big && !/_m2$|_md1$|_md2c$/.test(att.actName)) fxBlast(ex + d * 4, y, ang, 240 + lv * 56, 30, { tint: 'dust', a: 0.85, tall: 1.1 });

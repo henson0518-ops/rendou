@@ -112,6 +112,7 @@ function moveStyle(F) {
     if (F.boxT > 0 || n.startsWith('red_b') || n === 'red_ult') return { kind: 'box' };
     return { kind: 'fire' };
   }
+  if (F.id === 'dark') return { kind: 'dark' };
   if (F.bulkT > 0 || n.startsWith('gold_m') || n === 'gold_ult') return { kind: 'bulk' };
   return { kind: 'volt' };
 }
@@ -147,8 +148,8 @@ const PERF = {
 };
 
 // ---------- 命中时触发（applyHit 里调用；只改画面层的状态和粒子） ----------
-function vfxHit(att, def, x, y, dmg, big, ult, dirX, blood) {
-  if (FXQ.on) { FXQ.fx.push(() => vfxHit(att, def, x, y, dmg, big, ult, dirX, blood)); return; }
+function vfxHit(att, def, x, y, dmg, big, ult, dirX, blood, late) {
+  if (FXQ.on) { FXQ.fx.push(() => vfxHit(att, def, x, y, dmg, big, ult, dirX, blood, late)); return; }
   const S = moveStyle(att);
   // 镜头：往打击点推一下，重击带一点倾斜
   const z = ult && big ? 0.13 : big ? 0.075 : 0.025;
@@ -162,9 +163,10 @@ function vfxHit(att, def, x, y, dmg, big, ult, dirX, blood) {
   // 手机震动（只是本机的感觉，不影响对战）
   vibrateHit(ult && big ? 90 : big ? 40 : dmg >= 25 ? 18 : 0);
   // 火 / 电 / 气浪：从对手身后喷出去（03e_fx.js）
+  if (late) { if (late === 3) ikNick(att, x, y, dirX || 1); return; }   // 拔刀斩：伤口慢半拍自己爆（03o_dark_basic.js）；3 = 墨影招路过划到的一下（03s_dark_ink2.js）
   fxImpact(att, def, x, y, dirX || 1, big ? (dmg >= 70 || ult ? 3 : 2) : dmg >= 25 ? 1 : 0, S);
   // 喷血最后发，画在火光上面，不会被爆炸的亮光盖掉
-  if (blood !== undefined) bloodFx(x, y, dirX, blood);
+  if (blood !== undefined && att.id !== 'dark') bloodFx(x, y, dirX, blood);
 }
 // ---------- 喷血（纯画面）：顺着挨打方向喷出血珠、细雾，落地成一摊血，重击还会溅到屏幕上 ----------
 // 写实的关键：血是深红不是大红、有光泽（高光 + 边缘更暗）、大小差别大（少量大滴 + 大量细沫）、飞的时候是拖尾的水滴形。
