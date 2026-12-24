@@ -441,9 +441,9 @@ ACT.red_n6 = {   // 收尾：双拳交叉打出 X，再一记炎·重拳，火�
 };
 
 // ---------- 安皇：慢而重的蛮力 + 抓摔 ----------
-ACT.gold_n1 = {   // 重掌：推出去的一巴掌，起手一闪
-  dur: 19, chain: 9, next: 'gold_n2', normal: true, hitF: 5, threat: { range: 135, kind: 'melee' },
-  run(F, f) { if (f === 1) sfx('swing'); if (f >= 5 && f <= 7) F.strike('n1', { x0: 18, x1: 100, y0: -175, y1: -95 }, { dmg: 19, stun: 22, kb: 1.6 }); },
+ACT.gold_n1 = {   // 重掌：推出去的一巴掌，起手一闪。第 4 帧打到（原来第 5 帧，极限的电脑刚好来得及防，惊雷安在极限才特别吃亏）
+  dur: 19, chain: 9, next: 'gold_n2', normal: true, hitF: 4, threat: { range: 135, kind: 'melee' },
+  run(F, f) { if (f === 1) sfx('swing'); if (f >= 4 && f <= 6) F.strike('n1', { x0: 18, x1: 100, y0: -175, y1: -95 }, { dmg: 19, stun: 22, kb: 1.6 }); },
   pose(F, f) { return f < 4 ? P({ lean: -0.15, bob: 2, aF: [2.9, 0.25], aB: [0.6, 1.6] }) : f < 12 ? P({ lean: 0.38, bob: 10, aF: [1.15, 0.1], aB: [0.3, 1.8], lF: [0.7, -0.6], lB: [-0.6, -0.1] }) : P({}); }   // 举掌过头 → 劈下
 };
 ACT.gold_n2 = {   // 反手掌：抡回来
