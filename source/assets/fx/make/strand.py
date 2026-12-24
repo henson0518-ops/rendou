@@ -38,10 +38,8 @@ def chunks(name,n,seed=4):   # 石头：在轮廓里均匀撒点，每点一块
     return [(x/W*255,y/H*255,l[int(y),int(x)]*255) for x,y in P]
 if __name__=='__main__':
     OD=sys.argv[1];o=[];tot=0
-    for n in ['bull','bear','bear2','mount','palm','fist','dragon','dragon2','bell','drum','eye']:
-        if n=='eye':
-            import spirit;Image.fromarray(spirit.eye()).save(f'{OD}/eye.png')
-        O,W,H=strands(n,N={'eye':150,'drum':130}.get(n,170));B=bytearray()
+    for n in ['bull','bear','bear2','mount','palm','fist','dragon','dragon2','bell','drum']:
+        O,W,H=strands(n,N={'drum':130}.get(n,170));B=bytearray()
         for P,b in O:
             P=P[:60];B+=bytes([len(P),int(b*255)])
             for x,y in P:B+=bytes([int(np.clip(x/W*255,0,255)),int(np.clip(y/H*255,0,255))])

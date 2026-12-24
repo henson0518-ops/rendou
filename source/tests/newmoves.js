@@ -1,0 +1,67 @@
+// 不用浏览器（几秒钟）：火焰地雷碰到就炸的比例；雷蝎尾、皮带飞膝、风火轮打中 / 被防 / 打空、接得上什么。用法：node source/tests/newmoves.js
+const { load } = require('./sim_lib.js');
+let bad = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; };
+load().then(N => {
+  const g = N.game, KB = N.KB, IN = N.P1IN, G0 = 615; let R = 7; const rnd = (a, b) => { R = (R * 16807) % 2147483647; return a + (b - a) * R / 2147483647; };
+  const mine = () => g.ents.find(e => e.constructor.name === 'FireMine' && !e.dead);
+  function start(me, foe) {
+    N.startMatch({ pc: me, vsc: foe, diff: 'easy', stage: 'roof' }); g.vs = null; g.ai2.tick = () => {}; for (let i = 0; i < 400 && g.phase !== 'fight'; i++) N.tick();
+    const a = g.p1, b = g.p2; for (const F of [a, b]) { F.setState('idle'); F.inv = 0; F.y = G0; F.vx = F.vy = 0; F.maxHp = F.hp = 9000; F.en = 100; } b.en = 0; KB.left = KB.right = KB.down = false; IN.clear(); const I = g.ai2.inp; I.clear(); I.left = I.right = I.down = false; return [a, b, I];
+  }
+  const run = (n, f) => { for (let i = 0; i < n; i++) { if (f && f(i) === false) return i; N.tick(); } return n; };
+  // 埋一颗、烧好
+  function plant(foe, wait = 45) { const [a, b, I] = start('red', foe); a.x = 200; b.x = 1000; a.face = 1; b.face = -1; a.trySkill('d1'); run(wait); a.x = 60 + 60; return [a, b, I, mine()]; }
+  const foes = ['gold', 'dark', 'red'], T = 40, tot = {};
+  const count = (k, hit) => { const q = tot[k] || (tot[k] = [0, 0]); q[1]++; if (hit) q[0]++; };
+  for (let n = 0; n < T; n++) for (const foe of foes) {
+    let [a, b, I, m] = plant(foe); const x0 = m.x;
+    // 走过去：从随机的地方开始走，走到哪算碰到（身体边挨到铁壳边）
+    b.x = x0 + rnd(130, 420); I.left = true; run(160, () => { I.left = true; return !m.dead; }); count('走过', m.dead);
+    // 退着走过去
+    [a, b, I, m] = plant(foe); a.x = 1000; b.x = m.x + rnd(130, 380); I.left = true; run(200, () => { a.x = 1100; I.left = true; return !m.dead; }); count('退着走过', m.dead);
+    // 很快地冲过去（每帧 9 到 40 像素，一帧就能跨过半颗雷）
+    [a, b, I, m] = plant(foe); b.x = m.x + rnd(150, 400); const v = rnd(9, 40); run(80, () => { if (!m.dead && b.state !== 'launched') { b.vx = 0; b.x -= v; if (b.x < 80) return false; } return !m.dead; }); count('冲过', m.dead);
+    // 自己的突进技能冲过去
+    [a, b, I, m] = plant(foe); b.x = m.x + rnd(110, 170); a.x = 100; b.trySkill(foe === 'gold' ? 's1' : foe === 'red' ? 's2' : 's1'); run(90, i => { if (i > 50) I.left = true; return !m.dead; }); count('出着招过去', m.dead);
+    // 被打飞落在上面
+    [a, b, I, m] = plant(foe); b.x = m.x + rnd(-70, 70); b.y = G0 - rnd(120, 260); b.setState('launched'); b.vy = rnd(-6, 4); b.vx = rnd(-2, 2); b.combo = 2; { const land = b.x; run(80, () => !m.dead && b.state === 'launched'); run(2); if (Math.abs(b.x - x0) < 74) count('被打飞落上去', m.dead); }
+    // 倒地滑到上面
+    [a, b, I, m] = plant(foe); b.x = m.x + 125; b.setState('down'); b.downT = 40; b.vx = -rnd(9, 14); run(40, () => !m.dead); if (m.dead || Math.abs(b.x - x0) < 74) count('倒地滑上去', m.dead);
+    // 趁人倒地埋到他身下，他起身后站着不走
+    [a, b, I] = start('red', foe); a.x = 300; b.x = 300 + rnd(100, 170); b.setState('down'); b.downT = 40; b.combo = 0; a.trySkill('d1'); run(13); m = mine(); { let inv = false; run(90, () => { if (b.inv > 0) inv = true; return !m.dead; }); count('在上面起身', m.dead && inv && b.hp < 9000); }
+    // 跳过去：不能炸
+    [a, b, I, m] = plant(foe); b.x = m.x + 100 + rnd(0, 12); I.left = true; I.press('jump'); run(42, i => { I.left = true; return b.state !== 'idle' || i < 5 ? !m.dead : false; }); count('跳过（不该炸）', m.dead);
+    // 没烧好时踩着：烧好那一下炸
+    [a, b, I] = start('red', foe); a.x = 300; b.x = 420; a.trySkill('d1'); run(13); m = mine(); { const t = run(60, () => !m.dead); count('踩着等它烧好', m.dead && m.t >= 30 && m.t <= 32); }
+  }
+  console.log('火雷：' + Object.entries(tot).map(([k, q]) => `${k} ${q[0]}/${q[1]}`).join('，'));
+  for (const k in tot) ok(k.startsWith('跳过') ? tot[k][0] === 0 : tot[k][0] === tot[k][1], `火雷 ${k}：${tot[k][0]}/${tot[k][1]}`);
+  { let [a, b, I, m] = plant('gold'); b.x = m.x; run(3); const hp = b.hp; ok(m.dead && hp < 9000 && b.state === 'launched' && b.vy < -8, '火雷炸到会掀上天'); run(100); ok(b.hp >= hp - 40, '一颗只炸一次'); }
+  { let [a, b, I, m] = plant('gold', 20); ok(!m.armed && m.t < 30, '刚埋下还没烧好'); run(24); ok(m.armed, '约半秒烧好'); a.setState('ultwait'); b.x = m.x; g.cutin = null; m.update(); ok(!m.dead, '奥义演出里不炸'); }
+  // ---------- 三个新招 ----------
+  const W = (id, k, d, o = {}) => { const [a, b, I] = start(id, id === 'gold' ? 'red' : 'gold'); a.x = 440; b.x = 440 + d; a.face = 1; b.face = -1; if (o.tf) a[id === 'gold' ? 'bulkT' : 'boxT'] = 900; if (o.air) { b.y = G0 - o.air; b.vy = -2; b.setState('air'); } if (o.guard) { I.down = true; run(20, () => { I.down = true; }); } a.trySkill(k); let free = -1, bfree = -1, lunge = 0, st = null; const x0 = a.x; run(120, i => { I.down = !!o.guard; N.tick; if (o.guard && b.blockstun > 0) st = 'block'; if (free < 0 && i > 5 && a.state !== 'action' && a.state !== 'whiff') free = i; lunge = Math.max(lunge, a.x - x0); if (b.state === 'launched') st = 'launch'; }); return { dmg: 9000 - b.hp, free, lunge, st }; };
+  for (const [id, k, nm, ds, tf] of [['gold', 'd1', '雷蝎尾', [90, 180, 250], 0], ['gold', 'd3', '皮带飞膝', [100, 220, 340], 1], ['red', 'd3', '风火轮', [100, 200, 300], 1]]) {
+    for (const t of tf ? [0, 1] : [0]) { const r = ds.map(d => W(id, k, d, { tf: t })); ok(r.every(q => q.st === 'launch' && q.dmg > 40), `${nm}${t ? '（变身后）' : ''} 近中远都打得中、把人打浮 ` + r.map(q => q.dmg).join('/')); }
+    const g0 = W(id, k, ds[1], { guard: true }), h = W(id, k, ds[1]), miss = W(id, k, 560); ok(g0.st === 'block' && g0.dmg > 0 && g0.dmg < h.dmg * 0.4, `${nm} 防得住，掉一点血 ${g0.dmg}（打中 ${h.dmg}）`);
+    ok(miss.dmg === 0 && miss.free >= 45, `${nm} 打空要站着收招 ${miss.free} 帧`); if (nm === '皮带飞膝') ok(miss.lunge < 30 && g0.lunge < 30, '没勾到、被防住都不会飞过去 ' + [miss.lunge | 0, g0.lunge | 0]);
+  }
+  // 长连段：一路连到底，中间对手没有落地。lag：看到打中以后隔几帧才按下一个键；mash：一直连点
+  const combo = (id, seq, lag) => {
+    const [a, b] = start(id, id === 'gold' ? 'red' : 'gold'); a.x = 500; b.x = 595; let i = 0, wait = 0, seen = 0;
+    for (let f = 0; f < 700 && i < seq.length; f++) { const q = seq[i], n = q[0] === 'n', is = a.actName === id + '_' + q; KB.down = IN.down = false;
+      if (is && a.hitSer === a.actSerial && b.combo) { i++; wait = lag; seen = b.combo; continue; }
+      if (seen && !b.combo) break; seen = b.combo; if (wait > 0) { wait--; N.tick(); continue; }
+      if (!is && (f % 3 === 0)) { a.en = 100; for (const k in a.cd) a.cd[k] = 0; if (n) IN.press('atk'); else { KB.down = IN.down = q[0] === 'd'; IN.press('s' + q[1]); } } N.tick(); KB.down = false; }
+    return i;
+  };
+  for (const [id, seq, nm] of [['gold', ['n3', 'd1', 'n3', 'd3', 'n3', 's1'], '平A → 雷蝎尾 → 平A → 皮带飞膝 → 平A → 连掌'], ['gold', ['n3', 'd3', 'n3', 'd1', 'n3'], '平A → 皮带飞膝 → 平A → 雷蝎尾 → 平A'], ['red', ['n3', 'd3', 'n4', 's2', 'n3', 'd2'], '平A → 风火轮 → 平A → 连拳 → 平A → 升龙']]) {
+    const r = [0, 2, 4, 6, 8].map(l => combo(id, seq, l)); ok(r.slice(0, 4).every(x => x === seq.length), `${nm}，隔 0/2/4/6/8 帧按：接到 ${r.join('、')} / ${seq.length}`);
+  }
+  // 打中的停顿里很快点一下「防御＋技能」就松手：照样出防御＋的那招，不会变成别的招
+  for (const [id, foe] of [['gold', 'red'], ['red', 'gold'], ['dark', 'red']]) for (const k of ['s1', 's2', 's3']) {
+    let good = 0; const got = {}; for (let t = 0; t < 12; t++) { const [a, b] = start(id, foe); a.x = 500; b.x = 590; b.maxHp = b.hp = 9000; IN.press('atk'); let i = 0; for (; i < 30 && !(g.hitstop > 0); i++) N.tick(); run(t % 4); KB.down = true; IN.down = true; IN.press(k); run(1); KB.down = false; let act = ''; run(60, () => { if (a.actName && !/_n\d$/.test(a.actName) && a.actName !== 'dash') { act = a.actName; return false; } }); got[act] = 1; if (act.startsWith(id + '_d')) good++; }
+    ok(good === 12, `${id} 打中时快速点一下防＋${{ s1: 'U', s2: 'I', s3: 'O' }[k]}：${good}/12 ` + Object.keys(got).join());
+  }
+  ok(W('gold', 'd1', 200, { air: 110 }).dmg > 40, '雷蝎尾打得到跳过来的人');
+  console.log(bad ? `没通过 ${bad} 项` : '全部通过'); process.exit(bad ? 1 : 0);
+}).catch(e => { console.log('测试中断 ' + e.stack); process.exit(3); });

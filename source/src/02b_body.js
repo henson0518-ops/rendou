@@ -439,7 +439,7 @@ function draw(ctx, F0, tint) {
   if (!(s > 0.3) || Math.abs(m.b) > 1e-4 || Math.abs(m.c) > 1e-4 || Math.abs(Math.abs(m.d) - s) > 1e-3) return draw0(ctx, F0, tint);
   let b = BUF.get(F0); if (!b) { const c = document.createElement('canvas'); BUF.set(F0, b = { c, x: c.getContext('2d'), f: -9, k: '', s: 0 }); }
   if (m.d > 0 && b.s !== s) { b.s = s; return draw0(ctx, F0, tint); }   // 镜头正在推拉：大小每帧都变，存了也用不上
-  const k = [s.toFixed(4), F0.face, F0.boxT > 0, F0.bulkT > 0, F0.liveT > 0, maskOn(F0), F0.ch.id, lite()].join(), d = FRAME - b.f;
+  const k = [s.toFixed(4), F0.face, F0.boxT > 0, F0.bulkT > 0, maskOn(F0), F0.ch.id, lite()].join(), d = FRAME - b.f;
   if (k !== b.k || d < 0 || d > (st ? 1 : 0)) {
     const w = Math.ceil(BW * s), h = Math.ceil(BH * s); if (b.c.width !== w || b.c.height !== h) { b.c.width = w; b.c.height = h; } else { b.x.setTransform(1, 0, 0, 1, 0, 0); b.x.clearRect(0, 0, w, h); }
     b.x.setTransform(s, 0, 0, s, BX * s - F0.x * s, BY * s - F0.y * s); b.x.globalAlpha = 1; draw0(b.x, F0, null); b.f = b.k ? FRAME : FRAME - (F0.side ? 1 : 0); b.k = st ? k : '-';
@@ -451,7 +451,7 @@ function draw0(ctx, F0, tint) {
   const X = def(F), p = F.pose, k = bSkel(F, X);
   ctx.save();
   if (X !== D[F.ch.id]) { ctx.translate(F.x, F.y); ctx.scale(BULK_SIZE, BULK_SIZE); ctx.translate(-F.x, -F.y); }   // 变身后体型放大 20%（以脚底为中心）
-  ctx.translate(F.x, F.y - F.sk.hipH + p.bob); ctx.scale(F.face * (F.fsx || 1), 1); ctx.rotate(p.rot); ctx.lineCap = 'round'; ctx.lineJoin = 'round';   // fsx：转身那两三帧人是窄的
+  ctx.translate(F.x, F.y - F.sk.hipH + p.bob); ctx.scale(F.face * (F.fsx || 1), 1); ctx.rotate(p.rot); if (p.pv) ctx.translate(0, p.pv); ctx.lineCap = 'round'; ctx.lineJoin = 'round';   // fsx：转身那两三帧人是窄的
   if (tint) { sil(ctx, F, k, X, tint); drawHead(ctx, F, tint); ctx.restore(); return; }
   LOW = lite() || ctx.globalAlpha < 0.3;       // 流畅特效、或只是淡淡一层倒影时，细褶子不画
   X.arm(ctx, F, k, true); X.leg(ctx, F, k, true); X.leg(ctx, F, k, false); X.body(ctx, F, k);

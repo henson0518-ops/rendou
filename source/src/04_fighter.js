@@ -23,7 +23,8 @@ const JUST = { win: 12, lock: 40, stag: 34 };
 const GRD = { max: 100, hold: 100 / 180, hit: 0.4, least: 4, wait: 45, regen: 100 / 300, stun: 60, imm: 120, low: 35, chip: 0.35, chipN: 0.12 };
 // 打空要还：平A打空，整下要站满 norm 帧（至少多站 least 帧）才能接下一下——出手慢的人本来就站得久，少罚一点；技能打空多站 skill 帧（只算自己身上打出去的招；飞出去的、埋在地上的还没分出中没中，不算）
 const MISS = { norm: 22, least: 3, skill: 13 };
-const FLOW_KEEP = 24;   // 第三个人：没打中时，提前按的下一招最多记多少帧
+const COMBO_LONG = 240;   // 焚天隆、惊雷安一套连了 4 秒以后（打中的停顿不算，看起来约 7 秒），下一下把人打浮时直接打飞出去，落地前打不到，免得没完没了（03_combat.js 的 applyHit）
+const FLOW_KEEP = 24;   // 没打中时，提前按的下一招最多记多少帧
 // 安皇爆衣变身：持续帧数、力量 / 速度倍率、变身期间技能键对应的肌肉招式
 const BULK_DUR = 900, BULK_DMG = 1.2, BULK_SPD = 1.1, BULK_DEF = 0.8;   // BULK_DEF：变身期间受到的伤害倍率（脂包肌抗揍）
 const BULK_SKILL = { s1: 'm1', s2: 'm2', s3: 'm3', d1: 'md1', d2: 'md2', a2: 'ma2' };
@@ -43,15 +44,17 @@ class Fighter {
     this.state = 'intro'; this.st = 0; this.act = null; this.actName = null; this.actF = 0; this.actSerial = 0;
     this.hitstun = 0; this.inv = 0; this.blockstun = 0; this.stunT = 0; this.slow = 0; this.downT = 0;
     this.cd = { s1: 0, s2: 0, s3: 0, d1: 0, d2: 0, d3: 0, a2: 0, tf: 0, s1w: 0 };   // tf：变身单独冷却，变身期间 O 键的招式不受影响 this.dashCd = 0; this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
-    this.combo = 0; this.comboDmg = 0; this.cancelN = 0; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.n6Pop = false; this.n6Snd = 0; this.oiP = 0; this.palmS = -1; this.heldRot = 0; this.heldPose = ''; this.holdTh = -Math.PI / 2; this.ultLock = -1; this.ultLand = -1; this.ultMiss = false; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0; this.vCd = 0;
+    this.combo = 0; this.comboDmg = 0; this.cbF = 0; this.cancelN = 0; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.n6Pop = false; this.n6Snd = 0; this.oiP = 0; this.palmS = -1; this.heldRot = 0; this.heldPose = ''; this.holdTh = -Math.PI / 2; this.ultLock = -1; this.ultLand = -1; this.ultMiss = false; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0; this.vCd = 0;
     this.ghosts = []; this.hitIds = new Set(); this.hitConfirm = false; this.qSk = null; this.link = null;
     this.noBelt = false; this.beltLen = 0; this.beltAmp = 0; this.flipT = -1; this.dashBack = false; this.walkDir = 1;
     this.denyT = 0;
-    this.qT = 0;   // 第三个人：技能途中先记下的下一招是第几帧按的
-    // 状态：灼烧 / 感电 / 麻痹 / 完美防御窗口 / 撞墙 / 直播
+    this.qT = 0;   // 技能途中先记下的下一招是第几帧按的
+    this.qAir = false;   // 这一招是在空中先按好的（升龙、上勾、火踵打中以后）：落地出手时，对手还没站起来就接得上
+    // 状态：灼烧 / 感电 / 麻痹 / 完美防御窗口 / 撞墙
     this.burn = 0; this.burnT = 0; this.shock = 0; this.shockT = 0; this.shockImm = 0; this.paraT = 0;
-    this.jgWin = 0; this.jgLock = 0; this.gst = GRD.max; this.gWait = 0; this.gImm = 0; this.clT = 0; this.clLock = 0; this.clSer = -1; this.clF = 0; this.stagT = 0; this.landT = -1; this.actT = 0; this.whN = 0; this.whBig = 0; this.whNx = null; this.whQ = null; this.wallUsed = false; this.liveT = 0; this.liveHits = 0; this.landF = -1;
+    this.jgWin = 0; this.jgLock = 0; this.gst = GRD.max; this.gWait = 0; this.gImm = 0; this.clT = 0; this.clLock = 0; this.clSer = -1; this.clF = 0; this.stagT = 0; this.landT = -1; this.actT = 0; this.whN = 0; this.whBig = 0; this.whNx = null; this.whQ = null; this.wallUsed = false; this.landF = -1;
     this.bulkT = 0;   // 安皇爆衣变身剩余帧数
+    this.hkF = -1; this.knF = -1; this.wlH = -1; this.wlB = -1;   // 皮带飞膝：第几帧勾到、第几帧顶到；风火轮：第几帧滚到、第几帧被防住
     this.boxT = 0; this.atkAcc = 0;   // 隆帝拳王附身剩余帧数、攻速累计
     this.maskT = 0; this.hugF = -1; this.hw = 0; this.gkT = 0; this.gkS = -1; this.gkH = -1; this.gkX = 0; this.gkD = 1; this.gkF = 0; this.gkQ = 0; this.mark = 0; this.markT = 0; this.markCd = 0;   // 暗：戴口罩剩余帧数；mark 是身上被砍的影痕
     this.pose = clonePose(this.introPose()); computeSkel(this);
@@ -79,7 +82,7 @@ class Fighter {
     this.whN = w; this.whNx = A.normal ? A.next : null; this.whQ = q || this.qSk; this.qSk = null; this.whBig = A.normal ? 0 : 1;
     if (!A.normal) { popText(this.x, this.y - 262, '落空', '#b9b2c4', 20, 30); fxq(() => fxPuff(this.x + this.face * 30, GROUND - 3, 4, { dir: this.face > 0 ? 0 : Math.PI, spread: 0.4, sp: 0.8, sz: 0.7, a: 0.35 })); }
   }
-  // 这一招打空了没有、要多站几帧：打中、被挡、连招途中都不罚；没有 threat 的（变身、埋雷、插铃、飞出去的拳风……）不罚
+  // 这一招打空了没有、要多站几帧：打中、被挡、连招途中都不罚；没有 threat 的（变身、埋雷、飞出去的拳风……）不罚
   whiffN(A) {
     if (!A || A.ult || A.air && A.normal || A.n6 || A === ACT.dash || game.phase !== 'fight' || !this.grounded || this.hp <= 0) return 0;
     if (!this.missed()) return 0;
@@ -90,7 +93,7 @@ class Fighter {
   // 打空以后站着收招：不能动、不能防；这时按的下一招先记着，站稳了马上出
   sWhiff(inp) {
     this.vx *= 0.8; this.physics();
-    for (const k of ['s1', 's2', 's3']) if (inp.take(k)) this.whQ = inp.down ? 'd' + k[1] : k;
+    for (const k of ['s1', 's2', 's3']) if (inp.take(k)) this.whQ = inp.dn ? 'd' + k[1] : k;
     if (inp.take('atk')) this.whQ = 'atk'; if (inp.take('ult')) this.whQ = 'ult';
     if (this.st < this.whN) return;
     const q = this.whQ, nx = this.whNx; this.whQ = null; this.whNx = null; this.setState('idle'); if (Math.abs(this.opp.x - this.x) > 20) this.face = sgn(this.opp.x - this.x);
@@ -112,7 +115,7 @@ class Fighter {
     this.hitIds.add(id);
     const r = w ? tradeHit(this, this.opp, p, w) : applyHit(this, this.opp, p);
     if (r && r !== 'parry') this.hitConfirm = true;
-    return r;
+    return w && this.state !== 'action' ? false : r;   // 同一刻自己也挨打了：伤害照算，但后面的动作（踢中弹起来、抱住、飞过去顶膝）不接，不然挨了打还能马上动
   }
   addGhost() {
     const sk = Object.assign({}, this.sk);
@@ -136,7 +139,6 @@ class Fighter {
       const a = rnd(TAU), r = rnd(28, 58), cy = this.y - 120, pa = this.paraT > 0;
       boltFx(this.x + Math.cos(a) * r, cy + Math.sin(a) * r * 1.6, this.x + rnd(-20, 20), cy + rnd(-70, 70), pa ? '#cff6ff' : '#fff3a0', pa ? 8 : 6, pa ? 2.6 : 1.5);
     }
-    if (this.liveT > 0 && --this.liveT === 0) popText(this.x, this.y - 280, '下播了~', '#d8d8e0', 20, 36);
     if (this.bulkT > 0) this.bulkTick();
     if (this.boxT > 0 && --this.boxT === 0) { poofAt(this.x, this.y - 120, 12); sfx('poof'); popText(this.x, this.y - 290, '拳王离体', '#ffd2a0', 22, 40); }
     if (this.maskT > 0 && --this.maskT === 0) { sfx('poof'); fxq(() => dkUnmask(this)); popText(this.x, this.y - 290, '影子散了', '#c9b4ff', 22, 40); }
@@ -144,7 +146,7 @@ class Fighter {
     if (game.phase === 'fight' && this.hp > 0) this.en = Math.min(100, this.en + 0.05);
     if (this.en >= ULT_COST && this.hp > 0 && FRAME % 5 === 0) { if (this.id === 'red') fireAt(this.x + rnd(-35, 35), this.y - rnd(0, 40), 1, 0.8); else if (this.id === 'dark') part({ x: this.x + rnd(-44, 44), y: this.y - rnd(0, 170), vy: rnd(-2.6, -1.2), life: 28, size: rnd(1.6, 3.2), type: 'dot', col: '#a884ff', glow: true }); else sparkAt(this.x + rnd(-40, 40), this.y - rnd(20, 200), 1); }
     if (this.slow > 0 && this.st % 7 === 0) part({ x: this.x + rnd(-20, 20), y: this.y - rnd(60, 200), vy: 1, grav: 0.25, life: 24, size: 4, col: '#ffc21a', type: 'dot' });
-    if (this.qSk && this.id === 'dark' && this.state !== 'action' && this.state !== 'whiff' && !NEUTRAL.has(this.state)) this.qSk = null;
+    if (this.qSk && this.state !== 'action' && this.state !== 'whiff' && this.state !== 'air' && !NEUTRAL.has(this.state)) this.qSk = null;
     switch (this.state) {
       case 'idle': case 'walk': case 'guard': case 'land': this.sNeutral(inp); break;
       case 'air': this.sAir(inp); break;
@@ -220,14 +222,14 @@ class Fighter {
     this.physics();
   }
   tryActs(inp) {
-    if (this.qSk && this.id === 'dark') {   // 上一招途中先按好的
-      const k = this.qSk, ok = !(FRAME - this.qT > FLOW_KEEP) || this.hitSer === this.actSerial; this.qSk = null;
+    if (this.qSk) {   // 上一招途中先按好的
+      const k = this.qSk, ok = !(FRAME - this.qT > FLOW_KEEP) || this.hitSer === this.actSerial, air = this.qAir && this.hitSer === this.actSerial && this.opp.combo > 0 && (this.opp.state === 'launched' || this.opp.state === 'down'); this.qSk = null; this.qAir = false;
       if (ok && k === 'ult' && this.en >= ULT_COST) { this.startUlt(); return true; }
-      if (ok && k === 'atk') { this.beginAct('dark_n1'); this.normWalk(inp); this.physics(); return true; }
-      if (ok && k !== 'ult' && k !== 'atk' && k !== 'a2' && this.trySkill(k)) return true;
+      if (ok && k === 'atk') { this.beginAct(this.id + '_n1'); this.normWalk(inp); this.physics(); return true; }
+      if (ok && k !== 'ult' && k !== 'atk' && k !== 'a2' && this.trySkill(k)) { if (air) this.link = { ser: this.actSerial, t: LINK_T }; return true; }
     }
     if (inp.take('ult')) { if (this.en >= ULT_COST) { this.startUlt(); return true; } this.deny(`奥义需${ULT_COST}气`); }
-    for (const k of ['s1', 's2', 's3']) if (inp.take(k) && this.trySkill(inp.down ? 'd' + k[1] : k)) return true;
+    for (const k of ['s1', 's2', 's3']) if (inp.take(k) && this.trySkill(inp.dn ? 'd' + k[1] : k)) return true;
     if (inp.take('atk')) { this.beginAct(this.id + '_n1'); this.normWalk(inp); this.physics(); return true; }
     if (inp.take('dash') && this.dashCd <= 0) { const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); this.beginAct('dash', { back: d === -this.face }); this.physics(true); return true; }
     if (inp.take('jump')) { this.doJump(inp); return true; }
@@ -247,14 +249,12 @@ class Fighter {
   }
   // k：s1-s3 普通技能，d1-d3 按住↓的进阶技能，a2 空中技
   skillOf(k) {
-    if (k === 'd3' && this.id === 'gold' && this.bell()) return ['d3w', this.ch.skills.d3w];
     if (k === 's1' && this.id === 'dark' && gkCan(this)) return ['s1w', this.ch.skills.s1w];   // 隔空斩打中以后再按一次：从裂口走出来
     if (this.bulkT > 0 && BULK_SKILL[k]) return [BULK_SKILL[k], this.ch.skills[BULK_SKILL[k]]];
     if (this.maskT > 0 && MASK_SKILL[k]) return [MASK_SKILL[k], this.ch.skills[MASK_SKILL[k]]];
     if (this.boxT > 0 && BOX_SKILL[k]) return [BOX_SKILL[k], this.ch.skills[BOX_SKILL[k]]];
     return [k, this.ch.skills[k]];
   }
-  bell() { for (const e of game.ents) if (e instanceof Bell && e.owner === this && !e.dead) return e; return null; }
   trySkill(k) {
     const [an, sk] = this.skillOf(k);
     const ck = sk.cdKey || k;
@@ -294,23 +294,30 @@ class Fighter {
       if (inp.take('jump') && this.airJumps > 0) { this.airJumps--; this.vy = -14 * this.jmp; this.flipT = 0; if (d) this.vx = d * 5.2; sfx('air' + this.id); jumpFx(this, true); }
       if (inp.take('dash') && this.airDash > 0 && this.dashCd <= 0) { this.airDash--; this.beginAct('dash', { back: d === -this.face }); this.physics(true); return; }
       if (inp.take('s2') && this.trySkill('a2')) { this.physics(true); return; }
+      // 空中技踢中弹起来以后，按的地面技能先记着，一落地就追上去
+      if (this.hitSer === this.actSerial && COMBO_ST.has(this.opp.state)) for (const k of ['s1', 's3']) if (inp.take(k)) { this.qSk = inp.dn ? 'd' + k[1] : k; this.qT = FRAME; this.qAir = true; }
     }
     if (d) { const m = 5.5 * this.spd; this.vx = clamp(this.vx + d * 0.45, -m, m); }
     if (this.flipT >= 0) this.flipT++;
     if (Math.abs(this.opp.x - this.x) > 20) this.face = sgn(this.opp.x - this.x);
     this.physics();
   }
-  // 第三个人的技能手感：途中按的下一招先记着，不会丢；打中后到了 cancelF 就接上；到了 freeF 人就能动（按键马上听，按住方向再等 6 帧，留住帅的那一拍）
+  // 技能手感（三个人一样）：途中按的下一招先记着，不会丢；打中后到了 cancelF 就接上；到了 freeF 人就能动（按键马上听，按住方向再等 6 帧，留住帅的那一拍）
   // freeF 以后影刀该爆的照样爆（DkFuse、影牢、地刺、刀浪都是自己在算）
   dkFlow(A, f, inp) {
     const low = GROUND - this.y < 60, no = (k, sk) => { const c = this.cd[sk.cdKey || k]; if (c > FLOW_KEEP) { this.deny('冷却中'); return true; } if (this.en < sk.cost) { this.deny('气不足'); return true; } return false; };
-    for (const k of ['s1', 's2', 's3']) if (inp.take(k)) { const key = !low && !A.air ? (k === 's2' ? 'a2' : null) : inp.down ? 'd' + k[1] : k; if (key && !no(key, this.skillOf(key)[1])) { this.qSk = key; this.qT = FRAME; } }
+    for (const k of ['s1', 's2', 's3']) if (inp.take(k)) { const key = !low && !A.air && k === 's2' ? 'a2' : inp.dn ? 'd' + k[1] : k; if (!no(key, this.skillOf(key)[1])) { this.qSk = key; this.qT = FRAME; this.qAir = A.air ? !A.freeF : !low; } }
     if (inp.take('ult')) { if (this.en >= ULT_COST) { this.qSk = 'ult'; this.qT = FRAME; } else this.deny(`奥义需${ULT_COST}气`); }
     if (inp.take('atk')) { this.qSk = 'atk'; this.qT = FRAME; }
     const q = this.qSk, turn = () => { if (Math.abs(this.opp.x - this.x) > 20) this.face = sgn(this.opp.x - this.x); };
     if (q && q !== 'atk' && low && this.hitSer === this.actSerial && COMBO_ST.has(this.opp.state) && f >= Math.max(this.hitAt + CANCEL_GAP, cancelAt(A, this))) {
       if (q === 'ult') { this.qSk = null; turn(); cancelFx(this, 3); this.startUlt(); return true; }
-      if (this.cancelN < CANCEL_MAX && q !== 'a2' && 'dark_' + this.skillOf(q)[0] !== this.actName && this.cd[this.skillOf(q)[1].cdKey || q] <= 0) { this.qSk = null; turn(); if (this.trySkill(q)) { this.cancelN++; cancelFx(this, this.cancelN); this.physics(); return true; } }
+      if (this.cancelN < CANCEL_MAX && q !== 'a2' && this.id + '_' + this.skillOf(q)[0] !== this.actName && this.cd[this.skillOf(q)[1].cdKey || q] <= 0) { this.qSk = null; turn(); if (this.trySkill(q)) { if (this.qAir) this.link = { ser: this.actSerial, t: LINK_T }; this.qAir = false; this.cancelN++; cancelFx(this, this.cancelN); this.physics(); return true; } }
+    }
+    // 自己也跟着跳高了（升龙、上勾）：打中后按 I 接空中技，按平A 接空中踢；别的技能记着，一落地就出
+    if (q && !low && !A.air && this.hitSer === this.actSerial && COMBO_ST.has(this.opp.state) && f >= this.hitAt + CANCEL_GAP) {
+      if (q === 'a2' && this.cancelN < CANCEL_MAX) { this.qSk = null; if (this.trySkill('a2')) { this.cancelN++; cancelFx(this, this.cancelN); this.physics(true); return true; } }
+      else if (q === 'atk' && f >= this.hitAt + 8) { this.qSk = null; this.airAtk = 0; this.beginAct('airk'); this.physics(); return true; }
     }
     const fr = typeof A.freeF === 'function' ? A.freeF(this) : A.freeF;
     if (this.grounded && f >= fr && (this.qSk || inp.buf.length || ((inp.left || inp.right || inp.down) && f >= fr + 6))) { this.endAct(); this.sNeutral(inp); return true; }
@@ -324,7 +331,7 @@ class Fighter {
       if (A.normal) {
         // 平A途中按技能：先记下来（后按的覆盖先按的），到能取消的那一帧马上放。
         // 这样连按平A时按的技能不会被下一下平A吃掉，按早了（还没打中）也不会丢。
-        for (const k of ['s1', 's2', 's3']) if (inp.take(k)) { const key = A.air ? (k === 's2' ? 'a2' : null) : (inp.down ? 'd' + k[1] : k); if (key) this.qSk = key; }
+        for (const k of ['s1', 's2', 's3']) if (inp.take(k)) { const key = A.air ? (k === 's2' ? 'a2' : null) : (inp.dn ? 'd' + k[1] : k); if (key) this.qSk = key; }
         if (!A.air && inp.take('ult')) this.qSk = 'ult';
         if (this.qSk) {
           // 打中（或被防）：打中后过 CANCEL_GAP 帧就能取消，最晚不超过原来接下一下平A的帧；没打中：和接下一下平A同一帧出
@@ -345,14 +352,14 @@ class Fighter {
           }
         }
       }
-      if (this.id === 'dark' && !A.normal && !A.ult && A !== ACT.dash && this.dkFlow(A, f, inp)) return;
+      if (!A.normal && !A.ult && A !== ACT.dash && this.dkFlow(A, f, inp)) return;
       if (A.next && f >= A.chain && !this.qSk && this.whiffN(A)) { if (inp.take('atk')) this.whQ = 'atk'; }   // 打空了：先记着，站稳了再接
       else if (A.next && f >= A.chain && !this.qSk && inp.take('atk')) { this.beginAct(A.next); this.normWalk(inp); this.physics(); return; }
       // 技能打中后取消：对手还在硬直 / 被打飞 / 晕眩时，可以马上接另一个技能或奥义（被防住不行）
       if (!A.normal && !A.ult && A !== ACT.dash && this.hitSer === this.actSerial && f >= Math.max(this.hitAt + CANCEL_GAP, cancelAt(A, this)) && COMBO_ST.has(this.opp.state)) {
         const low = GROUND - this.y < 60;   // 只是小跳一下（连拳上勾）也算在地面，能接地面技能和奥义；跳高了只能接空中技
         if (this.cancelN < CANCEL_MAX) for (const k of ['s1', 's2', 's3']) {
-          const key = !low ? (k === 's2' ? 'a2' : null) : (inp.down ? 'd' + k[1] : k);
+          const key = !low ? (k === 's2' ? 'a2' : null) : (inp.isD(k) ? 'd' + k[1] : k);
           if (!key || this.id + '_' + this.skillOf(key)[0] === this.actName) continue;
           if (inp.take(k) && this.trySkill(key)) { this.cancelN++; cancelFx(this, this.cancelN); this.physics(!low); return; }
         }
@@ -519,31 +526,11 @@ ctx.globalAlpha = a; ctx.drawImage(ultHalo(F.ch.rgb), F.x - 150, F.y - 260, 300,
   else if (F.hurtT > 36 && F.hp > 0) { ctx.globalAlpha = (F.hurtT - 36) / 9 * 0.32; drawFighter(ctx, F, '#ff1a2a'); }   // 白闪过后泛一下红：打到肉了
   ctx.globalAlpha = 1;
   drawGuard(ctx, F);   // 防守特效（纯画面）
-  if (F.liveT > 0 && F.hp > 0) drawLiveBadge(ctx, F);
   if (F.state === 'stun' && F.paraT <= 0) {
     const h = headWorld(F);
     ctx.fillStyle = '#ffe14d';
     for (let i = 0; i < 3; i++) { const a = FRAME * 0.15 + i * TAU / 3; star(ctx, h[0] + Math.cos(a) * 44, h[1] - 62 + Math.sin(a) * 12, 9, a); }
   }
-}
-// 隆帝直播中：头顶的 LIVE 牌子 + 观看人数
-function drawLiveBadge(ctx, F) {
-  const h = headWorld(F), x = h[0], y = h[1] - 92 + Math.sin(FRAME * 0.12) * 3;
-  const fans = 66 + F.liveHits * 233 + Math.floor((480 - F.liveT) / 12) * 7;
-  const txt = fans >= 10000 ? (fans / 10000).toFixed(1) + '万' : String(fans);
-  ctx.save(); ctx.textBaseline = 'middle'; ctx.font = '900 14px sans-serif';
-  const w1 = 50, w2 = ctx.measureText(txt).width + 30, w = w1 + w2, x0 = x - w / 2;
-  ctx.fillStyle = 'rgba(10,8,14,0.78)'; roundRect(ctx, x0, y - 12, w, 24, 6); ctx.fill();
-  ctx.fillStyle = '#ff2d55'; roundRect(ctx, x0, y - 12, w1, 24, 6); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
-  if (FRAME % 40 < 28) { ctx.beginPath(); ctx.arc(x0 + 11, y, 4, 0, TAU); ctx.fill(); }
-  ctx.fillText('LIVE', x0 + 31, y + 1);
-  ctx.textAlign = 'left'; ctx.fillStyle = '#ffd6e0';
-  ctx.beginPath(); ctx.ellipse(x0 + w1 + 11, y, 6, 4, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(x0 + w1 + 11, y, 2, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.fillText(txt, x0 + w1 + 21, y + 1);
-  ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(x0 + 4, y + 15, w - 8, 3);
-  ctx.fillStyle = '#ff5a8a'; ctx.fillRect(x0 + 4, y + 15, (w - 8) * F.liveT / 480, 3);
-  ctx.restore();
 }
 function drawShadow(ctx, F) {
   const hgt = GROUND - F.y, k = clamp(1 - hgt / 400, 0.3, 1);

@@ -651,10 +651,9 @@ const SOUNDS = {
   throw: a => { a.n(0.12, 0.25, 'bandpass', 1200, 3000, 0, 1); a.o('sine', 500, 900, 0.1, 0.08); },
   splat: a => { a.n(0.22, 0.6, 'lowpass', 900, 250); a.o('sine', 300, 80, 0.15, 0.25); },
   flick: a => { a.o('sine', 3300, 3150, 0.16, 0.035); a.o('sine', 4950, 4900, 0.1, 0.016, 0.01); },   // 耍刀收住：很轻的一声金属
+  minearm: a => { a.o('sine', 1900, 1500, 0.07, 0.07); a.n(0.32, 0.2, 'lowpass', 500, 2200, 0, 0.8); },   // 火雷烧热了：轻轻一声
   ting: a => { a.o('sine', 2600, 2600, 0.35, 0.16); a.o('sine', 3900, 3900, 0.25, 0.08, 0.03); },
-  laser: a => { a.o('sawtooth', 1600, 260, 0.5, 0.13); a.o('square', 820, 180, 0.5, 0.06); a.n(0.5, 0.15, 'bandpass', 3000, 800, 0, 2); },
   shutter: a => { a.n(0.035, 0.6, 'highpass', 3500, 3500); a.n(0.05, 0.45, 'highpass', 2500, 2500, 0.07); a.o('sine', 1760, 1760, 0.12, 0.07, 0.12); },
-  beep: a => { a.o('square', 1320, 1320, 0.06, 0.06); a.o('square', 1320, 1320, 0.06, 0.06, 0.1); },
   thunder: a => { a.n(0.9, 0.85, 'lowpass', 3500, 180); a.o('sawtooth', 70, 30, 0.7, 0.25); a.n(0.15, 0.5, 'highpass', 2000, 2000); },
   zap: a => { for (let i = 0; i < 4; i++) a.o('square', rnd(400, 1400), rnd(200, 900), 0.04, 0.07, i * 0.035); },
   whip: a => { a.n(0.13, 0.45, 'bandpass', 1800, 6500, 0, 2); a.o('sawtooth', 300, 2200, 0.08, 0.07); },
@@ -682,9 +681,7 @@ const SOUNDS = {
   charge: a => { a.o('sawtooth', 120, 600, 0.5, 0.08); a.n(0.5, 0.2, 'bandpass', 400, 3000, 0, 3); },
   dragon: a => { a.n(1.2, 0.6, 'lowpass', 400, 1800, 0, 0.8); a.o('sawtooth', 80, 40, 1.2, 0.25); a.o('sawtooth', 120, 60, 1.0, 0.15, 0.1); },
   parry: a => a.ui('parry', { r: rnd(0.98, 1.02) }),
-  bell: a => { a.o('square', 540, 540, 0.5, 0.06); a.o('triangle', 810, 790, 0.6, 0.1); a.o('sine', 1350, 1300, 0.4, 0.05, 0.01); a.n(0.04, 0.4, 'bandpass', 2500, 2500); },
   emote: a => { a.o('triangle', 660, 990, 0.1, 0.09); a.o('sine', 990, 1320, 0.14, 0.07, 0.07); },   // 发表情：轻轻两声上扬
-  live: a => { [880, 1175, 1568].forEach((f, i) => a.o('sine', f, f, 0.18, 0.12, i * 0.07)); },
   para: a => { a.o('sawtooth', 70, 60, 0.5, 0.16); for (let i = 0; i < 6; i++) a.o('square', rnd(800, 2400), rnd(300, 900), 0.03, 0.06, i * 0.06); },
   win: a => { a.koTail(); a.ui('win'); },
   lose: a => { a.koTail(); a.ui('lose'); }
@@ -700,9 +697,11 @@ function sfx(n) {
 
 // ================= 输入 =================
 class Input {
-  constructor() { this.left = false; this.right = false; this.down = false; this.buf = []; this.emo = 0; }   // emo：这一方刚发的表情编号（0 = 没发）
-  press(a) { this.buf.push({ a, t: FRAME }); if (this.buf.length > 12) this.buf.shift(); }
-  take(a) { const i = this.buf.findIndex(b => b.a === a); if (i < 0) return false; this.buf.splice(i, 1); return true; }
+  constructor() { this.left = false; this.right = false; this.down = false; this.dn = false; this.buf = []; this.emo = 0; }   // emo：这一方刚发的表情编号（0 = 没发）
+  // d：按下技能键那一刻防御键是不是按着。打中的停顿里按键要等停顿完才读，那时防御键可能已经松开了，照按下那一刻算，不会出错招
+  press(a) { this.buf.push({ a, t: FRAME, d: this.down }); if (this.buf.length > 12) this.buf.shift(); }
+  take(a) { const i = this.buf.findIndex(b => b.a === a); if (i < 0) return false; this.dn = this.buf[i].d || this.down; this.buf.splice(i, 1); return true; }   // dn：刚取出的这个键算不算“防御＋”
+  isD(a) { const b = this.buf.find(b => b.a === a); return !!(b && b.d) || this.down; }   // 还没取出来，先看这个键算不算“防御＋”
   prune() { if (this.buf.length) this.buf = this.buf.filter(b => FRAME - b.t <= 8); }
   clear() { this.left = this.right = this.down = false; this.buf.length = 0; this.emo = 0; }
 }
