@@ -12,6 +12,8 @@ const URL = 'file://' + path.resolve(__dirname, '../../index.html');
   const tap = s => p.evaluate(s => document.querySelector(s).click(), s), go = n => p.evaluate(n => window.__go(n), n);
   const st = () => p.evaluate(() => { const g = __ND.game, t = s => document.querySelector(s).textContent; const P = g.p1 || {}, Q = g.p2 || {}; return { pair: P.id + '-' + Q.id, mode: g.mode, train: !!g.train, dummy: g.train && g.train.dummy, sel: document.querySelector('#scrSelect').classList.contains('show'), me: t('#seatMe b'), op: t('#seatOp b'), tag: t('#seatOp i'), n1: P.name, n2: Q.name, big: (document.querySelector('.card.on') || { dataset: {} }).dataset.id || 'random', foe: document.querySelector('.sel').classList.contains('foe') }; });
   await open(); await tap('#btnStart'); await go(3);
+  // 角上的两个按钮没被别的东西盖住，手指真的点得到（tap 是直接 click，查不出来）
+  ok(await p.evaluate(() => !document.elementFromPoint || ['#btnSelBack', '#btnFullSel', '#btnGo', '#btnHelp', '#seatMe', '#seatOp'].every(s => { const e = document.querySelector(s), r = e.getBoundingClientRect(); if (!r.width) return true; const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!h && (e === h || e.contains(h)); })), '选人页：返回主页、全屏、开战、两个位置都没被盖住');
   let s = await st(); ok(s.op === '随机' && s.tag === '电脑' && !s.foe, '第一次打开：对手是随机，先选自己'); await tap('#btnSelBack');
   const ids = ['red', 'dark', 'gold'];
   for (const tr of [false, true]) {

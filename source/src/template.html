@@ -396,6 +396,7 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 .sel.solo .seat.act:before{box-shadow:inset 0 0 0 1px var(--s),inset 0 calc(var(--u)*-.3) 0 var(--s)}
 .sel.solo .seat span{color:rgba(243,236,223,.72)}.sel.solo .seat.act span{color:var(--s)}
 .sel.solo #seats{z-index:1}
+.sel .btn.back,.sel .btn.fullsel{z-index:2}   /* 顶上那一排（#seats）铺满整行，不能盖住左右两角的「返回主页」「全屏」 */
 .seat.rnd img{display:none}
 .seat.rnd:after{content:"?";flex:none;width:calc(var(--u)*5);order:-1;text-align:center;font-family:var(--fd);font-weight:900;font-size:calc(var(--u)*3.6);line-height:1;color:var(--s)}
 .sel.solo #seatMid em{font-style:italic;font-size:calc(var(--u)*3)}
