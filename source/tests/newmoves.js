@@ -63,5 +63,16 @@ load().then(N => {
     ok(good === 12, `${id} 打中时快速点一下防＋${{ s1: 'U', s2: 'I', s3: 'O' }[k]}：${good}/12 ` + Object.keys(got).join());
   }
   ok(W('gold', 'd1', 200, { air: 110 }).dmg > 40, '雷蝎尾打得到跳过来的人');
+  // ---------- 惊雷安的平A 和两个摔 ----------
+  { const hs = []; let last = 0; const [a, b] = start('gold', 'red'); a.x = 500; b.x = 595;
+    for (let f = 0; f < 400 && hs.length < 7; f++) { if (g.hitstop <= 0 && f % 3 === 0 && a.actName !== 'gold_n6') IN.press('atk'); N.tick(); if (g.hitstop > last) hs.push(g.hitstop); last = g.hitstop; }
+    ok(hs.length === 7 && hs[2] > hs[0] && hs[2] > hs[1] && hs[6] > Math.max(...hs.slice(0, 6)), '惊雷安平A 停顿：快、快、重，砸地那一下最重 ' + hs.join('/')); }
+  for (const foe of ['red', 'dark', 'gold']) for (const [mv, nm] of [['gold_n6', '过肩摔'], ['gold_m2', '背摔']]) for (const [x, face] of [[600, 1], [600, -1], [70, 1], [1210, -1]]) {
+    const [a, b] = start('gold', foe); a.x = x; b.x = x + face * 85; a.face = face; b.face = -face; if (mv === 'gold_n6') { b.setState('hit'); b.hitstun = 30; }
+    a.beginAct(mv); let top = 0, land = null, held = 0, stop = 0; run(110, () => { if (b.state === 'held') { held++; top = Math.max(top, G0 - b.y); } else if (held && land === null) land = (b.x - a.x) * face; stop = Math.max(stop, g.hitstop); });
+    ok(top > 60 && (x === 600 ? land < -60 : isFinite(land)) && b.state !== 'held' && b.x > 30 && b.x < 1250 && stop >= 12 && b.hp < 9000, `${nm} 摔 ${foe}${x === 600 ? '' : '（贴着场边）'}：扛过头顶、砸在身后 ${land | 0}，砸地停 ${stop}`);
+  }
+  { const [a, b, I] = start('gold', 'red'); a.x = 600; b.x = 685; b.setState('hit'); b.hitstun = 30; b.en = 100; a.beginAct('gold_n6'); run(60, () => { if (b.state === 'held' && g.hitstop <= 0) { I.press('dash'); } return b.state === 'held' || !(a.hugF >= 0); }); const hp = b.hp; run(60); ok(b.hp === hp && hp > 8900, '被扛着时用替身脱得了身，不再挨砸'); }
+  { const [a, b] = start('gold', 'red'); a.x = 600; b.x = 685; b.setState('hit'); b.hitstun = 30; a.beginAct('gold_n6'); run(60, () => !(a.hugF >= 0 && a.actF - a.hugF > 4)); N.applyHit(b, a, { dmg: 10, type: 'hit', kb: 3, unblock: true, fx: 'red' }); run(3); ok(b.state !== 'held', '扛到一半自己挨打：放手，不会把人卡在半空'); }
   console.log(bad ? `没通过 ${bad} 项` : '全部通过'); process.exit(bad ? 1 : 0);
 }).catch(e => { console.log('测试中断 ' + e.stack); process.exit(3); });

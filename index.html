@@ -1648,7 +1648,7 @@ const CHARS = {
     id: 'gold', defName: '惊雷安', tag: '金发眼镜 · 灵活控制型',
     desc: '金发眼镜青年，掌心带电，背后甩得出雷蝎尾，皮带能当鞭子也能当钩子，奶牛纹衬衫暗藏玄机。',
     head: 'headB', hitHead: 'hitHeadB', hitChinX: 0.4, hitSide: true, cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, eyesX: [0.31, 0.7], headH: 112,
-    col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 1.22, ultMul: 1.26, skMul: 0.8,
+    col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 1.02, ultMul: 1.26, skMul: 0.9,
     buckle: '#d5d9de',
     skills: {
       s1: { name: '雷电连掌', short: '连掌', cost: 20, cd: 300, desc: '带电冲上去连拍五掌，最后一记雷掌把人打浮；一路叠感电，追上去再打就麻痹' },
@@ -2387,7 +2387,7 @@ function put(p, o) { return flat(p, o); }
 const GRD = { lean: 0.1, bob: 2, hd: 0, aF: [0.75, 1.55], aB: [0.45, 1.85], lF: [0.42, -0.4], lB: [-0.32, -0.08], tw: 0.05, hx: 1 };
 const BOXG = { lean: 0.2, bob: 5, hd: 0.06, aF: [0.75, 2.3], aB: [0.55, 2.4], lF: [0.45, -0.45], lB: [-0.35, -0.25], tw: 0.1, hx: 2 };
 const LAND = [[0, { lean: 0.15, bob: 6, hd: 0, aF: [1.0, 0.9], aB: [0.2, 1.2], lF: [0.6, -0.7], lB: [-0.35, -0.5], tw: 0.2, hx: 2 }], [3, { lean: 0.4, bob: 21, hd: 0.2, aF: [0.4, 1.1], aB: [-0.1, 1.2], lF: [0.95, -1.4], lB: [-0.5, -0.8] }], [9, { lean: 0.28, bob: 12, hd: 0.1, aF: [0.6, 1.4], aB: [0.2, 1.5], lF: [0.7, -0.95], lB: [-0.45, -0.5] }], [17, GRD]];
-const THROW = [[0, { lean: 0.42, bob: 14, hd: 0.05, aF: [1.7, 0.45], aB: [1.55, 0.5], lF: [0.9, -1.0], lB: [-0.65, -0.5], tw: 0.2, hx: 5 }], [4, { lean: 0.0, bob: 16, aF: [2.3, 0.45], aB: [2.2, 0.5], lF: [0.75, -1.15], lB: [-0.4, -0.9], hx: 6 }], [8, { lean: -0.55, bob: 2, hd: -0.35, aF: [3.0, 0.15], aB: [2.9, 0.2], lF: [0.5, -0.5], lB: [-0.35, -0.3], hx: 9 }], [11, { lean: -0.95, bob: 9, hd: -0.45, aF: [3.25, 0.15], aB: [3.15, 0.2], lF: [0.65, -0.95], lB: [-0.3, -0.65], hx: 10 }], [14, { lean: -0.8, bob: 20, hd: -0.25, aF: [3.7, 0.3], aB: [3.6, 0.3], lF: [0.85, -1.4], lB: [-0.5, -0.85], hx: 4 }], [19, { lean: -0.55, bob: 23 }], [27, { lean: 0.0, bob: 10, hd: 0, aF: [1.9, 1.1], aB: [1.6, 1.2], lF: [0.6, -0.8], lB: [-0.4, -0.5], hx: 1 }], [36, GRD]];
+const THROW = [[0, { lean: 0.42, bob: 18, hd: 0.05, aF: [1.6, 0.5], aB: [1.45, 0.55], lF: [0.9, -1.2], lB: [-0.65, -0.7], tw: 0.2, hx: 3 }], [3, { lean: 0.05, bob: 6, aF: [2.5, 0.3], aB: [2.4, 0.35], lF: [0.7, -0.9], lB: [-0.45, -0.5], hx: 8 }], [5.5, { lean: -0.35, bob: -8, hd: -0.35, aF: [3.05, 0.02], aB: [2.95, 0.05], lF: [0.45, -0.2], lB: [-0.4, -0.05], hx: 10 }], [9, { lean: -0.95, bob: 6, hd: -0.45, aF: [3.4, 0.05], aB: [3.3, 0.08], lF: [0.65, -0.9], lB: [-0.3, -0.6], hx: 11 }], [12, { lean: -1.0, bob: 27, hd: -0.2, aF: [3.95, 0.1], aB: [3.85, 0.1], lF: [0.95, -1.6], lB: [-0.55, -1.05], hx: 2 }], [15, { lean: -0.85, bob: 30, aF: [3.9, 0.2], aB: [3.8, 0.2] }], [21, { lean: -0.1, bob: 13, hd: 0, aF: [1.9, 1.1], aB: [1.6, 1.2], lF: [0.6, -0.8], lB: [-0.4, -0.5], hx: 1 }], [30, GRD]];
 const DP = [[0, { lean: 0.36, bob: 19, hd: 0.08, aF: [0.1, 1.9], aB: [0.7, 1.7], lF: [0.9, -1.35], lB: [-0.6, -0.8], tw: -0.8, hx: 0 }], [2, { lean: 0.08, bob: 8, aF: [1.5, 1.2], tw: 0.2, hx: 5 }], [5, { lean: -0.24, bob: 0, hd: -0.25, aF: [2.95, 0.12], aB: [0.0, 0.9], lF: [1.4, -1.75], lB: [-0.15, -0.25], tw: 1.15, hx: 7 }], [13, { lean: -0.2, aF: [3.1, 0.04], lF: [1.2, -1.45], lB: [-0.1, -0.35] }], [26, { lean: 0.06, hd: 0, aF: [2.2, 0.8], aB: [0.6, 1.1], lF: [0.7, -0.9], lB: [-0.2, -0.75], tw: 0.4, hx: 2 }], [90, {}]];
 const PLANT = n => [[0, { lean: 0.05, bob: 6, hd: 0, aF: [1.2, 1.2], aB: [0.5, 1.6], lF: [0.6, -0.7], lB: [-0.4, -0.3], tw: 0, hx: 1 }], [n - 6, { lean: -0.06, bob: 8, aF: [2.1, 0.8], tw: -0.4 }], [n, { lean: 0.56, bob: 23, hd: 0.2, aF: [0.72, 0.12], aB: [0.0, 1.2], lF: [1.05, -1.5], lB: [-0.6, -0.75], tw: 0.9, hx: 4 }], [n + 5, { lean: 0.5, bob: 21, aF: [0.55, 0.35], tw: 0.7 }], [n + 16, GRD]];
 const KEYS = {
@@ -2414,11 +2414,11 @@ const KEYS = {
   dark_n6: [[0, { ...GRD, lean: 0.2, bob: 16, aF: [1.5, 1.2], aB: [0.3, 1.1], lF: [0.9, -1.1], lB: [-0.6, -0.6], tw: -1.0, hx: 0 }], [2.4, { lean: 0.62, bob: 32, hd: -0.12, aF: [0.0, 2.0], aB: [1.2, 0.9], lF: [1.25, -1.85], lB: [-0.75, -1.2], tw: -1.6, hx: -14 }], [4.4, { lean: 0.5, bob: 26, hd: -0.15, aF: [1.45, 0], aB: [-0.8, 0.8], lF: [1.35, -1.6], lB: [-1.05, -0.4], tw: 1.4, hx: 10 }], [4.9, { lean: 0.46, bob: 25, tw: 1.6 }], [5, { lean: 0.2, bob: 24, hd: 0.05, aF: [-1.5, 0.05], aB: [0.9, 0.9], lF: [0.9, -1.3], lB: [-0.8, -0.8], tw: -1.4, hx: 0 }], [7.4, { lean: 0.52, bob: 30, hd: -0.05, aF: [1.45, 0], aB: [-1.1, 0.3], lF: [1.45, -1.75], lB: [-1.25, -0.12], tw: 1.4, hx: 16 }], [8.8, { lean: 0.48, bob: 28, hd: 0.0, aF: [1.6, 0.05], aB: [-1.2, 0.3], tw: 1.5, hx: 17 }], [10.4, { lean: 0.28, bob: 20, hd: 0.14, aF: [1.0, 1.3], aB: [0.5, 1.5], lF: [1.1, -1.35], lB: [-0.9, -0.3], tw: 0.2, hx: 8 }], [11.8, { lean: 0.2, bob: 15, hd: 0.26, aF: [0.35, 1.35], aB: [0.55, 1.5], lF: [0.9, -1.0], lB: [-0.72, -0.25], tw: -0.7, hx: 2 }], [19, { lean: 0.1, bob: 7, hd: 0.2, lF: [0.6, -0.55], lB: [-0.5, -0.15], tw: -0.4 }], [27.9, { lean: 0.02, bob: 3, hd: 0.0, aF: [0.45, 1.3], aB: [0.4, 1.4], tw: 0.7, hx: 1 }], [28, { lean: 0.04, bob: 5, hd: 0.04, aF: [-0.1, 1.0], aB: [0.3, 1.2], lF: [0.48, -0.45], lB: [-0.38, -0.1], tw: -0.9, hx: 0 }], [42, GRD]],
   dark_air: [[0, { lean: 0.0, bob: 0, hd: -0.05, aF: [2.6, 0.7], aB: [0.7, 1.2], lF: [0.8, -1.7], lB: [-0.2, -1.4], tw: -0.8, hx: -2 }], [3, { lean: 0.36, hd: 0.1, aF: [1.2, 0], aB: [-0.8, 0.6], lF: [0.5, -1.2], lB: [-0.6, -1.2], tw: 1.0, hx: 6 }], [7, { lean: 0.44, aF: [0.5, 0], aB: [-1.2, 0.4], tw: 1.2 }], [30, { lean: 0.05, hd: 0, aF: [1.0, 0.9], aB: [-0.4, 0.9], lF: [0.6, -0.7], lB: [-0.3, -0.9], tw: 0.2, hx: 1 }]],
   // 安皇：重，先抡开再砸，身体跟着重量走
-  gold_n1: [[0, { ...GRD, lean: 0.0, bob: 5, aF: [1.6, 1.2], aB: [0.6, 1.5], tw: -0.3, hx: -2 }], [2.5, { lean: -0.22, bob: -1, hd: -0.1, aF: [2.95, 0.35], aB: [0.7, 1.2], lF: [0.4, -0.25], lB: [-0.4, -0.05], tw: -0.75, hx: -4 }], [5, { lean: 0.36, bob: 11, hd: 0.02, aF: [1.35, 0.08], aB: [0.0, 1.4], lF: [0.78, -0.68], lB: [-0.66, -0.12], tw: 0.95, hx: 8 }], [7.5, { lean: 0.5, bob: 16, hd: 0.08, aF: [0.72, 0.15], aB: [-0.25, 1.2], tw: 1.15, hx: 8 }], [10.5, { lean: 0.3, bob: 11, hd: 0, aF: [0.5, 0.75], aB: [0.2, 1.1], lF: [0.66, -0.6], lB: [-0.55, -0.15], tw: 0.5, hx: 2 }], [19, GRD]],
-  gold_n2: [[0, { ...GRD, lean: 0.12, bob: 8, aF: [1.0, 0.9], aB: [0.9, 1.0], tw: 0.2, hx: 0 }], [3.5, { lean: -0.32, bob: -3, hd: -0.16, aF: [3.15, 0.55], aB: [2.95, 0.65], lF: [0.42, -0.2], lB: [-0.42, -0.05], tw: 0.05, hx: 7 }], [5, { lean: -0.36, hd: -0.18 }], [7, { lean: 0.42, bob: 13, hd: 0.02, aF: [1.35, 0.08], aB: [1.2, 0.18], lF: [0.86, -0.85], lB: [-0.72, -0.2], tw: 0.2, hx: 6 }], [9.5, { lean: 0.68, bob: 21, hd: 0.14, aF: [0.5, 0.2], aB: [0.35, 0.3], lF: [0.92, -1.0], tw: 0.25, hx: 2 }], [13, { lean: 0.42, bob: 15, hd: 0.05, aF: [0.2, 0.7], aB: [0.35, 0.9], lF: [0.7, -0.8], lB: [-0.55, -0.3], tw: 0.4, hx: 0 }], [22, GRD]],
-  gold_n3: [[0, { ...GRD, lean: 0.18, bob: 10, aF: [0.4, 1.1], aB: [0.8, 1.2], lF: [0.3, -0.6], lB: [-0.35, -0.4], tw: 0.6, hx: 0 }], [3, { lean: 0.02, bob: 8, aF: [1.1, 0.9], aB: [-0.4, 0.9], lF: [-0.35, -1.1], lB: [0.05, -0.35], tw: 1.05, hx: 3 }], [6, { lean: -0.26, bob: 0, aF: [0.0, 0.9], aB: [0.9, 0.7], lF: [1.05, -1.5], lB: [-0.12, -0.12], tw: 0.0, hx: 7 }], [8, { lean: -0.44, hd: -0.05, aF: [-0.95, 0.4], aB: [1.5, 0.5], lF: [1.72, -0.06], lB: [-0.2, -0.04], tw: -0.95, hx: 10 }], [11, { lean: -0.5, hd: -0.1, aF: [-1.15, 0.35], aB: [1.7, 0.4], lF: [1.88, -0.02], tw: -1.2 }], [14, { lean: -0.22, bob: 2, hd: 0, aF: [-0.4, 0.9], aB: [1.0, 0.9], lF: [1.25, -1.35], lB: [-0.12, -0.15], tw: -0.5, hx: 5 }], [19, { lean: 0.12, bob: 8, aF: [0.5, 1.3], aB: [0.5, 1.5], lF: [0.6, -0.75], lB: [-0.35, -0.25], tw: 0, hx: 1 }], [26, GRD]],
-  gold_n4: [[0, { ...GRD, lean: 0.22, bob: 14, aF: [-0.3, 0.9], aB: [-0.2, 0.9], lF: [0.75, -1.35], lB: [-0.2, -0.9], tw: 0, hx: 0 }], [3, { lean: -0.08, bob: 0, aF: [-0.9, 0.5], aB: [-0.7, 0.5], lF: [1.7, -1.3], lB: [-0.1, -0.5], hx: 6 }], [6, { lean: -0.34, hd: -0.12, aF: [-1.5, 0.35], aB: [-1.15, 0.45], lF: [2.8, -0.08], lB: [-0.35, -0.5], tw: -0.5, hx: 9 }], [9, { lean: 0.22, bob: 4, hd: 0, aF: [0.5, 0.6], aB: [0.2, 0.9], lF: [1.4, 0], lB: [-0.45, -0.65], tw: 0.3, hx: 5 }], [11.5, { lean: 0.46, bob: 14, hd: 0.12, aF: [1.0, 0.7], aB: [0.3, 0.9], lF: [0.85, -0.08], lB: [-0.6, -0.75], tw: 0.5, hx: 2 }], [16, { lean: 0.3, bob: 14, hd: 0.05, aF: [0.6, 1.0], aB: [0.3, 1.3], lF: [0.85, -0.85], lB: [-0.5, -0.55], tw: 0.2 }], [28, GRD]],
-  gold_n5: [[0, { ...GRD, lean: 0.12, aF: [0.2, 1.1], aB: [0.9, 1.0], tw: -0.2 }], [3, { lean: -0.12, bob: 5, hd: -0.05, aF: [-0.85, 0.7], aB: [2.35, 0.45], lF: [0.5, -0.4], lB: [-0.5, -0.2], tw: -0.6, hx: -4 }], [6, { lean: 0.38, bob: 9, hd: 0.05, aF: [1.5, 0.25], aB: [1.4, 0.3], lF: [0.8, -0.65], lB: [-0.65, -0.1], tw: 0.3, hx: 8 }], [8.5, { lean: 0.32, bob: 12, aF: [1.25, 1.1], aB: [1.2, 1.15], tw: 0.1 }], [13, { lean: 0.02, bob: 14, hd: -0.04, aF: [1.05, 1.35], aB: [1.0, 1.4], lF: [0.62, -0.95], lB: [-0.52, -0.55], hx: -4 }], [26, GRD]],
+  gold_n1: [[0, { ...GRD, lean: -0.05, bob: 5, aF: [2.3, 0.9], aB: [0.6, 1.5], tw: -0.9, hx: -4 }], [1.4, { lean: -0.12, bob: 3, aF: [2.75, 0.55], tw: -1.15, hx: -6 }], [3, { lean: 0.38, bob: 9, aF: [1.75, 0], aB: [-0.4, 1.2], lF: [0.9, -0.7], lB: [-0.75, -0.05], tw: 1.15, hx: 11 }], [4.6, { lean: 0.46, bob: 12, aF: [1.15, 0.05], tw: 1.35, hx: 12 }], [6.5, { lean: 0.28, bob: 11, aF: [0.75, 0.7], aB: [0.1, 1.2], lF: [0.75, -0.75], lB: [-0.55, -0.3], tw: 1.05, hx: 4 }], [14, GRD]],
+  gold_n2: [[0, { ...GRD, lean: 0.24, bob: 12, aF: [0.5, 0.9], aB: [0.3, 1.3], lF: [0.7, -0.8], lB: [-0.5, -0.4], tw: 1.1, hx: 0 }], [1.3, { lean: 0.22, bob: 16, aF: [0.15, 1.0], tw: 1.3, hx: -2 }], [3, { lean: 0.18, bob: 4, hd: -0.06, aF: [1.85, 0], aB: [-0.6, 0.9], lF: [0.95, -0.6], lB: [-0.8, 0], tw: -1.0, hx: 12 }], [4.8, { lean: -0.04, bob: -1, hd: -0.14, aF: [2.6, 0.02], aB: [-0.9, 0.7], tw: -1.35, hx: 14 }], [7.3, { lean: 0.08, bob: 6, hd: 0, aF: [1.9, 0.9], aB: [0.2, 1.2], lF: [0.55, -0.6], lB: [-0.45, -0.3], tw: -0.5, hx: 4 }], [14, GRD]],
+  gold_n3: [[0, { ...GRD, lean: 0.18, bob: 10, aF: [0.9, 1.1], aB: [0.6, 1.2], lF: [0.3, -0.6], lB: [-0.35, -0.4], tw: 0.4, hx: 0 }], [2.4, { lean: 0.06, bob: 13, aF: [1.1, 0.9], aB: [-0.6, 0.9], lF: [-0.45, -1.2], lB: [0.05, -0.5], tw: 1.25, hx: 1 }], [5, { lean: -0.22, bob: 0, aF: [0.0, 0.9], aB: [0.9, 0.7], lF: [1.0, -1.6], lB: [-0.12, -0.12], tw: 0.0, hx: 8 }], [7, { lean: -0.48, bob: -3, hd: -0.05, aF: [-1.05, 0.35], aB: [1.6, 0.4], lF: [1.72, 0], lB: [-0.22, -0.02], tw: -1.05, hx: 14 }], [9.6, { lean: -0.56, hd: -0.12, aF: [-1.25, 0.3], aB: [1.8, 0.3], lF: [1.95, 0], tw: -1.35, hx: 15 }], [12.5, { lean: -0.2, bob: 4, hd: 0, aF: [-0.4, 0.9], aB: [1.0, 0.9], lF: [1.25, -1.45], lB: [-0.12, -0.25], tw: -0.5, hx: 5 }], [17, { lean: 0.12, bob: 8, aF: [0.5, 1.3], aB: [0.5, 1.5], lF: [0.6, -0.75], lB: [-0.35, -0.25], tw: 0, hx: 1 }], [23, GRD]],
+  gold_n4: [[0, { ...GRD, lean: 0.24, bob: 18, aF: [-0.3, 0.9], aB: [-0.2, 0.9], lF: [0.8, -1.5], lB: [-0.2, -1.0], tw: 0, hx: 0 }], [2.2, { lean: -0.12, bob: -4, aF: [-0.9, 0.5], aB: [-0.7, 0.5], lF: [1.8, -1.2], lB: [-0.1, -0.5], hx: 6 }], [4.8, { lean: -0.42, bob: -10, hd: -0.14, aF: [-1.6, 0.3], aB: [-1.25, 0.4], lF: [2.95, 0], lB: [-0.4, -0.5], tw: -0.6, hx: 10 }], [7, { lean: 0.3, bob: 8, hd: 0.04, aF: [0.7, 0.5], aB: [0.3, 0.8], lF: [1.25, 0], lB: [-0.5, -0.75], tw: 0.4, hx: 6 }], [9, { lean: 0.54, bob: 20, hd: 0.16, aF: [1.1, 0.6], aB: [0.35, 0.8], lF: [0.85, -0.05], lB: [-0.7, -0.95], tw: 0.6, hx: 2 }], [12, { lean: 0.32, bob: 14, hd: 0.05, aF: [0.3, 1.2], aB: [0.7, 1.2], lF: [0.8, -0.85], lB: [-0.5, -0.55], tw: 0 }], [24, GRD]],
+  gold_n5: [[0, { ...GRD, lean: 0.12, bob: 8, aF: [0.0, 1.1], aB: [0.9, 1.0], tw: -0.2 }], [1.8, { lean: -0.16, bob: 7, hd: -0.05, aF: [-0.95, 0.6], aB: [2.45, 0.45], lF: [0.5, -0.4], lB: [-0.55, -0.25], tw: -0.7, hx: -6 }], [4, { lean: 0.42, bob: 10, hd: 0.05, aF: [1.55, 0.08], aB: [1.4, 0.12], lF: [0.9, -0.7], lB: [-0.72, -0.08], tw: 0.3, hx: 11 }], [5.5, { lean: 0.44, bob: 11, tw: 0.35 }], [8, { lean: -0.2, bob: 16, hd: -0.08, aF: [1.05, 1.6], aB: [0.95, 1.65], lF: [0.7, -1.05], lB: [-0.62, -0.7], tw: -0.1, hx: -9 }], [22, GRD]],
   gold_s2: [[0, { ...GRD, lean: 0.04, aF: [0.2, 0.4], aB: [0.6, 1.6], tw: -0.3 }], [5, { lean: -0.2, bob: 7, aF: [-0.8, 0.5], aB: [0.95, 1.2], lF: [0.5, -0.5], lB: [-0.55, -0.3], tw: -1.0, hx: -6 }], [8, { lean: -0.24, bob: 9, aF: [-1.15, 0.6], tw: -1.2 }], [11, { lean: 0.26, bob: 5, aF: [1.35, 0.25], aB: [-0.2, 0.9], lF: [0.8, -0.55], lB: [-0.62, 0], tw: 0.9, hx: 7 }], [13, { lean: 0.4, bob: 8, aF: [1.58, 0], aB: [-0.55, 0.9], tw: 1.2, hx: 9 }], [17, { lean: 0.32, aF: [1.5, 0.1], tw: 1.05 }], [22, { lean: -0.14, bob: 13, hd: -0.04, aF: [1.25, 0.9], aB: [0.4, 1.4], lF: [0.62, -0.85], lB: [-0.62, -0.55], tw: -0.2, hx: -7 }], [30, { lean: -0.2, bob: 12, aF: [0.95, 1.35], tw: -0.6 }], [44, GRD]],
   gold_d2c: [[0, { ...GRD, lean: 0.0, aF: [-0.5, 0.9], tw: -0.9, hx: -5 }], [2, { lean: 0.26, bob: 6, aF: [1.2, 0.3], aB: [-0.2, 0.9], lF: [0.8, -0.55], lB: [-0.66, 0], tw: 0.8, hx: 6 }], [4, { lean: 0.44, bob: 8, aF: [1.6, 0], aB: [-0.55, 0.9], tw: 1.2, hx: 9 }], [10, { lean: 0.38, aF: [1.82, 0.05], tw: 1.1 }], [18, { lean: 0.05, bob: 8, aF: [1.3, 0.8], aB: [0.2, 1.4], lF: [0.6, -0.6], lB: [-0.5, -0.3], tw: 0.1, hx: 0 }], [34, GRD]],
   gold_d1: [[0, { ...GRD, lean: 0.06, aF: [0.6, 1.5], tw: 0.1 }], [5, { lean: -0.14, bob: 15, hd: 0.06, aF: [0.8, 1.8], aB: [-0.8, 0.9], lF: [0.86, -1.15], lB: [-0.8, -0.6], tw: -0.5, hx: -5 }], [10, { lean: -0.2, bob: 19, aF: [0.95, 1.9], aB: [-0.95, 0.8], tw: -0.8, hx: -7 }], [13, { lean: 0.6, bob: 18, hd: -0.1, aF: [1.35, 0.12], aB: [-1.2, 0.3], lF: [1.05, -1.0], lB: [-0.95, -0.2], tw: 1.0, hx: 9 }], [20, { lean: 0.66, bob: 22, tw: 1.15 }], [34, { lean: 0.42, bob: 15, hd: 0, aF: [1.0, 0.8], aB: [-0.4, 1.0], lF: [0.8, -0.8], lB: [-0.65, -0.3], tw: 0.5, hx: 3 }], [50, GRD]],
@@ -2445,7 +2445,7 @@ function flurry(o, t, per, g, reachA, lean) {
 function track(F, name, f) {
   switch (name) {
     case 'gold_n6': return F.hugF >= 0 ? [THROW, f - F.hugF] : [N6MISS, f];
-    case 'gold_m2': return F.hugF >= 0 ? [THROW, (f - F.hugF) * 1.25] : [M2, f];
+    case 'gold_m2': return F.hugF >= 0 ? [THROW, f - F.hugF] : [M2, f];
     case 'red_d2': case 'gold_md1': case 'red_a2': case 'red_ba2': if (F.landF >= 0) return [LAND, f - F.landF]; break;
     case 'airk': if (F.id === 'dark') return [KEYS.dark_air, f]; break;
     case 'dark_a2': case 'dark_ka2': if (F.landF >= 0) return null; break;
@@ -2791,6 +2791,7 @@ function landHit(att, def, p) {
   // 喷血分级：轻 / 中 / 重 / 爆（奥义、KO、超重击）；拿刀的那位砍人不见血，飞出来的是影子碎片
   const blood = att.id === 'dark' ? 0 : def.hp <= 0 || vd >= 90 || (ULT_SRC[p.src] && big) ? 3 : vd >= 55 ? 2 : vd >= 30 ? 1 : 0;
   if (!p.clean) vfxHit(att, def, hx, hy, dmg, big, !!ULT_SRC[p.src], dirX, blood, p.late);   // 特效 2.0 + 喷血（纯画面）
+  if (!p.clean && att.id === 'gold' && !ULT_SRC[p.src]) { const nm = p.src || att.actName, late = p.late; fxq(() => gPop(att, def, nm, hx, hy, dirX, late)); }   // 惊雷安：对手被打成什么样、镜头往哪推（03j_spirit.js）
   // 打击音效分级：轻 / 中 / 重 / 爆；招式自带音效时再垫一层肉感；连击越多越亮；反击加一声重音
   const six = p.type === 'knock' && (p.src === 'n6far' || att.actName === att.id + '_n6');   // 平A第六下（近身或飞出去的月牙）
   def.n6Snd = six && att.id === 'red' && def.hp > 0 ? 1 : 0;   // 被隆帝第六下打倒：落地或弹起的那一帧要响一声低沉的火爆（只用来挑声音）
@@ -2799,7 +2800,7 @@ function landHit(att, def, p) {
   sfx(p.sfx || tier); if (p.sfx && p.sfx !== tier) sfx(tier === 'hit' ? 'thump' : tier);
   // 加厚：按招式本来的伤害分（连到后面伤害打折，声音不打折）。平A前五下和空中踢不加；第六下、技能按中 / 重 / 爆加
   if (def.hp <= 0) { /* K.O. 有自己的一整套，不再加厚 */ }
-  else if (six) { if (att.id === 'red') sfx('n6hit'); else if (p.src) sfx('thH'); }   // 安皇过肩摔的那一声留到砸地那一帧（ACT.gold_n6）
+  else if (six) { if (att.id === 'red') sfx('n6hit'); else if (p.src) sfx('thH'); }   // 惊雷安过肩摔的那一声在砸地那一帧（ACT.gold_n6）
   else if (!ULT_SRC[p.src] && !(att.act && att.act.normal && !p.src) && !/airk$|_ult$/.test(att.actName || '')) { const b = p.dmg || 0; if (b >= 90) sfx('thX'); else if (b >= 55) sfx('thH'); else if (b >= 25) sfx('thM'); }
   sfx('flesh');   // 拳拳到肉：每一下都垫一声闷肉响
   if (att && ATK_HIT[att.id]) sfx(ATK_HIT[att.id]);   // 打中时的属性音效：隆帝烫一下的「噗嗞」，安皇电一下的「啪滋滋」
@@ -2906,12 +2907,12 @@ function addShock(def) {
 const ACT = {};
 // 平A 六段（借鉴刀光连段：一下接一下不停，角度不断变，最后交叉 X 再一记大月牙收尾）。两人风格分开：
 //   隆帝：快拳连打的拳击风格（火）——刺拳、刺拳、直拳、勾拳、上勾、交叉双拳 + 炎·重拳，出手快、单下轻
-//   安皇：慢而重、带抓摔的蛮力风格（电）——重掌、反手掌、回旋鞭腿、跳劈、交叉锁抱、过肩摔，出手慢、单下重
+//   惊雷安：灵活、控制、带点搞笑（电）——正反手两巴掌、回旋鞭腿、跳劈、电绳捆人、过肩摔，快快重，最后一摔最重
 // 每一招的火 / 电 / 气浪在 03i_moves.js 的 FXM 里编排（纯画面），这里只有对战。
 // 平A 自己不往前冲：按住前进就边打边往前走（NORM_WALK），不按就站在原地打，按住后退边打边退（见 04_fighter.js）。
-const N6_LOOP = 18, N6_POP_STUN = 30, RED_POP = 5, RED_LOOP = 9;
+const N6_POP_STUN = 30, RED_POP = 5, RED_LOOP = 9;
 // 第六下打中时再按过平A：对手弹起来站着踉跄（N6_POP_STUN 帧硬直，每段连招只弹一次），然后自动转身从第一下接着打。
-// N6_LOOP：安皇从抓住算第几帧接第一下；RED_POP / RED_LOOP：隆帝炎·重拳打中后第几帧弹起 / 接第一下
+// 惊雷安的写在 GTH；RED_POP / RED_LOOP：隆帝炎·重拳打中后第几帧弹起 / 接第一下
 function n6PopOpp(F, pullX) {
   const o = F.opp;
   if (!(o.hp > 0 && !o.n6Pop && (o.state === 'launched' || o.state === 'down'))) return false;
@@ -2923,7 +2924,7 @@ function n6PopOpp(F, pullX) {
 function n6Loop(F, next) { if (Math.abs(F.opp.x - F.x) > 20) F.face = sgn(F.opp.x - F.x); F.beginAct(next); }
 // 第六下远程月牙（N6Flame / N6Bolt）还在飞：平A途中按的技能先等它打中（或飞完）再出，打中了就带 link 接得上
 function n6ProjAlive(F) { for (const e of game.ents) if ((e instanceof N6Flame || e instanceof N6Bolt || e instanceof N6Shade) && e.owner === F && !e.dead) return true; return false; }
-const N_TIMES = { red: [0, 7, 14, 22, 31, 41], gold: [0, 10, 21, 34, 48, 62], dark: [0, 9, 18, 29, 42, 55] };   // 连按节奏（电脑和测试用）
+const N_TIMES = { red: [0, 7, 14, 22, 31, 41], gold: [0, 7, 15, 28, 40, 50], dark: [0, 9, 18, 29, 42, 55] };   // 连按节奏（电脑和测试用）
 window.__N_TIMES = N_TIMES;   // 测试用
 
 // 出招时垫的属性音效（真实录音，见 01_core.js 的 loadAtk）：招式放某个音效的那一下，再加一层火 / 电的声音。键是「角色_招式」，值是 { 招式里原来的音效名: 属性音效 }
@@ -2992,87 +2993,106 @@ ACT.red_n6 = {   // 收尾：双拳交叉打出 X，再一记炎·重拳，火�
   }
 };
 
-// ---------- 安皇：慢而重的蛮力 + 抓摔 ----------
-ACT.gold_n1 = {   // 重掌：推出去的一巴掌，起手一闪
-  dur: 19, chain: 9, next: 'gold_n2', normal: true, hitF: 5, threat: { range: 135, kind: 'melee' },
-  run(F, f) { if (f === 1) sfx('swing'); if (f >= 5 && f <= 7) F.strike('n1', { x0: 18, x1: 100, y0: -175, y1: -95 }, { dmg: 19, stun: 22, kb: 1.6 }); },
-  pose(F, f) { return f < 4 ? P({ lean: -0.15, bob: 2, aF: [2.9, 0.25], aB: [0.6, 1.6] }) : f < 12 ? P({ lean: 0.38, bob: 10, aF: [1.15, 0.1], aB: [0.3, 1.8], lF: [0.7, -0.6], lB: [-0.6, -0.1] }) : P({}); }   // 举掌过头 → 劈下
+// ---------- 惊雷安（注释里的「安皇」）：左右开弓两巴掌 → 回旋腿 → 劈腿 → 电绳捆住 → 过肩摔。节奏是「快、快、重 / 重、快、摔」 ----------
+// 手感（12-25 用户「安没有另外两个角色打的爽」）：前两下 3 帧就到，重的两下停得久、震得大；掌和腿带出来的雷舔到哪就打到哪（画法和长度在 03j_spirit.js 的 FXM.gold_n*，这里的 x1 要一起改）
+// 打中的画面（对手被打成什么样、雷怎么炸、镜头往哪推）各下各画：late: 4 → 03j_spirit.js 的 gPop；这里只管停顿、震屏、声音
+const gnHit = (F, k, box, p, snd) => { const r = F.strike(k, box, Object.assign({ fx: 'gold', late: 4, hy: F.opp.y - p.at }, p));   // at：打在离脚多高的地方（巴掌在脸上、鞭腿在腰上）
+  if (r === 'hit' && F.opp.hp > 0) for (const n of snd) sfx(n); return r; };
+ACT.gold_n1 = {   // 正手一巴掌：抡过来扇
+  dur: 14, chain: 6, next: 'gold_n2', normal: true, hitF: 3, threat: { range: 185, kind: 'melee' },
+  run(F, f) { if (f === 1) sfx('swing'); if (f >= 3 && f <= 5) gnHit(F, 'n1', { x0: 10, x1: 150, y0: -185, y1: -85 }, { at: 168, dmg: 15, stun: 18, kb: 1.8, hitstop: 6, shake: 5, sfx: 'crack' }, ['thM']); },
+  pose(F, f) { return f < 2 ? P({ lean: -0.1, bob: 4, aF: [2.6, 0.6], aB: [0.6, 1.5] }) : f < 9 ? P({ lean: 0.38, bob: 9, aF: [1.7, 0.02], aB: [-0.4, 1.2], lF: [0.9, -0.7], lB: [-0.75, -0.05] }) : P({}); }
 };
-ACT.gold_n2 = {   // 反手掌：抡回来
-  dur: 22, chain: 10, next: 'gold_n3', normal: true, hitF: 7, threat: { range: 135, kind: 'melee' },
-  run(F, f) { if (f === 1) sfx('swing'); if (f >= 7 && f <= 9) F.strike('n2', { x0: 15, x1: 104, y0: -175, y1: -90 }, { dmg: 20, stun: 24, kb: 1.8, fx: 'gold' }); },
-  pose(F, f) { return f < 5 ? P({ lean: -0.3, bob: 2, aF: [3.3, 0.5], aB: [3.0, 0.6] }) : f < 14 ? P({ lean: 0.5, bob: 14, aF: [0.85, 0.1], aB: [0.7, 0.2], lF: [0.8, -0.8], lB: [-0.65, -0.2], hd: 0.08 }) : P({}); }   // 双手抡到脑后 → 往斜下砸
+ACT.gold_n2 = {   // 反手再扇回来，从下往上撩
+  dur: 14, chain: 7, next: 'gold_n3', normal: true, hitF: 3, threat: { range: 190, kind: 'melee' },
+  run(F, f) { if (f === 1) sfx('swing'); if (f >= 3 && f <= 5) gnHit(F, 'n2', { x0: 10, x1: 155, y0: -200, y1: -85 }, { at: 160, dmg: 16, stun: 20, kb: 1.8, hitstop: 7, shake: 6, sfx: 'crack' }, ['thM', 'hitM']); },
+  pose(F, f) { return f < 2 ? P({ lean: 0.2, bob: 14, aF: [0.3, 1.0], aB: [0.3, 1.3], lF: [0.7, -0.8], lB: [-0.5, -0.4] }) : f < 9 ? P({ lean: 0.1, bob: 2, aF: [2.2, 0], aB: [-0.7, 0.8], lF: [0.95, -0.6], lB: [-0.8, 0], hd: -0.1 }) : P({}); }
 };
-ACT.gold_n3 = {   // 回旋鞭腿：转一整圈，腿风拉出一个圈
-  dur: 26, chain: 12, next: 'gold_n4', normal: true, hitF: 8, threat: { range: 145, kind: 'melee' },
+ACT.gold_n3 = {   // 回旋鞭腿（重）：转一整圈，腿风拉出一个圈，拦腰抽进去
+  dur: 23, chain: 12, next: 'gold_n4', normal: true, hitF: 7, threat: { range: 205, kind: 'melee' },
   run(F, f) {
-    if (f === 2) sfx('swing');
-    if (f === 6) sfx('swing');
-    if (f >= 8 && f <= 10) F.strike('n3', { x0: 8, x1: 124, y0: -185, y1: -78 }, { dmg: 26, stun: 26, kb: 2.2, fx: 'gold' });
+    if (f === 1) sfx('swing');
+    if (f === 5) sfx('swing');
+    if (f >= 7 && f <= 9) gnHit(F, 'n3', { x0: 0, x1: 172, y0: -185, y1: -70 }, { at: 118, dmg: 29, stun: 27, kb: 3.2, hitstop: 10, shake: 10, sfx: 'hitM' }, ['thH', 'thump']);
   },
   pose(F, f) {
-    if (f < 4) return P({ lean: -0.1, bob: 6, lF: [0.3, -0.3], lB: [-0.6, -0.4], aF: [-0.3, 1.2], aB: [1.2, 1.2] });
-    if (f < 8) return P({ lean: -0.25, bob: 2, lF: [1.1, -1.2], lB: [-0.2, -0.1], aF: [-0.9, 0.6], aB: [0.9, 0.8] });
-    if (f < 17) return P({ lean: -0.4, lF: [1.72, -0.08], lB: [-0.15, -0.05], aF: [-0.8, 0.5], aB: [1.4, 0.6], hd: -0.08 });
+    if (f < 3) return P({ lean: -0.1, bob: 6, lF: [0.3, -0.3], lB: [-0.6, -0.4], aF: [-0.3, 1.2], aB: [1.2, 1.2] });
+    if (f < 7) return P({ lean: -0.25, bob: 2, lF: [1.1, -1.2], lB: [-0.2, -0.1], aF: [-0.9, 0.6], aB: [0.9, 0.8] });
+    if (f < 15) return P({ lean: -0.4, lF: [1.72, -0.08], lB: [-0.15, -0.05], aF: [-0.8, 0.5], aB: [1.4, 0.6], hd: -0.08 });
     return P({});
   }
 };
-ACT.gold_n4 = {   // 跳起来竖着下劈腿
-  dur: 28, chain: 13, next: 'gold_n5', normal: true, hitF: 9, threat: { range: 140, kind: 'melee' },
+ACT.gold_n4 = {   // 跳起来竖着下劈腿（重）：一道雷跟着脚后跟砸到底
+  dur: 24, chain: 11, next: 'gold_n5', normal: true, hitF: 7, threat: { range: 185, kind: 'melee' },
   run(F, f) {
-    if (f === 2) { F.vy = -6.5; sfx('swing'); }   // 原地小跳，往前不往前由玩家按方向决定
-    if (f >= 9 && f <= 11) F.strike('n4', { x0: 12, x1: 112, y0: -210, y1: -45 }, { dmg: 28, stun: 30, kb: 1.8, fx: 'gold' });
+    if (f === 1) { F.vy = -6; sfx('swing'); }   // 原地小跳，往前不往前由玩家按方向决定
+    if (f >= 7 && f <= 9) gnHit(F, 'n4', { x0: 6, x1: 150, y0: -230, y1: -20 }, { at: 150, dmg: 28, stun: 28, kb: 1.4, hitstop: 9, shake: 11, sfx: 'hitM' }, ['thH', 'zap', 'thump']);
   },
   pose(F, f) {
-    return f < 6 ? P({ lean: -0.2, lF: [2.7, -0.15], lB: [-0.3, -0.7], aF: [-1.4, 0.4], aB: [-1.0, 0.5] })
-      : f < 18 ? P({ lean: 0.3, bob: 8, lF: [1.0, -0.05], lB: [-0.4, -0.5], aF: [0.4, 0.6], aB: [0.1, 0.9] }) : P({});
+    return f < 5 ? P({ lean: -0.2, lF: [2.7, -0.15], lB: [-0.3, -0.7], aF: [-1.4, 0.4], aB: [-1.0, 0.5] })
+      : f < 15 ? P({ lean: 0.3, bob: 8, lF: [1.0, -0.05], lB: [-0.4, -0.5], aF: [0.4, 0.6], aB: [0.1, 0.9] }) : P({});
   }
 };
-ACT.gold_n5 = {   // 交叉锁抱：双手交叉打出 X，打中就一把揪过来（下一下过肩摔）
-  dur: 26, chain: 13, next: 'gold_n6', normal: true, hitF: 6, threat: { range: 130, kind: 'melee' },
+ACT.gold_n5 = {   // 电绳捆人：两手甩出两股电，捆住就一把揪过来（下一下过肩摔）
+  dur: 22, chain: 9, next: 'gold_n6', normal: true, hitF: 4, threat: { range: 200, kind: 'melee' },
   run(F, f) {
     if (f === 1) sfx('swing');
-    if (f >= 6 && f <= 8) {
-      const r = F.strike('n5', { x0: 10, x1: 120, y0: -205, y1: -70 }, { dmg: 18, stun: 32, kb: 0, fx: 'gold' });
-      if (r === 'hit') { F.opp.pullX = F.x + F.face * 62; sfx('zap'); popText(F.x, F.y - 300, '抓!', '#ffe680', 26, 36); }
-    }
+    if (f >= 4 && f <= 6 && gnHit(F, 'n5', { x0: 10, x1: 165, y0: -205, y1: -60 }, { at: 130, dmg: 14, stun: 32, kb: 0, hitstop: 6, shake: 5 }, ['zap', 'thM']) === 'hit') { F.opp.pullX = F.x + F.face * 62; popText(F.x, F.y - 300, '抓!', '#ffe680', 26, 36); }
   },
   pose(F, f) {
-    if (f < 3) return P({ lean: 0.05, bob: 4, aF: [-0.6, 1.9], aB: [-0.4, 1.9] });
-    if (f < 9) return P({ lean: 0.3, bob: 6, aF: [1.6, 0.1], aB: [1.25, 0.15], lF: [0.6, -0.5], lB: [-0.5, 0] });
+    if (f < 2) return P({ lean: 0.05, bob: 4, aF: [-0.6, 1.9], aB: [-0.4, 1.9] });
+    if (f < 7) return P({ lean: 0.3, bob: 6, aF: [1.6, 0.1], aB: [1.25, 0.15], lF: [0.6, -0.5], lB: [-0.5, 0] });
     return P({ lean: 0.2, bob: 8, aF: [1.3, 0.9], aB: [1.1, 1.0], lF: [0.6, -0.7], lB: [-0.6, -0.3] });   // 揪住
   }
 };
-ACT.gold_n6 = {   // 收尾：过肩摔！把人从头顶抡到身后砸在地上，落点炸开一道贴地的电光月牙
-  dur: 46, chain: 24, normal: true, n6: true, hitF: 6, threat: { range: 120, kind: 'grab' },
-  cancelF: F => F.hugF >= 0 ? F.hugF + 16 : n6ProjAlive(F) ? 999 : 0,   // 摔中了要等砸到地上才能接技能；跺出去的电光月牙还在飞就等它打中
+// 过肩摔：抓住（轻轻一顿）→ 抡过头顶 → 砸在身后（重重一顿，伤害大半在这一下）。被抡的人由 gnThrow 每帧摆：越过头顶时慢一点，往下砸越来越快
+const GTH = { slam: 12, pop: 15, loop: 18, end: 38 };   // 从抓住算：第几帧砸到地、弹起、接第二轮的第一下
+function gnThrow(F, k) {
+  const o = F.opp, h = o.sk ? o.sk.hipH : 100; let x, up, r;
+  if (k <= 5) { const u = k / 5, e = 1 - (1 - u) * (1 - u); x = lerp(60, 16, e); up = lerp(h, 236, e); r = 1.45 * u * u; }   // 提起来，人往前倒
+  else { const u = (k - 5) / (GTH.slam - 5), e = Math.pow(u, 1.9); x = lerp(16, -104, Math.sin(u * Math.PI / 2)); up = lerp(236, 30, e); r = -1.45 - 0.55 * Math.sin(Math.PI * u) - 0.12 * u; if (k === 6) o.face = F.face; }   // 到了头顶一拧身，仰面朝天砸下去，背先着地，头朝外
+  o.x = clamp(F.x + F.face * x, ARENA_L, ARENA_R); o.y = F.y - up + h; o.heldRot = r; o.vx = o.vy = 0;
+}
+// 抓住：人被提起来，之后每帧由 gnThrow 摆；gnDrop 是砸到地的那一帧；摔到一半自己被打断就放手
+function gnGrab(F, f) { const o = F.opp; F.hugF = f; F.vx = 0; o.setState('held'); o.heldPose = ''; o.face = -F.face; gnThrow(F, 0); sfx('dash'); }
+function gnDrop(F, p) { const o = F.opp; o.setState('launched'); o.y = GROUND - 1; o.pose.rot = -Math.PI / 2; o.pose.ly = 1; o.heldRot = 0; if (applyHit(F, o, Object.assign({ type: 'knock', otg: true, unblock: true, heavy: true, dirX: -F.face, hy: GROUND - 40 }, p)) === 'hit') { sfx('slam'); if (o.hp > 0) sfx('thX'); } }
+function gnLetGo(F) { const o = F.opp; if (F.hugF >= 0 && o && o.state === 'held') { o.setState('launched'); o.vy = -3; o.vx = 0; o.heldRot = 0; o.y = Math.min(o.y, GROUND - 1); } }
+ACT.gold_n6 = {
+  dur: 46, chain: 24, normal: true, n6: true, hitF: 4, threat: { range: 130, kind: 'grab' },
+  cancelF: F => F.hugF >= 0 ? F.hugF + GTH.slam + 2 : n6ProjAlive(F) ? 999 : 0,   // 摔中了要等砸到地上才能接技能；跺出去的电光月牙还在飞就等它打中
   start(F) { F.hugF = -1; F.n6Again = false; },
+  end: gnLetGo,
   lockMove: F => F.hugF >= 0,   // 摔中了站稳不动，方向键不管用
   run(F, f, inp) {
+    const o = F.opp;
     if (f === 1) sfx('swing');
-    // 摔中后再按平A = 要接着连：砸地时对手弹起来，到 N6_LOOP 帧自动转身从第一下接着打（不按就照旧把人摔倒）
-    if (F.hugF >= 0 && !F.n6Again && !F.qSk && inp && f < F.hugF + N6_LOOP && inp.take('atk')) F.n6Again = true;
-    if (F.n6Again && f === F.hugF + N6_LOOP && F.opp.state === 'hit' && !F.qSk) { n6Loop(F, 'gold_n1'); return; }
-    // 对手被锁抱住（还在硬直里）才摔得起来，防不住；没抓住就只是往前扑一下
-    if (f >= 4 && f <= 7 && F.hugF < 0) {
-      const held = F.opp.state === 'hit';
-      const r = F.strike('n6', { x0: 0, x1: 100, y0: -210, y1: -20 }, { dmg: 42, kb: 7, kbY: 3, type: 'knock', unblock: held, fx: 'gold', heavy: true, shock: 1, sfx: 'heavy', hitstop: 12, dirX: held ? -F.face : undefined, hy: F.y - 160 });
-      if (r === 'hit') { F.hugF = f; F.vx = 0; popText(F.x, F.y - 300, '过肩摔!', '#ffe680', 30, 46); if (held) { F.opp.y = Math.min(F.opp.y, F.y - 165); F.opp.x = F.x + F.face * 20; } }   // 举过头顶（高过 150 才不会被挤回前面）
+    if (f >= 4 && f <= 7 && F.hugF < 0) {   // 对手被电绳捆住（还在硬直里）就防不住
+      const held = o.state === 'hit', r = F.strike('n6', { x0: 0, x1: 112, y0: -210, y1: -20 }, { dmg: 10, keep: 1, kb: 0, kbY: -1, type: 'knock', unblock: held, fx: 'gold', late: 4, hitstop: 5, shake: 4, sfx: 'hitM' });
+      if (r === 'hit') { gnGrab(F, f); popText(F.x, F.y - 300, '过肩摔!', '#ffe680', 30, 46); }
     }
     if (f === 8 && F.hugF < 0 && !F.hitIds.has('n6')) {   // 没抓到人（离得远）：一脚跺地，电光月牙贴着地面冲出去，远处也能打中
       sfx('thunder'); game.shake = Math.max(game.shake, 8);
       game.ents.push(new N6Bolt(F));
     }
-    if (F.hugF >= 0 && f === F.hugF + 14) {   // 砸地（对手大约这时落地）
-      sfx('thunder'); if (F.opp.hp > 0) sfx('thH'); game.shake = Math.max(game.shake, 15);
-      // 继续连招：被砸的人弹起来踉跄一下（站着的硬直），可以转身接回平A第一下或技能；每段连招只弹一次，防止无限连
-      const pop = F.n6Again && n6PopOpp(F, null);
-      if (!pop && !F.qSk) knockCry(F.opp);   // 没弹起来 = 这一下就倒地：隆帝「oi！」和砸地的画面、雷声同一帧；弹起来或已经按了技能的先不喊
+    if (F.hugF < 0) return;
+    const k = f - F.hugF;
+    // 摔中后再按平A = 要接着连：砸地以后对手弹起来，自动转身从第一下接着打（不按就照旧把人摔倒）
+    if (!F.n6Again && !F.qSk && inp && k <= GTH.pop && inp.take('atk')) F.n6Again = true;
+    if (k > 0 && k <= GTH.slam && o.state === 'held') {
+      gnThrow(F, k);
+      if (k === 6) sfx('swing');
+      if (k === GTH.slam) gnDrop(F, { dmg: 40, kb: 2.2, kbY: -6, fx: 'gold', late: 4, shock: 1, sfx: 'thunder', hitstop: 13, shake: 17 });   // 砸地
     }
+    if (k === GTH.pop) {   // 继续连招：被砸的人弹起来踉跄一下（站着的硬直），可以转身接回平A第一下或技能；每段连招只弹一次，防止无限连
+      const pop = F.n6Again && n6PopOpp(F, null);
+      if (!pop && !F.qSk && (o.state === 'launched' || o.state === 'down')) knockCry(o);   // 没弹起来 = 这一下就倒地：喊一声；弹起来或已经按了技能的先不喊
+    }
+    if (F.n6Again && k === GTH.loop && o.state === 'hit' && !F.qSk) { n6Loop(F, 'gold_n1'); return; }
+    if (k >= GTH.end) F.endAct();
   },
   pose(F, f) {
     if (f < 4) return P({ lean: 0.35, bob: 12, aF: [1.3, 0.6], aB: [1.1, 0.7], lF: [0.8, -1.0], lB: [-0.6, -0.5] });
-    if (F.hugF >= 0 && f < F.hugF + 26) return f < F.hugF + 11
+    if (F.hugF >= 0 && f < F.hugF + 26) return f < F.hugF + 9
       ? P({ lean: -0.95, bob: 10, aF: [3.05, 0.15], aB: [2.95, 0.2], lF: [0.6, -0.9], lB: [-0.3, -0.6], hd: -0.45 })   // 抡过头顶
       : P({ lean: -0.5, bob: 24, aF: [3.6, 0.3], aB: [3.5, 0.3], lF: [0.9, -1.5], lB: [-0.6, -1.2], hd: -0.2 });     // 往身后砸
     if (f < 20) return P({ lean: 0.5, bob: 6, aF: [1.65, 0.35], aB: [1.5, 0.45], lF: [0.9, -0.7], lB: [-0.8, -0.2] });
@@ -3163,11 +3183,11 @@ ACT.gold_s1 = {   // 雷电连掌：带电冲到面前（冲刺距离和隆帝�
     if (k < 24) {
       F.vx = (rel > 76 || rel < 0) ? F.face * 4 : F.face * 0.5;
       if (k % 5 === 0) sfx('zap');
-      if (k % 5 < 2) { const i = Math.floor(k / 5); F.strike('p' + i, { x0: 15, x1: 105, y0: -180, y1: -70 }, { dmg: 8, stun: 18, kb: 1.2, fx: 'gold', hitstop: 3, shock: i === 0 || i === 2 ? 1 : 0 }); }
+      if (k % 5 < 2) { const i = Math.floor(k / 5); F.strike('p' + i, { x0: 15, x1: 105, y0: -180, y1: -70 }, { dmg: 8, stun: 18, kb: 1.2, fx: 'gold', hitstop: 4, shake: 5, shock: i === 0 || i === 2 ? 1 : 0 }); }
     } else {
       F.vx *= 0.7;
       if (k === 26) sfx('thunder');
-      if (k >= 26 && k <= 29) F.strike('fin', { x0: 10, x1: 135, y0: -200, y1: -60 }, { dmg: 44, stun: 40, kb: 2.4, kbY: -12, type: 'knock', fx: 'gold', heavy: true, shock: 1, hitstop: 9, sfx: 'thunder' });
+      if (k >= 26 && k <= 29) F.strike('fin', { x0: 10, x1: 135, y0: -200, y1: -60 }, { dmg: 44, stun: 40, kb: 2.4, kbY: -12, type: 'knock', fx: 'gold', heavy: true, shock: 1, hitstop: 12, shake: 15, sfx: 'thunder' });
       if (k >= 42) F.endAct();
     }
   },
@@ -3189,7 +3209,7 @@ ACT.gold_s2 = {
     if (f >= 10 && f <= 16) {
       F.beltLen = Math.min(360, (f - 9) * 58); F.beltAmp = 10;
       if (f === 10) sfx('whip'); if (f === 15) sfx('crack');
-      F.strike('wh', { x0: 20, x1: 55 + F.beltLen, y0: -145, y1: -60 }, { dmg: 40, stun: 46, kb: 0, unblock: true, pull: true, fx: 'gold', sfx: 'crack', hitstop: 7, shock: 1 });
+      F.strike('wh', { x0: 20, x1: 55 + F.beltLen, y0: -145, y1: -60 }, { dmg: 40, stun: 46, kb: 0, unblock: true, pull: true, fx: 'gold', sfx: 'crack', hitstop: 9, shake: 9, shock: 1 });
     } else if (f > 16 && f <= 30) { F.beltLen = Math.max(0, F.beltLen - 26); F.beltAmp = 22; }
     else if (f > 30) F.beltLen = 0;
   },
@@ -3338,7 +3358,7 @@ ACT.gold_d1 = {   // 雷蝎尾：蝎尾从背后翻过头顶扎下来，跳过�
     F.vx *= 0.7;
     if (f === 9) sfx('swing');
     if (f === 12) sfx('zap');
-    if (f >= 13 && f <= 17 && F.strike('sc', { x0: 24, x1: 270, y0: -345, y1: -30 }, { dmg: STING.dmg, pop: 1, kb: 0.6, kbY: -12.5, type: 'launch', fx: 'gold', shock: 1, heavy: true, hitstop: 11, sfx: 'thunder' }) === 'hit' && F.opp.hp > 0) F.opp.vx = clamp((F.x + F.face * 92 - F.opp.x) / 26, -7, 7);   // 尾巴往回一带：人落在面前，平A够得着
+    if (f >= 13 && f <= 17 && F.strike('sc', { x0: 24, x1: 270, y0: -345, y1: -30 }, { dmg: STING.dmg, pop: 1, kb: 0.6, kbY: -12.5, type: 'launch', fx: 'gold', shock: 1, heavy: true, hitstop: 12, shake: 14, sfx: 'thunder' }) === 'hit' && F.opp.hp > 0) F.opp.vx = clamp((F.x + F.face * 92 - F.opp.x) / 26, -7, 7);   // 尾巴往回一带：人落在面前，平A够得着
   },
   pose(F, f) { return f < 12 ? P({ lean: -0.1, bob: 16, aF: [0.9, 1.7], aB: [-0.7, 1.0], lF: [0.9, -1.2], lB: [-0.8, -0.6], hd: 0.1 }) : f < 36 ? P({ lean: 0.62, bob: 20, aF: [1.35, 0.1], aB: [-1.2, 0.3], lF: [1.05, -1.0], lB: [-0.95, -0.2], hd: -0.12 }) : P({}); }
 };
@@ -3363,7 +3383,7 @@ ACT.gold_d2c = {   // 看破后的反击鞭
     if (f >= 2 && f <= 8) {
       F.beltLen = Math.min(380, (f - 1) * 70); F.beltAmp = 8;
       if (f === 4) sfx('crack');
-      F.strike('ctr', { x0: 20, x1: 55 + F.beltLen, y0: -180, y1: -40 }, { dmg: 70, kb: 2.6, kbY: -12.5, type: 'knock', unblock: true, fx: 'gold', shock: 1, heavy: true, hitstop: 10, sfx: 'thunder' });
+      F.strike('ctr', { x0: 20, x1: 55 + F.beltLen, y0: -180, y1: -40 }, { dmg: 70, kb: 2.6, kbY: -12.5, type: 'knock', unblock: true, fx: 'gold', shock: 1, heavy: true, hitstop: 13, shake: 16, sfx: 'thunder' });
     } else if (f > 8 && f <= 22) { F.beltLen = Math.max(0, F.beltLen - 30); F.beltAmp = 20; } else F.beltLen = 0;
   },
   pose(F, f) { return f < 23 ? P({ lean: 0.3, aF: [1.55, 0.05], aB: [-0.3, 0.9], lF: [0.75, -0.5], lB: [-0.6, 0], prop: 'belt' }) : P({ prop: 'coil' }); }
@@ -3380,7 +3400,7 @@ ACT.gold_d3 = {   // 皮带飞膝：皮带笔直甩出去勾住人，把自己�
       if (f === 2) sfx('swing');
       if (f >= 9 && f <= 14) {
         F.beltLen = Math.min(330, (f - 8) * 62); F.beltAmp = 2; if (f === 9) sfx('whip');
-        if (F.strike('hk', { x0: 16, x1: 50 + F.beltLen, y0: -205, y1: -30 }, { dmg: KNEE.hook, stun: 34, kb: 0, kbY: -5, fx: 'gold', sfx: 'crack', hitstop: 5 }) === 'hit') F.hkF = f;
+        if (F.strike('hk', { x0: 16, x1: 50 + F.beltLen, y0: -205, y1: -30 }, { dmg: KNEE.hook, stun: 34, kb: 0, kbY: -5, fx: 'gold', sfx: 'crack', hitstop: 6, shake: 6 }) === 'hit') F.hkF = f;
       } else if (f > 14) F.beltLen = Math.max(0, F.beltLen - 34);
       if (f >= 42) F.endAct();
       return;
@@ -3391,7 +3411,7 @@ ACT.gold_d3 = {   // 皮带飞膝：皮带笔直甩出去勾住人，把自己�
       F.vy = 0; F.beltLen = Math.max(0, rel - 30); F.beltAmp = 1;
       if (u >= 2) {
         F.vx = rel > 84 ? d * Math.min(24, rel - 70) : 0; F.y = GROUND - 58 * Math.sin(Math.min(1, (u - 1) / 7) * Math.PI / 2);
-        if (u >= 4 && F.strike('kn', { x0: -12, x1: 104, y0: -215, y1: -6 }, { dmg: KNEE.dmg, pop: 1, kb: 1.6, kbY: -13.5, type: 'launch', fx: 'gold', shock: 1, heavy: true, hitstop: 12, sfx: 'heavy' }) === 'hit') { F.knF = f; F.vx = d * 2; }
+        if (u >= 4 && F.strike('kn', { x0: -12, x1: 104, y0: -215, y1: -6 }, { dmg: KNEE.dmg, pop: 1, kb: 1.6, kbY: -13.5, type: 'launch', fx: 'gold', shock: 1, heavy: true, hitstop: 13, shake: 15, sfx: 'heavy' }) === 'hit') { F.knF = f; F.vx = d * 2; }
       } else F.vx = 0;
       return;
     }
@@ -3417,7 +3437,7 @@ ACT.gold_a2 = {   // 雷霆落：垂直砸地 + 冲击波
     }
     if (f > 7 && F.grounded && F.landF < 0) {
       F.landF = f; F.vx = 0; sfx('thunder'); game.shake = Math.max(game.shake, 12); game.flash = Math.max(game.flash, 0.16);
-      F.strike('sw', { x0: -175, x1: 175, y0: -90, y1: 10 }, { dmg: 48, kb: 2.4, kbY: -12, type: 'launch', fx: 'gold', shock: 1, heavy: true, hitstop: 9, sfx: 'heavy', hy: GROUND - 50 });
+      F.strike('sw', { x0: -175, x1: 175, y0: -90, y1: 10 }, { dmg: 48, kb: 2.4, kbY: -12, type: 'launch', fx: 'gold', shock: 1, heavy: true, hitstop: 12, shake: 15, sfx: 'heavy', hy: GROUND - 50 });
       for (const e of game.ents) if (e instanceof FireMine && !e.dead && Math.abs(e.x - F.x) < 200) { e.dead = true; hitFx(e.x, GROUND - 10, 'ember', false); }
     }
     if (F.landF >= 0 && f >= F.landF + 16) F.endAct();
@@ -3519,7 +3539,7 @@ ACT.gold_m1 = {   // 蛮牛冲撞：冲刺中能硬吃一下攻击
     if (f === 6) { sfx('dash'); sfx('swing'); }
     if (f >= 6 && f < 26 && !F.rushHit) {
       F.vx = F.face * 13;
-      const r = F.strike('rush', { x0: 0, x1: 82, y0: -205, y1: -40 }, { dmg: 72, kb: 4.2, kbY: -12, type: 'knock', fx: 'bulk', heavy: true, sfx: 'heavy', hitstop: 9 });
+      const r = F.strike('rush', { x0: 0, x1: 82, y0: -205, y1: -40 }, { dmg: 72, kb: 4.2, kbY: -12, type: 'knock', fx: 'bulk', heavy: true, sfx: 'heavy', hitstop: 13, shake: 17 });
       if (r === 'hit' || r === 'block') F.rushHit = true;
     } else F.vx *= 0.72;
   },
@@ -3529,16 +3549,17 @@ ACT.gold_m1 = {   // 蛮牛冲撞：冲刺中能硬吃一下攻击
     return P({ lean: 0.3, bob: 6, aF: [0.8, 1.6], aB: [0.3, 1.6] });
   }
 };
-ACT.gold_m2 = {   // 熊抱背摔：扑上去抱住往身后砸，无法防御
-  dur: 58, hitF: 9, threat: { range: 210, kind: 'grab', unblock: true },
+ACT.gold_m2 = {   // 熊抱背摔：扑上去抱住往身后砸，无法防御。和过肩摔同一套抡法（以前人被两个人的碰撞挤在身前，没真的摔到身后）
+  dur: 58, hitF: 9, cancelF: F => F.hugF >= 0 ? F.hugF + GTH.slam + 2 : 99, end: gnLetGo, lockMove: F => F.hugF >= 0, threat: { range: 210, kind: 'grab', unblock: true },
   start(F) { F.hugF = -1; F.vx = 0; },
   run(F, f) {
     if (f === 7) { F.vx = F.face * 9; sfx('swing'); }
     if (f >= 7 && f <= 14 && F.hugF < 0) {
-      const r = F.strike('hug', { x0: 0, x1: 96, y0: -205, y1: -30 }, { dmg: 95, kb: 4.4, kbY: -15, type: 'knock', unblock: true, fx: 'bulk', heavy: true, sfx: 'heavy', hitstop: 14, dirX: -F.face, hy: F.y - 150 });
-      if (r === 'hit') { F.hugF = f; F.vx = 0; game.shake = Math.max(game.shake, 16); popText(F.x, F.y - 300, '背摔!', '#ffb36b', 32, 48); }
+      const r = F.strike('hug', { x0: 0, x1: 96, y0: -205, y1: -30 }, { dmg: 15, keep: 1, kb: 0, kbY: -1, type: 'knock', unblock: true, fx: 'bulk', late: 4, sfx: 'hitM', hitstop: 7, shake: 6, hy: F.y - 150 });
+      if (r === 'hit') { gnGrab(F, f); popText(F.x, F.y - 300, '背摔!', '#ffb36b', 32, 48); }
     }
     if (f > 14 || F.hugF >= 0) F.vx *= 0.7;
+    if (F.hugF >= 0 && f > F.hugF && f <= F.hugF + GTH.slam && F.opp.state === 'held') { const k = f - F.hugF; gnThrow(F, k); if (k === 6) sfx('swing'); if (k === GTH.slam) gnDrop(F, { dmg: 86, kb: 2, kbY: -15, fx: 'bulk', sfx: 'heavy', hitstop: 14, shake: 19, clean: false, late: 4 }); }
   },
   pose(F, f) {
     if (f < 7) return P({ lean: 0.3, bob: 12, aF: [1.3, 0.6], aB: [1.1, 0.7], lF: [0.8, -1.0], lB: [-0.6, -0.5] });
@@ -3554,7 +3575,7 @@ ACT.gold_m3 = {   // 震地踏：跺地放出沿地面冲出去的地裂冲击�
     if (f === 14) {
       sfx('heavy'); sfx('thunder'); game.shake = Math.max(game.shake, 13);
       game.ents.push(new Quake(F));
-      F.strike('stomp', { x0: -50, x1: 100, y0: -70, y1: 10 }, { dmg: 35, kb: 1.6, kbY: -12.5, type: 'launch', fx: 'bulk', hitstop: 6, hy: GROUND - 40 });
+      F.strike('stomp', { x0: -50, x1: 100, y0: -70, y1: 10 }, { dmg: 35, kb: 1.6, kbY: -12.5, type: 'launch', fx: 'bulk', hitstop: 9, shake: 14, hy: GROUND - 40 });
     }
   },
   pose(F, f) {
@@ -3569,7 +3590,7 @@ ACT.gold_md1 = {  // 擎天上勾：起手无敌的对空上勾拳
     if (f === 3) { F.vy = -14.5; F.vx = F.face * 2.4; F.y = Math.min(F.y, GROUND - 1); sfx('swing'); }
     if (f >= 3 && f <= 13) {
       const air = !F.opp.grounded;
-      const r = F.strike('up', { x0: -5, x1: 105, y0: -265, y1: -40 }, { dmg: 76, kb: 3, kbY: -15.5, type: 'launch', fx: 'bulk', heavy: true, hitstop: 11, sfx: 'heavy' });
+      const r = F.strike('up', { x0: -5, x1: 105, y0: -265, y1: -40 }, { dmg: 76, kb: 3, kbY: -15.5, type: 'launch', fx: 'bulk', heavy: true, hitstop: 13, shake: 16, sfx: 'heavy' });
       if (r === 'hit' && air) popText(F.opp.x, F.opp.y - 330, '对空!', '#ffcf5a', 30, 46);
     }
     if (f > 5 && F.grounded && F.landF < 0) { F.landF = f; F.vx = 0; dust(F.x, GROUND, 8); sfx('land'); }
@@ -3598,7 +3619,7 @@ ACT.gold_md2c = { // 硬气功后的回敬重拳
   start(F) { if (Math.abs(F.opp.x - F.x) > 4) F.face = sgn(F.opp.x - F.x); F.vx = F.face * 8; sfx('swing'); },
   run(F, f) {
     F.vx *= 0.8;
-    if (f >= 3 && f <= 8) F.strike('kp', { x0: 10, x1: 115, y0: -195, y1: -80 }, { dmg: 80, kb: 3.6, kbY: -12, type: 'knock', unblock: true, fx: 'bulk', heavy: true, hitstop: 12, sfx: 'heavy' });
+    if (f >= 3 && f <= 8) F.strike('kp', { x0: 10, x1: 115, y0: -195, y1: -80 }, { dmg: 80, kb: 3.6, kbY: -12, type: 'knock', unblock: true, fx: 'bulk', heavy: true, hitstop: 14, shake: 17, sfx: 'heavy' });
   },
   pose(F, f) { return f < 3 ? P({ lean: 0.1, aF: [0.6, 1.9], aB: [0.6, 1.6] }) : f < 22 ? P({ lean: 0.45, aF: [1.6, 0.05], aB: [0.2, 1.9], lF: [0.8, -0.5], lB: [-0.7, 0] }) : P({}); }
 };
@@ -3613,7 +3634,7 @@ ACT.gold_ma2 = {  // 泰山压顶：空中斜着用身体压下去，落地震�
     }
     if (f > 8 && F.grounded && F.landF < 0) {
       F.landF = f; F.vx = 0; sfx('heavy'); sfx('land'); game.shake = Math.max(game.shake, 15);
-      F.strike('quake', { x0: -180, x1: 200, y0: -90, y1: 10 }, { dmg: 52, kb: 3, kbY: -13, type: 'launch', fx: 'bulk', heavy: true, hitstop: 9, sfx: 'heavy', hy: GROUND - 50 });
+      F.strike('quake', { x0: -180, x1: 200, y0: -90, y1: 10 }, { dmg: 52, kb: 3, kbY: -13, type: 'launch', fx: 'bulk', heavy: true, hitstop: 13, shake: 18, sfx: 'heavy', hy: GROUND - 50 });
       for (const e of game.ents) if (e instanceof FireMine && !e.dead && Math.abs(e.x - F.x) < 200) { e.dead = true; hitFx(e.x, GROUND - 10, 'ember', false); }
     }
     if (F.landF >= 0 && f >= F.landF + 18) F.endAct();
@@ -3917,6 +3938,7 @@ function vfxHit(att, def, x, y, dmg, big, ult, dirX, blood, late) {
   // 手机震动（只是本机的感觉，不影响对战）
   vibrateHit(ult && big ? 90 : big ? 40 : dmg >= 25 ? 18 : 0);
   // 火 / 电 / 气浪：从对手身后喷出去（03e_fx.js）
+  if (late === 4) { bloodFx(x, y, dirX, blood || 0); return; }   // 惊雷安平A：打中的雷在 gPop 里各画各的
   if (late) { if (late === 3) ikNick(att, x, y, dirX || 1); return; }   // 拔刀斩：伤口慢半拍自己爆（03o_dark_basic.js）；3 = 墨影招路过划到的一下（03s_dark_ink2.js）
   fxImpact(att, def, x, y, dirX || 1, big ? (dmg >= 70 || ult ? 3 : 2) : dmg >= 25 ? 1 : 0, S);
   // 喷血最后发，画在火光上面，不会被爆炸的亮光盖掉
@@ -5820,9 +5842,9 @@ function fxFireLand(F, sc) { const x = F.x + F.face * 26, k = fireK(F); fxBlast(
 // ---------- 安皇通用（每一招的编排在 03j_spirit.js） ----------
 const goldLow = (F, x, w) => { fxGroundZap(x, 110, 3, 0, F.bulkT > 0, 10); fxPuff(x, GROUND - 2, 4, { dir: A0(F), spread: 0.4, sp: 1.2, sz: 0.8, a: 0.35 }); };
 // 安皇砸地：裂坑 + 翘起的地板 + 碎石 + 地面电弧 + 从坑里倒着窜上去的雷
-function fxSlam(x, sc, gold) {
+function fxSlam(x, sc, gold, dark) {   // dark：背景已经整个压暗了，不用再垫一层
   const rgb = gold ? RGB.gold : RGB.volt, lit = gold ? [255, 214, 140] : [150, 206, 255];
-  fxShade(x, GROUND - 60, 260 * sc, 0.5, 22); fxCrack(x, 130 * sc, rgb, { n: 12, hot: 60, life: 150 }); fxSlabs(x, 104 * sc, Math.round(9 * sc), lit); fxRocks(x, GROUND, Math.round(18 * sc), { sp: 0.62, lit, z: 0 }); fxRocks(x, GROUND, 7, { sp: 0.5, lit });
+  if (!dark) fxShade(x, GROUND - 60, 260 * sc, 0.5, 22); fxCrack(x, 130 * sc, rgb, { n: 12, hot: 60, life: 150 }); fxSlabs(x, 104 * sc, Math.round(9 * sc), lit); fxRocks(x, GROUND, Math.round(18 * sc), { sp: 0.62, lit, z: 0 }); fxRocks(x, GROUND, 7, { sp: 0.5, lit });
   fxGroundRing(x, 330 * sc, 20, gold ? '255,226,186' : '170,214,255', 1); fxGroundRing(x, 210 * sc, 15, '255,255,255', 0.7); fxGroundZap(x, 290 * sc, 8, 0, gold, 20); fxFloorLight(x, 340 * sc, rgb, 0.9, 26); fxGlowPop(x, GROUND - 20, 130 * sc, rgb, 0.7, 10, 0);
   for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * 0.36 + fxRnd(-0.1, 0.1), l = fxRnd(110, 230) * sc; fxZapLine([x + (i - 2) * 16, GROUND], [x + (i - 2) * 16 + Math.cos(a) * l, GROUND + Math.sin(a) * l], 3.4 - Math.abs(i - 2) * 0.6, fxRnd(9, 14), { z: 0, gold: gold || i === 3, br: 3 }); }
   for (const d of [0, Math.PI]) fxPuff(x, GROUND - 4, 9, { dir: d, spread: 0.45, sp: 3.2 * sc, sz: 1.3, a: 0.55, life: 42 }); fxPuff(x, GROUND - 8, 6, { dir: -Math.PI / 2, spread: 0.7, sp: 2, sz: 1.3, a: 0.4, up: 0.5, life: 44 }); fxSparks(x, GROUND - 6, 30, -Math.PI / 2, 1.2, { blue: !gold, sp: 1.1 });
@@ -6067,32 +6089,88 @@ function spOrbShot(F, tx, ty) {   // 全部飞过去，一颗接一颗炸
 }
 
 // ---------- 平A ----------
-FXM.gold_n1 = {   // 重掌：从头顶劈到身前，掌心压着一道电往下砸
-  cues: [[1, (F, M) => { fxZap(M, 'hdF', 1.2); spOrbs(F, 1); }], [2, F => fxArc(F, voltK(F), { cx: 6, cy: -122, rx: 86, ry: 112, tilt: 0.1, a0: -2.35, sw: 2.75, w: 17, len: 4, life: 12 })],
-    [5, F => { const q = LP(F, 86, 108); for (let i = 0; i < 3; i++) fxZapLine(q, [q[0] + F.face * fxRnd(-10, 60), q[1] + fxRnd(50, 104)], 2, 9, { br: 2, gold: i === 2, delay: i }); fxSparks(q[0], q[1], 10, Math.PI / 2 - F.face * 0.5, 0.7, { blue: true, sp: 0.7, life: 16 }); }]] };
-FXM.gold_n2 = {   // 双拳抡下来：两道电并着走，砸到底往地上炸开
-  cues: [[2, (F, M) => { fxZap(M, 'hdF', 1.2); fxZap(M, 'hdB', 1.2); spOrbs(F, 2); }], [4, F => { const k = voltK(F); fxArc(F, k, { cx: 8, cy: -112, rx: 104, ry: 126, tilt: 0.25, a0: -2.7, sw: 3.35, w: 21, len: 5, life: 14 }); fxArc(F, k, { cx: 8, cy: -112, rx: 78, ry: 98, tilt: 0.25, a0: -2.6, sw: 3.2, w: 8, len: 5, life: 12, delay: 1 }); }],
-    [8, F => { const x = F.x + F.face * 96; goldLow(F, x); fxFloorLight(x, 130, RGB.volt, 0.7, 12); fxZapLine([x - F.face * 8, F.y - 70], [x + F.face * 16, GROUND], 3, 9, { br: 3, node: true }); }]] };
-FXM.gold_n3 = {   // 回旋鞭腿：电绕着身体转整整一圈，近的在前、远的在后
-  cues: [[2, (F, M) => { fxZap(M, 'ftF', 1); spOrbs(F, 3); }], [4, F => { const k = voltK(F), s = { cx: 6, cy: -128, rx: 138, ry: 34, tilt: -0.2, a0: Math.PI * 1.05, sw: -7.2, w: 19, len: 9, life: 14, split: true }; fxArc(F, k, s); fxArc(F, k, Object.assign({}, s, { rx: 112, ry: 25, w: 8, delay: 1.5 })); }],
-    [8, F => { const q = fxPt(F, 'ftF'); fxRingPop(q[0], q[1], AG(F, 0.1), 8, 54, 9, '190,226,255', 5); fxSparks(q[0], q[1], 14, AG(F, 0.2), 0.6, { blue: true, sp: 0.9, life: 18 }); }]], run(F, M, f) { if (f < 15) fxZap(M, 'ftF', 0.9); } };
+// 掌、腿带出来的雷：一条从手上（脚上）舔出去的电舌，舌尖到哪就打到哪（03_combat.js 里 ACT.gold_n* 的 x1 + 约 25）。一根主电、一根绕着它的细电，尖上一点白热；没打中也看得见
+function gnTongue(F, nm, x, y, w, o = {}) {
+  const ser = F.actSerial, tip = LP(F, x, y), gold = F.bulkT > 0, life = o.life || 9, z = o.z === undefined ? 1 : o.z, sg = o.bow || 0;
+  return fxAdd({ z, life, delay: o.delay, p: null, draw(c, t, q) {
+    if (F.actSerial === ser || !q.p) q.p = fxPt(F, nm); const h = q.p, g = uOut(Math.min(1, (t + 1) / 2)), k = t / life, e = clamp((k - 0.35) / 0.65, 0, 1), dx = tip[0] - h[0], dy = tip[1] - h[1], n = 9, up = [], dn = [], s = q.seed + (t >> 1) * 5;
+    // 从手里往前收的一条尖舌头：头先冲出去，再从手那头断开、往舌尖缩
+    for (let i = 0; i <= n; i++) { const u = lerp(e * 0.85, g, i / n), v = i / n, j = i && i < n ? (uHash(s + i * 3.1) - 0.5) * w * 0.9 : 0, b = Math.sin(Math.PI * u) * sg, W = w * Math.pow(1 - v, 0.75) * Math.min(1, v * 4 + 0.35) * (1 - e * 0.7), X = h[0] + dx * u, Y = h[1] + dy * u + b + j; up.push([X, Y - W * 0.5]); dn.push([X, Y + W * 0.5]); }
+    c.globalCompositeOperation = 'lighter'; c.lineJoin = 'round';
+    for (const [m, col, al] of [[2.6, gold ? '255,150,50' : '80,90,255', 0.22], [1.3, gold ? RGB.gold : RGB.volt, 0.5], [0.5, '250,252,255', 1]]) { c.beginPath(); up.forEach((p, i) => { const y0 = (p[1] + dn[i][1]) / 2, y1 = y0 + (p[1] - y0) * m; i ? c.lineTo(p[0], y1) : c.moveTo(p[0], y1); }); for (let i = n; i >= 0; i--) { const y0 = (up[i][1] + dn[i][1]) / 2; c.lineTo(dn[i][0], y0 + (dn[i][1] - y0) * m); } c.closePath(); c.fillStyle = `rgba(${col},${(al * (1 - e * e)).toFixed(3)})`; c.fill(); }
+    const T = up[n], ty = (T[1] + dn[n][1]) / 2, B = up[0], by = (B[1] + dn[0][1]) / 2; fxBolt(c, B[0], by, T[0] + dx * 0.06 * g, ty, s + 9, { w: 1.7 * (1 - e * 0.6), a: 1 - e * e, gold: gold || o.gold, amp: 0.4, br: 1 });
+    fxGlow(c, T[0], ty, 26 + w * 0.8, gold ? RGB.gold : RGB.volt, 0.75 * (1 - k)); if (t < 5) fxGlow(c, T[0], ty, 12, '255,255,255', 1 - t / 5);
+  } });
+}
+FXM.gold_n1 = {   // 正手一巴掌：掌风从脑后兜到身前，掌心甩出一条电舌
+  cues: [[1, (F, M) => { fxZap(M, 'hdF', 1.2); spOrbs(F, 1); fxArc(F, voltK(F), { cx: 22, cy: -142, rx: 104, ry: 70, tilt: 0.2, a0: -2.5, sw: 2.75, w: 15, len: 3, life: 9 }); }], [3, F => { gnTongue(F, 'hdF', 176, 116, 22, { bow: -8 }); fxFoot(F, -1, 3); }]] };
+FXM.gold_n2 = {   // 反手扇回来：从低处往上撩，电舌往上翘
+  cues: [[1, (F, M) => { fxZap(M, 'hdF', 1.3); spOrbs(F, 2); fxArc(F, voltK(F), { cx: 22, cy: -126, rx: 108, ry: 88, tilt: -0.15, a0: 2.1, sw: -2.7, w: 16, len: 3, life: 10 }); }], [3, F => { gnTongue(F, 'hdF', 181, 172, 24, { bow: 12 }); fxFoot(F, -1, 3); }]] };
+FXM.gold_n3 = {   // 回旋鞭腿：电绕着身体转整整一圈，近的在前、远的在后，脚尖甩出去
+  cues: [[1, (F, M) => { fxZap(M, 'ftF', 1); spOrbs(F, 3); }], [3, F => { fxShade(F.x + F.face * 90, F.y - 120, 200, 0.6, 18); const k = voltK(F), s = { cx: 14, cy: -126, rx: 164, ry: 36, tilt: -0.16, a0: Math.PI * 1.05, sw: -7.2, w: 21, len: 7, life: 14, split: true }; fxArc(F, k, s); fxArc(F, k, Object.assign({}, s, { rx: 126, ry: 25, w: 8, delay: 1.5 })); fxPuff(F.x, GROUND - 2, 5, { sp: 1.6, sz: 0.9, a: 0.4 }); }],
+    [7, F => { const q = fxPt(F, 'ftF'); gnTongue(F, 'ftF', 198, 128, 26, { life: 10 }); fxRingPop(q[0] + F.face * 30, q[1], A0(F), 8, 62, 9, '190,226,255', 5); fxSparks(q[0], q[1], 10, AG(F, 0.1), 0.5, { blue: true, sp: 1, life: 16 }); }]], run(F, M, f) { if (f < 13) fxZap(M, 'ftF', 0.9); } };
 FXM.gold_n4 = {   // 下劈腿：脚后跟带着一道雷从天上直直砸下来
-  cues: [[2, (F, M) => { fxZap(M, 'ftF', 1.2); spOrbs(F, 4); fxTrail(F, 'ftF', voltK(F), 19, 13, { life: 13 }); fxPuff(F.x, GROUND - 2, 4, { dir: A0(F) + Math.PI, spread: 0.6, sp: 1 }); }],
-    [8, F => { const x = F.x + F.face * 84; spPillar(x, -60, F.y - 90, 13, 11); fxSkyBolt(x, F.y - 96, 3.6, 9, { ox: F.face * 26, gold: F.bulkT > 0 }); }], [10, F => { const x = F.x + F.face * 80; fxGroundZap(x, 170, 6, 0, F.bulkT > 0, 12); fxFloorLight(x, 190, RGB.volt, 0.8, 14); fxGroundRing(x, 140, 12, '170,214,255'); fxPuff(x, GROUND - 2, 5, { dir: A0(F), spread: 0.4, sp: 1.6 }); }]], run(F, M, f) { if (f < 13) fxZap(M, 'ftF', 1); } };
-FXM.gold_n5 = {   // 锁抱：上下两圈电从两边合过来，越收越紧，把人捆住；五颗雷珠齐了，一起亮
-  cues: [[1, (F, M) => { fxZap(M, 'hdF', 1.4); fxZap(M, 'hdB', 1.4); spOrbs(F, 5); fxShade(F.x, F.y - 130, 190, 0.45, 18); }], [3, F => { const k = voltK(F); fxArc(F, k, { cx: 48, cy: -170, rx: 92, ry: 24, tilt: 0.1, a0: Math.PI * 1.2, sw: 3.6, w: 13, len: 5, life: 12, split: true }); fxArc(F, k, { cx: 48, cy: -104, rx: 92, ry: 24, tilt: -0.1, a0: Math.PI * 0.9, sw: -3.6, w: 13, len: 5, life: 12, split: true }); }]],
-  run(F, M) { if (F.hitConfirm && !M.m.tie) { M.m.tie = 1; const o = F.opp, gold = F.bulkT > 0; for (const z of [0, 1]) for (let j = 0; j < 3; j++) fxAdd({ z, life: 18, draw(c, t, q) { const k = t / 18, r = 78 - 44 * uOut(t / 7), y = o.y - 84 - j * 46, s = q.seed + (t >> 1) * 5 + j * 9; c.beginPath(); for (let i = 0; i <= 12; i++) { const a = (z ? 0 : Math.PI) + i / 12 * Math.PI, n = (uHash(s + i) - 0.5) * 16, X = o.x + Math.cos(a) * (r + n), Y = y + Math.sin(a) * 13 + n * 0.6 + (uHash(s + i * 2) - 0.5) * 8; i ? c.lineTo(X, Y) : c.moveTo(X, Y); } c.globalCompositeOperation = 'lighter'; c.lineJoin = 'round'; for (const [w, a, col] of [[9, 0.18, gold || j === 1 ? RGB.gold : RGB.volt], [2, 1, '236,247,255']]) { c.strokeStyle = `rgba(${col},${a * (1 - k * k)})`; c.lineWidth = w * (1 - k * 0.5); c.stroke(); } } }); fxBodyZap(o, 6, 22, gold); } } };
+  cues: [[1, (F, M) => { fxZap(M, 'ftF', 1.2); spOrbs(F, 4); fxTrail(F, 'ftF', voltK(F), 21, 11, { life: 12 }); fxPuff(F.x, GROUND - 2, 4, { dir: A0(F) + Math.PI, spread: 0.6, sp: 1 }); }],
+    [6, F => { const x = F.x + F.face * 108; fxShade(x, F.y - 130, 190, 0.55, 16); spPillar(x, -60, GROUND - 6, 15, 10); fxSkyBolt(x, GROUND - 30, 3.6, 9, { ox: F.face * 26, gold: F.bulkT > 0 }); }], [7, F => { const x = F.x + F.face * 108; fxGroundZap(x, 150, 5, 0, F.bulkT > 0, 12); fxFloorLight(x, 200, RGB.volt, 0.8, 14); fxPuff(x, GROUND - 2, 5, { dir: A0(F), spread: 0.4, sp: 1.6 }); }]], run(F, M, f) { if (f < 11) fxZap(M, 'ftF', 1); } };
+FXM.gold_n5 = {   // 电绳：两手一上一下甩出两股电，捆住了就一圈圈收紧，绳子连着人往回拽；五颗雷珠齐了，一起亮
+  cues: [[1, (F, M) => { fxZap(M, 'hdF', 1.4); fxZap(M, 'hdB', 1.4); spOrbs(F, 5); fxShade(F.x, F.y - 130, 190, 0.45, 18); }], [3, F => { gnTongue(F, 'hdF', 190, 158, 19, { bow: -22, life: 10 }); gnTongue(F, 'hdB', 190, 92, 19, { bow: 22, life: 10, gold: true }); }]],
+  run(F, M) { if (F.hitConfirm && !M.m.tie) { M.m.tie = 1; const o = F.opp, gold = F.bulkT > 0, ser = F.actSerial; for (const [h, y] of [['hdF', 128], ['hdB', 88]]) fxZapLine(() => fxPt(F, h), () => [o.x - F.face * 26, o.y - y], 3, 16, { br: 1, amp: 0.3, gold: gold || h === 'hdB' }); for (const z of [0, 1]) for (let j = 0; j < 3; j++) fxAdd({ z, life: 18, draw(c, t, q) { const k = t / 18, r = 78 - 44 * uOut(t / 6), y = o.y - 84 - j * 46, s = q.seed + (t >> 1) * 5 + j * 9; if (o.state === 'held') return; c.beginPath(); for (let i = 0; i <= 12; i++) { const a = (z ? 0 : Math.PI) + i / 12 * Math.PI, n = (uHash(s + i) - 0.5) * 16, X = o.x + Math.cos(a) * (r + n), Y = y + Math.sin(a) * 13 + n * 0.6 + (uHash(s + i * 2) - 0.5) * 8; i ? c.lineTo(X, Y) : c.moveTo(X, Y); } c.globalCompositeOperation = 'lighter'; c.lineJoin = 'round'; for (const [w, a, col] of [[9, 0.18, gold || j === 1 ? RGB.gold : RGB.volt], [2.4, 1, '236,247,255']]) { c.strokeStyle = `rgba(${col},${a * (1 - k * k)})`; c.lineWidth = w * (1 - k * 0.5); c.stroke(); } } }); } } };
 FXM.gold_n6 = {   // 过肩摔：被抡的人身上拖着电画出一个大弧，砸地那一下雷珠全部灌进去，地板掀起来
   cues: [[2, (F, M) => { fxZap(M, 'hdF', 1.4); fxZap(M, 'hdB', 1.4); }]],
   run(F, M, f) {
-    const m = M.m, gold = F.bulkT > 0, k = voltK(F); if (M.orbs) M.orbs.idle = 0;
-    if (F.hugF >= 0 && !m.grab) { m.grab = 1; const o = F.opp; fxBodyZap(o, 7, 20, gold); for (const [n, w] of [['hip', 22], ['neck', 12]]) fxTrail(F, G => fxPt(G.opp, n), k, w, F.hugF + 14, { life: 14, z: 0 }); }
-    if (F.hugF >= 0 && f < F.hugF + 14) { fxZap(M, 'hdF', 1.1); fxZap(M, 'hdB', 0.9); }
-    if (F.hugF >= 0 && f >= F.hugF + 10 && !m.shot) { m.shot = 1; spOrbShot(F, F.x - F.face * 90, GROUND - 24); }
-    if (F.hugF >= 0 && f >= F.hugF + 15 && !m.slam) { m.slam = 1; const x = F.x - F.face * 90; fxSlam(x, 1.1, gold); spPillar(x, -60, GROUND, 30, 18, { delay: 2 }); spFloat(x, 170, 12, gold ? RGB.gold : '130,150,255', 40); }
+    const m = M.m, gold = F.bulkT > 0, k = voltK(F), S = GTH.slam; if (M.orbs) M.orbs.idle = 0;
+    if (F.hugF >= 0 && !m.grab) { m.grab = 1; for (const [n, w] of [['hip', 20], ['neck', 26]]) fxTrail(F, G => fxPt(G.opp, n), k, w, F.hugF + S, { life: 13, z: 0 }); fxShade(F.x, F.y - 170, 260, 0.5, 20); }
+    if (F.hugF >= 0 && f < F.hugF + S) { fxZap(M, 'hdF', 1.1); fxZap(M, 'hdB', 0.9); }
+    if (F.hugF >= 0 && f >= F.hugF + S - 5 && !m.shot) { m.shot = 1; spOrbShot(F, F.x - F.face * 104, GROUND - 24); }
     if (F.hugF < 0 && f >= 9 && !m.stomp && F.hitSer !== F.actSerial) { m.stomp = 1; const x = F.x + F.face * 60; spOrbShot(F, x + F.face * 60, GROUND - 40); fxGroundZap(x, 200, 5, F.face, gold); fxGroundRing(x, 150, 14, '170,214,255'); fxFloorLight(x, 190, RGB.volt, 0.8, 16); fxCrack(x, 60, RGB.volt, { n: 7 }); fxPuff(x, GROUND - 2, 6, { dir: A0(F), spread: 0.4, sp: 1.6 }); }
   }
 };
+
+// ---------- 打中：对手被打成什么样 + 镜头往哪推 + 雷怎么炸（纯画面，判定不看这里） ----------
+// 对手的样子按他面向打他的人来写，顶 n 帧再慢慢回来。巴掌扇左扇右、拦腰抽飞、劈蹲下去、捆直了抖，每一下都不一样
+const GP_BEND = {
+  n1: [9, { lean: -0.46, bob: 6, hd: 0.5, aF: [0.1, 0.5], aB: [-0.9, 0.5], lF: [0.6, -0.4], lB: [-0.5, -0.5], tw: 1.2, hx: -16 }],   // 脸被扇下去
+  n2: [10, { lean: -0.6, bob: -8, hd: -0.8, aF: [1.6, 0.3], aB: [0.9, 0.5], lF: [0.55, -0.15], lB: [-0.35, -0.6], tw: -1.2, hx: -12 }],   // 又被扇回来
+  n3: [13, { lean: -1.05, bob: 8, hd: 0.3, aF: [2.0, 0.1], aB: [1.6, 0.15], lF: [1.25, -0.1], lB: [0.55, -0.55], tw: 0.5, hx: -40 }],   // 腰被抽得整个人横着往后甩
+  n4: [13, { lean: -0.3, bob: 46, hd: 0.55, aF: [-0.5, 0.3], aB: [-0.9, 0.3], lF: [1.2, -2.0], lB: [-0.7, -1.6], tw: 0.1, hx: -46 }],   // 劈得蹲下去
+  n5: [12, { lean: -0.16, bob: -12, hd: 0, aF: [2.5, 0.15], aB: [-2.4, -0.15], lF: [0.42, -0.02], lB: [-0.42, 0], tw: 0, hx: 0 }],   // 触电：手脚绷直
+  up: [14, { lean: -0.8, bob: -10, hd: -0.2, aF: [2.7, 0.2], aB: [2.2, 0.3], lF: [0.6, -0.2], lB: [-0.1, -0.7], tw: -0.6, hx: -16 }],
+  far: [14, { lean: -0.95, bob: 4, hd: 0.15, aF: [1.9, 0.1], aB: [1.5, 0.2], lF: [1.2, -0.15], lB: [0.6, -0.5], tw: 0.4, hx: -30 }],
+  tap: [6, { lean: -0.35, bob: 0, hd: -0.4, aF: [1.1, 0.5], aB: [0.2, 0.6], lF: [0.4, -0.2], lB: [-0.35, -0.3], tw: 0.9, hx: -10 }]
+};
+// 每一招：[样子, 震多大, 镜头往前推, 往上推, 推近多少, 看见骨头几帧]。技能原来的画面照旧，这里只加力道
+const GP_MOVE = {
+  gold_n1: ['n1', 5, 9, 5, 0.02, 0], gold_n2: ['n2', 6, 7, -9, 0.025, 0], gold_n3: ['n3', 11, 17, 0, 0.05, 0], gold_n4: ['n4', 12, 3, 17, 0.055, 0], gold_n5: ['n5', 5, -8, 0, 0.03, 9], gold_n6: ['up', 14, 6, 18, 0.07, 9], n6far: ['far', 9, 12, -6, 0.04, 0], airk: ['n1', 6, 8, 6, 0.03, 0],
+  gold_s1: ['tap', 4, 6, 0, 0.02, 0], fin: ['far', 13, 20, -4, 0.07, 10], gold_s2: ['n5', 8, 14, 0, 0.04, 8], gold_d1: ['up', 12, 4, -16, 0.06, 11], gold_d2c: ['far', 14, 20, -5, 0.07, 11], hk: ['n5', 5, 8, 0, 0.03, 0], gold_d3: ['up', 13, 12, -14, 0.07, 8], gold_a2: ['up', 11, 0, 16, 0.05, 8],
+  gold_m1: ['far', 15, 24, 0, 0.075, 0], gold_m2: ['up', 14, -12, -12, 0.07, 0], gold_m3: ['up', 12, 4, -14, 0.05, 0], gold_md1: ['up', 14, 4, -20, 0.07, 0], gold_md2c: ['far', 15, 24, -2, 0.08, 0], gold_ma2: ['up', 15, 0, 18, 0.07, 0]
+};
+// 电得看见骨头：人还是他自己，骨头在里面一闪一闪地透出来
+const gpBones = (o, n) => fxAdd({ z: 1, life: n, draw(c, t) { if (o.hidden || (t >> 1) % 3 === 2) return; uBones(c, o, 0.85 * (1 - 0.5 * t / n)); } });
+const gpGone = (o, n) => fxAdd({ z: 0, life: n, draw(c, t) { c.globalAlpha = 0.72 * Math.pow(1 - t / n, 0.7); c.fillStyle = '#040720'; c.fillRect(-VX - 60, -200, VW + 120, H + 400); } });   // 身后整个黑一下，人和雷更亮
+const GP_POP = {
+  n1(F, o, x, y, d) {   // 啪：掌印那么大一团电拍在脸上，往斜下甩开
+    for (let i = 0; i < 4; i++) { const a = (d > 0 ? 0.55 : Math.PI - 0.55) + (i - 1.5) * 0.34, l = fxRnd(80, 140); fxZapLine([x, y], [x + Math.cos(a) * l, y + Math.sin(a) * l], 2.6 - i % 2, fxRnd(7, 11), { z: 0, br: 2, gold: F.bulkT > 0 || i === 3 }); } fxRingPop(x, y, d > 0 ? 0.5 : Math.PI - 0.5, 8, 58, 8, '210,232,255', 6); fxSparks(x, y, 14, d > 0 ? 0.5 : Math.PI - 0.5, 0.6, { blue: true, sp: 1.2, life: 16, z: 0 }); },
+  n2(F, o, x, y, d) { const A = d > 0 ? -0.75 : Math.PI + 0.75; for (let i = 0; i < 4; i++) { const a = A + (i - 1.5) * 0.32, l = fxRnd(90, 160); fxZapLine([x, y], [x + Math.cos(a) * l, y + Math.sin(a) * l], 2.8 - i % 2, fxRnd(7, 12), { z: 0, br: 2, gold: F.bulkT > 0 || i === 0 }); } fxRingPop(x, y, A, 8, 66, 9, '210,232,255', 6); fxSparks(x, y, 18, A, 0.55, { blue: true, sp: 1.4, life: 18, z: 0 }); },
+  n3(F, o, x, y, d) {   // 腿风横着抽穿过去：一道粗电从背后穿出，扁扁的气浪，脚下拖出两道土
+    const yy = y + 4; fxZapLine([x - d * 20, yy], [x + d * 250, yy - 14], 5.5, 12, { z: 0, br: 4, amp: 0.22, node: true, gold: F.bulkT > 0 }); for (const s of [-1, 1]) fxZapLine([x + d * 20, yy], [x + d * fxRnd(130, 190), yy + s * fxRnd(46, 86)], 2.6, 10, { z: 0, br: 2, gold: s > 0 });
+    fxRingPop(x + d * 8, yy, d > 0 ? 0 : Math.PI, 14, 118, 11, '190,218,255', 9, 0, 0.3); fxRingPop(x + d * 44, yy, d > 0 ? 0 : Math.PI, 10, 74, 12, '255,236,200', 5, 0, 0.3); fxSparks(x, yy, 24, d > 0 ? 0 : Math.PI, 0.4, { blue: true, sp: 1.7, life: 20, z: 0 }); fxPuff(x + d * 10, GROUND - 3, 7, { dir: d > 0 ? 0 : Math.PI, spread: 0.25, sp: 3, sz: 1.1, a: 0.5 }); fxFloorLight(x, 240, RGB.volt, 0.8, 14); },
+  n4(F, o, x, y, d) {   // 从头劈到地：地上裂开，碎石弹起来
+    const X = o.x; fxCrack(X, 92, F.bulkT > 0 ? RGB.gold : RGB.volt, { n: 8, hot: 26, life: 70 }); fxRocks(X, GROUND, 6, { sp: 0.55, lit: [150, 206, 255], z: 0 }); fxGroundRing(X, 210, 15, '190,220,255', 0.9); for (const s of [0, Math.PI]) fxPuff(X, GROUND - 3, 6, { dir: s, spread: 0.35, sp: 2.8, sz: 1.1, a: 0.5 }); fxSparks(X, GROUND - 30, 18, -Math.PI / 2, 1, { blue: true, sp: 1.3, life: 20, z: 0 }); },
+  n5(F, o, x, y) { fxGlowPop(o.x, y + 10, 130, F.bulkT > 0 ? RGB.gold : RGB.volt, 0.7, 12, 0); fxBodyZap(o, 5, 16, F.bulkT > 0); fxSparks(o.x, y, 12, -Math.PI / 2, 2.6, { blue: true, sp: 1, life: 16, z: 0 }); }
+};
+function gPop(F, o, nm, x, y, d, late) {
+  const key = F.hitIds.has('fin') && nm === 'gold_s1' ? 'fin' : nm === 'gold_d3' && F.knF < 0 && !F.hitIds.has('kn') ? 'hk' : nm, G = GP_MOVE[key]; if (!G) return;
+  const [bk, qk, px, py, cam, bone] = G, [n, P] = GP_BEND[bk], thrown = nm === 'gold_n6' || nm === 'gold_m2';
+  if (o.state !== 'held' && !(thrown && o.pose.ly > 0.5)) MOTION.bend(o, P, n, o.face === -d ? 1 : -1);
+  if (thrown && !late) return;
+  if (thrown && o.pose.ly < 0.5) { FX.qk = Math.max(FX.qk || 0, 5); FX.py = -10; fxGlowPop(o.x, y, 90, RGB.volt, 0.6, 8, 0); fxBodyZap(o, 4, 14, F.bulkT > 0); return; }   // 过肩摔抓起来的那一下：轻轻一顿
+  FX.qk = Math.max(FX.qk || 0, qk); FX.px = d * px; FX.py = py; if (VFX2.cam < cam) { VFX2.cam = cam; VFX2.cx = o.x; VFX2.cy = Math.min(o.y, GROUND) - 110; VFX2.tilt = cam > 0.045 ? d * 0.016 : 0; }
+  if (bone) gpBones(o, bone);
+  if (thrown) {   // 砸地
+    const X = o.x, gold = F.bulkT > 0; gpGone(o, 7); if (nm === 'gold_n6') { fxSlam(X, 1, gold, true); spPillar(X, -60, GROUND, 28, 13, { delay: 1 }); spFloat(X, 170, 6, gold ? RGB.gold : '130,150,255', 34); } fxGlowPop(X, GROUND - 26, 210, '235,242,255', 0.9, 7, 0); return;
+  }
+  if (late === 4) { const k = nm.slice(5), f = GP_POP[k]; fxGlowPop(x, y, k === 'n3' || k === 'n4' ? 38 : 26, '255,255,255', 1, 6); if (f) f(F, o, x, y, d); }
+}
 
 // ---------- 雷电连掌：每一掌在空中烙下一只雷掌印，最后一掌把它们连环引爆，后面压上来一只天雷大掌 ----------
 FXM.gold_s1 = {
@@ -6216,9 +6294,9 @@ FXM.gold_m1 = {   // 蛮牛冲撞：人裹在一头金牛里往前撞，地板�
 };
 FXM.gold_m2 = {   // 熊抱背摔：身后立起一头巨熊，两只熊掌合上来，抱着人一起往后砸出一个坑
   cues: [[1, (F, M) => { const ser = F.actSerial, d = F.face; fxShade(F.x, F.y - 160, 340, 0.6, 30); fxFloorLight(F.x, 200, RGB.gold, 0.6, 20); fxPuff(F.x, GROUND - 2, 8, { dir: -Math.PI / 2, spread: 1.2, sp: 1.5 }); const st = {}; M.m.st = st;
-      M.m.b = fxSpirit(() => F.hugF >= 0 && F.actSerial === ser ? 'bear2' : 'bear', 'gold', t => { const r = uOut(t / 7), k = st.k || 0; return [(st.x === undefined ? F.x - d * 26 : st.x) - d * 120 * k, GROUND - 205 * r + 110 * k * k + (1 - r) * 60, 460, -0.8 * k, st.h || 0]; }, 60, { face: d, in: 5, out: 12, clip: GROUND + 8, step(o, dt) { if (F.actSerial === ser && F.hugF >= 0) { st.g = (st.g || 0) + dt; if (st.x === undefined) st.x = F.x - d * 26; st.h = Math.max(0, 1 - st.g / 6); st.k = uIn(clamp((st.g - 2) / 8, 0, 1)); if (st.g > 8 && !st.end) { st.end = 1; o.life = Math.min(o.life, o.t + 10); } } else if (F.actSerial !== ser || F.actF > 16) { if (!st.end) { st.end = 1; o.life = Math.min(o.life, o.t + 12); } } } }); }],
+      M.m.b = fxSpirit(() => F.hugF >= 0 && F.actSerial === ser ? 'bear2' : 'bear', 'gold', t => { const r = uOut(t / 7), k = st.k || 0; return [(st.x === undefined ? F.x - d * 26 : st.x) - d * 120 * k, GROUND - 205 * r + 110 * k * k + (1 - r) * 60, 460, -0.8 * k, st.h || 0]; }, 60, { face: d, in: 5, out: 12, clip: GROUND + 8, step(o, dt) { if (F.actSerial === ser && F.hugF >= 0) { st.g = (st.g || 0) + dt; if (st.x === undefined) st.x = F.x - d * 26; st.h = Math.max(0, 1 - st.g / 6); st.k = uIn(clamp((st.g - 4) / 10, 0, 1)); if (st.g > 12 && !st.end) { st.end = 1; o.life = Math.min(o.life, o.t + 10); } } else if (F.actSerial !== ser || F.actF > 16) { if (!st.end) { st.end = 1; o.life = Math.min(o.life, o.t + 12); } } } }); }],
     [7, F => { fxPuff(F.x, GROUND - 2, 8, { dir: A0(F) + Math.PI, spread: 0.3, sp: 2.4 }); }]],
-  run(F, M, f) { const m = M.m; if (F.hugF >= 0 && !m.g) { m.g = 1; fxTrail(F, G => fxPt(G.opp, 'hip'), 'gold', 14, F.hugF + 22, { life: 15, z: 0 }); fxBodyZap(F.opp, 5, 16, true); } if (F.hugF >= 0 && f >= F.hugF + 7 && !m.s) { m.s = 1; const x = F.x - F.face * 120; fxSlam(x, 1.35, true); spDust(x, 340, 36, 0.85); spFloat(x, 230, 16, RGB.gold, 46); } }
+  run(F, M, f) { const m = M.m; if (F.hugF >= 0 && !m.g) { m.g = 1; fxTrail(F, G => fxPt(G.opp, 'hip'), 'gold', 22, F.hugF + GTH.slam, { life: 15, z: 0 }); fxBodyZap(F.opp, 5, 16, true); } if (F.hugF >= 0 && f >= F.hugF + GTH.slam && !m.s) { m.s = 1; const x = F.x - F.face * 104; fxSlam(x, 1.35, true); spDust(x, 340, 36, 0.85); spFloat(x, 230, 16, RGB.gold, 46); } }
 };
 FXM.gold_m3 = {   // 震地踏：抬脚时碎石先浮起来，一脚下去群山拔地而起（往前走的那排山在 Quake 里画）
   cues: [[1, F => { const x = F.x + F.face * 30; spFloat(x, 130, 14, RGB.gold, 26); fxGather(() => fxPt(F, 'ftF'), 130, 18, 12, '255,214,140'); fxShade(x, F.y - 90, 280, 0.5, 26); fxFloorLight(x, 200, RGB.gold, 0.6, 20); }],
@@ -9090,7 +9168,7 @@ class Fighter {
         if (this.st % 6 === 0 && this.paraT <= 0) { const h = headWorld(this); part({ x: h[0] + rnd(-30, 30), y: h[1] - 60, vy: -0.4, type: 'star', col: '#ffe14d', size: 8, life: 22, vr: 0.2 }); }
         if (this.stunT <= 0) this.setState('idle');
         break;
-      case 'held': this.vx = 0; this.vy = 0; break;   // 被安皇奥义抓着：位置由对方的招式每帧摆好
+      case 'held': this.vx = 0; this.vy = 0; if ((this.opp.actName === 'gold_n6' || this.opp.actName === 'gold_m2') && this.hp > 0 && this.tryEscape(inp)) this.heldRot = 0; break;   // 被安皇奥义抓着：位置由对方的招式每帧摆好
       default: this.vx *= 0.85; this.physics(); break;
     }
     if (NEUTRAL.has(this.state) || this.state === 'air' || this.state === 'action' || this.state === 'whiff') {
@@ -12222,7 +12300,7 @@ function leUp(e) {
 const SELF = { fig: {}, cv: {}, t: 0, skill: 'ult', pop: Object.fromEntries(Object.keys(CHARS).map(id => [id, 0])) };
 // 招式一栏：[技能编号, 键盘按法, 手机按法]。平A 不是技能，单独写
 const SEL_MOVES = [['n', 'J', '攻击'], ['s1', 'U', '拳键1'], ['s2', 'I', '拳键2'], ['s3', 'O', '拳键3'], ['ult', '空格', '奥义'], ['d1', 'S+U', ''], ['d2', 'S+I', ''], ['d3', 'S+O', ''], ['a2', '空中 I', '']];
-const SEL_NORMAL = { red: { name: '六连击', desc: '刺拳、直拳、勾拳越打越快，第六下双拳交叉接一记炎·重拳' }, gold: { name: '六连击', desc: '重掌、鞭腿、竖劈，第五下锁住对手，第六下过肩摔' } };
+const SEL_NORMAL = { red: { name: '六连击', desc: '刺拳、直拳、勾拳越打越快，第六下双拳交叉接一记炎·重拳' }, gold: { name: '六连击', desc: '带电的左右两掌、鞭腿、竖劈，第五下用电拉住对手，第六下过肩摔' } };
 SEL_NORMAL.dark = { name: '六连击', desc: '小刀怎么挥，影子巨刀就怎么砍：斜劈、反撩、横斩、直刺、转身斩，第六下影子站起来当头劈' };
 const SEL_ORDER = ['red', 'dark', 'gold'];   // 从左到右
 function selMove(id, k) {
@@ -12833,7 +12911,7 @@ function doorOpen(c, t) {
 // 同步方式是“帧锁定”：双方各自跑同一套模拟，只交换每一帧的按键；某一帧双方的按键都到了才往前算，
 // 所以两边结果完全一致。为了手感，对手按键没到时先猜着往前算，猜错了读档重算（“回滚”，见下面 rbRedo），
 // 自己的按键只延后 D 帧（通常 2 帧，网络特别慢时才加大）。
-const PROTO = 8;   // 2：回滚联机；3：按键码里带表情（发表情的那帧多一个字，和旧版本不互通）；4：第三个角色，进房后才选角色（见 08b_pick.js）；5：暗黑汶帝平A 不叠影痕；6：他的平A 缩短，影抓能用完美防御弹开；7：防守削弱（奥义防不住、防住技能多掉血、防守体力和破防），左右公平；8：三个新招（雷蝎尾、皮带飞膝、风火轮），焚天隆和惊雷安也能提前按下一招，火雷碰到就炸
+const PROTO = 9;   // 2：回滚联机；3：按键码里带表情（发表情的那帧多一个字，和旧版本不互通）；4：第三个角色，进房后才选角色（见 08b_pick.js）；5：暗黑汶帝平A 不叠影痕；6：他的平A 缩短，影抓能用完美防御弹开；7：防守削弱（奥义防不住、防住技能多掉血、防守体力和破防），左右公平；8：三个新招（雷蝎尾、皮带飞膝、风火轮），焚天隆和惊雷安也能提前按下一招，火雷碰到就炸；9：惊雷安平A 和背摔重做（节奏、距离、停顿、伤害）
 const NET = {
   room: null, status: 'init', conn: false, err: null, me: null, peers: [], pres: {},
   role: null, phase: 'idle', code: null, opp: null, mt: null, mid: null, note: '', pk: null,

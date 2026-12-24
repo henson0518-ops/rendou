@@ -54,9 +54,9 @@ function fxFireLand(F, sc) { const x = F.x + F.face * 26, k = fireK(F); fxBlast(
 // ---------- 安皇通用（每一招的编排在 03j_spirit.js） ----------
 const goldLow = (F, x, w) => { fxGroundZap(x, 110, 3, 0, F.bulkT > 0, 10); fxPuff(x, GROUND - 2, 4, { dir: A0(F), spread: 0.4, sp: 1.2, sz: 0.8, a: 0.35 }); };
 // 安皇砸地：裂坑 + 翘起的地板 + 碎石 + 地面电弧 + 从坑里倒着窜上去的雷
-function fxSlam(x, sc, gold) {
+function fxSlam(x, sc, gold, dark) {   // dark：背景已经整个压暗了，不用再垫一层
   const rgb = gold ? RGB.gold : RGB.volt, lit = gold ? [255, 214, 140] : [150, 206, 255];
-  fxShade(x, GROUND - 60, 260 * sc, 0.5, 22); fxCrack(x, 130 * sc, rgb, { n: 12, hot: 60, life: 150 }); fxSlabs(x, 104 * sc, Math.round(9 * sc), lit); fxRocks(x, GROUND, Math.round(18 * sc), { sp: 0.62, lit, z: 0 }); fxRocks(x, GROUND, 7, { sp: 0.5, lit });
+  if (!dark) fxShade(x, GROUND - 60, 260 * sc, 0.5, 22); fxCrack(x, 130 * sc, rgb, { n: 12, hot: 60, life: 150 }); fxSlabs(x, 104 * sc, Math.round(9 * sc), lit); fxRocks(x, GROUND, Math.round(18 * sc), { sp: 0.62, lit, z: 0 }); fxRocks(x, GROUND, 7, { sp: 0.5, lit });
   fxGroundRing(x, 330 * sc, 20, gold ? '255,226,186' : '170,214,255', 1); fxGroundRing(x, 210 * sc, 15, '255,255,255', 0.7); fxGroundZap(x, 290 * sc, 8, 0, gold, 20); fxFloorLight(x, 340 * sc, rgb, 0.9, 26); fxGlowPop(x, GROUND - 20, 130 * sc, rgb, 0.7, 10, 0);
   for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * 0.36 + fxRnd(-0.1, 0.1), l = fxRnd(110, 230) * sc; fxZapLine([x + (i - 2) * 16, GROUND], [x + (i - 2) * 16 + Math.cos(a) * l, GROUND + Math.sin(a) * l], 3.4 - Math.abs(i - 2) * 0.6, fxRnd(9, 14), { z: 0, gold: gold || i === 3, br: 3 }); }
   for (const d of [0, Math.PI]) fxPuff(x, GROUND - 4, 9, { dir: d, spread: 0.45, sp: 3.2 * sc, sz: 1.3, a: 0.55, life: 42 }); fxPuff(x, GROUND - 8, 6, { dir: -Math.PI / 2, spread: 0.7, sp: 2, sz: 1.3, a: 0.4, up: 0.5, life: 44 }); fxSparks(x, GROUND - 6, 30, -Math.PI / 2, 1.2, { blue: !gold, sp: 1.1 });

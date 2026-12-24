@@ -55,7 +55,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   // 防守特效只是画面：举着防的时候连画几帧，对战状态（存档）一点不变
   const gfx = await ev(() => { const g = __ND.game; const k = () => { const seen = new WeakSet(); return JSON.stringify(__ND.rbSave(), (kk, v) => { if (v && typeof v === 'object') { if (seen.has(v)) return '~'; seen.add(v); } return v; }); }; const before = k(); for (let i = 0; i < 5; i++) __ND.render(); return { same: before === k(), st: g.p1.state }; });
   ok(gfx.st === 'guard' && gfx.same, '防守特效只画画面，不改对战状态 ' + JSON.stringify(gfx));
-  // 平A 六段：隆帝拳击快打（刺拳×2 → 直拳 → 勾拳 → 上勾 → 交叉 X + 炎·重拳），安皇慢而重（重掌 → 反手掌 → 回旋鞭腿 → 跳劈 → 交叉锁抱 → 过肩摔）；
+  // 平A 六段：隆帝拳击快打（刺拳×2 → 直拳 → 勾拳 → 上勾 → 交叉 X + 炎·重拳），安皇快、快、重（正手 → 反手 → 回旋鞭腿 → 下劈腿 → 电绳捆人 → 过肩摔）；
   // 全中最后一下把人打倒（安皇摔到身后）；弧光只画画面
   for (const pc of ['red', 'gold']) {
     if (pc === 'gold') await setup('gold');
@@ -124,7 +124,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
       ok(saw && (s.b.hp < 1000) === want, `平A 第六下隔 ${gap} 远${want ? '也能打中' : '打不到（射程有限）'}（${pc}）` + JSON.stringify({ saw, b: s.b }));
     }
     // 看得到的火 / 雷碰到人就要打中：每一下在火头够得到的距离都有伤害，再远一截就没有；一下只算一次
-    for (const [mv, near, off] of pc === 'red' ? [['n1', 190, 240], ['n2', 190, 240], ['n3', 235, 290], ['n4', 155, 210], ['n5', 120, 170]] : [['n1', 100, 160], ['n3', 125, 190], ['n5', 130, 180]]) for (const [gap, want] of [[near, true], [off, false]]) {
+    for (const [mv, near, off] of pc === 'red' ? [['n1', 190, 240], ['n2', 190, 240], ['n3', 235, 290], ['n4', 155, 210], ['n5', 120, 170]] : [['n1', 165, 230], ['n2', 170, 235], ['n3', 190, 255], ['n4', 165, 230], ['n5', 180, 245]]) for (const [gap, want] of [[near, true], [off, false]]) {
       await place({ ax: 400, bx: 400 + gap }); await ev(([p, m]) => __ND.game.p1.beginAct(p + '_' + m), [pc, mv]);
       let hits = 0, hp = 1000; for (let i = 0; i < 24; i++) { await step(); s = await st(); if (s.b.hp < hp - 5) hits++; hp = s.b.hp; }
       ok(hits === (want ? 1 : 0), `平A ${mv} 隔 ${gap}${want ? '：火头碰到人，打中一下' : '：够不到，没伤害'}（${pc}）` + JSON.stringify({ hits, hp }));
