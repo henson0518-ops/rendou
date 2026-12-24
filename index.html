@@ -669,7 +669,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
         <b>反击：</b>趁对手出招时打中他，伤害和硬直更高 · <b>撞墙：</b>重击把人打到场地边缘会弹回来，可以继续追打<br>
         <b>焚天隆·灼烧：</b>火焰招式叠灼烧（最多3层，持续掉血），叠满后用炎·重拳、升龙炎拳等重击打中 → 「爆燃」追加20伤害<br>
         <b>惊雷安·感电：</b>雷电招式叠感电，叠满3层后在地面被打中 → 「麻痹」1秒左右动不了。皮带看破能化解任何非奥义攻击，奶牛铃铛可以先插好再瞬移回去<br>
-        <b><span data-nm="dark"></span>·影痕：</b>每砍中一次留一道影痕，叠满三道，对手自己的影子会从身后站起来砍他一刀（看得见，来得及防）。挡反只挡得住正面<br>
+        <b><span data-nm="dark"></span>·影痕：</b>技能砍中一次留一道影痕（平A不算），叠满三道，对手自己的影子会从身后站起来砍他一刀（看得见，来得及防）。挡反只挡得住正面<br>
         <b>其他：</b>被连打时按「替身 / L」消耗25气发动替身术脱身 · 普攻打中后可以直接接技能（也能接进阶技）· 电脑难度「极限」会对空、看破和完美防御，「噩梦」更难：对手出招打空就马上反打，平A打中会再接一段，最后接奥义 · 3局2胜，每局99秒<br>
         <b>联机：</b>标题页点「联机对战」，一人创建房间，另一人加入（或者直接点开邀请链接），两人一起选角色（15 秒）就开打
       </div>
@@ -1674,7 +1674,7 @@ const CHARS = {
     id: 'dark', defName: '暗黑汶帝', tag: '短刀暗影 · 重刀压制型',
     desc: '手里只有一把小刀，砍人的是它的影子。',
     head: 'headD', headM: 'headD2', hitHead: null, noWound: true, cut: 'cutD', pics: { vs: 'vsD', ult: 'ultD', hit: 'hitD', win: 'winD', lose: 'loseD' }, chinX: 0.6, chinXM: 0.46, eyeY: 0.53, headH: 104, headHM: 112,
-    col: '#9a6bff', col2: '#d9c8ff', rgb: '150,100,255', dmgMul: 0.83, cutDur: 126,
+    col: '#9a6bff', col2: '#d9c8ff', rgb: '150,100,255', dmgMul: 0.83, skMul: 1.2, cutDur: 126,   // skMul：只加在技能上（用户 12-24「太弱了，加点伤害」），平A、影痕、奥义、瞬影连斩不吃
     skills: {
       s1: { name: '隔空斩', short: '隔空斩', cost: 20, cd: 330, desc: '多远都打得到：对手身边裂开一小道虚空，跟着他走，停住后影子巨刀冲出来（看准时机跳起来或防御能躲）；打中后再按一次，从裂口走到他面前接平A' },
       s1w: { name: '踏出裂口', short: '走过去', cost: 0, cd: 1, desc: '隔空斩打中以后再按一次：从裂口走出来，站到对手面前' },
@@ -1694,7 +1694,7 @@ const CHARS = {
       kd3: { name: '影抓·双手', short: '影抓', cost: 20, cd: 360, desc: '两只大手一起抓，更快更远，摔得更重' },
       ka2: { name: '黑月坠', short: '黑月坠', cost: 15, cd: 240, desc: '背后升起一轮黑月，连月亮一起劈开，斜着砸到地下，两边都震得到' }
     },
-    trait: { name: '影痕', desc: '砍中会留下影痕；叠满三道，对手自己的影子就站起来砍他一刀' }
+    trait: { name: '影痕', desc: '技能砍中才留下影痕，平A不算；叠满三道，对手自己的影子就站起来砍他一刀' }
   }
 };
 
@@ -2715,7 +2715,8 @@ function applyHit(att, def, p) {
   // 隆帝直播中：普攻加伤并附带灼烧
   const live = att.liveT > 0 && !p.src && att.act && att.act.normal;
   const scale = p.noScale ? 1 : Math.max(0.4, 1 - def.combo * 0.075);
-  let dmg = Math.max(1, Math.round(p.dmg * scale * (att.ch.dmgMul || 1) * (counter ? 1.2 : 1) * (live ? 1.1 : 1) * (att.bulkT > 0 ? BULK_DMG : 1) * (att.maskT > 0 ? MASK_DMG : 1) * (def.bulkT > 0 ? BULK_DEF : 1) * (ULT_SRC[p.src] ? ULT_DMG * (p.up || 1) : 1)));   // up：奥义里最重的那几下再乘多少（只加伤害，画面和停顿照旧，见下面的 vd）
+  const sk = att.ch.skMul && dkSkillHit(att, p) && !dkShun(att, p) ? att.ch.skMul : 1;   // 技能加伤：画面、声音照原来的轻重，见下面 vd
+  let dmg = Math.max(1, Math.round(p.dmg * scale * sk * (att.ch.dmgMul || 1) * (counter ? 1.2 : 1) * (live ? 1.1 : 1) * (att.bulkT > 0 ? BULK_DMG : 1) * (att.maskT > 0 ? MASK_DMG : 1) * (def.bulkT > 0 ? BULK_DEF : 1) * (ULT_SRC[p.src] ? ULT_DMG * (p.up || 1) : 1)));   // up：奥义里最重的那几下再乘多少（只加伤害，画面和停顿照旧，见下面的 vd）
   const burn = p.burn || 0;
   const boom = burn > 0 && def.burn >= 3 && (p.heavy || dmg >= 55);
   if (boom) dmg += 20;
@@ -2760,11 +2761,11 @@ function applyHit(att, def, p) {
     }
     if (p.shock) addShock(def);
     if (att.id === 'dark') addMark(att, def, p);
-    if (def.liveT > 0 && dmg >= 55) { def.liveT = 0; popText(def.x, def.y - 320, '直播断线…', '#b8b8c8', 22, 44); }
+    if (def.liveT > 0 && dmg / sk >= 55) { def.liveT = 0; popText(def.x, def.y - 320, '直播断线…', '#b8b8c8', 22, 44); }
   }
   if (counter) popText(def.x + dirX * 30, def.y - 290, '反击!', '#ff9a3a', 30, 46);
   if (live) { att.liveHits++; heartAt(att.x, att.y - 270, 3); }
-  const vd = dmg / (p.up || 1), big = p.heavy || vd >= 55;   // vd：画面、声音、停顿、震屏照这个分轻重（奥义加伤害不会连带改掉演出）
+  const vd = dmg / (p.up || 1) / sk, big = p.heavy || vd >= 55;   // vd：画面、声音、停顿、震屏照这个分轻重（奥义加伤害不会连带改掉演出）
   if (!p.clean) hitFx(hx, hy, p.fx || att.id, big);   // clean：奥义演出自己画特效，不叠普通命中的火花和飘字
   // 喷血分级：轻 / 中 / 重 / 爆（奥义、KO、超重击）；拿刀的那位砍人不见血，飞出来的是影子碎片
   const blood = att.id === 'dark' ? 0 : def.hp <= 0 || vd >= 90 || (ULT_SRC[p.src] && big) ? 3 : vd >= 55 ? 2 : vd >= 30 ? 1 : 0;
@@ -6438,10 +6439,13 @@ ACT.dark_s3 = {
 };
 
 
-// ---------- 被动「影痕」：砍中叠一道，叠满三道，对手自己的影子站起来砍他一刀 ----------
+// ---------- 被动「影痕」：技能砍中叠一道，叠满三道，对手自己的影子站起来砍他一刀 ----------
 const MARK_KEEP = 420, MARK_CD = 360, MARK_DMG = 24;   // 影痕留多久、砍完多久才能再叠、那一刀多痛（用户 12-23「机制可以削弱一点」：32 → 24，奥义不动）
+// 平A 不叠（用户 12-24「平A不叠影痕」）：六下、第六下贴地飞出去的那道、空中平A、口罩影子补的那一刀都算平A，戴不戴口罩一样
+const dkSkillHit = (att, p) => !(p.src === 'n6far' || p.src === 'echo' || p.src === 'mark' || ULT_SRC[p.src] || !p.src && att.act && att.act.normal);   // 这一下算不算技能
+const dkShun = (att, p) => p.src === 'shun' || !p.src && att.actName === 'dark_k1';   // 瞬影连斩：一招就叠满三道，不再加伤害
 function addMark(att, def, p) {
-  if (p.nm || p.src === 'echo' || p.src === 'mark' || ULT_SRC[p.src] || def.markCd > 0) return;
+  if (p.nm || !dkSkillHit(att, p) || def.markCd > 0) return;
   def.mark++; def.markT = MARK_KEEP; if (def.mark < 3) return;
   def.mark = 0; def.markCd = MARK_CD; game.ents.push(new OwnShade(att, def)); popText(def.x, def.y - 300, '影痕满!', '#c9a8ff', 26, 44);
 }
@@ -9379,11 +9383,11 @@ function drawShadow(ctx, F) {
 // anti：对空概率  parry：安皇看破概率  jg：完美防御概率  cl：抢招概率（两样都会按早按晚，不是每次都成）  adv：用进阶技的积极程度
 const LEVELS = {
   easy: { think: [30, 52], react: 26, block: 0.12, sub: 0.06, skill: 0.22, combo: 0.45, aggr: 0.45, ult: 0.3, dodge: 0.12, cancel: 0, anti: 0.06, parry: 0, jg: 0, cl: 0.01, adv: 0.15 },
-  normal: { think: [16, 30], react: 15, block: 0.36, sub: 0.25, skill: 0.42, combo: 0.8, aggr: 0.62, ult: 0.6, dodge: 0.35, cancel: 0.3, anti: 0.28, parry: 0.1, jg: 0.03, cl: 0.05, adv: 0.35 },
+  normal: { think: [16, 30], react: 15, block: 0.36, sub: 0.25, skill: 0.42, combo: 0.8, aggr: 0.62, ult: 0.6, dodge: 0.35, cancel: 0.3, dk: -5, anti: 0.28, parry: 0.1, jg: 0.03, cl: 0.05, adv: 0.35 },
   hard: { think: [7, 15], react: 8, block: 0.64, sub: 0.5, skill: 0.6, combo: 1, aggr: 0.78, ult: 0.9, dodge: 0.6, cancel: 0.75, dk: 4, anti: 0.6, parry: 0.25, jg: 0.1, cl: 0.12, adv: 0.55 },
-  hell: { think: [4, 9], react: 5, block: 0.78, sub: 0.7, skill: 0.7, combo: 1, aggr: 0.84, ult: 1, dodge: 0.75, cancel: 0.95, dk: 3, anti: 0.85, parry: 0.4, jg: 0.2, cl: 0.18, adv: 0.7 },
+  hell: { think: [4, 9], react: 5, block: 0.78, sub: 0.7, skill: 0.7, combo: 1, aggr: 0.84, ult: 1, dodge: 0.75, cancel: 0.95, dk: 1, anti: 0.85, parry: 0.4, jg: 0.2, cl: 0.18, adv: 0.7 },
   // 噩梦：反应更快，而且会动脑子（smart）：看打中没有再决定连不连、第六下打中再接一轮、对手出招落空或被防住就马上反打、奥义只在打中后接
-  nightmare: { think: [2, 6], react: 3, block: 0.94, sub: 0.9, skill: 0.75, combo: 1, aggr: 0.86, ult: 1, dodge: 0.92, cancel: 1, anti: 1, parry: 0.55, jg: 0.3, cl: 0.26, adv: 0.8, smart: true }
+  nightmare: { think: [2, 6], react: 3, block: 0.94, sub: 0.9, skill: 0.75, combo: 1, aggr: 0.86, ult: 1, dodge: 0.92, cancel: 1, dk: 1, anti: 1, parry: 0.55, jg: 0.3, cl: 0.26, adv: 0.8, smart: true }
 };
 class AI {
   constructor(me, lv) {
@@ -9453,7 +9457,7 @@ class AI {
     }
     if (this.cxSer !== me.actSerial) {
       this.cxSer = me.actSerial; this.cx = null;
-      if (Math.random() < this.L.cancel * (me.id === 'dark' ? 0.4 : 0.6)) {
+      if (Math.random() < this.L.cancel * 0.6) {
         const low = GROUND - me.y < 60;
         if (low && me.en >= ULT_COST && dist < 330 && Math.random() < this.L.ult * 0.5) this.cx = 'ult';
         else {
@@ -9525,7 +9529,7 @@ class AI {
   }
   think(dist, toward, away) {
     const me = this.me, op = me.opp, L = this.L, R = Math.random;
-    this.wait = (rnd(L.think[0], L.think[1]) | 0) + (me.id === 'dark' ? L.dk || 0 : 0);   // dk：第三个人刀长、接招快，难度高时多想几帧，三个人才一样强
+    this.wait = (rnd(L.think[0], L.think[1]) | 0) + (me.id === 'dark' ? L.dk || 0 : 0);   // dk：电脑玩第三个人时多想（少想）几帧，每个难度才和另外两个差不多强；平A 不叠影痕以后重新量过
     if (op.state === 'down' || op.state === 'getup' || op.state === 'ko' || op.inv > 8) {
       // 对手倒地：隆帝趁机在他起身的位置放蛋地雷
       if (me.id === 'red' && me.boxT <= 0 && op.state === 'down' && dist > 150 && dist < 300 && this.can('d1') && R() < L.adv && !this.myTrap()) { this.plan = { k: 'press', a: 's1', down: true }; return; }
@@ -12728,7 +12732,7 @@ function doorOpen(c, t) {
 // 同步方式是“帧锁定”：双方各自跑同一套模拟，只交换每一帧的按键；某一帧双方的按键都到了才往前算，
 // 所以两边结果完全一致。为了手感，对手按键没到时先猜着往前算，猜错了读档重算（“回滚”，见下面 rbRedo），
 // 自己的按键只延后 D 帧（通常 2 帧，网络特别慢时才加大）。
-const PROTO = 4;   // 2：回滚联机；3：按键码里带表情（发表情的那帧多一个字，和旧版本不互通）；4：第三个角色，进房后才选角色（见 08b_pick.js）
+const PROTO = 5;   // 2：回滚联机；3：按键码里带表情（发表情的那帧多一个字，和旧版本不互通）；4：第三个角色，进房后才选角色（见 08b_pick.js）；5：暗黑汶帝平A 不叠影痕
 const NET = {
   room: null, status: 'init', conn: false, err: null, me: null, peers: [], pres: {},
   role: null, phase: 'idle', code: null, opp: null, mt: null, mid: null, note: '', pk: null,

@@ -8,6 +8,7 @@ const SRC = path.resolve(__dirname, '../src');
 const rd = d => fs.readdirSync(d).filter(f => /^0.*\.js$/.test(f)).sort().map(f => fs.readFileSync(path.join(d, f), 'utf8')).join('\n'), CODE = rd(SRC);
 const TAIL = '\n;render = function () {}; drawSelect = function () {};';
 const ASSETS = Object.fromEntries(Object.keys(JSON.parse(fs.readFileSync(path.join(SRC, '../assets/assets.json'), 'utf8'))).map(k => [k, 'x']));
+const NOW = +/const PROTO = (\d+)/.exec(CODE)[1];   // 现在的版本号：测试里的「旧版本」「更新的版本」跟着它走
 const SCRIPT = {}; const script = proto => SCRIPT[proto || 0] || (SCRIPT[proto || 0] = new vm.Script((proto && process.env.OLD ? rd(process.env.OLD) : proto ? CODE.replace(/const PROTO = \d+/, 'const PROTO = ' + proto) : CODE) + TAIL, { filename: 'game.js' }));
 function stub() {
   const f = function () {}, c = {};
@@ -219,9 +220,9 @@ async function T(name, o, fn, B) {
     for (const C of [A, B]) { C.N.game.mode = 'result'; C.net.phase = 'result'; } B.N.netAgain(); A.N.netAgain(); await W.until(both(A, B, 'pick'), 3000); await W.run(1000); B.N.netLeave(); await W.run(800);
     return A.net.role || A.N.game.online ? `对手走了还留着 ${A.net.phase}` : '';
   });
-  await T('朋友的页面是旧版本', {}, async ({ W, A, B }) => { await W.run(6000); if (A.net.phase !== 'wait') return '房主 ' + A.net.phase; return (/旧版本/.test(A.net.note) || (!process.env.OLD && /旧版本/.test(B.net.note))) && !B.N.game.online ? '' : `房主看到「${A.net.note}」朋友看到「${B.net.note}」`; }, { proto: 3 });
-  await T('房主的页面是旧版本', {}, async ({ W, A, B }) => { await W.run(6000); return /房主的页面是旧版本/.test(B.net.note) && !B.net.role && !A.N.game.online ? '' : `朋友 ${B.net.phase}「${B.net.note}」`; }, { host: 3 });
-  await T('房主的页面版本不一样', {}, async ({ W, A, B }) => { await W.run(6000); return !B.net.role && B.net.note ? '' : `朋友 ${B.net.phase}「${B.net.note}」`; }, { proto: 5 });
+  await T('朋友的页面是旧版本', {}, async ({ W, A, B }) => { await W.run(6000); if (A.net.phase !== 'wait') return '房主 ' + A.net.phase; return (/旧版本/.test(A.net.note) || /旧版本/.test(B.net.note)) && !B.N.game.online ? '' : `房主看到「${A.net.note}」朋友看到「${B.net.note}」`; }, { proto: NOW - 1 });
+  await T('房主的页面是旧版本', {}, async ({ W, A, B }) => { await W.run(6000); return /房主的页面是旧版本/.test(B.net.note) && !B.net.role && !A.N.game.online ? '' : `朋友 ${B.net.phase}「${B.net.note}」`; }, { host: NOW - 1 });
+  await T('房主的页面版本不一样', {}, async ({ W, A, B }) => { await W.run(6000); return !B.net.role && B.net.note ? '' : `朋友 ${B.net.phase}「${B.net.note}」`; }, { proto: NOW + 1 });
   await T('选人时第三个人想进来', { mode: 'p2p' }, async ({ W, A, B }) => { await W.until(both(A, B, 'pick'), 4000); const C = W.add('C', { link: A.net.code }); await W.run(5000); if (C.net.role || !C.net.note) return `第三个人 ${C.net.phase} ${C.net.note}`; if (A.net.phase !== 'pick') return '打扰到房主'; A.N.pickToggle(); B.N.pickToggle(); return same(W, A, B, 'red/gold'); });
   await T('选人时第三个人想进来', { mode: 'room' }, async ({ W, A, B }) => { await W.until(both(A, B, 'pick'), 4000); const C = W.add('C'); await W.run(1500); C.N.netJoin('A', A.net.code); await W.run(1500); if (C.net.role || !/有人/.test(C.net.note)) return `第三个人 ${C.net.phase} ${C.net.note}`; A.N.pickToggle(); B.N.pickToggle(); return same(W, A, B, 'red/gold'); });
   console.log(bad ? `${bad} / ${cnt} 没过` : `全部通过（${cnt} 种）`); process.exitCode = bad ? 1 : 0;

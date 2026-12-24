@@ -2,11 +2,11 @@
 // anti：对空概率  parry：安皇看破概率  jg：完美防御概率  cl：抢招概率（两样都会按早按晚，不是每次都成）  adv：用进阶技的积极程度
 const LEVELS = {
   easy: { think: [30, 52], react: 26, block: 0.12, sub: 0.06, skill: 0.22, combo: 0.45, aggr: 0.45, ult: 0.3, dodge: 0.12, cancel: 0, anti: 0.06, parry: 0, jg: 0, cl: 0.01, adv: 0.15 },
-  normal: { think: [16, 30], react: 15, block: 0.36, sub: 0.25, skill: 0.42, combo: 0.8, aggr: 0.62, ult: 0.6, dodge: 0.35, cancel: 0.3, anti: 0.28, parry: 0.1, jg: 0.03, cl: 0.05, adv: 0.35 },
+  normal: { think: [16, 30], react: 15, block: 0.36, sub: 0.25, skill: 0.42, combo: 0.8, aggr: 0.62, ult: 0.6, dodge: 0.35, cancel: 0.3, dk: -5, anti: 0.28, parry: 0.1, jg: 0.03, cl: 0.05, adv: 0.35 },
   hard: { think: [7, 15], react: 8, block: 0.64, sub: 0.5, skill: 0.6, combo: 1, aggr: 0.78, ult: 0.9, dodge: 0.6, cancel: 0.75, dk: 4, anti: 0.6, parry: 0.25, jg: 0.1, cl: 0.12, adv: 0.55 },
-  hell: { think: [4, 9], react: 5, block: 0.78, sub: 0.7, skill: 0.7, combo: 1, aggr: 0.84, ult: 1, dodge: 0.75, cancel: 0.95, dk: 3, anti: 0.85, parry: 0.4, jg: 0.2, cl: 0.18, adv: 0.7 },
+  hell: { think: [4, 9], react: 5, block: 0.78, sub: 0.7, skill: 0.7, combo: 1, aggr: 0.84, ult: 1, dodge: 0.75, cancel: 0.95, dk: 1, anti: 0.85, parry: 0.4, jg: 0.2, cl: 0.18, adv: 0.7 },
   // 噩梦：反应更快，而且会动脑子（smart）：看打中没有再决定连不连、第六下打中再接一轮、对手出招落空或被防住就马上反打、奥义只在打中后接
-  nightmare: { think: [2, 6], react: 3, block: 0.94, sub: 0.9, skill: 0.75, combo: 1, aggr: 0.86, ult: 1, dodge: 0.92, cancel: 1, anti: 1, parry: 0.55, jg: 0.3, cl: 0.26, adv: 0.8, smart: true }
+  nightmare: { think: [2, 6], react: 3, block: 0.94, sub: 0.9, skill: 0.75, combo: 1, aggr: 0.86, ult: 1, dodge: 0.92, cancel: 1, dk: 1, anti: 1, parry: 0.55, jg: 0.3, cl: 0.26, adv: 0.8, smart: true }
 };
 class AI {
   constructor(me, lv) {
@@ -76,7 +76,7 @@ class AI {
     }
     if (this.cxSer !== me.actSerial) {
       this.cxSer = me.actSerial; this.cx = null;
-      if (Math.random() < this.L.cancel * (me.id === 'dark' ? 0.4 : 0.6)) {
+      if (Math.random() < this.L.cancel * 0.6) {
         const low = GROUND - me.y < 60;
         if (low && me.en >= ULT_COST && dist < 330 && Math.random() < this.L.ult * 0.5) this.cx = 'ult';
         else {
@@ -148,7 +148,7 @@ class AI {
   }
   think(dist, toward, away) {
     const me = this.me, op = me.opp, L = this.L, R = Math.random;
-    this.wait = (rnd(L.think[0], L.think[1]) | 0) + (me.id === 'dark' ? L.dk || 0 : 0);   // dk：第三个人刀长、接招快，难度高时多想几帧，三个人才一样强
+    this.wait = (rnd(L.think[0], L.think[1]) | 0) + (me.id === 'dark' ? L.dk || 0 : 0);   // dk：电脑玩第三个人时多想（少想）几帧，每个难度才和另外两个差不多强；平A 不叠影痕以后重新量过
     if (op.state === 'down' || op.state === 'getup' || op.state === 'ko' || op.inv > 8) {
       // 对手倒地：隆帝趁机在他起身的位置放蛋地雷
       if (me.id === 'red' && me.boxT <= 0 && op.state === 'down' && dist > 150 && dist < 300 && this.can('d1') && R() < L.adv && !this.myTrap()) { this.plan = { k: 'press', a: 's1', down: true }; return; }
