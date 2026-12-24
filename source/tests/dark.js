@@ -72,6 +72,11 @@ load().then(ND => {
     { const r = mk('dark_n6', 420); ok(r[0] === 0 && r[1] > 0, `影痕：${w}第六下远处那道打中也不叠`); } { const r = mk('airk', 60, { ah: 120 }); ok(r[0] === 0 && r[1] > 0, `影痕：${w}空中平A打中也不叠`); }
     { const r = mk('dark_s1', 300); ok(r[0] === 1 && r[1] > 0, `影痕：${w}隔空斩打中叠一道`); } { const r = mk('dark_a2', 100, { ah: 220 }); ok(r[0] >= 1, `影痕：${w}空中技能打中照样叠`); } }
 
+  // 技能加两成（skMul，用户 12-24「太弱了，加点伤害」）：平A、瞬影连斩不加
+  { const ch = set(100)[0].ch, m = ch.skMul, two = (act, d, o) => { ch.skMul = 1; const x = dmg(act, d, o); ch.skMul = m; return [x, dmg(act, d, o)]; };
+    for (const [act, d, o] of [['dark_s1', 300], ['dark_s2', 100], ['dark_d1', 200], ['dark_d3', 200], ['dark_a2', 100, { ah: 220 }], ['dark_k2', 150, { mask: 1 }], ['dark_kd1', 300, { mask: 1 }]]) { const [x, y] = two(act, d, o); ok(y > x * 1.12 && y < x * 1.28, `技能加伤：${act.slice(5)} ${Math.round(x)} → ${Math.round(y)}`); }
+    for (const [act, d, o] of [['dark_n1', 100], ['dark_n6', 420], ['dark_k1', 150, { mask: 1 }]]) { const [x, y] = two(act, d, o); ok(x === y && x > 0, `技能加伤：${act.slice(5)} 不加 ${Math.round(x)}`); } }
+
   // 奥义：撞上才演，防住就收
   { [a, b] = set(260); a.en = 100; ND.P1IN.press('ult'); let lk = 0, hp = b.hp, c = 0; run(900, () => { if (a.ultLock >= 0) lk = 1; if (b.hp < hp) c++; hp = b.hp; }); const n = b.maxHp - b.hp; ok(lk && n > 480 && n < 520, '奥义一刀：打满三分之一条血 ' + Math.round(n)); ok(c >= 16, '奥义一刀：一共砍中 ' + c + ' 下'); }
   { [a, b] = set(260); b.hp = 60; a.en = 100; ND.P1IN.press('ult'); let low = 0, at = -1; g.train = null; run(900, () => { if (a.actName === 'dark_ult' && a.ultLock >= 0) { const k = a.actF - 1 - a.ultLock; if (b.hp <= 0 && at < 0) at = k; } }); ok(at > 437 && at < 457, '奥义一刀：血不够也演到最后一下才打死 ' + at); }

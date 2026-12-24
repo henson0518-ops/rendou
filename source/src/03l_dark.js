@@ -109,9 +109,10 @@ ACT.dark_s3 = {
 // ---------- 被动「影痕」：技能砍中叠一道，叠满三道，对手自己的影子站起来砍他一刀 ----------
 const MARK_KEEP = 420, MARK_CD = 360, MARK_DMG = 24;   // 影痕留多久、砍完多久才能再叠、那一刀多痛（用户 12-23「机制可以削弱一点」：32 → 24，奥义不动）
 // 平A 不叠（用户 12-24「平A不叠影痕」）：六下、第六下贴地飞出去的那道、空中平A、口罩影子补的那一刀都算平A，戴不戴口罩一样
+const dkSkillHit = (att, p) => !(p.src === 'n6far' || p.src === 'echo' || p.src === 'mark' || ULT_SRC[p.src] || !p.src && att.act && att.act.normal);   // 这一下算不算技能
+const dkShun = (att, p) => p.src === 'shun' || !p.src && att.actName === 'dark_k1';   // 瞬影连斩：一招就叠满三道，不再加伤害
 function addMark(att, def, p) {
-  if (p.src === 'n6far' || !p.src && att.act && att.act.normal) return;
-  if (p.nm || p.src === 'echo' || p.src === 'mark' || ULT_SRC[p.src] || def.markCd > 0) return;
+  if (p.nm || !dkSkillHit(att, p) || def.markCd > 0) return;
   def.mark++; def.markT = MARK_KEEP; if (def.mark < 3) return;
   def.mark = 0; def.markCd = MARK_CD; game.ents.push(new OwnShade(att, def)); popText(def.x, def.y - 300, '影痕满!', '#c9a8ff', 26, 44);
 }

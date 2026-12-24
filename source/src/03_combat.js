@@ -165,7 +165,8 @@ function applyHit(att, def, p) {
   // 隆帝直播中：普攻加伤并附带灼烧
   const live = att.liveT > 0 && !p.src && att.act && att.act.normal;
   const scale = p.noScale ? 1 : Math.max(0.4, 1 - def.combo * 0.075);
-  let dmg = Math.max(1, Math.round(p.dmg * scale * (att.ch.dmgMul || 1) * (counter ? 1.2 : 1) * (live ? 1.1 : 1) * (att.bulkT > 0 ? BULK_DMG : 1) * (att.maskT > 0 ? MASK_DMG : 1) * (def.bulkT > 0 ? BULK_DEF : 1) * (ULT_SRC[p.src] ? ULT_DMG * (p.up || 1) : 1)));   // up：奥义里最重的那几下再乘多少（只加伤害，画面和停顿照旧，见下面的 vd）
+  const sk = att.ch.skMul && dkSkillHit(att, p) && !dkShun(att, p) ? att.ch.skMul : 1;   // 技能加伤：画面、声音照原来的轻重，见下面 vd
+  let dmg = Math.max(1, Math.round(p.dmg * scale * sk * (att.ch.dmgMul || 1) * (counter ? 1.2 : 1) * (live ? 1.1 : 1) * (att.bulkT > 0 ? BULK_DMG : 1) * (att.maskT > 0 ? MASK_DMG : 1) * (def.bulkT > 0 ? BULK_DEF : 1) * (ULT_SRC[p.src] ? ULT_DMG * (p.up || 1) : 1)));   // up：奥义里最重的那几下再乘多少（只加伤害，画面和停顿照旧，见下面的 vd）
   const burn = p.burn || 0;
   const boom = burn > 0 && def.burn >= 3 && (p.heavy || dmg >= 55);
   if (boom) dmg += 20;
@@ -210,11 +211,11 @@ function applyHit(att, def, p) {
     }
     if (p.shock) addShock(def);
     if (att.id === 'dark') addMark(att, def, p);
-    if (def.liveT > 0 && dmg >= 55) { def.liveT = 0; popText(def.x, def.y - 320, '直播断线…', '#b8b8c8', 22, 44); }
+    if (def.liveT > 0 && dmg / sk >= 55) { def.liveT = 0; popText(def.x, def.y - 320, '直播断线…', '#b8b8c8', 22, 44); }
   }
   if (counter) popText(def.x + dirX * 30, def.y - 290, '反击!', '#ff9a3a', 30, 46);
   if (live) { att.liveHits++; heartAt(att.x, att.y - 270, 3); }
-  const vd = dmg / (p.up || 1), big = p.heavy || vd >= 55;   // vd：画面、声音、停顿、震屏照这个分轻重（奥义加伤害不会连带改掉演出）
+  const vd = dmg / (p.up || 1) / sk, big = p.heavy || vd >= 55;   // vd：画面、声音、停顿、震屏照这个分轻重（奥义加伤害不会连带改掉演出）
   if (!p.clean) hitFx(hx, hy, p.fx || att.id, big);   // clean：奥义演出自己画特效，不叠普通命中的火花和飘字
   // 喷血分级：轻 / 中 / 重 / 爆（奥义、KO、超重击）；拿刀的那位砍人不见血，飞出来的是影子碎片
   const blood = att.id === 'dark' ? 0 : def.hp <= 0 || vd >= 90 || (ULT_SRC[p.src] && big) ? 3 : vd >= 55 ? 2 : vd >= 30 ? 1 : 0;
