@@ -324,16 +324,14 @@ function drawHUD(ctx) {
   }
   if (!touchOn() && g.mode === 'fight') drawSkillBar(ctx, g.me);
 }
-// 血条下的状态：灼烧 / 感电 / 直播 / 铃铛
+// 血条下的状态：灼烧 / 感电 / 变身
 function statusChips(F) {
   const out = [];
   if (F.burn > 0) out.push(['灼烧 ×' + F.burn, '#ff7a2a']);
   if (F.shock > 0) out.push(['感电 ×' + F.shock, '#ffd23a']);
   if (F.paraT > 0) out.push(['麻痹', '#9fe6ff']);
-  if (F.liveT > 0) out.push(['直播中 ' + Math.ceil(F.liveT / 60) + 's', '#ff5a8a']);
   if (F.mark > 0) out.push(['影痕 ×' + F.mark, '#b48cff']);
   if (F.maskT > 0) out.push(['口罩 ' + Math.ceil(F.maskT / 60) + 's', '#b48cff']);
-  if (F.id === 'gold' && F.bell()) out.push(['铃铛', '#e8c25a']);
   if (F.boxT > 0) out.push(['拳王 ' + Math.ceil(F.boxT / 60) + 's', '#ff6a4a']);
   if (F.bulkT > 0) out.push(['爆衣 ' + Math.ceil(F.bulkT / 60) + 's', '#ffb36b']);
   return out;
@@ -728,7 +726,7 @@ function stickReset() {
   if (!stickEl) return;
   stickEl.classList.remove('on', 'l', 'r'); stickEl.querySelector('.knob').style.transform = '';
 }
-function pressLocal(a) { if (game.online) netPress(a); else P1IN.press(a); }
+function pressLocal(a) { if (game.online) netPress(a); else { P1IN.down = KB.down || TOUCH.down; P1IN.press(a); } }
 function updateTouch() {
   const menu = $('scrPause').classList.contains('show') || $('scrSettings').classList.contains('show') || LE.on;
   const vis = touchOn() && game.mode === 'fight' && !game.paused && !menu && !game.vs;

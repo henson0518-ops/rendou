@@ -85,7 +85,7 @@ class AI {
         const low = GROUND - me.y < 60;
         if (low && me.en >= ULT_COST && dist < 330 && Math.random() < this.L.ult * 0.5) this.cx = 'ult';
         else {
-          const list = (low ? (me.id === 'red' ? ['s2', 'd2', 's1'] : me.id === 'dark' ? ['s2', 'd1', 's1', 'd3'] : ['s2', 's1', 'd1']) : ['a2']).filter(k => this.can(k) && me.id + '_' + me.skillOf(k)[0] !== me.actName);
+          const list = (low ? (me.id === 'red' ? ['s2', 'd2', 'd3', 's1'] : me.id === 'dark' ? ['s2', 'd1', 's1', 'd3'] : ['s2', 's1', 'd1', 'd3']) : ['a2']).filter(k => this.can(k) && me.id + '_' + me.skillOf(k)[0] !== me.actName);
           if (list.length && me.cancelN < CANCEL_MAX) this.cx = list[(Math.random() * list.length) | 0];
         }
       }
@@ -95,7 +95,7 @@ class AI {
     else { if (this.cx[0] === 'd') inp.down = true; inp.press(this.cx === 'a2' ? 's2' : 's' + this.cx[1]); }
     this.cx = null; return true;
   }
-  // 隆帝用升龙炎拳、安皇用对空激光打跳过来的人
+  // 隆帝用升龙炎拳、安皇用雷蝎尾打跳过来的人
   antiAir(dist) {
     const me = this.me, op = me.opp, inp = this.inp, h = GROUND - op.y, front = (op.x - me.x) * me.face > -10;
     if (me.id === 'red') {
@@ -104,7 +104,7 @@ class AI {
       if (this.can('d1') && dist > 90 && dist < 420 && h > 40 && h < 190 && op.vy > 0 && front) { inp.down = true; inp.press('s1'); return true; }
     } else if (me.bulkT > 0) {   // 变身后：擎天上勾
       if (this.can('d1') && dist < 160 && h > 40 && op.vy > -7 && front) { inp.down = true; inp.press('s1'); return true; }
-    } else if (this.can('d1') && dist > 50 && dist < 270 && h > 60 && front) { inp.down = true; inp.press('s1'); return true; }
+    } else if (this.can('d1') && dist > 50 && dist < 250 && h > 50 && op.vy > -9 && front) { inp.down = true; inp.press('s1'); return true; }
     return false;
   }
   // 走路时前面有火焰地雷：大概率跳过去
@@ -113,11 +113,11 @@ class AI {
     if (!neutral || !me.grounded || !(inp.left || inp.right)) return;
     const dir = inp.right ? 1 : -1;
     for (const e of game.ents) {
-      if (!(e instanceof FireMine) || e.owner !== me.opp || e.dead || !e.armed) continue;
-      const d = (e.x - me.x) * dir;
-      if (d > 30 && d < 100) {
+      if (!(e instanceof FireMine) || e.owner !== me.opp || e.dead || e.t < 8) continue;
+      const d = (e.x - me.x) * dir, R = MINE.half + MINE.body;   // 碰到边就炸：离边还有几步就得跳；离得太近跳不过去就停下
+      if (d > R && d < R + 46) {
         if (this.trapSeen[e.id] === undefined) this.trapSeen[e.id] = Math.random() < this.L.dodge + 0.3;
-        if (this.trapSeen[e.id]) { inp.press('jump'); this.plan = null; }
+        if (this.trapSeen[e.id]) { if (d > R + 6) inp.press('jump'); else inp.left = inp.right = false; this.plan = null; }
         return;
       }
     }
@@ -251,7 +251,7 @@ class AI {
   finisher() {
     const me = this.me;
     if (me.en >= ULT_COST) return 'ult';
-    const list = (me.id === 'red' ? (me.boxT > 0 ? ['s2', 's3', 's1'] : ['s2', 'd2', 's1']) : me.id === 'dark' ? ['s2', 's1', 'd1'] : (me.bulkT > 0 ? ['s2', 's1', 's3'] : ['s1', 's2'])).filter(k => this.can(k));
+    const list = (me.id === 'red' ? (me.boxT > 0 ? ['s2', 's3', 's1', 'd3'] : ['s2', 'd2', 's1', 'd3']) : me.id === 'dark' ? ['s2', 's1', 'd1'] : (me.bulkT > 0 ? ['s2', 's1', 's3', 'd3'] : ['s1', 's2', 'd3', 'd1'])).filter(k => this.can(k));
     return list[0] || null;
   }
   myTrap() { for (const e of game.ents) if (e instanceof FireMine && e.owner === this.me && !e.dead) return e; return null; }
@@ -263,13 +263,13 @@ class AI {
       if (can('s2') && dist < 320 && dist > 60) opts.push('s2', 's2');
       if (can('s3') && dist < 150) opts.push('s3');
       if (can('d1') && dist > 100 && dist < 240 && adv()) opts.push('d1');
-      if (can('d3') && me.liveT <= 0 && dist > 280 && adv()) opts.push('d3');
+      if (can('d3') && dist > 90 && dist < 290 && adv()) opts.push('d3');   // 风火轮
     } else if (me.id === 'red') {
       if (can('s1') && dist > 230) opts.push('s1');
       if (can('s2') && dist < 380 && dist > 60) opts.push('s2');
       if (can('s3') && (dist > 220 || me.hp < op.hp)) opts.push('s3', 's3');   // 拳王附身
       if (can('d1') && dist > 200 && dist < 520 && !this.myTrap() && adv()) opts.push('d1');
-      if (can('d3') && me.liveT <= 0 && dist > 280 && adv()) opts.push('d3');
+      if (can('d3') && dist > 90 && dist < 290 && adv()) opts.push('d3');   // 风火轮
     } else if (me.id === 'dark') {   // 近身两招、影抓拉过来、地刺打远处
       const m = me.maskT > 0;
       if (can('s1') && (m ? dist < 260 : dist > 260)) opts.push('s1', 's1');   // 没戴口罩：隔空斩，站远了才用（近了太慢）
@@ -281,15 +281,13 @@ class AI {
       if (can('s1') && dist > 140 && dist < 420) opts.push('s1');
       if (can('s2') && dist < 150 && op.grounded) opts.push('s2', 's2');
       if (can('s3') && dist > 200 && op.grounded) opts.push('s3');
+      if (can('d3') && dist > 130 && dist < 350 && adv()) opts.push('d3');   // 皮带飞膝
     } else {
       if (can('s1') && dist < 380 && dist > 60) opts.push('s1');   // 雷电连掌
       if (can('s2') && dist > 110 && dist < 350 && op.grounded) opts.push('s2');
       if (can('s3') && (dist > 220 || me.hp < op.hp)) opts.push('s3', 's3');   // 爆衣变身
-      const b = me.bell();
-      if (!b && can('d3') && dist > 200 && adv()) opts.push('d3');
-      // 对手站在自己和铃铛中间：瞬移回铃铛顺便电他
-      if (b && can('d3') && (op.x - me.x) * (b.x - op.x) > 0 && Math.abs(b.x - me.x) > 150) opts.push('d3', 'd3');
-      if (b && can('d3') && dist < 120 && me.hp < op.hp && adv()) opts.push('d3');
+      if (can('d1') && dist > 60 && dist < 240 && adv()) opts.push('d1');   // 雷蝎尾
+      if (can('d3') && dist > 130 && dist < 350 && adv()) opts.push('d3');   // 皮带飞膝
     }
     return opts.length ? opts[(Math.random() * opts.length) | 0] : null;
   }

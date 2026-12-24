@@ -4,17 +4,17 @@ const CHARS = {
     id: 'red', defName: '焚天隆', tag: '红衣 · 近身爆发型',
     desc: '红衣少年，拳击迷，手机从不离手。拳脚带火，贴身连段凶猛。',
     head: 'headA', hitHead: 'hitHeadA', hitChinX: 0.445, cut: 'cutA', pics: { vs: 'vsA', ult: 'ultA', hit: 'hitA', win: 'winA', lose: 'loseA' }, chinX: 0.445, eyeY: 0.5, headH: 118,
-    col: '#ff4b3e', col2: '#ffb03a', rgb: '255,80,50', dmgMul: 1.05, cutDur: 124,   // cutDur：奥义特写演多久（等语音说完）
+    col: '#ff4b3e', col2: '#ffb03a', rgb: '255,80,50', dmgMul: 1.01, ultMul: 1.05, skMul: 0.72, cutDur: 124,   // cutDur：奥义特写演多久（等语音说完）
     skills: {
       s1: { name: '烈焰拳风', short: '拳风', cost: 15, cd: 150, desc: '蓄火一记直拳，打出月牙形的火焰拳风，打中叠灼烧' },
       s2: { name: '焚天连拳', short: '连拳', cost: 25, cd: 300, desc: '火焰拳突进连打，最后一记升龙上勾可破防' },
       s3: { name: '拳王附身', short: '附身', cost: 45, cd: 1500, cdKey: 'tf', desc: '拳王上身戴上红拳套、踩起拳击步，15 秒内攻速 +20%、速度 +10%、跳跃 +10%，技能换成拳击招式' },
       ult: { name: '奥义·陨日', short: '奥义', cost: ULT_COST, desc: '一顿火拳把人打上夜空，举起一颗太阳砸回地面' },
-      d1: { name: '火焰地雷', short: '火雷', cost: 10, cd: 300, desc: '在身前埋一块烧红的铁片，对手踩到会被火柱掀上天（无法防御，可跳过）' },
+      d1: { name: '火焰地雷', short: '火雷', cost: 10, cd: 300, desc: '在身前埋一颗铁壳火雷，烧红了就能用，碰到就被火柱掀上天（无法防御，可跳过）' },
       d2: { name: '升龙炎拳', short: '升龙', cost: 20, cd: 300, desc: '起手无敌的火焰上勾拳，专打跳过来的人；打空了落地有破绽' },
-      d3: { name: '直播开麦', short: '开播', cost: 30, cd: 900, desc: '开直播 8 秒：普攻伤害提升，打中涨粉回气；被重击会断播' },
+      d3: { name: '风火轮', short: '风火轮', cost: 25, cd: 360, desc: '人卷成一个火轮滚过去，连打几下，最后一脚把人踢起来接着打；被防住或滚空了会露出破绽' },
       a2: { name: '流星火踵', short: '火踵', cost: 15, cd: 200, desc: '空中斜向俯冲火焰踢，踢中会弹起可以继续追打' },
-      // 拳王附身期间，技能键换成下面这些拳击招式（↓I 升龙炎拳、↓O 直播开麦不变）
+      // 拳王附身期间，技能键换成下面这些拳击招式（↓I 升龙炎拳、↓O 风火轮不变）
       b1: { name: '刺拳风压', short: '刺拳', cost: 10, cd: 120, desc: '快速刺拳，拳风化成火焰拳影飞出去' },
       b2: { name: '疾风连打', short: '连打', cost: 20, cd: 300, desc: '踩步贴身一顿快拳，最后一记直拳把人打飞' },
       b3: { name: '致命勾拳', short: '勾拳', cost: 20, cd: 360, desc: '抡圆了的火焰摆拳，起手慢但无法防御' },
@@ -25,21 +25,20 @@ const CHARS = {
   },
   gold: {
     id: 'gold', defName: '惊雷安', tag: '金发眼镜 · 灵活控制型',
-    desc: '金发眼镜青年，眼镜会发激光，掌心带电，皮带能当鞭子，奶牛纹衬衫暗藏玄机。',
+    desc: '金发眼镜青年，掌心带电，背后甩得出雷蝎尾，皮带能当鞭子也能当钩子，奶牛纹衬衫暗藏玄机。',
     head: 'headB', hitHead: 'hitHeadB', hitChinX: 0.4, hitSide: true, cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, eyesX: [0.31, 0.7], headH: 112,
-    col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 1.26,
+    col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 1.22, ultMul: 1.26, skMul: 0.8,
     buckle: '#d5d9de',
     skills: {
-      s1: { name: '雷电连掌', short: '连掌', cost: 20, cd: 300, desc: '带电冲上去连拍五掌，最后一记雷掌把人震飞；一路叠感电，追上去再打就麻痹' },
+      s1: { name: '雷电连掌', short: '连掌', cost: 20, cd: 300, desc: '带电冲上去连拍五掌，最后一记雷掌把人打浮；一路叠感电，追上去再打就麻痹' },
       s2: { name: '皮带锁链鞭', short: '皮带鞭', cost: 20, cd: 360, desc: '抽皮带远距离鞭打并把对手拽到身前（无法防御），拽过来能接着打' },
       s3: { name: '爆衣变身', short: '变身', cost: 45, cd: 1500, cdKey: 'tf', desc: '肌肉充血撑爆衣服，15 秒内力量 +20%、速度 +10%，技能全部换成肌肉招式' },
       ult: { name: '奥义·天雷坠', short: '奥义', cost: ULT_COST, desc: '倒提着人跳上月亮前，引雷上身，旋转着倒栽葱砸回地面' },
-      d1: { name: '对空激光', short: '对空', cost: 15, cd: 200, desc: '抬头双眼朝斜上方射红色热视线，专打空中的对手，还能打掉火焰拳风' },
+      d1: { name: '雷蝎尾', short: '蝎尾', cost: 15, cd: 260, desc: '一条雷电蝎尾从背后翻过头顶扎下来，跳过来的、站在面前的都扎得到，把人挑高接着打；扎空了有破绽' },
       d2: { name: '皮带看破', short: '看破', cost: 15, cd: 300, desc: '拉紧皮带摆架势，这时被打会化解并自动甩鞭反击；看错了就有破绽' },
-      d3: { name: '奶牛铃铛', short: '插铃', cost: 10, cd: 45, desc: '在脚下插一个奶牛铃铛；再按一次瞬移回铃铛，路上留下雷电伤人' },
-      d3w: { name: '铃铛瞬雷', short: '瞬雷', cost: 15, cd: 480, desc: '瞬移回铃铛位置，途经的对手被雷击' },
+      d3: { name: '皮带飞膝', short: '飞膝', cost: 20, cd: 360, desc: '皮带勾住对手，把自己拉过去一记飞膝，人被顶起来接着打；没勾到就飞不过去，有破绽' },
       a2: { name: '雷霆落', short: '雷落', cost: 15, cd: 220, desc: '空中化作雷霆垂直砸地，落地冲击波把周围的人震上天' },
-      // 爆衣变身期间，技能键换成下面这些肌肉招式（↓O 的奶牛铃铛不变）
+      // 爆衣变身期间，技能键换成下面这些肌肉招式（↓O 的皮带飞膝不变）
       m1: { name: '蛮牛冲撞', short: '冲撞', cost: 15, cd: 200, desc: '低头肩膀冲撞，冲刺中硬吃一下攻击不被打断' },
       m2: { name: '熊抱背摔', short: '背摔', cost: 20, cd: 360, desc: '扑上去抱住对手往身后砸（无法防御）' },
       m3: { name: '震地踏', short: '震地', cost: 20, cd: 300, desc: '一脚跺地，地裂冲击波沿地面冲出去，把站着的人震上天' },
@@ -54,7 +53,7 @@ const CHARS = {
   dark: {
     id: 'dark', defName: '暗黑汶帝', tag: '短刀暗影 · 重刀压制型',
     desc: '手里只有一把小刀，砍人的是它的影子。',
-    head: 'headD', headM: 'headD2', hitHead: null, noWound: true, cut: 'cutD', pics: { vs: 'vsD', ult: 'ultD', hit: 'hitD', win: 'winD', lose: 'loseD' }, chinX: 0.6, chinXM: 0.46, eyeY: 0.53, headH: 104, headHM: 112,
+    head: 'headD', headM: 'headD2', hitHead: 'hitHeadD', hitChinX: 0.52, hitHeadH: 104, noWound: true, cut: 'cutD', pics: { vs: 'vsD', ult: 'ultD', hit: 'hitD', win: 'winD', lose: 'loseD' }, chinX: 0.6, chinXM: 0.46, eyeY: 0.53, headH: 104, headHM: 112,
     col: '#9a6bff', col2: '#d9c8ff', rgb: '150,100,255', dmgMul: 0.83, skMul: 1.25, cutDur: 126,   // skMul：只加在技能上（用户 12-24「太弱了，加点伤害」；平A 缩短、影抓能被弹开以后 1.2 → 1.25），平A、影痕、奥义、瞬影连斩不吃
     skills: {
       s1: { name: '隔空斩', short: '隔空斩', cost: 20, cd: 330, desc: '多远都打得到：对手身边裂开一小道虚空，跟着他走，停住后影子巨刀冲出来（看准时机跳起来或防御能躲）；打中后再按一次，从裂口走到他面前接平A' },
@@ -101,13 +100,13 @@ function tinted(key, color) {
 const LIMB = { thigh: 33, shin: 33, torso: 52, up: 27, fore: 26 };
 const STANCE = { lean: 0.1, bob: 0, ly: 0, rot: 0, hd: 0, aF: [0.75, 1.55], aB: [0.45, 1.85], lF: [0.42, -0.4], lB: [-0.32, -0.08] };
 function P(o) {
-  const p = { lean: STANCE.lean, bob: 0, ly: 0, rot: 0, hd: 0, aF: STANCE.aF, aB: STANCE.aB, lF: STANCE.lF, lB: STANCE.lB, prop: null, kn: 0, pk: 0 };
+  const p = { lean: STANCE.lean, bob: 0, ly: 0, rot: 0, hd: 0, aF: STANCE.aF, aB: STANCE.aB, lF: STANCE.lF, lB: STANCE.lB, prop: null, kn: 0, pk: 0, pv: 0 };
   return Object.assign(p, o);
 }
-function clonePose(p) { return { lean: p.lean, bob: p.bob, ly: p.ly, rot: p.rot, hd: p.hd, aF: [...p.aF], aB: [...p.aB], lF: [...p.lF], lB: [...p.lB], prop: p.prop, kn: p.kn || 0, pk: p.pk || 0 }; }
+function clonePose(p) { return { lean: p.lean, bob: p.bob, ly: p.ly, rot: p.rot, hd: p.hd, aF: [...p.aF], aB: [...p.aB], lF: [...p.lF], lB: [...p.lB], prop: p.prop, kn: p.kn || 0, pk: p.pk || 0, pv: p.pv || 0 }; }
 function lerpPose(c, t, k) {
   c.lean += (t.lean - c.lean) * k; c.bob += (t.bob - c.bob) * k; c.ly += (t.ly - c.ly) * k;
-  c.rot += (t.rot - c.rot) * k; c.hd += (t.hd - c.hd) * k; c.kn += ((t.kn || 0) - c.kn) * k; c.pk += ((t.pk || 0) - c.pk) * k;
+  c.rot += (t.rot - c.rot) * k; c.hd += (t.hd - c.hd) * k; c.kn += ((t.kn || 0) - c.kn) * k; c.pk += ((t.pk || 0) - c.pk) * k; c.pv = (c.pv || 0) + ((t.pv || 0) - (c.pv || 0)) * k;
   for (const key of ['aF', 'aB', 'lF', 'lB']) { c[key][0] += (t[key][0] - c[key][0]) * k; c[key][1] += (t[key][1] - c[key][1]) * k; }
   c.prop = t.prop;
 }
@@ -127,7 +126,7 @@ function computeSkel(F) {
 // 局部坐标 -> 世界坐标
 function toWorld(F, lx, ly) {
   const r = F.pose.rot, c = Math.cos(r), s = Math.sin(r);
-  const x = lx * c - ly * s, y = lx * s + ly * c;
+  ly += F.pose.pv || 0; const x = lx * c - ly * s, y = lx * s + ly * c;
   return [F.x + x * F.face, F.y - F.sk.hipH + F.pose.bob + y];
 }
 function headLocal(F, fx, fy) { // 头像图片内的相对点 -> 局部坐标
@@ -147,12 +146,12 @@ const BULK_SIZE = 1.2;
 function drawHead(ctx, F, tint) {
   const ch = F.ch, p = F.pose, s = F.sk;
   // 挨打时（硬直、被打飞、倒地、晕眩、刚被打中）换成受击脸
-  const hurt = ch.hitHead && IMG[ch.hitHead] && (F.hurtT > 0 || HURT_STATES[F.state]);
-  const alt = !hurt && maskOn(F) && ch.headM;   // 变身后换一张脸（第三个角色：戴上口罩）
+  const alt = maskOn(F) && ch.headM;   // 变身后换一张脸（第三个角色：戴上口罩；挨打时口罩也不掉，不换受击脸）
+  const hurt = !alt && ch.hitHead && IMG[ch.hitHead] && (F.hurtT > 0 || HURT_STATES[F.state]);
   const key = hurt ? ch.hitHead : alt ? ch.headM : ch.head, cx = hurt ? ch.hitChinX : alt ? ch.chinXM : ch.chinX;
   const im = tint ? tinted(key, tint) : IMG[key];
   if (!im) return;
-  const dh = alt ? ch.headHM : ch.headH, dw = im.width / im.height * dh;
+  const dh = alt ? ch.headHM : hurt && ch.hitHeadH || ch.headH, dw = im.width / im.height * dh;
   ctx.save();
   ctx.translate(s.neck[0], s.neck[1]);
   // 挨打的一瞬间头往后一甩，再慢慢回来（只是画法，读 hurtT）

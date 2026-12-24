@@ -125,26 +125,6 @@ N6Bolt.prototype.draw = function (ctx) {
   const p = Math.floor(this.t / 2) * 3.7; ctx.globalAlpha = 1; for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (uHash(p + i) - 0.5) * 2, r = 20 + 46 * uHash(p + i * 2); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(230,244,255,${0.8 * k})`; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r, GROUND - 10 + Math.sin(a) * r); ctx.lineTo(x + Math.cos(a) * (r + 10), GROUND - 10 + Math.sin(a) * (r + 10)); ctx.stroke(); }
   ctx.restore();
 };
-// 埋在地里的火：没有铁片，是地面裂开、底下在烧；准备好以后裂缝里往外舔火
-FireMine.prototype.draw = function (ctx) {
-  const t = this.t, on = this.armed, f = t > this.life - 40 ? (this.life - t) / 40 : 1, k = Math.min(1, t / 8) * f, hot = on ? 0.75 + 0.25 * Math.sin(t * 0.22) : 0.28 + 0.3 * (t / 70) + (t > 50 ? 0.2 * Math.sin(t * 0.9) : 0);
-  if (!this.cr) Object.defineProperty(this, 'cr', { value: fxMineCracks(), enumerable: false }); ctx.save();
-  fxGlow(ctx, this.x, GROUND + 5, 96, RGB.fire, 0.75 * hot * k, 0.2); ctx.translate(this.x, GROUND + 5); ctx.scale(k, 0.26 * k); ctx.globalAlpha = 0.85 * f; ctx.fillStyle = '#140808'; ctx.fill(this.cr[0]); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = hot * f; ctx.fillStyle = '#ff5a16'; ctx.fill(this.cr[1]); ctx.globalAlpha = hot * hot * 0.9 * f; ctx.fillStyle = '#ffd88a'; ctx.fill(this.cr[2]); ctx.restore();
-  if (on) { ctx.save(); for (let i = 0; i < 4; i++) uFlame(ctx, this.x + (i - 1.5) * 17, GROUND + 8, (28 + 16 * uHash(i)) * (0.8 + 0.3 * Math.sin(t * 0.15 + i * 2)), t * 0.7 + i * 6, { a: 0.8 * f, flip: i % 2, wide: 1.2 }); ctx.restore(); }
-};
-function fxMineCracks() { const G = [new Path2D(), new Path2D(), new Path2D()]; for (let i = 0; i < 9; i++) { let a = i / 9 * TAU + fxRnd(-0.2, 0.2), x = 0, y = 0; const A = [], l = fxRnd(30, 56); for (let j = 0; j < 6; j++) { A.push([x, y, 7 * (1 - j / 6)]); a += fxRnd(-0.5, 0.5); x += Math.cos(a) * l / 5; y += Math.sin(a) * l / 5; } [1.3, 0.8, 0.35].forEach((m, g) => { A.forEach((p, j) => { const w = p[2] * m; j ? G[g].lineTo(p[0] - Math.sin(a) * w, p[1] + Math.cos(a) * w) : G[g].moveTo(p[0], p[1]); }); for (let j = 5; j > 0; j--) G[g].lineTo(A[j][0] + Math.sin(a) * A[j][2] * m, A[j][1] - Math.cos(a) * A[j][2] * m); G[g].closePath(); }); } return G; }
-// 热视线：中间一根实心的光，外面裹着抖动的热流，打在人身上溅火星
-function drawHeatBeams(ctx, eyes, dx, dy, len, k, t) {
-  if (k <= 0) return; const nx = -dy, ny = dx, a0 = Math.atan2(dy, dx); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-  eyes.forEach((e, n) => {
-    const g = ctx.createLinearGradient(e[0], e[1], e[0] + dx * len, e[1] + dy * len); g.addColorStop(0, 'rgba(255,40,26,1)'); g.addColorStop(0.7, 'rgba(255,40,26,0.75)'); g.addColorStop(1, 'rgba(255,30,20,0)');
-    ctx.strokeStyle = g; for (const [w, a] of [[46, 0.1], [24, 0.24], [11, 0.75]]) { ctx.globalAlpha = a * k; ctx.lineWidth = w * (0.85 + 0.15 * Math.sin(t * 2.1 + n)); ctx.beginPath(); ctx.moveTo(e[0], e[1]); ctx.lineTo(e[0] + dx * len, e[1] + dy * len); ctx.stroke(); }
-    ctx.globalAlpha = k; ctx.strokeStyle = '#fff4ea'; ctx.lineWidth = 3.6 * k; ctx.beginPath(); ctx.moveTo(e[0], e[1]); ctx.lineTo(e[0] + dx * len * 0.9, e[1] + dy * len * 0.9); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,150,120,0.8)'; ctx.lineWidth = 1.2; for (let j = 0; j < (lite() ? 1 : 2); j++) { ctx.beginPath(); for (let s = 0; s <= len; s += 26) { const w = Math.sin(s * 0.045 - t * 1.6 + j * Math.PI + n) * (5 + s * 0.012), X = e[0] + dx * s + nx * w, Y = e[1] + dy * s + ny * w; s ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); } ctx.stroke(); }
-    fxGlow(ctx, e[0], e[1], 44 * k, '255,50,36', 0.9); fxGlow(ctx, e[0], e[1], 13 * k, '255,250,244', 1);
-  });
-  for (let i = 0; i < 12; i++) { const u = (t * 0.06 + uHash(i * 3)) % 1, s = u * len * 0.8, w = (uHash(i + Math.floor(t * 0.06 + uHash(i * 3)) * 5) - 0.5) * 40 * (0.4 + u); ctx.globalAlpha = (1 - u) * k; ctx.strokeStyle = '#ffb49a'; ctx.lineWidth = 1.6; ctx.beginPath(); const X = eyes[0][0] + dx * s + nx * w, Y = eyes[0][1] + dy * s + ny * w; ctx.moveTo(X, Y); ctx.lineTo(X + Math.cos(a0) * 15, Y + Math.sin(a0) * 15); ctx.stroke(); } ctx.restore();
-}
 // 地裂：地板一块块顶起来往前跑，缝里漏着金光
 Quake.prototype.draw = function (ctx) {
   const x = this.x, d = this.dir, t = this.t; ctx.save(); fxGlow(ctx, x, GROUND + 6, 150, RGB.gold, 0.7, 0.17); fxGlow(ctx, x, GROUND - 24, 80, RGB.gold, 0.45);

@@ -49,7 +49,7 @@ const SPECIAL = {
         const free = F => F.blockstun <= 0 && ((NEU.has(F.state) && !(F.state === 'land' && F.st < 4)) || F.state === 'air');
         const reset = (ax, bx, guard) => {
           K.left = K.right = K.down = false; I1.clear(); I2.clear();
-          for (const F of [A, B]) { F.setState('idle'); F.y = 615; F.vx = F.vy = 0; F.hp = 1000; F.en = 100; F.inv = 0; F.combo = 0; F.burn = 0; F.shock = 0; F.shockImm = 0; F.paraT = 0; F.liveT = 0; F.jgWin = 0; F.jgLock = 0; F.blockstun = 0; F.slow = 0; F.dashCd = 0; for (const k in F.cd) F.cd[k] = 0; F.pullX = null; F.juggle = 0; F.wallUsed = false; }
+          for (const F of [A, B]) { F.setState('idle'); F.y = 615; F.vx = F.vy = 0; F.hp = 1000; F.en = 100; F.inv = 0; F.combo = 0; F.burn = 0; F.shock = 0; F.shockImm = 0; F.paraT = 0; F.jgWin = 0; F.jgLock = 0; F.blockstun = 0; F.slow = 0; F.dashCd = 0; for (const k in F.cd) F.cd[k] = 0; F.pullX = null; F.juggle = 0; F.wallUsed = false; }
           g.ents = []; g.parts = []; g.hitstop = 0; g.slow = 0; g.shake = 0; g.cutin = null; g.react = null; g.timer = 99 * 60;
           A.x = ax; B.x = bx; A.face = 1; B.face = -1;
           if (guard) { I2.down = true; for (let i = 0; i < 3; i++) step(); }  // 先摆好防御

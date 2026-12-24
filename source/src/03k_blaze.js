@@ -86,15 +86,28 @@ FXM.red_a2 = {
   run(F, M, f) { fxFire(M, 'ftF', 1.2); if (F.landF >= 0 && !M.m.land) { M.m.land = 1; bzCrater(F, 1); } }
 };
 
-// ---------- 火焰地雷：一掌把火按进地里，地底下烧成一小潭熔岩，踩到就喷 ----------
+// ---------- 火焰地雷：把一颗铁壳火雷砸进地里，先是冷的铁，缝里一格一格烧红；烧透了才会炸，一眼看得出来 ----------
 FXM.red_d1 = {
-  cues: [[2, F => fxTrail(F, 'hdF', fireK(F), 13, 13, { life: 13 })], [12, F => { const x = clamp(F.x + F.face * 130, ARENA_L + 20, ARENA_R - 20), q = fxPt(F, 'hdF'); fxLance(q[0], q[1], Math.atan2(GROUND - q[1], x - q[0]), Math.hypot(x - q[0], GROUND - q[1]), 13, fireK(F), { grow: 3, life: 14, bend: 0.1 }); fxGroundRing(x, 130, 14, '255,170,100'); fxSparks(x, GROUND - 4, 18, -Math.PI / 2, 1.1, { sp: 0.8 }); fxFloorLight(x, 190, RGB.fire, 0.9, 26); bzLava(x, 200, 40); bzBlobs(x, 3, 0.5); }]],
+  cues: [[2, F => fxTrail(F, 'hdF', fireK(F), 13, 13, { life: 13 })], [12, F => { const x = clamp(F.x + F.face * 130, ARENA_L + 20, ARENA_R - 20), q = fxPt(F, 'hdF'); fxLance(q[0], q[1], Math.atan2(GROUND - q[1], x - q[0]), Math.hypot(x - q[0], GROUND - q[1]), 13, fireK(F), { grow: 3, life: 14, bend: 0.1 }); fxGroundRing(x, 130, 14, '255,170,100'); fxSparks(x, GROUND - 4, 18, -Math.PI / 2, 1.1, { sp: 0.8 }); fxFloorLight(x, 170, RGB.fire, 0.6, 12); fxRocks(x, GROUND, 8, { sp: 0.4, lit: [180, 120, 90] }); fxPuff(x, GROUND - 2, 8, { dir: -Math.PI / 2, spread: 1.4, sp: 1.6 }); }]],
   run(F, M, f) { if (f < 16) fxFire(M, 'hdF', 1); }
 };
+// 铁壳是雕出来渲好的（assets/fx/make/mine.py）：左边一格是冷的铁，右边一格只有会发光的地方，按烧到几成叠上去
 FireMine.prototype.draw = function (ctx) {
-  const t = this.t, on = this.armed, f = t > this.life - 40 ? (this.life - t) / 40 : 1, k = Math.min(1, t / 8) * f, i = on ? 2.1 + 0.8 * Math.sin(t * 0.09) + (lite() ? 0 : 0.25 * Math.sin(t * 0.31)) : 0.4 + 0.9 * t / 70; ctx.save(); fxGlow(ctx, this.x, GROUND + 5, 110, RGB.fire, (on ? 0.8 : 0.4) * k, 0.2);
-  fbDraw(ctx, 'lava', clamp(i, 0, 3.4), this.x, GROUND + 6, 150, 36, { tint: 'burn', a: k }); if (on) { for (let j = 0; j < 4; j++) uFlame(ctx, this.x + (j - 1.5) * 20, GROUND + 8, (26 + 20 * uHash(j)) * (0.8 + 0.35 * Math.sin(t * 0.15 + j * 2)), t * 0.7 + j * 6, { a: 0.8 * f, flip: j % 2, wide: 1.2 }); bzEmbers(ctx, this.x, GROUND, 90, 6, t, 8, f, 0, -80); } ctx.restore();
+  const im = IMG.fx_mine, t = this.t, x = this.x, on = this.armed, f = t > this.life - 40 ? (this.life - t) / 40 : 1, u = clamp(t / MINE.arm, 0, 1), drop = Math.max(0, 1 - t / 4), y = GROUND + 17 - drop * 40;
+  const pop = on ? Math.max(0, 1 - (t - MINE.arm) / 12) : 0, beat = on ? 1.25 + 0.2 * Math.sin(t * 0.22) : 0, W = 116, H = 58; ctx.save(); ctx.globalAlpha = f;
+  // 压在地上的影子、地砖被砸出来的焦痕
+  const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 78); g.addColorStop(0, 'rgba(8,2,6,0.85)'); g.addColorStop(0.62, 'rgba(12,4,8,0.6)'); g.addColorStop(1, 'rgba(12,4,8,0)'); ctx.save(); ctx.translate(x + 3, GROUND + 7); ctx.scale(1, 0.2); ctx.globalAlpha = f * (1 - drop); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 78, 0, TAU); ctx.fill(); ctx.restore();
+  if (on) { fxGlow(ctx, x, GROUND + 6, 128 + 50 * pop, RGB.fire, (0.75 * beat + 0.4 * pop) * f, 0.2); if (!lite()) for (let j = 0; j < 4; j++) uFlame(ctx, x + (j - 1.5) * 24, GROUND + 2, (44 + 26 * uHash(j)) * (0.8 + 0.35 * Math.sin(t * 0.15 + j * 2)) * (1 + pop), t * 0.7 + j * 6, { a: 0.75 * f, flip: j % 2, wide: 1.2 }); }
+  if (im) {
+    ctx.globalAlpha = f; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(im, 0, 0, im.width / 2, im.height, x - W / 2, y - H, W, H); ctx.globalCompositeOperation = 'lighter';
+    const hot = on ? beat + 0.7 * pop : 0.12 + 0.26 * u; ctx.save(); if (!on) { ctx.beginPath(); ctx.rect(x - W / 2, y - H, W * u, H); ctx.clip(); }   // 没好：从一头慢慢红到另一头，暗的
+    for (let a = hot; a > 0.02; a -= 1) { ctx.globalAlpha = Math.min(1, a) * f; ctx.drawImage(im, im.width / 2, 0, im.width / 2, im.height, x - W / 2, y - H, W, H); } ctx.restore();
+  }
+  if (on) { fxGlow(ctx, x, y - 30, 40, '255,170,80', 0.55 * beat * f, 0.55); bzEmbers(ctx, x, GROUND - 14, 90, 8, t, 9, f, 0, -96);
+    if (!lite()) { ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineWidth = 5; for (let i = 0; i < 4; i++) { const v = (t * 0.02 + i / 4) % 1, X = x + (i - 1.5) * 24; ctx.globalAlpha = 0.05 * Math.sin(v * Math.PI) * f; ctx.strokeStyle = '#ffc890'; ctx.beginPath(); for (let j = 0; j <= 6; j++) { const Y = GROUND - 30 - v * 70 - j * 9, Q = X + Math.sin(t * 0.13 + j * 0.8 + i * 2) * 5; j ? ctx.lineTo(Q, Y) : ctx.moveTo(Q, Y); } ctx.stroke(); } } }   // 热气
+  ctx.restore();
 };
+function mineBurst(x) { fxRocks(x, GROUND - 8, 14, { sp: 0.7, lit: [255, 150, 80] }); fxCrack(x, 96, RGB.fire); bzLava(x, 210, 40); bzBlobs(x, 6, 0.9); fxGroundRing(x, 230, 16, '255,176,110'); }   // 铁壳炸碎
 
 // ================= 拳王附身：身后站着火拳王 =================
 FXM.red_b1 = {   // 刺拳风压：两个人同一拳，火拳王那一拳慢半拍，拳头自己飞出去
@@ -131,6 +144,18 @@ FXM.red_ba2 = {   // 天降重拳：火拳王从云里往下砸，一只大火�
       fxRingPop(F.x - F.face * 10, F.y - 110, Math.PI / 4 * F.face + (F.face < 0 ? Math.PI : 0), 16, 120, 12, '255,170,150', 8, 0); }]],
   run(F, M, f) { fxFire(M, 'hdF', 1.4); if (F.landF >= 0 && !M.m.land) { M.m.land = 1; bzCrater(F, 1.25); } }
 };
-FXM.red_d3 = { cues: [[4, F => { fxGather(() => fxPt(F, 'hdF'), 90, 14, 12, '255,140,150'); fxFloorLight(F.x, 170, '255,90,110', 0.6, 26); }], [16, F => { fxFireRing(F.x, GROUND + 4, 120, 12, 24); fxGroundRing(F.x, 200, 16, '255,150,150', 0.9); fxAdd({ z: 0, life: 26, draw(c, t) { for (let i = 0; i < 6; i++) uFlame(c, F.x + (i - 2.5) * 26, F.y + 6, (110 + 70 * uHash(i)) * uOut(t / 6), t * 0.8 + i * 5, { a: 0.8 * (1 - t / 26), flip: i % 2, wide: 1.1 }); } }); }]] };
+// ---------- 风火轮：人缩起来卷进一个火轮里滚过去，地上一路烧过去；最后一脚从轮子里踢出来 ----------
+FXM.red_d3 = {
+  cues: [[1, (F, M) => { fxFire(M, 'ftF', 1.4); fxFire(M, 'ftB', 1.4); fxShade(F.x + F.face * 120, F.y - 130, 400, 0.45, 44); fxGather(() => [F.x, F.y - 100], 150, 24, 8, F.boxT > 0 ? '255,130,96' : '255,190,110'); }],
+    [6, F => { const d = F.face, ser = F.actSerial, st = {}, tn = bz(F), rgb = F.boxT > 0 ? RGB.crim : '255,120,36';
+      for (const z of [0, 1]) fxAdd({ z, life: 60, step(o) { if (!st.e && (F.actF >= 33 || F.wlB >= 0 || F.actSerial !== ser)) st.e = FX.T; if (st.e && FX.T - st.e > 16) o.dead = true; if (!st.e) { st.x = F.x; st.y = F.y - 118; } }, draw(c, t) {
+        const e = st.e ? (FX.T - st.e) / 16 : 0, k = Math.min(1, t / 4) * (1 - e), w = 318 * (0.7 + 0.3 * Math.min(1, t / 5)) * (1 + 0.5 * e);
+        if (!z) { c.globalAlpha = 0.5 * k; drawGlow(c, smokeSprite('24,4,10'), st.x, st.y, 190); c.globalAlpha = 1; fxGlow(c, st.x, st.y, 210, rgb, 0.5 * k); fxGlow(c, st.x, GROUND + 6, 230, rgb, 0.7 * k, 0.16); if (!lite()) fbDraw(c, 'wheel', t * 0.75 + 5, st.x, st.y, w * 1.2, w * 1.2, { tint: tn, flip: d < 0, rot: d * t * 0.09, a: 0.45 * k }); }
+        fbDraw(c, 'wheel', t * 0.75 + z * 3, st.x, st.y, w * (z ? 0.94 : 1.06), w * (z ? 0.94 : 1.06), { tint: tn, flip: d < 0, rot: d * t * 0.12, a: k * (z ? 0.62 : 1) }); if (z) bzEmbers(c, st.x - d * 40, st.y, 260, 240, t, 12, k, -d * 150, -40, tn === 'crim');
+      } });
+      let lx = F.x; fxAdd({ z: 0, life: 50, step(o) { if (F.actSerial !== ser) o.dead = true; else if (Math.abs(F.x - lx) > 46 && !st.e) { lx = F.x; const x = F.x - d * 30, i = lx; fxAdd({ z: 0, life: 24, draw(c, t) { for (let j = 0; j < (lite() ? 1 : 3); j++) uFlame(c, x + (j - 1) * 17, GROUND + 6, (74 + 40 * uHash(i + j)) * (0.5 + 0.5 * uOut(t / 4)) * (1 - 0.4 * t / 24), t * 0.8 + j * 6 + i, { a: 0.9 * (1 - t / 24), flip: j % 2, wide: 1.2, rot: -d * 0.15, tint: tn === 'crim' ? 'crim' : undefined }); } }); fxPuff(x, GROUND - 2, 2, { dir: d > 0 ? Math.PI : 0, spread: 0.5, sp: 1.8 }); } }, draw() { } }); }],
+    [33, F => { if (F.wlB >= 0) return; const x = F.x + F.face * 60, tn = bz(F); fxArc(F, fireK(F), { cx: 30, cy: -120, rx: 80, ry: 150, tilt: 0.05, a0: 1.9, sw: -3.3, w: 26, len: 5, life: 18 }, { st: 1.5, rise: 50 }); if (F.wlH < 0) return; fxBurst(x, GROUND - 130, 420, -Math.PI / 2, 32, { tint: tn }); fxFloorLight(x, 300, RGB.fire, 0.9, 26); fxGroundRing(x, 240, 16, '255,176,110'); bzBlobs(x, 6, 0.9); fxRocks(x, GROUND, 10, { sp: 0.6, lit: [236, 140, 80] }); }]],
+  run(F, M, f) { if (f < 40 && F.wlB < 0) fxFire(M, 'ftF', 1); if (F.wlB >= 0 && !M.m.b) { M.m.b = 1; const x = F.x + F.face * 80; fxSparks(x, F.y - 120, 24, A0(F) + Math.PI, 1.1, { sp: 1.1 }); fxPuff(x, GROUND - 2, 8, { dir: A0(F) + Math.PI, spread: 0.6, sp: 2 }); } }
+};
 // 附身：火圈卷满以后，火拳王从他身后站起来举拳
 { const s3 = FXM.red_s3, old = s3.cues; s3.cues = [old[0], [Math.max(2, BOX_CHG - 9), F => { bzKing(F, 'rise', 520, 12, { back: 20, hold: 24 }); }], [BOX_CHG, (F, M) => { old[1][1](F, M); bzLava(F.x, 340, 56); bzBlobs(F.x, 8, 1); }]]; }

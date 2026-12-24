@@ -28,7 +28,7 @@ function uKey(k, K) {
 
 // ---------- 序列图：火焰（循环）/ 空中爆炸 / 地面爆炸 ----------
 const FB = { flame: { n: 24, c: 6, w: 128, h: 256, loop: true }, boom: { n: 22, c: 6, w: 256, h: 256 }, ground: { n: 24, c: 6, w: 352, h: 256 }, hit: { n: 15, c: 5, w: 236, h: 192 }, bow: { n: 8, c: 4, w: 300, h: 240, loop: true },
-  phx: { n: 8, c: 4, w: 300, h: 264, loop: true }, ffist: { n: 8, c: 4, w: 300, h: 156, loop: true }, twf: { n: 8, c: 4, w: 224, h: 312, loop: true }, twb: { n: 8, c: 4, w: 224, h: 312, loop: true }, meteor: { n: 8, c: 4, w: 320, h: 160, loop: true }, lava: { n: 10, c: 2, w: 340, h: 96 }, jab: { n: 9, c: 3, w: 300, h: 256 }, hook: { n: 9, c: 3, w: 300, h: 256 }, rise: { n: 9, c: 3, w: 300, h: 256 }, slam: { n: 9, c: 3, w: 300, h: 256 },   // 隆帝：会烧出形状的火（assets/fx/make/flame.py）
+  phx: { n: 8, c: 4, w: 300, h: 264, loop: true }, ffist: { n: 8, c: 4, w: 300, h: 156, loop: true }, twf: { n: 8, c: 4, w: 224, h: 312, loop: true }, twb: { n: 8, c: 4, w: 224, h: 312, loop: true }, meteor: { n: 8, c: 4, w: 320, h: 160, loop: true }, lava: { n: 10, c: 2, w: 340, h: 96 }, jab: { n: 9, c: 3, w: 300, h: 256 }, hook: { n: 9, c: 3, w: 300, h: 256 }, rise: { n: 9, c: 3, w: 300, h: 256 }, slam: { n: 9, c: 3, w: 300, h: 256 }, wheel: { n: 8, c: 4, w: 300, h: 300, loop: true },   // 隆帝：会烧出形状的火（assets/fx/make/flame.py）
 };
 const FB_TINT = {};
 // 换色：把火的颜色整张换成电的蓝白（只算一次）

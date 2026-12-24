@@ -15,8 +15,8 @@ function fxReset() { FX.L.length = 0; FX.f = -1; FX.mem = new WeakMap(); fxWarm(
 // 变身后用的深红火、沙尘贴图：开场时一张一张先换好色，不要等到第一次打出来才算（会卡一下）
 // 只备用得上的：红火（拳王附身）等隆帝开始变身或放奥义才备，变回来 12 秒后丢掉，省手机的显存
 const WARM = { q: [], on: false };
-const WARM_BASE = [['hit', 'burn'], ['hit', 'dust'], ['bow', 'burn'], ['ffist', 'burn'], ['phx', 'burn'], ['twf', 'burn'], ['twb', 'crim'], ['meteor', 'burn'], ['lava', 'burn'], ['boom', 'dust'], ['boom', 'burn'], ['ground', 'burn']];
-const WARM_CRIM = [['rise', 'crim'], ['strip', 'crim'], ['flame', 'crim'], ['hit', 'crim'], ['jab', 'crim'], ['ffist', 'crim'], ['bow', 'crim'], ['hook', 'crim'], ['slam', 'crim'], ['ground', 'crim'], ['boom', 'crim']];
+const WARM_BASE = [['hit', 'burn'], ['hit', 'dust'], ['bow', 'burn'], ['ffist', 'burn'], ['wheel', 'burn'], ['phx', 'burn'], ['twf', 'burn'], ['twb', 'crim'], ['meteor', 'burn'], ['lava', 'burn'], ['boom', 'dust'], ['boom', 'burn'], ['ground', 'burn']];
+const WARM_CRIM = [['rise', 'crim'], ['strip', 'crim'], ['flame', 'crim'], ['hit', 'crim'], ['jab', 'crim'], ['ffist', 'crim'], ['wheel', 'crim'], ['bow', 'crim'], ['hook', 'crim'], ['slam', 'crim'], ['ground', 'crim'], ['boom', 'crim']];
 function warmAdd(L) {
   for (const [n, k] of L) if (n === 'strip') for (let r = 0; r < STRIP_ROWS; r++) WARM.q.push(() => stripRow(k, r)); else for (let i = 0; i < FB[n].n; i++) WARM.q.push(() => fbCell(n, k, i));
   if (WARM.on) return; WARM.on = true;
@@ -81,7 +81,7 @@ function fxWatch(F, dt) {
   for (const n of FX_LIMBS) { const q = fxPt(F, n), L = M.p[n]; M.v[n] = L ? [(q[0] - L[0]) / dt, (q[1] - L[1]) / dt] : [0, 0]; if (M.v[n][0] ** 2 + M.v[n][1] ** 2 > 9000) M.v[n] = [0, 0]; M.p[n] = q; }
   for (const k in M.fire) { M.fire[k] *= Math.pow(0.86, dt); if (M.fire[k] < 0.05) delete M.fire[k]; }
   for (const k in M.zap) { M.zap[k] *= Math.pow(0.84, dt); if (M.zap[k] < 0.05) delete M.zap[k]; }
-  if (F.state !== 'action' || !F.act || (F.hidden && !F.act.keepFx && F.actName !== 'gold_d3w')) { M.ser = -1; return; }   // 瞬雷：人藏起来的那几帧，雷牛正要跑
+  if (F.state !== 'action' || !F.act || (F.hidden && !F.act.keepFx)) { M.ser = -1; return; }
   const C = FXM[F.actName]; if (!C) return;
   if (M.ser !== F.actSerial) { M.ser = F.actSerial; M.cue = 0; M.m = {}; }
   const cu = C.cues || [];

@@ -121,6 +121,17 @@ def lava():
         hot=np.clip(1.15-e/np.maximum(gap,.01)*.6,0,1.2);bub=np.clip(nz(VB,X.astype(f4)*.10,Y.astype(f4)*.30,i*4.),0,2)*.25*(e<gap*1.4);L=np.clip(hot*(.85+bub)*op+.35*np.clip(.55-rd,0,1)*op,0,1);A=np.clip((reach*.92-rd)*6,0,1)*np.clip(np.minimum(X,w-X)/14,0,1)*np.clip(np.minimum(Y,h-Y)/7,0,1)*np.clip(.62+hot,0,1)*np.clip(op*3,0,1)
         f=lambda a:a.reshape(h,Z,w,Z).mean((1,3));A2=f(A);L2=f(L*A)/np.maximum(A2,.01);o.append((np.dstack([L2,L2,L2,A2]).clip(0,1)*255).astype(np.uint8))
     return o
+@art
+def wheel():   # 风火轮：五条火臂卷成一个轮，中间是空的（人在里面滚）
+    w=h=300
+    def fuel(X,Y,k):
+        x,y=X-w/2,Y-h/2;r=np.hypot(x,y);a=np.arctan2(y,x);F=np.zeros_like(X)
+        for i in range(5):
+            b=i*2*np.pi/5+k*2*np.pi/5/8*2;t=np.mod(b-a,2*np.pi)/2.3;R=88-46*np.clip(t,0,1)**1.0;d=np.abs(r-R);F=np.maximum(F,(t<1)*np.exp(-(d/(9*(1-t).clip(0.05)+2))**2)*(1.25-.7*t))
+        F=np.maximum(F,1.0*np.exp(-((r-92)/5)**2)*(.75+.35*np.sin(a*5-k*2*np.pi/8*2)));F=F*np.clip(.75+.7*nz(VB,X*.09,Y*.09,k*3.),.1,1.4);return F*.62,F*.95
+    def wind(X,Y,k):
+        x,y=X-w/2,Y-h/2;r=np.hypot(x,y)+1;s=5.2*np.clip(r/100,0,1.1);return -y/r*s+x/r*2.1,x/r*s+y/r*2.1-.6
+    return sim(w,h,8,fuel,wind,loop=True,turb=3.0,cool=.062,buoy=.5,tear=.8,seed=3)
 def job(a):
     n,od=a;fr=S[n]();np.save(f'{od}/{n}.npy',np.array(fr));return n,len(fr),fr[0].shape
 if __name__=='__main__':
@@ -128,7 +139,7 @@ if __name__=='__main__':
     with PP(4) as ex:
         for r in ex.map(job,[(n,od) for n in nm]):print(*r,flush=True)
     dst=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..');tot=0
-    for n,c in dict(phx=4,lava=2).items():
+    for n,c in dict(phx=4,lava=2,wheel=4).items():
         if not os.path.exists(f'{od}/{n}.npy'):continue
         a=np.load(f'{od}/{n}.npy');k,h,w=a.shape[:3];o=np.zeros((h*-(-k//c),w*c,4),np.uint8)
         for i in range(k):o[i//c*h:i//c*h+h,i%c*w:i%c*w+w]=a[i]
