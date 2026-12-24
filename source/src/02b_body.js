@@ -93,11 +93,15 @@ function bSkel(F, D) {
   k.hdF = s.hdF; k.hdB = s.hdB; k.ftF = s.ftF; k.ftB = s.ftB; if (flat) { const y = gy - 3; if (k.ftF[1] > y) k.ftF = [k.ftF[0], y]; if (k.ftB[1] > y) k.ftB = [k.ftB[0], y]; }   // 蹲低时脚踩在地上，不陷进去
   // 远侧那只手打直的时候，从自己的肩膀往外量（不然肩膀送出去了，手却没跟着出去，看着是弯的）
   if (q && F.state !== 'held' && !(F.act && F.act.ult)) { const e = bCl(1 - p.aB[1] / 0.9, 0, 1); k.hdB = [k.hdB[0] + (k.shB[0] - s.sh[0]) * e, k.hdB[1] + (k.shB[1] - s.sh[1] - 4) * e * 0.5]; }
+  if (p.pk > 0.02) { const e = Math.min(1, p.pk), x = k.hpB[0] + 20, y = 9; k.hdB = [k.hdB[0] + (x - k.hdB[0]) * e, k.hdB[1] + (y - k.hdB[1]) * e]; }   // 远侧手插在裤袋里
   k.elF = bIK(k.shF, k.hdF, u, f, p.aF[1] > -0.25 ? 1 : -1); k.elB = bIK(k.shB, k.hdB, u, f, p.aB[1] > -0.25 ? 1 : -1);
-  k.knF = bIK(k.hpF, k.ftF, LIMB.thigh + 0.8, LIMB.shin + 0.8, p.lF[1] > 0.25 ? 1 : -1); k.knB = bIK(k.hpB, k.ftB, LIMB.thigh + 0.8, LIMB.shin + 0.8, p.lB[1] > 0.25 ? 1 : -1);
+  if (p.pk > 0.02) { const e = Math.min(1, p.pk), x = k.shB[0] + 32, y = (k.shB[1] + 10) * 0.5 - 1; k.elB = [k.elB[0] + (x - k.elB[0]) * e, k.elB[1] + (y - k.elB[1]) * e]; }   // 手肘往外撑开，看得出是插着兜
+  // 插兜站着：两脚踩平，承重的腿打直（骨头长度刚好够到），另一条腿只松松地弯一点
+  const std = p.pk > 0.6 && flat, leg = (h, f, l) => { if (!std || l[1] < -0.1) return LIMB.thigh + 0.8; f[1] = gy - 3; const L = Math.hypot(f[0] - h[0], f[1] - h[1]) / 2; return Math.max(L * 1.002, L * (l[1] > -0.05 ? 1.002 : 1.014) + (LIMB.thigh + 0.8 - L) * bCl((p.bob - 2.4) / 5, 0, 1)); }; if (std) { k.ftF = [...k.ftF]; k.ftB = [...k.ftB]; } const lgF = leg(k.hpF, k.ftF, p.lF), lgB = leg(k.hpB, k.ftB, p.lB);
+  k.knF = bIK(k.hpF, k.ftF, lgF, lgF, p.lF[1] > 0.25 ? 1 : -1); k.knB = bIK(k.hpB, k.ftB, lgB, lgB, p.lB[1] > 0.25 ? 1 : -1);
   if (flat) for (const q of [k.knF, k.knB]) if (q[1] > gy - 5) q[1] = gy - 5;
   // 躯干坐标：v 0=胯 1=肩，u -1=背 1=胸前；q 是正面中线两边。下摆和肚子靠惯性晃
-  const K = 0.84 + 0.2 * c, mid = bCl(0.62 - 0.52 * c, -0.05, 0.6), hem = q ? q.hem : 0, jx = q && D.belly ? bCl(q.bx, -6, 6) : 0, jy = q && D.belly ? bCl(q.by, -5, 5) : 0;
+  const K = 0.84 + 0.2 * c, mid = bCl(0.62 - 0.52 * c, -0.05, 0.6), hem = (q ? q.hem : 0) + (F.actName === 'dark_ult' && F.state === 'action' ? duGust(F) : 0), jx = q && D.belly ? bCl(q.bx, -6, 6) : 0, jy = q && D.belly ? bCl(q.by, -5, 5) : 0;
   k.T = (v, u) => {
     const w = bPw(D.torso, bCl(v, D.torso[0][0], 1.2)); let x = (u >= 0 ? u * w[0] : u * w[1]) * K, y = 6 - v * TL;
     if (v < 0.35 && hem && !D.belly) x += hem * (0.35 - v) * 26; if (jx || jy) { const b = Math.max(0, 1 - Math.abs(v - 0.3) / 0.34) * (0.35 + 0.65 * bCl(u, 0, 1)); x += jx * b; y += jy * b; }
@@ -108,11 +112,23 @@ function bSkel(F, D) {
 }
 // ---------- 手 ----------
 function bCapsule(c, x0, y0, x1, y1, r0, r1) { const a = Math.atan2(y1 - y0, x1 - x0); c.beginPath(); c.arc(x0, y0, r0, a + Math.PI / 2, a - Math.PI / 2); c.arc(x1, y1, r1, a - Math.PI / 2, a + Math.PI / 2); c.closePath(); }
+// 打响指的手：snap0 拇指压着中指，snap1 中指砸进掌心、食指还竖着
+function bSnap(c, m, kind) {   // x 朝指尖那头，y 负的一边是拇指
+  const o = (w = 1.2) => { c.strokeStyle = m.d; c.lineWidth = w * 2 * BO; c.stroke(); }, cap = (x0, y0, x1, y1, r0, r1, col) => { bCapsule(c, x0, y0, x1, y1, r0, r1); o(1); c.fillStyle = col; c.fill(); }, on = kind === 'snap1';
+  cap(5, 7.4, 9.6, 8.6, 2.6, 2.3, m.s); cap(9.4, 8.8, 5.6, 11, 2.2, 1.9, m.s); cap(6.6, 3.6, 13.4, 5.6, 2.9, 2.5, m.b); cap(13.4, 5.6, 8.4, 9, 2.4, 2, m.b);   // 小指、无名指勾着
+  if (on) { cap(7.4, -0.2, 12.4, 2.4, 3, 2.7, m.b); cap(12.4, 2.4, 5, 5.4, 2.6, 2.2, m.l); } else { cap(7.4, -0.6, 16.4, 0.4, 3, 2.6, m.b); cap(16.4, 0.4, 18.2, -7, 2.5, 2.1, m.l); }   // 中指：先顶着拇指，打响后砸进掌心
+  if (on) { cap(6.4, -4.2, 15, -5.6, 2.9, 2.6, m.b); cap(15, -5.6, 23.6, -5.2, 2.5, 2.1, m.l); } else { cap(6.4, -4.2, 14.6, -6.6, 2.9, 2.6, m.b); cap(14.6, -6.6, 20.4, -3.6, 2.5, 2.1, m.l); }   // 食指
+  bCurve(c, [[-10, -6], [-3, -8.6], [4, -8.4], [9, -5], [9.6, 2], [7.4, 8], [0, 9], [-10, 6]], true); o(1.3); { const g = c.createLinearGradient(0, -10, 0, 10); g.addColorStop(0, m.l); g.addColorStop(0.5, m.b); g.addColorStop(1, m.s); c.fillStyle = g; c.fill(); }
+  c.strokeStyle = m.s; c.lineWidth = 1; c.beginPath(); c.moveTo(-1, -3); c.quadraticCurveTo(4, 0, 3, 6); c.moveTo(4.6, -4); c.quadraticCurveTo(7, -1, 7.4, 3); c.stroke();
+  if (on) { cap(0, -5, 7, -11.4, 3.3, 2.9, m.l); cap(7, -11.4, 12.6, -14.6, 2.8, 2.2, m.l); } else { cap(0, -5, 9, -10.8, 3.3, 2.9, m.l); cap(9, -10.8, 17.4, -8.8, 2.8, 2.3, m.l); }   // 拇指
+  c.fillStyle = m.h || m.l; c.globalAlpha *= 0.8; c.beginPath(); if (on) c.ellipse(11.6, -14.8, 2, 1, -0.5, 0, TAU); else c.ellipse(16, -9.8, 2, 1, 0.2, 0, TAU); c.fill();
+}
 function bHand(c, el, hd, m, near, kind, wr = 0, S = 1) {   // wr：手腕慢半拍的角度
   c.save(); c.translate(hd[0], hd[1]); c.rotate(Math.atan2(hd[1] - el[1], hd[0] - el[0]) + wr); c.scale(S, S); c.lineJoin = 'round'; c.lineCap = 'round';
   const fillS = (g) => { c.fillStyle = g; c.fill(); }, o = (w = 1.6) => { c.strokeStyle = m.d; c.lineWidth = w * 2 * BO; c.stroke(); };
   const skin = () => { const g = c.createLinearGradient(0, -11, 0, 11); g.addColorStop(0, m.l); g.addColorStop(0.45, m.b); g.addColorStop(1, m.s); return g; };
-  if (kind === 'fist') {
+  if (kind === 'snap0' || kind === 'snap1') bSnap(c, m, kind);
+  else if (kind === 'fist') {
     const P = near ? [[-10, -6], [-3, -8.5], [4, -10], [10, -9.8], [13.4, -8], [13.2, -5], [14.6, -3], [14, -0.2], [14.6, 2], [13.4, 4.4], [13, 7], [10, 9.6], [4, 9.6], [-3, 8], [-10, 6]]
       : [[-10, -6], [-3, -8.6], [3, -10.4], [9, -10], [13, -8], [14.4, -4], [14.4, 1], [13.4, 6], [10, 9.6], [4, 10], [-3, 8], [-10, 6]];
     bCurve(c, P, true); o(); fillS(skin());
@@ -184,7 +200,8 @@ const shoeSlide = (m, skin) => ({ draw(c, back) {   // 拖鞋：露脚趾
 // ---------- 材质 ----------
 const SK = {
   red: M('#cf9a7c', '#efc3a3', '#9a6349', '#3a1a14', '#ffb27a', { h: '#fbdcc2' }),
-  gold: M('#c99c80', '#ecc7ab', '#94694f', '#33201c', '#bfe0ff', { h: '#fbe2cd' })
+  gold: M('#c99c80', '#ecc7ab', '#94694f', '#33201c', '#bfe0ff', { h: '#fbe2cd' }),
+  dark: M('#c08d6c', '#e2b492', '#8a5b43', '#2c1913', '#c3a6ff', { h: '#f4d3b8' })
 };
 const MT = {
   shirt: M('#831d2d', '#ad3644', '#4a0d1a', '#23060d', '#e0705c'), shirtb: M('#5f1322', '#7b1f2f', '#380a15', '#23060d', null),
@@ -194,6 +211,9 @@ const MT = {
   white: M('#ececf0', '#ffffff', '#adb0bf', '#24252f', '#d6ecff'),
   navy: M('#1f2740', '#3c4a70', '#0f1424', '#070a14', '#7f98c8'), navyb: M('#161c30', '#262f49', '#0a0e1a', '#070a14', null),
   glove: M('#cf1624', '#f2454a', '#6e0713', '#2a0309', null, { h: '#ffa39c' }), gloveb: M('#8f0e19', '#b01f29', '#4c050d', '#2a0309', null, { h: '#d8605e' }),
+  aqua: M('#94bdbd', '#c3dedc', '#5c8489', '#1d2f36', '#cdbcff'), aquab: M('#6f979a', '#8db5b6', '#43666c', '#1d2f36', null),
+  ash: M('#454951', '#646973', '#282b32', '#111217', '#8f86b0'), ashb: M('#33363d', '#474b54', '#1e2026', '#111217', null),
+  slv: M('#3c4048', '#5d636e', '#202228', '#0c0d10', '#9a86d0'), slvb: M('#2b2e34', '#3f434b', '#17191d', '#0c0d10', null),
   tape: M('#ece7dc', '#ffffff', '#a89f90', '#2e2822', null)
 };
 const SOLE = M('#eee', '#ffffff', '#b8b8c0', '#8a8a94');
@@ -201,10 +221,12 @@ const SOLE = M('#eee', '#ffffff', '#b8b8c0', '#8a8a94');
 const ARM_R = { u: [[0, 9.5, 10.5], [0.35, 10.8, 9.2], [1, 7.8, 8]], f: [[0, 7.6, 7.6], [0.3, 7.8, 7.4], [1, 5.6, 5.4]] };
 const ARM_G = { u: [[0, 11, 11.5], [0.4, 12, 10.4], [1, 8.6, 8.8]], f: [[0, 8.6, 8.6], [0.32, 9, 8.4], [1, 6.4, 6.2]] };
 const ARM_X = { u: [[0, 12, 12.5], [0.45, 14.6, 11.6], [1, 9.4, 9.8]], f: [[0, 9.8, 9.6], [0.32, 10.8, 9.4], [1, 6.8, 6.6]] };
+const ARM_D = { u: [[0, 12, 12.5], [0.45, 13.4, 11.6], [1, 9.6, 10]], f: [[0, 9.8, 9.8], [0.3, 10.8, 9.8], [1, 6.8, 6.6]] };
 const LEG_N = { t: [[0, 11.5, 13], [0.4, 12.4, 11.4], [1, 9.2, 9]], s: [[0, 9, 9], [0.35, 8.6, 10], [1, 7.2, 7.6]] };
 const LEG_G = { t: [[0, 12.5, 14], [0.4, 13.6, 12.4], [1, 10, 9.8]], s: [[0, 9.8, 9.8], [0.35, 9.4, 10.8], [1, 8.4, 8.8]] };
 const TOR_R = [[-0.2, 17, 18], [0, 16, 17], [0.28, 15.5, 16], [0.72, 23, 23], [0.95, 20.5, 21.5], [1.08, 9, 11]];
 const TOR_G = [[-0.24, 20, 21], [0, 18.5, 19.5], [0.28, 18, 18.5], [0.72, 25.5, 25.5], [0.95, 23, 24], [1.08, 10, 12]];
+const TOR_D = [[-0.2, 30, 24.5], [0, 33, 24.5], [0.24, 34.5, 24.5], [0.48, 32.5, 25.5], [0.74, 29, 27.5], [0.95, 24.5, 26.5], [1.08, 10, 13]];   // 新角色：宽松大 T 恤罩着大块头，前面一条直直的弧线垂下来
 const TOR_X = [[-0.1, 19, 19], [0, 23, 19.5], [0.16, 32, 21], [0.34, 36, 22], [0.52, 33, 22.5], [0.65, 28, 24.5], [0.78, 27, 26.5], [0.95, 23, 25], [1.12, 9, 13]];   // 变身：厚胸 + 圆肚子
 const W1 = [0, 0.22, 0.02, 0.26, 0.06, 0.2, -0.04, 0.18, 0.05], W2 = [0.05, 0.3, 0.08, 0.18, 0.34, 0.1, 0.02, 0.24, 0.1], W0 = [0, 0.03, 0.08, 0.1, 0.04, 0, 0.05, 0.08, 0];
 // ---------- 小工具 ----------
@@ -344,18 +366,80 @@ D.gold = {
       bPoly(c, top.concat([k.T(-0.1, 1.04), k.T(-0.14, 0), k.T(-0.09, -1.04)])); c.strokeStyle = s.d; c.lineWidth = 1.8; c.stroke(); c.fillStyle = s.b; c.fill(); wire(c, top.map(p => [p[0] - k.t[0] * 2.4, p[1] - k.t[1] * 2.4]), s.l, 1.2, 0.8); } },
   slide: shoeSlide(MT.blk, SK.gold)
 };
+// ---------- 第三个角色（拿短刀、暗属性）：淡青宽松 T 恤、深灰及膝短裤、光脚；变身后手臂套上黑袖套（口罩在头像里） ----------
+const barefoot = skin => ({ draw(c, back) {
+  const sk = back ? SKB[skin] : SK[skin], P = [[-11, 6], [-11.6, 0], [-9.4, -6], [-4, -10], [4, -8.6], [12, -3.4], [20, 0.2], [25.4, 2.4], [27, 5.4], [24.6, 8.6], [14, 8.8], [4, 7.4], [-5, 8.8]];
+  bCurve(c, P, true); c.strokeStyle = sk.d; c.lineWidth = 3 * BO; c.stroke(); const g = c.createLinearGradient(4, -9, 0, 9); g.addColorStop(0, sk.l); g.addColorStop(0.5, sk.b); g.addColorStop(1, sk.s); c.fillStyle = g; c.fill();
+  c.strokeStyle = sk.s; c.lineWidth = 0.9; for (const [x, y] of [[17.4, 0.8], [19.8, 1.8], [22, 2.8]]) { c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 2, y + 2.6, x + 1.4, 8); c.stroke(); }
+  c.fillStyle = sk.h || sk.l; c.beginPath(); c.ellipse(24.6, 4.2, 1.8, 1.1, 0.5, 0, TAU); c.fill(); bFold(c, [0, -7.4], [12, -2.4], -1, 1.1, sk.h || sk.l); bFold(c, [-7, 1], [-4, -5], 1.4, 1, sk.s);
+} });
+// 短刀：刀尖朝 -y，握把在原点。手肘弯着时刀竖起来，手臂打直时顺着手臂刺出去
+function bKnife(c, x, y, a, lit, len = 1) {   // 小刀：握点 (x, y)，刀尖朝 a；len 斜着看时短一点
+  c.save(); c.translate(x, y); c.rotate(a + Math.PI / 2); if (len !== 1) c.scale(1, len); c.lineJoin = 'round';
+  if (lit) { c.save(); c.globalCompositeOperation = 'lighter'; c.shadowColor = 'rgba(150,90,255,0.9)'; c.shadowBlur = 0; const g = c.createRadialGradient(0, -32, 2, 0, -32, 34); g.addColorStop(0, 'rgba(140,80,255,0.42)'); g.addColorStop(1, 'rgba(90,40,200,0)'); c.scale(0.62, 1.15); c.fillStyle = g; c.beginPath(); c.arc(0, -29, 34, 0, TAU); c.fill(); c.restore(); }
+  // 刀身：刀背直、刀刃弧，尖头往前收（家里切菜那种）
+  bPoly(c, [[-3.4, -10], [-3.8, -12], [3.8, -12], [3.4, 11], [-3.2, 11]]); c.strokeStyle = '#060608'; c.lineWidth = 2; c.stroke(); let g = c.createLinearGradient(-4, 0, 4, 0); g.addColorStop(0, '#15151a'); g.addColorStop(0.6, '#3a3a44'); g.addColorStop(1, '#17171c'); c.fillStyle = g; c.fill();
+  const B = () => { c.beginPath(); c.moveTo(-3.6, -12); c.lineTo(-3.4, -44); c.quadraticCurveTo(-3, -53, -1.4, -58); c.quadraticCurveTo(5.6, -47, 7, -32); c.quadraticCurveTo(7.6, -20, 6.4, -12); c.closePath(); };
+  B(); c.strokeStyle = '#0a0a10'; c.lineWidth = 1.8; c.stroke(); g = c.createLinearGradient(-4, 0, 7.4, 0); g.addColorStop(0, '#2a2c38'); g.addColorStop(0.5, '#6d7180'); g.addColorStop(0.72, '#aeb4c4'); g.addColorStop(1, '#f4f6ff'); c.fillStyle = g; c.fill();
+  c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-1.4, -57); c.quadraticCurveTo(5.4, -46.6, 6.7, -32); c.quadraticCurveTo(7.3, -20, 6.2, -13); c.stroke();
+  c.strokeStyle = 'rgba(20,22,34,0.55)'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(3.6, -13); c.quadraticCurveTo(4.2, -34, 0.4, -51); c.stroke();
+  c.restore();
+}
+// 插在裤袋里的手：裤子上鼓起一块，袋口一道线
+function pocket(c, k) {
+  const h = k.hdB, e = k.elB, a = Math.atan2(h[1] - e[1], h[0] - e[0]), m = MT.ash; c.save(); c.translate(h[0], h[1]); c.rotate(a - Math.PI / 2); c.lineJoin = 'round'; c.lineCap = 'round';
+  bCurve(c, [[-9, -3], [0, -1], [10, -4], [12, 6], [10, 16], [2, 20], [-7, 16], [-10, 7]], true); c.strokeStyle = m.d; c.lineWidth = 2.6; c.stroke(); const g = c.createLinearGradient(-10, 0, 12, 0); g.addColorStop(0, m.s); g.addColorStop(0.45, m.l); g.addColorStop(1, m.b); c.fillStyle = g; c.fill();
+  c.strokeStyle = m.d; c.lineWidth = 3; c.beginPath(); c.moveTo(-10, -4); c.quadraticCurveTo(0, 0.5, 11, -5); c.stroke(); c.strokeStyle = '#d9dbe0'; c.globalAlpha *= 0.75; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-8.6, -2.2); c.quadraticCurveTo(0, 2, 10, -3); c.stroke(); c.globalAlpha /= 0.75;
+  c.strokeStyle = m.s; c.lineWidth = 1.1; for (const x of [-3.6, 1.4, 6]) { c.beginPath(); c.moveTo(x, 6); c.quadraticCurveTo(x + 0.8, 11, x - 0.4, 15.5); c.stroke(); }
+  c.restore();
+}
+D.dark = {
+  sw: 24.5, hw: 1.45, torso: TOR_D, sil: { arm: ARM_D, sleeve: [[0, 15, 15.6], [0.5, 17, 16.4], [1, 18, 17]], thigh: [[0, 17, 18], [0.8, 17.6, 17.4], [1, 12, 12]], shin: [[0, 10.4, 10.6], [0.32, 10, 12.8], [1, 7.4, 7.6]] },
+  arm(c, F, k, far) {
+    const j = far ? MT.aquab : MT.aqua, s = far ? k.shB : k.shF, e = far ? k.elB : k.elF, h = far ? k.hdB : k.hdF, m = far ? SKB.dark : SK.dark, mask = maskOn(F), sl = far ? MT.slvb : MT.slv, wr = far ? k.wB : k.wF;
+    const [A, B] = bareArm(c, s, e, h, ARM_D, mask ? Object.assign({}, sl, { h: sl.l }) : m, far);
+    if (mask) { for (const q of [0.12, 0.3, 0.5]) B.fold(c, q, -0.8, q + 0.12, 0.7, 2, 1.1, sl.s); wire(c, [B.p(0.93, -0.98), B.p(0.96, 0), B.p(0.93, 0.98)], sl.d, 1.3); if (!far) wire(c, [B.p(0.2, 0.5), B.p(0.5, 0.42), B.p(0.86, 0.45)], sl.r, 1, 0.7); }
+    // 宽松的落肩袖，盖到手肘上面一点，袖口敞着
+    const S = new Bone(s, A.p(0.9, 0), [[0, 14.4, 15], [0.45, 16.2, 15.4], [1, 17.4, 16]], 1, 0.05); S.line(c, 3.4, j.d); S.fill(c, j, W1, 0.4);
+    S.fold(c, 0.08, -0.9, 0.46, 0.5, -4, 1.6, j.s); S.fold(c, 0.4, -0.96, 0.78, 0.35, -4, 1.5, j.s); S.fold(c, 0.9, 0.92, 0.6, -0.2, 3, 1.3, j.s); S.fold(c, 0.7, 0.9, 0.42, 0.1, 2, 1, j.s);
+    if (!far) { S.fold(c, 0.14, 0.2, 0.44, 0.78, -2, 1.1, j.l); S.fold(c, 0.52, -0.3, 0.8, 0.55, -2.4, 1, j.l); }
+    wire(c, [S.p(0.9, -0.98), S.p(0.94, 0), S.p(0.9, 0.98)], j.s, 1.1);
+    const n = far || F.noKnife || qnBare(F) ? null : dkInHand(F, k, F.pose), sp = n && n.sp, top = sp && sp.open, hk = top ? 'open' : far && duSnapHand(F) || handKind(F, far), kn = () => bKnife(c, n.x + (n.sp ? 0 : 1.5 * Math.cos(n.a + 1.57)), n.y + (n.sp ? 0 : 1.5 * Math.sin(n.a + 1.57)), n.a, mask, n.len);
+    if (n && !top && hk === 'fist') kn(); if (!(far && F.pose.pk > 0.55)) bHand(c, e, h, /snap/.test(hk) ? SK.dark : m, !far, hk, wr, /snap/.test(hk) ? 1.3 : 1.08); if (top) kn();   // 耍起来时刀套在手指上，画在手前面
+  },
+  leg(c, F, k, far) {
+    const m = far ? SKB.dark : SK.dark, s = far ? MT.ashb : MT.ash, [A, B] = legPair(c, k, far, { t: [[0, 14, 15], [1, 11.4, 11.4]], s: [[0, 10.4, 10.4], [0.32, 9.8, 12.6], [1, 7.2, 7.4]] }, m, m, [W0, W0]);
+    B.fold(c, 0.12, -0.5, 0.62, -0.72, -2, 1, m.s); B.fold(c, 0.14, 0.3, 0.8, 0.2, 1, 0.8, m.s); if (!far) B.fold(c, 0.16, 0.5, 0.6, 0.52, 1, 1.4, m.h);
+    // 短裤：裤腿又宽又直，盖到膝盖
+    const h0 = far ? k.hpB : k.hpF, kn = far ? k.knB : k.knF, S = new Bone(h0, [h0[0] + (kn[0] - h0[0]) * 1.12, h0[1] + (kn[1] - h0[1]) * 1.12], [[0, 17.5, 18.5], [0.5, 18, 17.6], [1, 18.2, 17]], 1, 0.06); S.line(c, 3.4, s.d); S.fill(c, s, W2, 0.3);
+    S.fold(c, 0.05, 0.4, 0.86, 0.25, 2.4, 1.7, s.s); S.fold(c, 0.1, -0.35, 0.92, -0.45, -2.4, 1.8, s.s); S.fold(c, 0.3, 0.95, 0.72, 0.5, 2, 1.2, s.s); if (!far) { S.fold(c, 0.18, 0.62, 0.84, 0.7, 1, 1.4, s.l); S.fold(c, 0.3, 0, 0.8, -0.06, 1.4, 1, s.l); }
+    wire(c, [S.p(0.92, -1), S.p(0.96, 0), S.p(0.92, 1)], s.s, 1.2); if (!far) wire(c, [S.p(0.1, 0.05), S.p(0.26, 0.24), S.p(0.4, 0.2)], '#d9dbe0', 1.4, 0.8);   // 裤袋边露出来的一点白
+    bShoe(c, far ? k.knB : k.knF, far ? k.ftB : k.ftF, D.dark.shoe, far, k.gy);
+  },
+  shoe: barefoot('dark'),
+  body(c, F, k) {
+    const j = MT.aqua; if (F.pose.pk > 0.55) pocket(c, k); neck(c, k, SK.dark, 11); tShade(c, k, j, -0.15, 1.06);
+    area(c, pT(k, [[-0.1, -1], [0.2, -1], [0.6, -1], [0.98, -1], [0.88, -0.7], [0.6, -0.74], [0.3, -0.56], [0.02, -0.66], [-0.11, -0.56]]), j.s, 0.5);
+    area(c, pQ(k, [[0.84, 0.05], [0.86, 0.6], [0.7, 0.86], [0.56, 0.6], [0.6, 0.1]]), j.l, 0.5); area(c, pQ(k, [[0.5, 0.2], [0.46, 0.7], [0.28, 0.86], [0.18, 0.5], [0.3, 0.16]]), j.l, 0.28);
+    area(c, pQ(k, [[0.06, -0.5], [0.0, 0.2], [0.06, 0.95], [-0.06, 0.95], [-0.12, 0.2], [-0.09, -0.5]]), j.s, 0.4);   // 下摆往里收的影子
+    for (const a of [[0.66, -0.95, 0.46, -0.2, -5, 1.6], [0.4, -0.96, 0.16, -0.2, -5, 1.6], [0.58, 0.96, 0.44, 0.25, 3, 1.3], [0.16, 0.98, -0.04, 0.3, 3, 1.5], [0.3, -0.5, -0.09, -0.2, -2.4, 1.5], [0.5, 0.35, -0.02, 0.1, 3, 1.1], [0.12, 0.62, -0.11, 0.56, 1.6, 1.4], [0.1, -0.72, -0.11, -0.6, -1.6, 1.4]]) bFold(c, k.Q(a[0], a[1]), k.Q(a[2], a[3]), a[4], a[5], j.s);
+    bFold(c, k.Q(0.76, 0.46), k.Q(0.42, 0.66), 3, 1.5, j.l); bFold(c, k.Q(0.46, -0.28), k.Q(0.1, 0), 2.4, 1.2, j.l); bFold(c, k.Q(0.2, 0.74), k.Q(-0.08, 0.7), 1.6, 1.3, j.l);
+    poly(c, pQ(k, [[1.08, -0.34], [0.99, -0.32], [0.93, -0.04], [0.95, 0.22], [1.02, 0.38], [1.08, 0.36]]), SK.dark.s); const col = pQ(k, [[1.06, -0.42], [0.98, -0.34], [0.905, -0.04], [0.94, 0.26], [1.03, 0.46]]); wire(c, col, j.d, 5); wire(c, col, j.b, 3.4); wire(c, col, j.l, 1.1, 0.9);
+    wire(c, [k.T(-0.11, -0.98), k.T(-0.125, 0), k.T(-0.11, 0.98)], j.s, 1.2); chin(c, k, j.d, 0.55);
+  }
+};
 // ---------- 总入口 ----------
 const def = F => { const B = D[F.ch.id]; return F.bulkT > 0 && B.bulk ? B.bulk : B; };
 // 站着不动时身体两帧重画一次（两个人错开），中间那帧直接贴上一张：呼吸的起伏看不出差别，手机省一半的活
 const BUF = new WeakMap(), BW = 300, BH = 370, BX = 150, BY = 330;
-function still(F) { return F.state === 'idle' && F.y >= GROUND - 1 && !F.act && !F.squash && F.hurtT <= 0; }
+function still(F) { return F.state === 'idle' && F.y >= GROUND - 1 && !F.act && !F.squash && F.hurtT <= 0 && !dkSpin(F); }
 function draw(ctx, F0, tint) {
   if (tint || !F0.opp) return draw0(ctx, F0, tint);
   const m = ctx.getTransform(), s = m.a, st = still(F0); if (!st && m.d > 0) return draw0(ctx, F0, tint);   // m.d < 0 是商场地砖上的倒影：整个人先画好再淡淡贴上去，关节处才不会叠出一块块深浅
   if (!(s > 0.3) || Math.abs(m.b) > 1e-4 || Math.abs(m.c) > 1e-4 || Math.abs(Math.abs(m.d) - s) > 1e-3) return draw0(ctx, F0, tint);
   let b = BUF.get(F0); if (!b) { const c = document.createElement('canvas'); BUF.set(F0, b = { c, x: c.getContext('2d'), f: -9, k: '', s: 0 }); }
   if (m.d > 0 && b.s !== s) { b.s = s; return draw0(ctx, F0, tint); }   // 镜头正在推拉：大小每帧都变，存了也用不上
-  const k = [s.toFixed(4), F0.face, F0.boxT > 0, F0.bulkT > 0, F0.liveT > 0, F0.ch.id, lite()].join(), d = FRAME - b.f;
+  const k = [s.toFixed(4), F0.face, F0.boxT > 0, F0.bulkT > 0, F0.liveT > 0, maskOn(F0), F0.ch.id, lite()].join(), d = FRAME - b.f;
   if (k !== b.k || d < 0 || d > (st ? 1 : 0)) {
     const w = Math.ceil(BW * s), h = Math.ceil(BH * s); if (b.c.width !== w || b.c.height !== h) { b.c.width = w; b.c.height = h; } else { b.x.setTransform(1, 0, 0, 1, 0, 0); b.x.clearRect(0, 0, w, h); }
     b.x.setTransform(s, 0, 0, s, BX * s - F0.x * s, BY * s - F0.y * s); b.x.globalAlpha = 1; draw0(b.x, F0, null); b.f = b.k ? FRAME : FRAME - (F0.side ? 1 : 0); b.k = st ? k : '-';
@@ -367,7 +451,7 @@ function draw0(ctx, F0, tint) {
   const X = def(F), p = F.pose, k = bSkel(F, X);
   ctx.save();
   if (X !== D[F.ch.id]) { ctx.translate(F.x, F.y); ctx.scale(BULK_SIZE, BULK_SIZE); ctx.translate(-F.x, -F.y); }   // 变身后体型放大 20%（以脚底为中心）
-  ctx.translate(F.x, F.y - F.sk.hipH + p.bob); ctx.scale(F.face, 1); ctx.rotate(p.rot); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.translate(F.x, F.y - F.sk.hipH + p.bob); ctx.scale(F.face * (F.fsx || 1), 1); ctx.rotate(p.rot); ctx.lineCap = 'round'; ctx.lineJoin = 'round';   // fsx：转身那两三帧人是窄的
   if (tint) { sil(ctx, F, k, X, tint); drawHead(ctx, F, tint); ctx.restore(); return; }
   LOW = lite() || ctx.globalAlpha < 0.3;       // 流畅特效、或只是淡淡一层倒影时，细褶子不画
   X.arm(ctx, F, k, true); X.leg(ctx, F, k, true); X.leg(ctx, F, k, false); X.body(ctx, F, k);
@@ -376,8 +460,8 @@ function draw0(ctx, F0, tint) {
 // 剪影：残影、闪白、灼烧、格挡边缘光、奥义黑影都用它
 // 所有部件拼成一条路径只填一次，半透明时关节处才不会叠出一块块深浅
 function sil(c, F, k, X, col) {
-  const bulk = X.sw > 23, L = F.ch.id === 'red' ? ARM_R : bulk ? ARM_X : ARM_G, sleeve = bulk ? L.u : [[0, 12.6, 13], [0.5, 13.4, 13], [1, 11.5, 11.5]];
-  const thigh = bulk ? [[0, 15, 16], [0.8, 16, 16], [1, 11, 11]] : LEG_G.t, shin = bulk ? [[0, 9.4, 9.4], [0.32, 8.6, 11.8], [1, 6.4, 6.6]] : LEG_G.s;
+  const bulk = X === D.gold.bulk, SL = X.sil, L = SL ? SL.arm : F.ch.id === 'red' ? ARM_R : bulk ? ARM_X : ARM_G, sleeve = SL ? SL.sleeve : bulk ? L.u : [[0, 12.6, 13], [0.5, 13.4, 13], [1, 11.5, 11.5]];
+  const thigh = SL ? SL.thigh : bulk ? [[0, 15, 16], [0.8, 16, 16], [1, 11, 11]] : LEG_G.t, shin = SL ? SL.shin : bulk ? [[0, 9.4, 9.4], [0.32, 8.6, 11.8], [1, 6.4, 6.6]] : LEG_G.s;
   const add = pts => {   // 统一绕向，免得重叠的地方互相抵消
     let a = 0; const n = pts.length; for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; a += p[0] * q[1] - q[0] * p[1]; } if (a < 0) pts = pts.slice().reverse();
     let p = pts[n - 1], q = pts[0]; c.moveTo((p[0] + q[0]) / 2, (p[1] + q[1]) / 2); for (let i = 0; i < n; i++) { p = pts[i]; q = pts[(i + 1) % n]; c.quadraticCurveTo(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); } c.closePath();
@@ -387,7 +471,7 @@ function sil(c, F, k, X, col) {
   c.beginPath();
   for (const s of ['B', 'F']) {
     const h = k['hd' + s], e = k['el' + s], a = k['ft' + s], q = k['kn' + s], g = F.boxT > 0, hk = g ? '' : handKind(F, s === 'B', F.ch.id === 'gold');
-    bone(k['sh' + s], e, sleeve); bone(e, h, L.f); bone(k['hp' + s], q, thigh); bone(q, a, shin); at(a, shoeAng(q, a, k.gy), SHOE_SIL);
+    const sh = k['sh' + s]; if (SL) { bone(sh, [sh[0] + (e[0] - sh[0]) * 0.8, sh[1] + (e[1] - sh[1]) * 0.8], sleeve); bone(sh, e, L.u); } else bone(sh, e, sleeve); bone(e, h, L.f); bone(k['hp' + s], q, thigh); bone(q, a, shin); at(a, shoeAng(q, a, k.gy), SHOE_SIL);
     at(h, Math.atan2(h[1] - e[1], h[0] - e[0]) + (s === 'B' ? k.wB : k.wF) * (g ? 0.6 : 1), g ? GLOVE_SIL : hk === 'open' ? OPEN_SIL : hk === 'palm' ? PALM_SIL : FIST_SIL);
   }
   if (F.ch.id === 'red') at(k.T(0.17, -1.04), k.lean + k.sway.a * 0.6, [[-12, -12], [8, -12], [8, 14], [-12, 14]].flatMap((q, i, A) => [q, [(q[0] + A[(i + 1) % 4][0]) / 2, (q[1] + A[(i + 1) % 4][1]) / 2]]));

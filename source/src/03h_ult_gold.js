@@ -58,7 +58,7 @@ ACT.gold_ult = {
     const o = F.opp, k = goldRush(F, f); if (k < 0) return; const d = F.uf;
     if (k === 0) F.uc = clamp(F.x, 330, W - 330);
     if (k < GB_JMP - 16) { F.x = lerp(F.x, F.uc, 0.08); holdSwing(F, gbSwing(k), 158); o.heldPose = 'limp'; }
-    const sl = GB_SL.indexOf(k); if (sl >= 0) { ultHit(F, o, { src: 'bulk', dmg: sl === 2 ? 14 : 8, vib: sl === 2 ? 80 : 40 }); ultStop(GB_SSTOP[sl]); AU.play('ult_gs', { r: [1.06, 1, 0.86][sl], v: [0.8, 0.85, 1][sl], solo: 1, duck: 0.25 }); }
+    const sl = GB_SL.indexOf(k); if (sl >= 0) { ultHit(F, o, { src: 'bulk', dmg: sl === 2 ? 14 : 8, up: sl === 2 ? 2 : 1, vib: sl === 2 ? 80 : 40 }); ultStop(GB_SSTOP[sl]); AU.play('ult_gs', { r: [1.06, 1, 0.86][sl], v: [0.8, 0.85, 1][sl], solo: 1, duck: 0.25 }); }
     const pr = GB_PRE.indexOf(k); if (pr >= 0) { ultHit(F, o, { src: 'bulk', dmg: 5, vib: 30 }); ultStop(6); AU.play('ult_gb', { r: 1.12 - pr * 0.12, v: 0.8 + pr * 0.1, duck: 0.3 }); }
     
     if (k < GB_JMP) F.y = GROUND; else if (k < GB_DIVE) F.y = lerp(GROUND, GB_Y, uOut((k - GB_JMP) / (GB_TOP - GB_JMP))) + (k > GB_TOP ? Math.sin((k - GB_TOP) * 0.07) * 8 : 0);
@@ -66,13 +66,13 @@ ACT.gold_ult = {
     if (k === GB_JMP) { ultStop(10); AU.play('ult_g1', { duck: 0.4, solo: 1 }); }
     if (k === GB_TOP - 14) AU.play('ult_gm');   // 冲出云层、见到月亮的那一刻
     if (k === GB_BOLT - 18) AU.play('ult_gc');
-    if (k === GB_BOLT) { ultHit(F, o, { src: 'bulk', dmg: 12, vib: [90, 30, 90] }); ultStop(GB_BSTOP); ultPunch(W / 2, H / 2, 0.8, d); AU.play('ult_g2', { duck: 1.1, solo: 1 }); }
+    if (k === GB_BOLT) { ultHit(F, o, { src: 'bulk', dmg: 12, up: 3, vib: [90, 30, 90] }); ultStop(GB_BSTOP); ultPunch(W / 2, H / 2, 0.8, d); AU.play('ult_g2', { duck: 1.1, solo: 1 }); }
     if (k >= GB_DIVE && k < GB_LAND) { const q = uSpan(k, GB_DIVE + 6, GB_LAND); F.y = lerp(GB_Y, GROUND, q); F.face = Math.floor((k - GB_DIVE) / 3) % 2 ? -d : d; }
     if (k === GB_DIVE) AU.play('ult_g3');
     if (k >= GB_JMP - 16 && k < GB_LAND) { holdPile(F, clamp((k - GB_JMP + 16) / 12, 0, 1), 0, uKey(k, [[GB_JMP - 4, 48], [GB_JMP + 16, 88], [GB_DIVE, 88], [GB_DIVE + 8, 66], [GB_LAND, 48]])); if (k > GB_JMP - 6) o.heldPose = 'hang'; }   // 升空后把人往前提开，两个人看得清楚
     if (k === GB_LAND) {
       F.face = d; F.y = GROUND; F.x = F.uc;
-      ultHit(F, o, { src: 'bulk', dmg: 34, heavy: true, vib: 120 }); ultStop(GB_LSTOP); ultPunch(W / 2, H * 0.7, 1, d); AU.play('ult_g4', { duck: 2, solo: 1 });
+      ultHit(F, o, { src: 'bulk', dmg: 34, up: 2.5, heavy: true, vib: 120 }); ultStop(GB_LSTOP); ultPunch(W / 2, H * 0.7, 1, d); AU.play('ult_g4', { duck: 2, solo: 1 });
     }
     if (k >= GB_LAND && k < GB_POP) {   // 倒插在坑里抽两下；安皇往后撤一步起身
       o.heldPose = 'plant'; o.heldRot = Math.PI + Math.sin(k * 0.9) * 0.05 * (1 - uSpan(k, GB_LAND + 26, GB_LAND + 51)); o.x = clamp(F.uc + d * 48, ARENA_L, ARENA_R); o.y = GROUND - 78 + o.sk.hipH;
@@ -80,7 +80,7 @@ ACT.gold_ult = {
       o.face = -d;
     }
     if (k === GB_POP) {   // 抬手一引，天罚雷落在倒插着的人身上
-      ultHit(F, o, { src: 'bulk', dmg: 64, keep: 0, type: 'launch', kb: 5, kbY: -17, dirX: d, shock: 1, heavy: true, vib: [140, 50, 300] }); ultStop(GB_FSTOP); ultPunch(W / 2, H * 0.6, 1, d); AU.play('ult_g5', { duck: 2, solo: 1 });
+      ultHit(F, o, { src: 'bulk', dmg: 64, up: 2.65, keep: 0, type: 'launch', kb: 5, kbY: -17, dirX: d, shock: 1, heavy: true, vib: [140, 50, 300] }); ultStop(GB_FSTOP); ultPunch(W / 2, H * 0.6, 1, d); AU.play('ult_g5', { duck: 2, solo: 1 });
       if (o.state === 'held') holdRelease(F); game.shake = 12;
     }
     if (k === GB_POP + 1) ultPunch(W / 2, H * 0.6, 1, d);

@@ -121,19 +121,25 @@ function star(ctx, x, y, r, rot) {
 
 // ================= 命中判定 =================
 // 返回 false（没打到）/ 'hit' / 'block'（被防住）/ 'parry'（被安皇看破）
-const KNOCK_VOICE = { red: 'redOi', gold: 'goldOi' };   // 被平A第 6 下击倒时喊的语音
-function knockCry(F) { if (!F.oiP) return; F.oiP = 0; if (F.vCd > 0) return; F.vCd = 480; AU.voice(KNOCK_VOICE[F.id]); }   // oiP：该喊还没喊（站稳了就清掉，见 Fighter.setState）
+// 被平A第 6 下击倒时喊的语音：角色 id + 'Oi'（变身 Box、奥义 Ult、胜利 Win 也是这样起名，见 assets/voice.json）
+const ATK_HIT = { red: 'el_rx', gold: 'el_gx', dark: 'el_dx' };   // 打中时的属性音效
+function knockCry(F) { if (!F.oiP) return; F.oiP = 0; if (F.vCd > 0) return; F.vCd = 480; AU.voice(F.id + 'Oi'); }   // oiP：该喊还没喊（站稳了就清掉，见 Fighter.setState）
 function applyHit(att, def, p) {
   if (def.state === 'ko' || def.inv > 0 || def.hp <= 0) return false;
-  const linked = att.link && att.state === 'action' && att.actSerial === att.link.ser;   // 平A接出来的技能：倒地也打得到
+  const linked = !p.loose && att.link && att.state === 'action' && att.actSerial === att.link.ser;   // 平A接出来的技能：倒地也打得到
   if ((def.state === 'down' || def.state === 'getup') && !p.otg && !linked) return false;
   const dirX = p.dirX || sgn(def.x - att.x);
   const hy = p.hy !== undefined ? p.hy : def.y - 130;
   const hx = def.x - dirX * 18;
+  att.landT = FRAME;   // 碰到人了（打中、被挡、被化解都算）：这一招不算打空
+  // 抢招：技能刚出手的那几帧，对方平A正好打到 → 技能照出，对方被弹开（第六下、技能、奥义照样打得断）
+  if (def.state === 'action' && def.clT > 0 && def.clSer === def.actSerial && !p.src && att.state === 'action' && att.act && att.act.normal && !att.act.n6) { clashWin(def, att, p, dirX, hy); return 'block'; }
   // 安皇·皮带看破：架势中被打 → 化解并自动反击（奥义除外）
-  if (def.state === 'action' && def.act && def.act.parry && def.actF >= 2 && def.actF <= def.act.parry && !ULT_SRC[p.src]) {
+  if (def.state === 'action' && def.act && def.act.parry && def.actF >= 2 && def.actF <= def.act.parry && !ULT_SRC[p.src] && (!def.act.front || def.face === -dirX)) {   // front：只挡得住正面
     def.act.onParry(def, att, p); return 'parry';
   }
+  // 两个人几乎同时按技能（隔 CLASH.tie 帧以内）：谁也打不到谁，都弹开
+  if (def.state === 'action' && att.state === 'action' && !p.src && !p.loose && def.clSer === def.actSerial && att.clSer === att.actSerial && Math.abs(def.clF - att.clF) <= CLASH.tie && def.act.threat && !def.act.parry && def.landT < def.actT && def.grounded && att.grounded) { clashTie(att, def, dirX, hy); return 'block'; }
   // 安皇·蛮牛冲撞：冲刺中硬吃一下攻击，只掉一半血、不被打断（奥义除外）
   if (def.state === 'action' && def.act && def.act.armor && def.actF <= def.act.armor && !def.armorHit && !ULT_SRC[p.src]) {
     const d = Math.max(1, Math.round(p.dmg * 0.5));
@@ -155,11 +161,11 @@ function applyHit(att, def, p) {
     return 'block';
   }
   // 反击：对手正在出招时被打中，伤害和硬直加成
-  const counter = def.state === 'action' && def.act && !def.act.ult && def.actName !== 'dash' && !p.noScale;
+  const counter = (def.state === 'whiff' || def.state === 'action' && def.act && !def.act.ult && def.actName !== 'dash') && !p.noScale;   // 打空站着收招时挨打也算
   // 隆帝直播中：普攻加伤并附带灼烧
   const live = att.liveT > 0 && !p.src && att.act && att.act.normal;
   const scale = p.noScale ? 1 : Math.max(0.4, 1 - def.combo * 0.075);
-  let dmg = Math.max(1, Math.round(p.dmg * scale * (att.ch.dmgMul || 1) * (counter ? 1.2 : 1) * (live ? 1.1 : 1) * (att.bulkT > 0 ? BULK_DMG : 1) * (def.bulkT > 0 ? BULK_DEF : 1) * (ULT_SRC[p.src] ? ULT_DMG : 1)));
+  let dmg = Math.max(1, Math.round(p.dmg * scale * (att.ch.dmgMul || 1) * (counter ? 1.2 : 1) * (live ? 1.1 : 1) * (att.bulkT > 0 ? BULK_DMG : 1) * (att.maskT > 0 ? MASK_DMG : 1) * (def.bulkT > 0 ? BULK_DEF : 1) * (ULT_SRC[p.src] ? ULT_DMG * (p.up || 1) : 1)));   // up：奥义里最重的那几下再乘多少（只加伤害，画面和停顿照旧，见下面的 vd）
   const burn = p.burn || 0;
   const boom = burn > 0 && def.burn >= 3 && (p.heavy || dmg >= 55);
   if (boom) dmg += 20;
@@ -170,7 +176,7 @@ function applyHit(att, def, p) {
   if (game.train && def === game.p2) game.train.last = dmg;
   if (game.dmgLog) { const kk = att.id + ':' + (p.src || att.actName || '?'); game.dmgLog[kk] = (game.dmgLog[kk] || 0) + dmg; }
   att.stats.dmg += dmg; att.stats.maxCombo = Math.max(att.stats.maxCombo, def.combo);
-  att.en = Math.min(100, att.en + p.dmg * 0.1 + (live ? 3 : 0));
+  if (!ULT_SRC[p.src]) att.en = Math.min(100, att.en + p.dmg * 0.1 + (live ? 3 : 0));   // 奥义自己打中的不涨气：放完要重新攒，不能马上再放一次
   def.en = Math.min(100, def.en + p.dmg * 0.06 * (ULT_SRC[p.src] ? ULT_EN_DEF : 1));   // 被奥义打中涨的气减半，防止对面接着放奥义
   def.flash = 5; def.squash = 8; def.paraT = 0;
   if (def.act && def.act.end) def.act.end(def);
@@ -203,27 +209,29 @@ function applyHit(att, def, p) {
       if (def.burn === 3 && was < 3) popText(def.x, def.y - 300, '灼烧满层!', '#ff9a3a', 24, 44);
     }
     if (p.shock) addShock(def);
+    if (att.id === 'dark') addMark(att, def, p);
     if (def.liveT > 0 && dmg >= 55) { def.liveT = 0; popText(def.x, def.y - 320, '直播断线…', '#b8b8c8', 22, 44); }
   }
   if (counter) popText(def.x + dirX * 30, def.y - 290, '反击!', '#ff9a3a', 30, 46);
   if (live) { att.liveHits++; heartAt(att.x, att.y - 270, 3); }
-  const big = p.heavy || dmg >= 55;
+  const vd = dmg / (p.up || 1), big = p.heavy || vd >= 55;   // vd：画面、声音、停顿、震屏照这个分轻重（奥义加伤害不会连带改掉演出）
   if (!p.clean) hitFx(hx, hy, p.fx || att.id, big);   // clean：奥义演出自己画特效，不叠普通命中的火花和飘字
-  // 喷血分级：轻 / 中 / 重 / 爆（奥义、KO、超重击）
-  const blood = def.hp <= 0 || dmg >= 90 || (ULT_SRC[p.src] && big) ? 3 : dmg >= 55 ? 2 : dmg >= 30 ? 1 : 0;
-  if (!p.clean) vfxHit(att, def, hx, hy, dmg, big, !!ULT_SRC[p.src], dirX, blood);   // 特效 2.0 + 喷血（纯画面）
+  // 喷血分级：轻 / 中 / 重 / 爆（奥义、KO、超重击）；拿刀的那位砍人不见血，飞出来的是影子碎片
+  const blood = att.id === 'dark' ? 0 : def.hp <= 0 || vd >= 90 || (ULT_SRC[p.src] && big) ? 3 : vd >= 55 ? 2 : vd >= 30 ? 1 : 0;
+  if (!p.clean) vfxHit(att, def, hx, hy, dmg, big, !!ULT_SRC[p.src], dirX, blood, p.late);   // 特效 2.0 + 喷血（纯画面）
   // 打击音效分级：轻 / 中 / 重 / 爆；招式自带音效时再垫一层肉感；连击越多越亮；反击加一声重音
   const six = p.type === 'knock' && (p.src === 'n6far' || att.actName === att.id + '_n6');   // 平A第六下（近身或飞出去的月牙）
   def.n6Snd = six && att.id === 'red' && def.hp > 0 ? 1 : 0;   // 被隆帝第六下打倒：落地或弹起的那一帧要响一声低沉的火爆（只用来挑声音）
-  const tier = dmg >= 90 || (ULT_SRC[p.src] && big) ? 'crush' : dmg >= 55 ? 'heavy' : dmg >= 30 ? 'hitM' : 'hit';
-  if (!p.mute) {   // mute：奥义演出自己放一整套打击声，不叠普通的
+  const tier = vd >= 90 || (ULT_SRC[p.src] && big) ? 'crush' : vd >= 55 ? 'heavy' : vd >= 30 ? 'hitM' : 'hit';
+  if (!p.mute) {   // mute：奥义演出自己放一整套打击声，不叠普通的；late：只是命中的画面由那一招自己画（03o_dark_basic.js）
   sfx(p.sfx || tier); if (p.sfx && p.sfx !== tier) sfx(tier === 'hit' ? 'thump' : tier);
   // 加厚：按招式本来的伤害分（连到后面伤害打折，声音不打折）。平A前五下和空中踢不加；第六下、技能按中 / 重 / 爆加
   if (def.hp <= 0) { /* K.O. 有自己的一整套，不再加厚 */ }
   else if (six) { if (att.id === 'red') sfx('n6hit'); else if (p.src) sfx('thH'); }   // 安皇过肩摔的那一声留到砸地那一帧（ACT.gold_n6）
   else if (!ULT_SRC[p.src] && !(att.act && att.act.normal && !p.src) && !/airk$|_ult$/.test(att.actName || '')) { const b = p.dmg || 0; if (b >= 90) sfx('thX'); else if (b >= 55) sfx('thH'); else if (b >= 25) sfx('thM'); }
   sfx('flesh');   // 拳拳到肉：每一下都垫一声闷肉响
-  if (att && (att.id === 'red' || att.id === 'gold')) sfx(att.id === 'red' ? 'el_rx' : 'el_gx');   // 打中时的属性音效：隆帝烫一下的「噗嗞」，安皇电一下的「啪滋滋」
+  if (att && ATK_HIT[att.id]) sfx(ATK_HIT[att.id]);   // 打中时的属性音效：隆帝烫一下的「噗嗞」，安皇电一下的「啪滋滋」
+  if (att.id === 'dark') dkHitSnd(att, def, p);   // 技能自己的声音：打中的这一下先让开，再接上打中以后的那一小段（03l_dark.js）
   if (blood >= 1) sfx(blood >= 3 ? 'bloodX' : blood >= 2 ? 'bloodL' : 'blood');
   if (blood >= 3) sfx('boneL'); else if (blood === 2) sfx('bone');   // 骨头碎裂声：重击一声“咔嚓”，奥义 / KO / 超重击一长串   // 喷血声：中击“噗”，重击“噗嗤”+ 血落地的啪嗒声
   if (def.combo >= 3) AU.play('combo', def.combo);
@@ -232,18 +240,18 @@ function applyHit(att, def, p) {
   // 「oi！」（两个人各一句）要喊完就倒地：近身挨第六下先记着（oiP），真的倒到地上那一刻才喊（ACT.gold_n6 砸地那帧、Fighter.onLand）；被弹起来接着连就继续记着，等这套连招最后把人打倒
   // 远处的月牙直接把人打飞，当场就喊；被 K.O. 或挨奥义时有自己的声音，不喊
   if (def.hp <= 0 || ULT_SRC[p.src]) def.oiP = 0;
-  else if (six && KNOCK_VOICE[def.id]) { def.oiP = 1; if (p.src) knockCry(def); }
+  else if (six) { def.oiP = 1; if (p.src) knockCry(def); }
   if (counter) sfx('counter');
   // 打击感：停顿和震屏按伤害分级（重击停得更久、震得更狠，反击再多停一点）
-  const hs0 = p.hitstop !== undefined ? p.hitstop : (dmg >= 55 ? 10 : 6);
+  const hs0 = p.hitstop !== undefined ? p.hitstop : (vd >= 55 ? 10 : 6);
   game.hitstop = Math.max(game.hitstop, Math.min(22, Math.round(hs0 * (big ? 1.25 : 1.1)) + (counter ? 4 : 0)));
-  game.shake = Math.max(game.shake, p.shake || 0, ULT_SRC[p.src] && big ? 22 : dmg >= 90 ? 18 : dmg >= 55 ? 13 : dmg >= 30 ? 7 : 4);
-  if (big && !p.clean) { game.zoom = 1; game.zx = hx; game.zy = hy; }
-  if (!p.clean && (dmg >= 70 || (ULT_SRC[p.src] && big))) impactFrame(hx, hy, { red: '255,120,60', gold: '255,220,120' }[att.id]);
+  game.shake = Math.max(game.shake, p.shake || 0, ULT_SRC[p.src] && big ? 22 : vd >= 90 ? 18 : vd >= 55 ? 13 : vd >= 30 ? 7 : 4);
+  if (big && !p.clean && !p.loose) { game.zoom = 1; game.zx = hx; game.zy = hy; }
+  if (!p.clean && (vd >= 70 || (ULT_SRC[p.src] && big))) impactFrame(hx, hy, { red: '255,120,60', gold: '255,220,120', dark: '150,90,255' }[att.id]);
   if (!p.clean) { const n = def.combo % 5;   // 连着打的伤害数字左右错开、上下错开，不叠成一团（纯画面）
     popText(def.x + [0, 46, -46, 78, -78][n] + rnd(-4, 4), def.y - 246 - [0, 16, 16, -8, -8][n], '-' + dmg, dmg >= 55 ? '#ffd23a' : '#fff', dmg >= 55 ? 30 : 24, 36); }
   if (def.combo >= 2) game.comboPop = { side: att.side, n: def.combo, dmg: def.comboDmg, t: 70 };
-  if (att.state === 'action') { att.hitSer = att.actSerial; att.hitAt = att.actF; }
+  if (att.state === 'action' && !p.loose) { att.hitSer = att.actSerial; att.hitAt = att.actF; }   // loose：影子自己打的，不算进他现在这一招
   if (linked) att.link = null;   // 接上了   // 记下这一招打中了（技能取消用）
   return 'hit';
 }
@@ -254,14 +262,43 @@ function noteDmg(att, def, d, tag) {
   if (game.train && def === game.p2) game.train.last = d;
   if (game.dmgLog) { const kk = att.id + ':' + tag; game.dmgLog[kk] = (game.dmgLog[kk] || 0) + d; }
 }
+// 出招的一方被弹开、愣住：站位收到技能够得着的地方，这期间对手按技能一定接得上（见 Fighter.trySkill 的 link）
+const STAG_NEAR = 112;
+function stagger(F, by, dirX, n) {
+  F.setState('hit'); F.hitstun = n; F.stagT = n; F.vx = 0; F.vy = 0; F.flash = 4; F.combo = 0;
+  F.pullX = by.x - dirX * Math.min(STAG_NEAR, Math.abs(by.x - F.x) + 14);
+}
+// 抢招成功：扣一点血，技能接着放，对方门户大开
+function clashWin(def, att, p, dirX, hy) {
+  const d = Math.min(def.hp - 1, Math.max(1, Math.round(p.dmg * CLASH.take * (att.ch.dmgMul || 1)))), x = (att.x + def.x) / 2;
+  if (d > 0) { def.hp -= d; noteDmg(att, def, d, 'clash'); }
+  def.clT = 0; def.clLock = CLASH.again; def.inv = Math.max(def.inv, 12); def.flash = 4; def.en = Math.min(100, def.en + 4);   // inv：对方影子补的那一刀、还在飞的东西，别又把这一招打断
+  stagger(att, def, dirX, CLASH.stag); def.link = { ser: def.actSerial, t: LINK_T };
+  game.hitstop = Math.max(game.hitstop, 11); game.shake = Math.max(game.shake, 7);
+  sfx('counter'); sfx('ting'); popText(def.x, def.y - 318, '抢招!', '#ffe39a', 36, 50);
+  if (def.stats) def.stats.clash = (def.stats.clash || 0) + 1;
+  const col = def.ch.rgb || RGB[def.id]; fxq(() => clashFx(x, hy, -dirX, col));
+}
+function clashTie(a, b, dirX, hy) {
+  const x = (a.x + b.x) / 2;
+  for (const [F, s] of [[a, -dirX], [b, dirX]]) { F.setState('hit'); F.hitstun = CLASH.back; F.vx = s * 9; F.vy = 0; F.pullX = null; F.flash = 4; F.link = null; F.combo = 0; }
+  game.hitstop = Math.max(game.hitstop, 11); game.shake = Math.max(game.shake, 8); sfx('ting'); sfx('counter'); popText(x, hy - 150, '弹开!', '#eadfff', 32, 44);
+  fxq(() => { clashFx(x, hy, 1, '225,215,255'); clashFx(x, hy, -1, '225,215,255'); });
+}
+// 画面：碰在一起的那一点炸出一道斜着的细光，火花顺着赢的那一方往前飞
+function clashFx(x, y, d, rgb) {
+  fxGlowPop(x, y, 54, '255,255,255', 1, 8); fxGlowPop(x, y, 190, rgb, 0.75, 15, 0); fxRingPop(x, y, d > 0 ? 0 : Math.PI, 10, 128, 14, '255,246,224', 5, 1, 0.34, 0.9);
+  fxSparks(x, y, 30, d > 0 ? 0 : Math.PI, 1.25, { sp: 1.15 });
+  fxAdd({ z: 1, life: 13, draw(c, t) { const k = 1 - t / 13, L = 190 * uOut(t / 3); c.save(); c.translate(x, y); c.rotate(-0.62 * d); c.globalCompositeOperation = 'lighter'; for (const [w, a, s] of [[15, 0.28, rgb], [4.5, 1, '255,255,255']]) { const h = w * k * k; c.globalAlpha = a * k; c.fillStyle = `rgb(${s})`; c.beginPath(); c.moveTo(-L, 0); c.quadraticCurveTo(0, -h, L, 0); c.quadraticCurveTo(0, h, -L, 0); c.fill(); } c.restore(); } });
+}
 // 完美防御：刚按下防御就挡住 → 不掉血、立刻能动、回气；近身出招的一方露出破绽
 function justGuard(att, def, p, dirX, hx, hy) {
   def.blockstun = 3; def.vx = dirX * 1.2; def.en = Math.min(100, def.en + 8); def.jgWin = 6; def.flash = 7;
   shieldFx(hx, hy); sfx('parry');
   game.hitstop = Math.max(game.hitstop, 9);
   popText(def.x, def.y - 268, '完美防御!', '#8fe9ff', 28, 46);
-  if (!p.src && att.state === 'action' && att.act && !att.act.ult && att.grounded && Math.abs(att.x - def.x) < 240) {
-    att.setState('hit'); att.hitstun = 22; att.vx = -dirX * 4.5; att.pullX = null; att.flash = 4;
+  if (!p.src && att.state === 'action' && att.act && !att.act.ult && att.grounded && Math.abs(att.x - def.x) < 270) {
+    stagger(att, def, dirX, JUST.stag);
     popText(att.x, att.y - 305, '破绽!', '#ffb36b', 26, 42);
   }
 }
@@ -292,13 +329,13 @@ function n6PopOpp(F, pullX) {
   if (!(o.hp > 0 && !o.n6Pop && (o.state === 'launched' || o.state === 'down'))) return false;
   if (F.id === 'red') sfx('n6down'); o.n6Snd = 0;   // 隆帝：弹起来的这一帧一声低沉的火爆；安皇的那一声是砸地的雷
   o.n6Pop = true; o.setState('hit'); o.hitstun = N6_POP_STUN; o.y = GROUND; o.vy = 0; o.vx = 0; o.pullX = pullX;
-  popText(o.x, o.y - 260, '弹起!', F.id === 'red' ? '#ffb36b' : '#ffe680', 24, 36);
+  popText(o.x, o.y - 260, '弹起!', { red: '#ffb36b', gold: '#ffe680', dark: '#c9a8ff' }[F.id], 24, 36);
   return true;
 }
 function n6Loop(F, next) { if (Math.abs(F.opp.x - F.x) > 20) F.face = sgn(F.opp.x - F.x); F.beginAct(next); }
 // 第六下远程月牙（N6Flame / N6Bolt）还在飞：平A途中按的技能先等它打中（或飞完）再出，打中了就带 link 接得上
-function n6ProjAlive(F) { for (const e of game.ents) if ((e instanceof N6Flame || e instanceof N6Bolt) && e.owner === F && !e.dead) return true; return false; }
-const N_TIMES = { red: [0, 7, 14, 22, 31, 41], gold: [0, 10, 21, 34, 48, 62] };   // 连按节奏（电脑和测试用）
+function n6ProjAlive(F) { for (const e of game.ents) if ((e instanceof N6Flame || e instanceof N6Bolt || e instanceof N6Shade) && e.owner === F && !e.dead) return true; return false; }
+const N_TIMES = { red: [0, 7, 14, 22, 31, 41], gold: [0, 10, 21, 34, 48, 62], dark: [0, 9, 18, 29, 42, 55] };   // 连按节奏（电脑和测试用）
 window.__N_TIMES = N_TIMES;   // 测试用
 
 // 出招时垫的属性音效（真实录音，见 01_core.js 的 loadAtk）：招式放某个音效的那一下，再加一层火 / 电的声音。键是「角色_招式」，值是 { 招式里原来的音效名: 属性音效 }
@@ -454,16 +491,17 @@ ACT.gold_n6 = {   // 收尾：过肩摔！把人从头顶抡到身后砸在地�
     return P({ lean: 0.05, bob: 6, aF: [0.9, 1.6], aB: [0.6, 1.8] });
   }
 };
+const AIRK_X = { red: 118, gold: 82, dark: 122 };   // 空中踢打得到的距离：跟着看得见的火 / 电 / 刀走
 ACT.airk = {
   dur: 30, air: true, normal: true, chain: 9, landEnd: true, hitF: 3, threat: { range: 150, kind: 'melee' },
-  run(F, f) { if (f === 1) sfx('swing'); if (f >= 3) F.strike('ak', { x0: 0, x1: F.id === 'red' ? 118 : 82, y0: -85, y1: 12 }, { dmg: 42, stun: 20, kb: 4, kbY: -5, fx: F.id }); },
+  run(F, f) { if (f === 1) sfx('swing'); if (f >= 3) F.strike('ak', { x0: 0, x1: AIRK_X[F.id], y0: -85, y1: 12 }, { dmg: 42, stun: 20, kb: 4, kbY: -5, fx: F.id }); },
   pose(F, f) { return f < 3 ? P({ lean: 0, lF: [0.8, -1.5], lB: [-0.3, -1.2] }) : P({ lean: -0.25, lF: [1.05, -0.05], lB: [-0.1, -1.7], aF: [1.9, 0.6], aB: [-1.2, 0.5] }); }
 };
 ACT.dash = {
   dur: 14, air: true, noGrav: true,
   start(F, o) { F.dashBack = !!(o && o.back); F.vx = (F.dashBack ? -11 : 13.5) * F.face * F.spd; F.vy = 0; F.inv = Math.max(F.inv, F.dashBack ? 9 : 6); F.dashCd = 22; sfx('dash'); },
   run(F, f) { F.vx *= 0.93; if (f % 2 === 0) F.addGhost(); if (F.grounded && f % 4 === 0) dust(F.x, F.y, 2, -F.face * (F.dashBack ? -1 : 1)); },
-  pose(F) { return F.dashBack ? P({ lean: -0.25, bob: 4, lF: [0.6, -0.6], lB: [-0.5, -0.9], aF: [0.3, 1.4], aB: [-0.3, 1.0] }) : P({ lean: 0.55, bob: 6, lF: [1.0, -1.1], lB: [-0.9, -0.7], aF: [-1.3, 0.3], aB: [-1.05, 0.25] }); }
+  pose(F) { return F.dashBack ? P({ lean: -0.25, bob: 4, lF: [0.6, -0.6], lB: [-0.5, -0.9], aF: [0.3, 1.4], aB: [-0.3, 1.0] }) : P({ lean: 0.55, bob: 6, lF: [1.0, -1.1], lB: [-0.9, -0.7], aF: [-1.3, 0.3], aB: [-1.05, 0.25], kn: F.id === 'dark' ? 1.5 : 0 }); }
 };
 
 // ---------- 隆帝（red） ----------

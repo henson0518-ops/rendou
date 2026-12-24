@@ -29,6 +29,7 @@ const SPECIAL = {
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
   const errs = [];
   p.on('pageerror', e => errs.push('PAGEERR ' + e.message));
+  await p.addInitScript(() => { window.__NODOOR = 1; });   // 跳过开场的铁门（门自己的检查在 door.js）
   await p.goto('file://' + path.join(ROOT, 'index.html'));
   await p.waitForTimeout(1500);
   await p.evaluate(() => { window.__muted = true; try { __ND.AU.ctx && __ND.AU.ctx.suspend(); } catch (e) {} });
@@ -97,7 +98,7 @@ const SPECIAL = {
     }
   }
   await b.close();
-  const CH = { red: '隆帝', gold: '安皇' };
+  const CH = { red: '焚天隆', gold: '惊雷安' };
   const fmt = v => v === null || v === undefined ? '—' : typeof v === 'number' && v > 0 ? '+' + v : String(v);
   const num = v => v === null || v === undefined || v === 0 ? '—' : String(v);
   for (const pc of ['red', 'gold']) {

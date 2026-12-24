@@ -1,13 +1,13 @@
 // ================= 角色数据 =================
 const CHARS = {
   red: {
-    id: 'red', defName: '隆帝', tag: '红衣 · 近身爆发型',
+    id: 'red', defName: '焚天隆', tag: '红衣 · 近身爆发型',
     desc: '红衣少年，拳击迷，手机从不离手。拳脚带火，贴身连段凶猛。',
     head: 'headA', hitHead: 'hitHeadA', hitChinX: 0.445, cut: 'cutA', pics: { vs: 'vsA', ult: 'ultA', hit: 'hitA', win: 'winA', lose: 'loseA' }, chinX: 0.445, eyeY: 0.5, headH: 118,
-    col: '#ff4b3e', col2: '#ffb03a', rgb: '255,80,50', dmgMul: 1.0,
+    col: '#ff4b3e', col2: '#ffb03a', rgb: '255,80,50', dmgMul: 1.05, cutDur: 124,   // cutDur：奥义特写演多久（等语音说完）
     skills: {
       s1: { name: '烈焰拳风', short: '拳风', cost: 15, cd: 150, desc: '蓄火一记直拳，打出月牙形的火焰拳风，打中叠灼烧' },
-      s2: { name: '隆帝连拳', short: '连拳', cost: 25, cd: 300, desc: '火焰拳突进连打，最后一记升龙上勾可破防' },
+      s2: { name: '焚天连拳', short: '连拳', cost: 25, cd: 300, desc: '火焰拳突进连打，最后一记升龙上勾可破防' },
       s3: { name: '拳王附身', short: '附身', cost: 45, cd: 1500, cdKey: 'tf', desc: '拳王上身戴上红拳套、踩起拳击步，15 秒内攻速 +20%、速度 +10%、跳跃 +10%，技能换成拳击招式' },
       ult: { name: '奥义·陨日', short: '奥义', cost: ULT_COST, desc: '一顿火拳把人打上夜空，举起一颗太阳砸回地面' },
       d1: { name: '火焰地雷', short: '火雷', cost: 10, cd: 300, desc: '在身前埋一块烧红的铁片，对手踩到会被火柱掀上天（无法防御，可跳过）' },
@@ -24,10 +24,10 @@ const CHARS = {
     trait: { name: '灼烧', desc: '火焰招式会叠灼烧（最多3层，持续掉血）；叠满后用重击打中会「爆燃」追加大伤害' }
   },
   gold: {
-    id: 'gold', defName: '安皇', tag: '金发眼镜 · 灵活控制型',
+    id: 'gold', defName: '惊雷安', tag: '金发眼镜 · 灵活控制型',
     desc: '金发眼镜青年，眼镜会发激光，掌心带电，皮带能当鞭子，奶牛纹衬衫暗藏玄机。',
     head: 'headB', hitHead: 'hitHeadB', hitChinX: 0.4, hitSide: true, cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, eyesX: [0.31, 0.7], headH: 112,
-    col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 1.18,
+    col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 1.26,
     buckle: '#d5d9de',
     skills: {
       s1: { name: '雷电连掌', short: '连掌', cost: 20, cd: 300, desc: '带电冲上去连拍五掌，最后一记雷掌把人震飞；一路叠感电，追上去再打就麻痹' },
@@ -48,6 +48,34 @@ const CHARS = {
       ma2: { name: '泰山压顶', short: '压顶', cost: 15, cd: 220, desc: '空中用整个身体斜着压下去，落地震飞周围的人' }
     },
     trait: { name: '感电', desc: '雷电招式会叠感电（最多3层）；叠满时在地面被打中会「麻痹」站着不能动' }
+  },
+  // 三个名字都是用户 12-23 定的：焚天隆（注释里的「隆帝」）、惊雷安（注释里的「安皇」）、暗黑汶帝。用户不要「帝」「皇」，汶帝是用户自己取的，不动
+  // 第三个角色。名字是用户 12-23 定的「暗黑汶帝」（汶是三点水）。要改名只改 defName 这一处（之后跑 assets/fonts/make_fonts.py --check 看字够不够）
+  dark: {
+    id: 'dark', defName: '暗黑汶帝', tag: '短刀暗影 · 重刀压制型',
+    desc: '手里只有一把小刀，砍人的是它的影子。',
+    head: 'headD', headM: 'headD2', hitHead: null, noWound: true, cut: 'cutD', pics: { vs: 'vsD', ult: 'ultD', hit: 'hitD', win: 'winD', lose: 'loseD' }, chinX: 0.6, chinXM: 0.46, eyeY: 0.53, headH: 104, headHM: 112,
+    col: '#9a6bff', col2: '#d9c8ff', rgb: '150,100,255', dmgMul: 0.83, cutDur: 126,
+    skills: {
+      s1: { name: '隔空斩', short: '隔空斩', cost: 20, cd: 330, desc: '多远都打得到：对手身边裂开一小道虚空，跟着他走，停住后影子巨刀冲出来（看准时机跳起来或防御能躲）；打中后再按一次，从裂口走到他面前接平A' },
+      s1w: { name: '踏出裂口', short: '走过去', cost: 0, cd: 1, desc: '隔空斩打中以后再按一次：从裂口走出来，站到对手面前' },
+      s2: { name: '千刃', short: '千刃', cost: 25, cd: 420, desc: '贴身一刀把人挑起来，一圈影刀在他四周定住；背过身打个响指，全部一起射进去' },
+      s3: { name: '影子口罩', short: '变身', cost: 45, cd: 1500, cdKey: 'tf', desc: '影子缠上来变成口罩，15 秒内刀更长、走得更快，平A 影子会跟着再补一刀，技能全部换成新的' },
+      ult: { name: '奥义·一刀', short: '奥义', cost: ULT_COST, desc: '打一个响指，时间停住；收刀，天空裂开，把一切都吸进去' },
+      d1: { name: '地刺', short: '地刺', cost: 20, cd: 330, desc: '小刀插地，影子窜到对手脚下，影刀刺出来把人挑上天' },
+      d2: { name: '挡反', short: '挡反', cost: 15, cd: 300, desc: '巨刀插在身前当盾，正面挡到就马上砍回去；没挡到，刀会往前倒下去砸人' },
+      d3: { name: '影抓', short: '影抓', cost: 20, cd: 360, desc: '影子变成大手，攥住对手拖到面前往地上一摔（无法防御，跳起来能躲）' },
+      a2: { name: '空中坠斩', short: '坠斩', cost: 15, cd: 220, desc: '巨刀朝下，从空中直直劈到地上' },
+      // 变身（戴口罩）期间，七个键换成下面这些（动作在 03n_dark_mask.js；影抓·双手在 03l_dark.js）
+      k1: { name: '瞬影连斩', short: '瞬影', cost: 20, cd: 300, desc: '整个人化成黑影，绕着对手闪五下、连砍五刀，停在他身后时刀口一起裂开' },
+      k2: { name: '背身斩', short: '背身斩', cost: 25, cd: 420, desc: '转过身不看他，小刀往后一刺，巨刀从影子里冲出来，把人挑上天' },
+      k3: { name: '影牢', short: '影牢', cost: 25, cd: 420, desc: '对手脚下长出一圈影刀把他关住，手一握，全部合拢（先看得到影子，走开就能躲）' },
+      kd1: { name: '刀浪', short: '刀浪', cost: 20, cd: 330, desc: '小刀往地上一划，一排影刀贴着地冲过去，越冲越高，很远也打得到' },
+      kd2: { name: '影遁', short: '影遁', cost: 15, cd: 300, desc: '快被打中的那一下化成影子散开，从他背后砍回来；前后都躲得掉，没人打就只是站着' },
+      kd3: { name: '影抓·双手', short: '影抓', cost: 20, cd: 360, desc: '两只大手一起抓，更快更远，摔得更重' },
+      ka2: { name: '黑月坠', short: '黑月坠', cost: 15, cd: 240, desc: '背后升起一轮黑月，连月亮一起劈开，斜着砸到地下，两边都震得到' }
+    },
+    trait: { name: '影痕', desc: '砍中会留下影痕；叠满三道，对手自己的影子就站起来砍他一刀' }
   }
 };
 
@@ -73,13 +101,13 @@ function tinted(key, color) {
 const LIMB = { thigh: 33, shin: 33, torso: 52, up: 27, fore: 26 };
 const STANCE = { lean: 0.1, bob: 0, ly: 0, rot: 0, hd: 0, aF: [0.75, 1.55], aB: [0.45, 1.85], lF: [0.42, -0.4], lB: [-0.32, -0.08] };
 function P(o) {
-  const p = { lean: STANCE.lean, bob: 0, ly: 0, rot: 0, hd: 0, aF: STANCE.aF, aB: STANCE.aB, lF: STANCE.lF, lB: STANCE.lB, prop: null };
+  const p = { lean: STANCE.lean, bob: 0, ly: 0, rot: 0, hd: 0, aF: STANCE.aF, aB: STANCE.aB, lF: STANCE.lF, lB: STANCE.lB, prop: null, kn: 0, pk: 0 };
   return Object.assign(p, o);
 }
-function clonePose(p) { return { lean: p.lean, bob: p.bob, ly: p.ly, rot: p.rot, hd: p.hd, aF: [...p.aF], aB: [...p.aB], lF: [...p.lF], lB: [...p.lB], prop: p.prop }; }
+function clonePose(p) { return { lean: p.lean, bob: p.bob, ly: p.ly, rot: p.rot, hd: p.hd, aF: [...p.aF], aB: [...p.aB], lF: [...p.lF], lB: [...p.lB], prop: p.prop, kn: p.kn || 0, pk: p.pk || 0 }; }
 function lerpPose(c, t, k) {
   c.lean += (t.lean - c.lean) * k; c.bob += (t.bob - c.bob) * k; c.ly += (t.ly - c.ly) * k;
-  c.rot += (t.rot - c.rot) * k; c.hd += (t.hd - c.hd) * k;
+  c.rot += (t.rot - c.rot) * k; c.hd += (t.hd - c.hd) * k; c.kn += ((t.kn || 0) - c.kn) * k; c.pk += ((t.pk || 0) - c.pk) * k;
   for (const key of ['aF', 'aB', 'lF', 'lB']) { c[key][0] += (t[key][0] - c[key][0]) * k; c[key][1] += (t[key][1] - c[key][1]) * k; }
   c.prop = t.prop;
 }
@@ -120,10 +148,11 @@ function drawHead(ctx, F, tint) {
   const ch = F.ch, p = F.pose, s = F.sk;
   // 挨打时（硬直、被打飞、倒地、晕眩、刚被打中）换成受击脸
   const hurt = ch.hitHead && IMG[ch.hitHead] && (F.hurtT > 0 || HURT_STATES[F.state]);
-  const key = hurt ? ch.hitHead : ch.head, cx = hurt ? ch.hitChinX : ch.chinX;
+  const alt = !hurt && maskOn(F) && ch.headM;   // 变身后换一张脸（第三个角色：戴上口罩）
+  const key = hurt ? ch.hitHead : alt ? ch.headM : ch.head, cx = hurt ? ch.hitChinX : alt ? ch.chinXM : ch.chinX;
   const im = tint ? tinted(key, tint) : IMG[key];
   if (!im) return;
-  const dh = ch.headH, dw = im.width / im.height * dh;
+  const dh = alt ? ch.headHM : ch.headH, dw = im.width / im.height * dh;
   ctx.save();
   ctx.translate(s.neck[0], s.neck[1]);
   // 挨打的一瞬间头往后一甩，再慢慢回来（只是画法，读 hurtT）
@@ -131,7 +160,7 @@ function drawHead(ctx, F, tint) {
   ctx.rotate(p.lean * 0.4 + p.hd - snap * 0.32);
   if (F.squash > 0) ctx.scale(1 + F.squash * 0.02, 1 - F.squash * 0.02);
   ctx.drawImage(im, -cx * dw, -dh + 8, dw, dh);
-  if (!tint && !(hurt && ch.hitSide)) drawWounds(ctx, F, dw, dh);   // 侧脸受击图位置对不上，不画
+  if (!tint && !ch.noWound && !(hurt && ch.hitSide)) drawWounds(ctx, F, dw, dh);   // 侧脸受击图位置对不上，不画
   ctx.restore();
 }
 // 挂彩：血掉得越多脸上伤越重（鼻血 → 嘴角血 + 颧骨淤青 → 额头破口）。只读 hp，纯画面。

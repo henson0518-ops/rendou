@@ -304,8 +304,9 @@ function uSplash(ctx, k, n, a) {
 // 奥义开场（眼部特写）那一秒里先把这一招要用的大图画一遍：解码、换色都在这时候做完，演出中间不会卡一下
 const ULT_WARM = {};
 function ultWarm(id) {
+  if (id === 'dark' && duWarm()) return;   // 一刀要用的黑白场景和碎玻璃（换场地、换画质要重做，所以每次都问）
   if (ULT_WARM[id]) return; const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d');
-  const L = id === 'red' ? [() => IMG.fx_flame, () => IMG.fx_boom, () => IMG.fx_ground, () => IMG.fx_sun, () => uCloudImg('#1a0509', '#6b2320'), () => uCloudImg('#12040a', '#8a2c22'), () => uCloudImg('#000000', '#a03410'), () => uCloudImg('#000000', '#c24412')]
+  const L = id === 'dark' ? [() => IMG.fx_flame, () => tintCell && fbCell('flame', 'dark', 0), () => dkBladeImg(1), () => dkBladeImg(0)] : id === 'red' ? [() => IMG.fx_flame, () => IMG.fx_boom, () => IMG.fx_ground, () => IMG.fx_sun, () => uCloudImg('#1a0509', '#6b2320'), () => uCloudImg('#12040a', '#8a2c22'), () => uCloudImg('#000000', '#a03410'), () => uCloudImg('#000000', '#c24412')]
     : [() => IMG.fx_moon, ...GB_CLOUDS.map(c => () => uCloudImg(c[4], c[5])), () => uCloudImg('#04060e', '#2a3a66'), () => uCloudImg('#03040a', '#33477c'), () => uCloudImg('#000000', '#5f8fe0')];
   const i = ULT_WARM[id + 'n'] || 0; if (i >= L.length) { ULT_WARM[id] = true; return; }   // 一帧做一张
   const im = L[i](); if (im) x.drawImage(im, 0, 0, 8, 8); ULT_WARM[id + 'n'] = i + 1;

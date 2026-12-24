@@ -1,4 +1,4 @@
-# 忍斗·双雄对决 — 给 Claude 的说明
+# 逆天决（原名“忍斗·双雄对决”）— 给 Claude 的说明
 
 一个人做的 2D 格斗网页游戏。根目录的 `index.html` 是打包好的成品，推到 `main` 后 GitHub Pages 自动上线。
 详细的文件说明、招式机制和测试列表在 [source/README.md](source/README.md)，动手前先读它。

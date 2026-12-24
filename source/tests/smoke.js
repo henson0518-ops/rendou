@@ -9,6 +9,7 @@ const { chromium } = require('playwright');
   const errs = [];
   p.on('pageerror', e => errs.push('PAGEERR ' + e.message + '\n' + e.stack));
   p.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()); });
+  await p.addInitScript(() => { window.__NODOOR = 1; });   // 跳过开场的铁门（门自己的检查在 door.js）
   await p.goto('file://' + path.join(ROOT, 'index.html'));
   await p.waitForTimeout(2500);
   
@@ -67,7 +68,7 @@ const { chromium } = require('playwright');
   {
     const q = await b.newPage({ viewport: { width: 915, height: 412 } });
     q.on('pageerror', e => errs.push('PAGEERR ' + e.message));
-    await q.addInitScript(() => { window.__RQ = []; window.requestAnimationFrame = cb => { window.__RQ.push(cb); return 1; }; });
+    await q.addInitScript(() => { window.__NODOOR = 1; window.__RQ = []; window.requestAnimationFrame = cb => { window.__RQ.push(cb); return 1; }; });
     await q.goto('file://' + path.join(ROOT, 'index.html')); await q.waitForTimeout(800);
     const pace = await q.evaluate(() => {
       const ND = __ND, g = ND.game, L = ND.LOOPN, out = {};

@@ -11,6 +11,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   const errs = [];
   p.on('pageerror', e => errs.push('PAGEERR ' + e.message + '\n' + e.stack));
   p.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()); });
+  await p.addInitScript(() => { window.__NODOOR = 1; });   // 跳过开场的铁门（门自己的检查在 door.js）
   await p.goto('file://' + path.join(ROOT, 'index.html'));
   await p.waitForTimeout(1500);
   const shot = n => p.screenshot({ path: S + n + '.png' });
@@ -20,7 +21,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
 
   await p.evaluate(() => { const A = __ND.AU; A.init(); window.__vlog = []; const v = A.voice.bind(A); A.voice = (n, vol) => { window.__vlog.push(n); v(n, vol); }; });
   for (const pc of ['red', 'gold']) {
-    await p.evaluate(pc => { __ND.SETTINGS.pc = pc; __ND.SETTINGS.stage = 'roof'; }, pc);
+    await p.evaluate(pc => { __ND.SETTINGS.pc = pc; __ND.SETTINGS.foe = pc === 'red' ? 'gold' : 'red'; __ND.SETTINGS.stage = 'roof'; }, pc);
     await p.evaluate(() => __ND.show('scrSelect')); await p.click('#btnGo'); await p.waitForTimeout(200);
     await p.evaluate(() => { __ND.game.manual = true; });
     // 开场 VS 画面：对战停住，暂停键隐藏，播完才开始“第 1 回合”
@@ -96,7 +97,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
     await p.evaluate(() => { __ND.game.manual = false; });
   }
   // 玩家用隆帝、被电脑的安皇打赢：结算前也要放安皇的笑声
-  await p.evaluate(() => { __ND.SETTINGS.pc = 'red'; __ND.show('scrSelect'); }); await p.click('#btnGo'); await p.waitForTimeout(200);
+  await p.evaluate(() => { __ND.SETTINGS.pc = 'red'; __ND.SETTINGS.foe = 'gold'; __ND.show('scrSelect'); }); await p.click('#btnGo'); await p.waitForTimeout(200);
   await p.evaluate(() => { const g = __ND.game; g.manual = true; g.vs = null; g.ai2.tick = () => {}; });
   await until(() => __ND.game.phase === 'fight');
   await p.evaluate(() => { window.__vlog = []; const g = __ND.game; g.p2.wins = 1; g.p1.hp = 1; g.p1.inv = 0; g.p1.setState('idle'); __ND.applyHit(g.p2, g.p1, { dmg: 30 }); });

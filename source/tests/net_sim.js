@@ -3,6 +3,7 @@
 // 用法：node source/tests/net_sim.js                         跑一组常见网速（不带参数）
 //       node source/tests/net_sim.js '{"mode":"p2p","lat":75,"jit":30,"loss":0.05,"dur":150}'   单跑一种
 //   mode：p2p（网页版的浏览器直连：按键走不排队的快通道，丢了就丢）/ room（claude.ai 实时房间：约 30 次/秒合并、按顺序到，丢包要重传）
+//   a / b：两边用谁（red / gold / dark），不写是安皇对隆帝；联机不能选同一个，写一样的话加入的那边会被换掉
 //   lat：单程延迟（毫秒），jit：额外随机抖动（0~jit 毫秒），loss：丢包率，spike：每 1000 条消息里几条突然多卡 0.3~1 秒，dur：对战秒数
 // 只用来测联机同步：画面（render）换成空函数，声音没有
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -14,7 +15,9 @@ if (!process.argv[2]) {   // 不带参数：一组常见情况挨个跑，最后
     ['跨国（约 150ms）', { mode: 'p2p', lat: 75, jit: 30 }], ['很远（约 250ms）', { mode: 'p2p', lat: 125, jit: 50 }],
     ['约 80ms + 丢包 5%', { mode: 'p2p', lat: 40, jit: 20, loss: 0.05 }], ['约 150ms + 丢包 10%', { mode: 'p2p', lat: 75, jit: 30, loss: 0.1 }],
     ['约 80ms + 偶尔卡 0.3~1 秒', { mode: 'p2p', lat: 40, jit: 60, loss: 0.02, spike: 3 }],
-    ['claude.ai 房间 约 80ms', { mode: 'room', lat: 30, jit: 20 }], ['claude.ai 房间 约 80ms + 丢包 2%', { mode: 'room', lat: 30, jit: 20, loss: 0.02 }]
+    ['claude.ai 房间 约 80ms', { mode: 'room', lat: 30, jit: 20 }], ['claude.ai 房间 约 80ms + 丢包 2%', { mode: 'room', lat: 30, jit: 20, loss: 0.02 }],
+    ['暗 对 隆帝 约 150ms + 丢包 10%', { mode: 'p2p', lat: 75, jit: 30, loss: 0.1, a: 'dark', b: 'red' }], ['安皇 对 暗 约 150ms', { mode: 'p2p', lat: 75, jit: 30, a: 'gold', b: 'dark' }],
+    ['隆帝 对 暗 claude.ai 房间 + 丢包 2%', { mode: 'room', lat: 30, jit: 20, loss: 0.02, a: 'red', b: 'dark' }]
   ];
   let bad = 0;
   console.log('网络情况 | 不同步 | 输入延迟(帧) | 回滚次数 / 最深 | 对战中画面停住的帧（不算 K.O. 收尾）| 最长连续停住（含 K.O. 收尾）');
@@ -148,11 +151,12 @@ const DS = { A: new Map(), B: new Map() }; if (OPT.dbg) { for (const id of ['A',
 frameLoop(clients.A, OPT.hz, OPT.slowA); frameLoop(clients.B, OPT.hzB || OPT.hz, OPT.slowB);
 await runUntil(1500);
 NA.NET.botLv = NB.NET.botLv = OPT.lv;
-NA.SETTINGS.pc = 'gold'; NB.SETTINGS.pc = 'red'; NA.SETTINGS.stage = 'mall';
+NA.SETTINGS.pc = OPT.a || 'gold'; NB.SETTINGS.pc = OPT.b || 'red'; NA.SETTINGS.stage = 'mall';
 NA.netHost(); await runUntil(2500);
 NB.netJoin('A', NA.NET.code);
+const lockIn = () => { for (const X of [NA, NB]) if (X.NET.pk && !X.NET.pk.lock) X.pickToggle(); };   // 进房后两边都要按「就选他」
 const t0 = T; let fightAt = 0;
-while (T - t0 < 15000 && !(NA.game.online && NA.game.mode === 'fight' && NB.game.online && NB.game.mode === 'fight')) await runUntil(T + 50);
+while (T - t0 < 15000 && !(NA.game.online && NA.game.mode === 'fight' && NB.game.online && NB.game.mode === 'fight')) { await runUntil(T + 50); lockIn(); }
 if (!NA.game.online) { console.log(JSON.stringify({ err: 'no start', pa: NA.NET.phase, pb: NB.NET.phase, wa: clients.A.warns.slice(0, 3), ea: clients.A.errs.slice(0, 3), eb: clients.B.errs.slice(0, 3) })); process.exit(1); }
 fightAt = T;
 const H = { A: new Map(), B: new Map() }, ST = { A: { max: 0, over100: 0, over400: 0 }, B: { max: 0, over100: 0, over400: 0 } };
@@ -177,7 +181,7 @@ while (T - fightAt < OPT.dur * 1000) {
     }
   }
   // 结束一场就再来一场
-  if (NA.game.mode === 'result' && NB.game.mode === 'result') { rounds++; addTot(); NA.netAgain(); NB.netAgain(); await runUntil(T + 2000); for (const v of Object.values(VF)) v.prev = 0; }
+  if (NA.game.mode === 'result' && NB.game.mode === 'result') { rounds++; addTot(); NA.netAgain(); NB.netAgain(); for (let i = 0; i < 40; i++) { await runUntil(T + 100); lockIn(); } for (const v of Object.values(VF)) v.prev = 0; }
 }
 addTot();
 let same = 0, diff = 0;

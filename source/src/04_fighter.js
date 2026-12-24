@@ -11,6 +11,15 @@ const N6_DASH_MIN = 110;   // 第六下打中后接技能：对手被打飞离�
 const CANCEL_GAP = 3, CANCEL_MAX = 2, COMBO_ST = new Set(['hit', 'launched', 'stun']), DOWN_ST = new Set(['down', 'getup']);
 // 平A打中后接的技能，最多等它 LINK_T 帧打中：这期间对手硬直不结束、倒地也能被打到
 const LINK_T = 36;
+// ---------- 看时机的规矩（三个人共用一套，数字都在这里） ----------
+// 抢招：站着按下技能后的前 win 帧里，对方平A（第六下除外）正好打到 → 吃得住，技能照出，对方被弹开。按完一次，lock 帧内不再给（抢中了只等 again 帧），乱按蒙不中几次
+//   take：抢中时扣原来伤害的几成；stag：对方最少愣几帧（愣到这招打中为止，最多 LINK_T 帧）；tie：两个人隔几帧以内一起出技能，就都弹开
+const CLASH = { win: 10, lock: 90, again: 40, take: 0.4, stag: 26, tie: 4, back: 16 };
+// 完美防御：按下防御后的前 win 帧挡到；lock：隔这么久才给下一次，连点防御不算；stag：近身的对手愣几帧，这期间按技能一定接得上
+const JUST = { win: 12, lock: 40, stag: 34 };
+// 打空要还：平A打空，整下要站满 norm 帧（至少多站 least 帧）才能接下一下——出手慢的人本来就站得久，少罚一点；技能打空多站 skill 帧（只算自己身上打出去的招；飞出去的、埋在地上的还没分出中没中，不算）
+const MISS = { norm: 22, least: 3, skill: 13 };
+const FLOW_KEEP = 24;   // 第三个人：没打中时，提前按的下一招最多记多少帧
 // 安皇爆衣变身：持续帧数、力量 / 速度倍率、变身期间技能键对应的肌肉招式
 const BULK_DUR = 900, BULK_DMG = 1.2, BULK_SPD = 1.1, BULK_DEF = 0.8;   // BULK_DEF：变身期间受到的伤害倍率（脂包肌抗揍）
 const BULK_SKILL = { s1: 'm1', s2: 'm2', s3: 'm3', d1: 'md1', d2: 'md2', a2: 'ma2' };
@@ -29,35 +38,62 @@ class Fighter {
     this.hp = this.maxHp = 1500; this.hpGhost = 1500; this.en = 20;   // 生命值上调 50%（原 1000）
     this.state = 'intro'; this.st = 0; this.act = null; this.actName = null; this.actF = 0; this.actSerial = 0;
     this.hitstun = 0; this.inv = 0; this.blockstun = 0; this.stunT = 0; this.slow = 0; this.downT = 0;
-    this.cd = { s1: 0, s2: 0, s3: 0, d1: 0, d2: 0, d3: 0, a2: 0, tf: 0 };   // tf：变身单独冷却，变身期间 O 键的招式不受影响 this.dashCd = 0; this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
+    this.cd = { s1: 0, s2: 0, s3: 0, d1: 0, d2: 0, d3: 0, a2: 0, tf: 0, s1w: 0 };   // tf：变身单独冷却，变身期间 O 键的招式不受影响 this.dashCd = 0; this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
     this.combo = 0; this.comboDmg = 0; this.cancelN = 0; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.n6Pop = false; this.n6Snd = 0; this.oiP = 0; this.palmS = -1; this.heldRot = 0; this.heldPose = ''; this.holdTh = -Math.PI / 2; this.ultLock = -1; this.ultLand = -1; this.ultMiss = false; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0; this.vCd = 0;
     this.ghosts = []; this.hitIds = new Set(); this.hitConfirm = false; this.qSk = null; this.link = null;
     this.noBelt = false; this.beltLen = 0; this.beltAmp = 0; this.flipT = -1; this.dashBack = false; this.walkDir = 1;
     this.denyT = 0;
+    this.qT = 0;   // 第三个人：技能途中先记下的下一招是第几帧按的
     // 状态：灼烧 / 感电 / 麻痹 / 完美防御窗口 / 撞墙 / 直播
     this.burn = 0; this.burnT = 0; this.shock = 0; this.shockT = 0; this.shockImm = 0; this.paraT = 0;
-    this.jgWin = 0; this.jgLock = 0; this.wallUsed = false; this.liveT = 0; this.liveHits = 0; this.landF = -1;
+    this.jgWin = 0; this.jgLock = 0; this.clT = 0; this.clLock = 0; this.clSer = -1; this.clF = 0; this.stagT = 0; this.landT = -1; this.actT = 0; this.whN = 0; this.whBig = 0; this.whNx = null; this.whQ = null; this.wallUsed = false; this.liveT = 0; this.liveHits = 0; this.landF = -1;
     this.bulkT = 0;   // 安皇爆衣变身剩余帧数
     this.boxT = 0; this.atkAcc = 0;   // 隆帝拳王附身剩余帧数、攻速累计
+    this.maskT = 0; this.hugF = -1; this.gkT = 0; this.gkS = -1; this.gkH = -1; this.gkX = 0; this.gkD = 1; this.gkF = 0; this.gkQ = 0; this.mark = 0; this.markT = 0; this.markCd = 0;   // 暗：戴口罩剩余帧数；mark 是身上被砍的影痕
     this.pose = clonePose(this.introPose()); computeSkel(this);
   }
   get grounded() { return this.y >= GROUND && this.vy >= 0; }
   setState(s) {
     if (this.state === 'action' && this.act && this.act.end && s !== 'action') this.act.end(this);
     if (s !== 'action') { this.act = null; this.actName = null; }
+    if (this.id === 'dark' && (COMBO_ST.has(s) || s === 'held' || s === 'ko')) AU.play('dt_cut', { o: this.side });   // 挨打了：技能自己的声音跟着收掉
     this.state = s; this.st = 0;
     if (s !== 'hit' && s !== 'launched' && s !== 'down' && s !== 'held' && s !== 'stun') this.oiP = 0;   // 站稳了：这套连招没把人打倒，那声「oi！」就不喊了
   }
   beginAct(name, opts) {
     const A = ACT[name];
     if (this.state === 'action' && this.act && this.act.end) this.act.end(this);
-    this.state = 'action'; this.st = 0; this.act = A; this.actName = name; this.actF = 0; this.actSerial++;
+    this.state = 'action'; this.st = 0; this.act = A; this.actName = name; this.actF = 0; this.actSerial++; this.actT = FRAME; this.clT = 0; this.whQ = null;
     this.hitIds.clear(); this.hitConfirm = false; this.armorHit = false; this.qSk = null;
     SFX_F = this; if (A.start) A.start(this, opts); SFX_F = null;
   }
   endAct() {
     const A = this.act; if (A && A.end) A.end(this);
-    this.act = null; this.actName = null; this.state = this.grounded ? 'idle' : 'air'; this.st = 0;
+    const w = this.whiffN(A), q = this.whQ;
+    this.act = null; this.actName = null; this.state = w ? 'whiff' : this.grounded ? 'idle' : 'air'; this.st = 0;
+    if (!w) return;
+    this.whN = w; this.whNx = A.normal ? A.next : null; this.whQ = q || this.qSk; this.qSk = null; this.whBig = A.normal ? 0 : 1;
+    if (!A.normal) { popText(this.x, this.y - 262, '落空', '#b9b2c4', 20, 30); fxq(() => fxPuff(this.x + this.face * 30, GROUND - 3, 4, { dir: this.face > 0 ? 0 : Math.PI, spread: 0.4, sp: 0.8, sz: 0.7, a: 0.35 })); }
+  }
+  // 这一招打空了没有、要多站几帧：打中、被挡、连招途中都不罚；没有 threat 的（变身、埋雷、插铃、飞出去的拳风……）不罚
+  whiffN(A) {
+    if (!A || A.ult || A.air && A.normal || A.n6 || A === ACT.dash || game.phase !== 'fight' || !this.grounded || this.hp <= 0) return 0;
+    if (!this.missed()) return 0;
+    if (A.normal) return Math.max(MISS.least, MISS.norm - A.dur);
+    return A.threat && (A.threat.kind === 'melee' || A.threat.kind === 'grab' || A.threat.kind === 'beam') ? (A.miss === undefined ? MISS.skill : A.miss) : 0;
+  }
+  missed() { const o = this.opp; return !this.hitConfirm && this.hitSer !== this.actSerial && this.landT < this.actT && !(o.combo > 0 && (COMBO_ST.has(o.state) || DOWN_ST.has(o.state) || o.state === 'held')); }
+  // 打空以后站着收招：不能动、不能防；这时按的下一招先记着，站稳了马上出
+  sWhiff(inp) {
+    this.vx *= 0.8; this.physics();
+    for (const k of ['s1', 's2', 's3']) if (inp.take(k)) this.whQ = inp.down ? 'd' + k[1] : k;
+    if (inp.take('atk')) this.whQ = 'atk'; if (inp.take('ult')) this.whQ = 'ult';
+    if (this.st < this.whN) return;
+    const q = this.whQ, nx = this.whNx; this.whQ = null; this.whNx = null; this.setState('idle'); if (Math.abs(this.opp.x - this.x) > 20) this.face = sgn(this.opp.x - this.x);
+    if (game.phase !== 'fight' || !q) return;
+    if (q === 'atk') { this.beginAct(nx || this.id + '_n1'); this.normWalk(inp); }
+    else if (q === 'ult') { if (this.en >= ULT_COST) this.startUlt(); else this.deny(`奥义需${ULT_COST}气`); }
+    else this.trySkill(q);
   }
   boxW(b) { const x0 = this.face > 0 ? this.x + b.x0 : this.x - b.x1; return { x: x0, y: this.y + b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 }; }
   hurt() {
@@ -76,7 +112,7 @@ class Fighter {
   }
   addGhost() {
     const sk = Object.assign({}, this.sk);
-    this.ghosts.push({ x: this.x, y: this.y, face: this.face, pose: clonePose(this.pose), sk, ch: this.ch, id: this.id, noBelt: this.noBelt, bulkT: this.bulkT, boxT: this.boxT, squash: 0, life: 14 });
+    this.ghosts.push({ x: this.x, y: this.y, face: this.face, pose: clonePose(this.pose), sk, ch: this.ch, id: this.id, noBelt: this.noBelt, bulkT: this.bulkT, boxT: this.boxT, maskT: maskOn(this) ? 1 : 0, squash: 0, life: 14 });
     if (this.ghosts.length > 8) this.ghosts.shift();
   }
 
@@ -85,7 +121,7 @@ class Fighter {
     if (this.opp.combo === 0) this.cancelN = 0;   // 这一段连击结束，技能取消次数清零
     if (this.link && (--this.link.t <= 0 || (this.state !== 'action' && this.state !== 'ultwait'))) this.link = null;
     for (const k in this.cd) if (this.cd[k] > 0) this.cd[k]--;
-    if (this.dashCd > 0) this.dashCd--; if (this.inv > 0) this.inv--; if (this.slow > 0) this.slow--;
+    if (this.dashCd > 0) this.dashCd--; if (this.gkT > 0) this.gkT--; if (this.clT > 0) this.clT--; if (this.clLock > 0) this.clLock--; if (this.stagT > 0) this.stagT--; if (this.inv > 0) this.inv--; if (this.slow > 0) this.slow--;
     if (this.flash > 0) this.flash--; if (this.hurtT > 0) this.hurtT--; if (this.vCd > 0) this.vCd--; if (this.squash > 0) this.squash--; if (this.hidden > 0) this.hidden--; if (this.denyT > 0) this.denyT--;
     if (this.jgWin > 0) this.jgWin--; if (this.jgLock > 0) this.jgLock--; if (this.paraT > 0) this.paraT--; if (this.shockImm > 0) this.shockImm--;
     if (this.shock > 0 && --this.shockT <= 0) this.shock = 0;
@@ -97,14 +133,18 @@ class Fighter {
     if (this.liveT > 0 && --this.liveT === 0) popText(this.x, this.y - 280, '下播了~', '#d8d8e0', 20, 36);
     if (this.bulkT > 0) this.bulkTick();
     if (this.boxT > 0 && --this.boxT === 0) { poofAt(this.x, this.y - 120, 12); sfx('poof'); popText(this.x, this.y - 290, '拳王离体', '#ffd2a0', 22, 40); }
+    if (this.maskT > 0 && --this.maskT === 0) { sfx('poof'); fxq(() => dkUnmask(this)); popText(this.x, this.y - 290, '影子散了', '#c9b4ff', 22, 40); }
+    if (this.mark > 0 && --this.markT <= 0) this.mark = 0; if (this.markCd > 0) this.markCd--;
     if (game.phase === 'fight' && this.hp > 0) this.en = Math.min(100, this.en + 0.05);
-    if (this.en >= ULT_COST && this.hp > 0 && FRAME % 5 === 0) { if (this.id === 'red') fireAt(this.x + rnd(-35, 35), this.y - rnd(0, 40), 1, 0.8); else sparkAt(this.x + rnd(-40, 40), this.y - rnd(20, 200), 1); }
+    if (this.en >= ULT_COST && this.hp > 0 && FRAME % 5 === 0) { if (this.id === 'red') fireAt(this.x + rnd(-35, 35), this.y - rnd(0, 40), 1, 0.8); else if (this.id === 'dark') part({ x: this.x + rnd(-44, 44), y: this.y - rnd(0, 170), vy: rnd(-2.6, -1.2), life: 28, size: rnd(1.6, 3.2), type: 'dot', col: '#a884ff', glow: true }); else sparkAt(this.x + rnd(-40, 40), this.y - rnd(20, 200), 1); }
     if (this.slow > 0 && this.st % 7 === 0) part({ x: this.x + rnd(-20, 20), y: this.y - rnd(60, 200), vy: 1, grav: 0.25, life: 24, size: 4, col: '#ffc21a', type: 'dot' });
+    if (this.qSk && this.id === 'dark' && this.state !== 'action' && this.state !== 'whiff' && !NEUTRAL.has(this.state)) this.qSk = null;
     switch (this.state) {
       case 'idle': case 'walk': case 'guard': case 'land': this.sNeutral(inp); break;
       case 'air': this.sAir(inp); break;
       case 'action': this.sAction(inp); break;
       case 'hit': this.sHit(inp); break;
+      case 'whiff': this.sWhiff(inp); break;
       case 'launched': if (!(this.hp > 0 && this.tryEscape(inp))) this.physics(); break;
       case 'down': this.downT--; this.vx *= 0.85; this.physics(); if (this.downT <= 0) { if (this.hp <= 0) this.setState('ko'); else this.setState('getup'); } break;
       case 'getup': this.vx = 0; this.physics(); if (this.st >= 16) { this.setState('idle'); this.inv = Math.max(this.inv, 12); this.combo = 0; } break;
@@ -118,7 +158,7 @@ class Fighter {
       case 'held': this.vx = 0; this.vy = 0; break;   // 被安皇奥义抓着：位置由对方的招式每帧摆好
       default: this.vx *= 0.85; this.physics(); break;
     }
-    if (NEUTRAL.has(this.state) || this.state === 'air' || this.state === 'action') {
+    if (NEUTRAL.has(this.state) || this.state === 'air' || this.state === 'action' || this.state === 'whiff') {
       if (this.combo >= 4 && game.mode !== 'demo') game.comboRate = { side: this.opp.side, n: this.combo, t: 90 };
       this.combo = 0; this.juggle = 0; this.wallUsed = false; this.n6Pop = false;
     }
@@ -129,7 +169,7 @@ class Fighter {
     this.updatePose();
   }
   // 爆衣变身：力量 +20%（在 applyHit 里乘）、速度 +10%（spd）；时间到了穿回衣服
-  get spd() { return this.bulkT > 0 ? BULK_SPD : this.boxT > 0 ? BOX_SPD : 1; }
+  get spd() { return this.bulkT > 0 ? BULK_SPD : this.boxT > 0 ? BOX_SPD : this.maskT > 0 ? MASK_SPD : 1; }
   get jmp() { return this.boxT > 0 ? BOX_JUMP : 1; }
   bulkTick() {
     if (this.hp > 0 && FRAME % 5 === 0) {   // 油汗往下滴
@@ -154,7 +194,7 @@ class Fighter {
     if (game.phase === 'fight' && this.tryActs(inp)) return;
     if (inp.down) {
       // 刚按下防御的几帧内挡住攻击 = 完美防御；连续乱按防御不算
-      if (this.state !== 'guard') { this.state = 'guard'; this.st = 0; if (this.jgLock <= 0) this.jgWin = 7; this.jgLock = 24; }
+      if (this.state !== 'guard') { this.state = 'guard'; this.st = 0; if (this.jgLock <= 0) this.jgWin = JUST.win; this.jgLock = JUST.lock; }
       this.vx *= 0.7;
     } else {
       if (this.state === 'guard' && Math.abs(o.x - this.x) > 4) this.face = sgn(o.x - this.x);
@@ -171,6 +211,12 @@ class Fighter {
     this.physics();
   }
   tryActs(inp) {
+    if (this.qSk && this.id === 'dark') {   // 上一招途中先按好的
+      const k = this.qSk, ok = !(FRAME - this.qT > FLOW_KEEP) || this.hitSer === this.actSerial; this.qSk = null;
+      if (ok && k === 'ult' && this.en >= ULT_COST) { this.startUlt(); return true; }
+      if (ok && k === 'atk') { this.beginAct('dark_n1'); this.normWalk(inp); this.physics(); return true; }
+      if (ok && k !== 'ult' && k !== 'atk' && k !== 'a2' && this.trySkill(k)) return true;
+    }
     if (inp.take('ult')) { if (this.en >= ULT_COST) { this.startUlt(); return true; } this.deny(`奥义需${ULT_COST}气`); }
     for (const k of ['s1', 's2', 's3']) if (inp.take(k) && this.trySkill(inp.down ? 'd' + k[1] : k)) return true;
     if (inp.take('atk')) { this.beginAct(this.id + '_n1'); this.normWalk(inp); this.physics(); return true; }
@@ -193,7 +239,9 @@ class Fighter {
   // k：s1-s3 普通技能，d1-d3 按住↓的进阶技能，a2 空中技
   skillOf(k) {
     if (k === 'd3' && this.id === 'gold' && this.bell()) return ['d3w', this.ch.skills.d3w];
+    if (k === 's1' && this.id === 'dark' && gkCan(this)) return ['s1w', this.ch.skills.s1w];   // 隔空斩打中以后再按一次：从裂口走出来
     if (this.bulkT > 0 && BULK_SKILL[k]) return [BULK_SKILL[k], this.ch.skills[BULK_SKILL[k]]];
+    if (this.maskT > 0 && MASK_SKILL[k]) return [MASK_SKILL[k], this.ch.skills[MASK_SKILL[k]]];
     if (this.boxT > 0 && BOX_SKILL[k]) return [BOX_SKILL[k], this.ch.skills[BOX_SKILL[k]]];
     return [k, this.ch.skills[k]];
   }
@@ -203,7 +251,12 @@ class Fighter {
     const ck = sk.cdKey || k;
     if (this.cd[ck] > 0) { this.deny('冷却中'); return false; }
     if (this.en < sk.cost) { this.deny('气不足'); return false; }
+    const free = NEUTRAL.has(this.state) && this.grounded;
     this.en -= sk.cost; this.cd[ck] = sk.cd; this.beginAct(this.id + '_' + an);
+    if (free) {   // 站着放的技能：给抢招的那一小段；对手正愣着（刚被抢招或完美防御），这招一定接得上
+      if (this.clLock <= 0) { this.clT = CLASH.win; this.clSer = this.actSerial; this.clF = FRAME; this.clLock = CLASH.lock; }
+      if (this.opp.stagT > 0 && this.opp.state === 'hit') this.link = { ser: this.actSerial, t: LINK_T };
+    }
     popText(this.x, this.y - 262, sk.name, this.ch.col, 22, 40);
     return true;
   }
@@ -221,7 +274,7 @@ class Fighter {
   startUlt() {
     this.en -= ULT_COST; this.vx = 0; this.setState('ultwait'); this.ultN = (this.ultN || 0) + 1;
     // 放奥义先喊台词，说完再出招（隆帝「做么一直拍我的脸」约 1.9 秒，演出拉长到说完；安皇「妈的你」1 秒，原长就够）；按帧数算，联机两边一致
-    game.cutin = { f: this, t: 0, dur: this.id === 'red' ? CUT_DUR_RED : CUT_DUR }; sfx('cutin');
+    game.cutin = { f: this, t: 0, dur: this.ch.cutDur || CUT_DUR }; sfx('cutin');
     AU.voice(this.id + 'Ult');
   }
   sAir(inp) {
@@ -237,6 +290,22 @@ class Fighter {
     if (Math.abs(this.opp.x - this.x) > 20) this.face = sgn(this.opp.x - this.x);
     this.physics();
   }
+  // 第三个人的技能手感：途中按的下一招先记着，不会丢；打中后到了 cancelF 就接上；到了 freeF 人就能动（按键马上听，按住方向再等 6 帧，留住帅的那一拍）
+  // freeF 以后影刀该爆的照样爆（DkFuse、影牢、地刺、刀浪都是自己在算）
+  dkFlow(A, f, inp) {
+    const low = GROUND - this.y < 60, no = (k, sk) => { const c = this.cd[sk.cdKey || k]; if (c > FLOW_KEEP) { this.deny('冷却中'); return true; } if (this.en < sk.cost) { this.deny('气不足'); return true; } return false; };
+    for (const k of ['s1', 's2', 's3']) if (inp.take(k)) { const key = !low && !A.air ? (k === 's2' ? 'a2' : null) : inp.down ? 'd' + k[1] : k; if (key && !no(key, this.skillOf(key)[1])) { this.qSk = key; this.qT = FRAME; } }
+    if (inp.take('ult')) { if (this.en >= ULT_COST) { this.qSk = 'ult'; this.qT = FRAME; } else this.deny(`奥义需${ULT_COST}气`); }
+    if (inp.take('atk')) { this.qSk = 'atk'; this.qT = FRAME; }
+    const q = this.qSk, turn = () => { if (Math.abs(this.opp.x - this.x) > 20) this.face = sgn(this.opp.x - this.x); };
+    if (q && q !== 'atk' && low && this.hitSer === this.actSerial && COMBO_ST.has(this.opp.state) && f >= Math.max(this.hitAt + CANCEL_GAP, cancelAt(A, this))) {
+      if (q === 'ult') { this.qSk = null; turn(); cancelFx(this, 3); this.startUlt(); return true; }
+      if (this.cancelN < CANCEL_MAX && q !== 'a2' && 'dark_' + this.skillOf(q)[0] !== this.actName && this.cd[this.skillOf(q)[1].cdKey || q] <= 0) { this.qSk = null; turn(); if (this.trySkill(q)) { this.cancelN++; cancelFx(this, this.cancelN); this.physics(); return true; } }
+    }
+    const fr = typeof A.freeF === 'function' ? A.freeF(this) : A.freeF;
+    if (this.grounded && f >= fr && (this.qSk || inp.buf.length || ((inp.left || inp.right || inp.down) && f >= fr + 6))) { this.endAct(); this.sNeutral(inp); return true; }
+    return false;
+  }
   sAction(inp) {
     const A = this.act, f = this.actF;
     SFX_F = this; if (A.run) A.run(this, f, inp); SFX_F = null;
@@ -250,7 +319,7 @@ class Fighter {
         if (this.qSk) {
           // 打中（或被防）：打中后过 CANCEL_GAP 帧就能取消，最晚不超过原来接下一下平A的帧；没打中：和接下一下平A同一帧出
           const hitF = this.hitConfirm && this.hitSer === this.actSerial ? this.hitAt + CANCEL_GAP : 99;
-          const at = Math.max(cancelAt(A, this), this.hitConfirm ? Math.min(A.chain || 10, hitF) : (A.chain || A.dur));
+          const at = Math.max(cancelAt(A, this), this.hitConfirm ? Math.min(A.chain || 10, hitF) : this.whiffN(A) ? 999 : (A.chain || A.dur));
           if (f >= at) {
             const key = this.qSk, hit = this.hitSer === this.actSerial && (COMBO_ST.has(this.opp.state) || DOWN_ST.has(this.opp.state)); this.qSk = null;
             if (!A.air && Math.abs(this.opp.x - this.x) > 20) this.face = sgn(this.opp.x - this.x);   // 过肩摔把人摔到身后了：先转过来再出招
@@ -266,7 +335,9 @@ class Fighter {
           }
         }
       }
-      if (A.next && f >= A.chain && !this.qSk && inp.take('atk')) { this.beginAct(A.next); this.normWalk(inp); this.physics(); return; }
+      if (this.id === 'dark' && !A.normal && !A.ult && A !== ACT.dash && this.dkFlow(A, f, inp)) return;
+      if (A.next && f >= A.chain && !this.qSk && this.whiffN(A)) { if (inp.take('atk')) this.whQ = 'atk'; }   // 打空了：先记着，站稳了再接
+      else if (A.next && f >= A.chain && !this.qSk && inp.take('atk')) { this.beginAct(A.next); this.normWalk(inp); this.physics(); return; }
       // 技能打中后取消：对手还在硬直 / 被打飞 / 晕眩时，可以马上接另一个技能或奥义（被防住不行）
       if (!A.normal && !A.ult && A !== ACT.dash && this.hitSer === this.actSerial && f >= Math.max(this.hitAt + CANCEL_GAP, cancelAt(A, this)) && COMBO_ST.has(this.opp.state)) {
         const low = GROUND - this.y < 60;   // 只是小跳一下（连拳上勾）也算在地面，能接地面技能和奥义；跳高了只能接空中技
@@ -360,15 +431,17 @@ class Fighter {
     switch (this.state) {
       case 'intro': return this.introPose();
       case 'idle': if (this.boxT > 0) return this.boxStance(0);
+      if (this.id === 'dark') return this.knifeStance(0);
       { const b = Math.sin(FRAME * 0.09 + this.side * 2); return P({ bob: b * 2.5 + 2, aF: [0.75 + b * 0.05, 1.55], aB: [0.45 - b * 0.04, 1.85] }); }
-      case 'walk': if (this.boxT > 0) return this.boxStance(this.walkDir);
+      case 'walk': if (this.boxT > 0) return this.boxStance(this.walkDir); if (this.id === 'dark') return this.knifeStance(this.walkDir);
       {
         const ph = FRAME * 0.24 * this.walkDir, s = Math.sin(ph);
         return P({ lean: 0.15, bob: 3 - Math.abs(Math.cos(ph)) * 3, lF: [0.1 + 0.55 * s, -0.15 - 0.6 * Math.max(0, -Math.cos(ph))], lB: [0.1 - 0.55 * s, -0.15 - 0.6 * Math.max(0, Math.cos(ph))], aF: [0.8 - 0.2 * s, 1.5], aB: [0.5 + 0.2 * s, 1.8] });
       }
-      case 'guard': return P({ lean: -0.05, bob: 6, aF: [0.95, 1.95], aB: [1.15, 1.75], lF: [0.55, -0.75], lB: [-0.4, -0.35], hd: 0.05 });
+      case 'guard': if (this.id === 'dark') return dkGuardPose(this); return P({ lean: -0.05, bob: 6, aF: [0.95, 1.95], aB: [1.15, 1.75], lF: [0.55, -0.75], lB: [-0.4, -0.35], hd: 0.05 });
+      case 'whiff': { const u = Math.min(1, t / 4) * (1 - clamp((t - this.whN + 4) / 5, 0, 1)); return this.whBig ? P({ lean: 0.12 + 0.34 * u, bob: 3 + 9 * u, hd: 0.3 * u, aF: [0.75 - 0.35 * u, 1.5 - 1.1 * u], aB: [0.45 - 0.75 * u, 1.8 - 1.35 * u], lF: [0.3 + 0.35 * u, -0.2 - 0.6 * u], lB: [-0.3 - 0.1 * u, -0.1 - 0.25 * u] }) : P({ lean: 0.1 + 0.2 * u, bob: 2 + 4 * u, hd: 0.12 * u, aF: [1.2, 0.35], aB: [0.2, 1.2], lF: [0.5, -0.4], lB: [-0.4, -0.1] }); }
       case 'land': return P({ bob: 10, lF: [0.7, -1.1], lB: [-0.3, -0.8] });
-      case 'air': return this.vy < 0 ? P({ lean: 0.05, lF: [0.95, -1.5], lB: [-0.2, -0.7], aF: [2.2, 0.6], aB: [-0.8, 0.4] }) : P({ lean: 0.1, lF: [0.45, -0.45], lB: [-0.3, -0.35], aF: [1.8, 0.3], aB: [-1.5, 0.3] });
+      case 'air': if (this.id === 'dark') return dkAirPose(this); return this.vy < 0 ? P({ lean: 0.05, lF: [0.95, -1.5], lB: [-0.2, -0.7], aF: [2.2, 0.6], aB: [-0.8, 0.4] }) : P({ lean: 0.1, lF: [0.45, -0.45], lB: [-0.3, -0.35], aF: [1.8, 0.3], aB: [-1.5, 0.3] });
       case 'action': return this.act.pose(this, this.actF);
       case 'hit': return P({ lean: -0.35, hd: -0.3, aF: [0.4, 0.6], aB: [-0.5, 0.4], lF: [0.35, -0.2], lB: [-0.35, -0.2], bob: 2 });
       case 'launched': return P({ rot: -0.55 + Math.sin(t * 0.3) * 0.1, lean: -0.3, aF: [2.6, 0.3], aB: [2.2, 0.4], lF: [0.6, -0.5], lB: [0.2, -0.8], hd: -0.4 });
@@ -389,13 +462,17 @@ class Fighter {
       aF: [0.75 + s * 0.08, 2.3], aB: [0.55 - s * 0.06, 2.4],
       lF: [0.45 + s * 0.22 * (dir || 1), -0.35 - Math.max(0, c) * 0.35], lB: [-0.35 + s * 0.22 * (dir || 1), -0.2 - Math.max(0, -c) * 0.35] });
   }
+  // 拿刀的站法写在 03l_dark.js（KNIFE_ST）
+  knifeStance(dir) { return dkStand(this, dir); }
   introPose() {
+    if (this.id === 'dark') return P({ lean: 0.0, aF: [0.6, 1.42], aB: [-0.2, 0.3], lF: [0.24, -0.12], lB: [-0.22, -0.05] });   // 照参考照：小刀举在胸前
     return this.id === 'red'
       ? P({ lean: 0.0, aF: [0.65, 2.25], aB: [0.75, 2.05], lF: [0.25, -0.1], lB: [-0.2, -0.05] })
       : P({ lean: -0.05, aF: [2.3, 1.35], aB: [0.25, 0.3], lF: [0.25, -0.1], lB: [-0.2, -0.05] });
   }
   winPose() {
     const t = this.st;
+    if (this.id === 'dark') return P({ lean: -0.04, aF: [0.7, 1.36 + Math.sin(t * 0.1) * 0.12], aB: [-0.25, 0.35], lF: [0.26, -0.12], lB: [-0.24, -0.05], hd: -0.05 + Math.sin(t * 0.08) * 0.05, bob: -Math.abs(Math.sin(t * 0.1)) * 3 });
     return this.id === 'red'
       ? P({ lean: -0.08, aF: [2.6, 0.45], aB: [0.3, 0.4], prop: 'phone', lF: [0.25, -0.1], lB: [-0.25, -0.05], hd: Math.sin(t * 0.1) * 0.06, bob: -Math.abs(Math.sin(t * 0.12)) * 5 })
       : P({ lean: -0.05, aF: [2.3, 1.35], aB: [2.9, 0.2], lF: [0.25, -0.1], lB: [-0.25, -0.05], bob: -Math.abs(Math.sin(t * 0.12)) * 4 });

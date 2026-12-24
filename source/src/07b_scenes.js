@@ -1,12 +1,12 @@
 // ================= 照片演出：开场 VS 画面 / 奥义画面 / 受击画面 / 胜利画面 / 失败画面 =================
 // 帧数都在 tick 里推进（联机时双方同一帧开始、同一帧结束），这里的函数只负责画，不改对战状态。
 const VS_DUR = 170, VS_OUT = 18, VS_SKIP = 30;    // 开场 VS 画面总长 / 最后多少帧是两半分开的退场 / 多少帧后可以点击跳过（只限人机）
-const CUT_DUR = 108, CUT_DUR_RED = 124, CUT_PHOTO = 40;        // 奥义演出总长；前 40 帧是原来的眼部特写，之后换成照片
+const CUT_DUR = 108, CUT_PHOTO = 40;        // 奥义演出总长；前 40 帧是原来的眼部特写，之后换成照片
 const REACT_DUR = 110;                      // 被奥义打中后的受击画面
 const FIN_WIN = 300, FIN_LOSE = 270, FIN_SKIP = 40;   // 胜利画面 / 失败画面 / 播放多少帧后可以点击跳过
-const ULT_SRC = { fist: 1, bulk: 1 };       // 这些伤害来源算“被奥义打中”（普攻和小技能不算）
+const ULT_SRC = { fist: 1, bulk: 1, shade: 1 };       // 这些伤害来源算“被奥义打中”（普攻和小技能不算）
 // 照片裁切时对准的位置（0~1，相对整张图）
-const PIC_FOCUS = { vsA: [0.48, 0.38], vsB: [0.45, 0.45], ultA: [0.5, 0.45], ultB: [0.5, 0.5], hitA: [0.5, 0.5], hitB: [0.45, 0.55], winA: [0.5, 0.42], winB: [0.5, 0.3], loseA: [0.5, 0.4], loseB: [0.5, 0.32] };
+const PIC_FOCUS = { vsA: [0.48, 0.38], vsB: [0.45, 0.45], ultA: [0.5, 0.45], ultB: [0.5, 0.5], hitA: [0.5, 0.5], hitB: [0.45, 0.55], winA: [0.5, 0.42], winB: [0.5, 0.3], loseA: [0.5, 0.4], loseB: [0.5, 0.32], vsD: [0.5, 0.52], ultD: [0.5, 0.45], hitD: [0.5, 0.45], winD: [0.5, 0.8], loseD: [0.5, 0.8] };
 
 const easeOut = k => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
 const easeBack = k => { k = clamp(k, 0, 1); const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
@@ -64,7 +64,7 @@ function finaleTick() {
   f.t++;
   if (f.part === 0) {
     if (f.t === 26) { sfx('heavy'); sfx('win'); }
-    if (f.t === 34) AU.voice(f.w.id === 'gold' ? 'goldWin' : 'redWin');   // 赢家的胜利语音：安皇「哈哈哈哈哈操」，隆帝用玩家录的那句
+    if (f.t === 34) AU.voice(f.w.id + 'Win');   // 赢家的胜利语音：安皇「哈哈哈哈哈操」，隆帝用玩家录的那句
     if (f.t >= FIN_WIN) { f.part = 1; f.t = 0; }
   } else {
     if (f.t === 4) sfx('lose');
@@ -226,9 +226,22 @@ function goldText(ctx, s, x, y, size, o = {}) {   // 主页标题那种金字：
 }
 function thinText(ctx, s, x, y, size, col = '#f3ecdf', sp = 0, f = FD, w = 900) { ctx.save(); ctx.font = `${w} ${size}px ${f}`; ctx.textBaseline = 'middle'; ctx.letterSpacing = sp + 'px'; ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 1; ctx.fillStyle = col; ctx.fillText(s, x, y); ctx.restore(); }
 function hair(ctx, x0, x1, y, a = 1, col = '201,165,102') { const g = ctx.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(0.5, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = g; ctx.fillRect(Math.min(x0, x1), y - 0.75, Math.abs(x1 - x0), 1.5); }
-// 角色的元素：隆帝脚下一排真火 + 余烬，安皇是劈下来的电 + 蓝光点
+// 一排黑火：根部连成一片，高矮不一（暗属性的底）
+function darkFire(ctx, x0, x1, y, h, t, a = 1) {
+  const step = lite() ? 84 : 56, n = Math.ceil((x1 - x0) / step); ctx.save(); ctx.globalAlpha *= a; const A = ctx.globalAlpha;
+  for (let L = 0; L < 2; L++) for (let i = 0; i <= n; i++) { if (L && lite()) break; const s = i * 5.3 + L * 77, hh = h * (0.5 + 0.7 * uHash(s + 1) * (0.8 + 0.2 * Math.sin(t * 0.2 + s))) * (L ? 0.72 : 1); uFlame(ctx, x0 + (i + (uHash(s) - 0.5) * 0.9 + L * 0.5) * step, y + hh * 0.14, hh, t * (0.85 + 0.3 * uHash(s + 2)) + s * 3.1, { tint: 'dark', a: A * (L ? 0.95 : 0.8), flip: uHash(s + 3) > 0.5, wide: 1.5 + 0.8 * uHash(s + 4), rot: (uHash(s + 5) - 0.5) * 0.24 }); }
+  ctx.restore();
+}
+// 影子碎片：慢慢往上飘的小黑片，紫边
+function darkMotes(ctx, n, t, a) {
+  if (lite()) n >>= 1; ctx.save(); const A = ctx.globalAlpha * a;
+  for (let i = 0; i < n; i++) { const sp = 1 + 2.6 * uHash(i + 50), y = H + 30 - ((t * sp + uHash(i + 99) * (H + 60)) % (H + 60)), x = -VX + uHash(i) * VW + 24 * Math.sin(t * 0.03 + i * 1.7), r = 3 + 9 * uHash(i + 3) * uHash(i + 8); ctx.globalAlpha = A * (0.35 + 0.65 * uHash(i + 21)) * clamp(y / 160, 0, 1); ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.02 * (uHash(i + 5) - 0.5) * 4 + i); ctx.beginPath(); ctx.moveTo(r * 1.5, 0); ctx.lineTo(0, r * 0.5); ctx.lineTo(-r * 1.2, 0); ctx.lineTo(0, -r * 0.45); ctx.closePath(); ctx.fillStyle = i % 3 ? '#0c0619' : '#a884ff'; ctx.fill(); ctx.strokeStyle = 'rgba(190,160,255,0.9)'; ctx.lineWidth = 1; ctx.stroke(); ctx.restore(); }
+  ctx.restore();
+}
+// 角色的元素：隆帝脚下一排真火 + 余烬，安皇是劈下来的电 + 蓝光点，暗的是黑火 + 影子碎片
 function elemBack(ctx, id, x, y, t, a) {
   if (id === 'red') { ctx.save(); ctx.globalAlpha *= a; uFireWall(ctx, x - 420, x + 420, y, 330, t * 0.42, { a: 0.9 }); ctx.restore(); uGlow(ctx, x, y - 30, 620, '255,110,40', 0.42 * a, 0.5); }
+  else if (id === 'dark') { ctx.save(); ctx.globalAlpha *= a; darkFire(ctx, x - 420, x + 420, y, 330, t * 0.42); ctx.restore(); uGlow(ctx, x, y - 60, 620, RGB.dark, 0.4 * a, 0.6); }
   else { uGlow(ctx, x, y - 260, 620, '80,150,255', 0.32 * a, 0.9); const s = Math.floor(t / 5), q = 1 - (t % 5) / 7; for (let i = 0; i < 3; i++) uBolt(ctx, x - 330 + i * 330 + uHash(s + i * 9) * 120, -40, x - 300 + i * 300 + uHash(s * 3 + i) * 160, y + 10, s * 5 + i, { w: 4.5, a: a * q * (i === s % 3 ? 1 : 0.45), rgb: '90,170,255', br: 5 }); }
 }
 function photoBg(ctx, key, ch, dark = 0.62) {
@@ -270,9 +283,10 @@ function drawVs(ctx) {
     ctx.save(); ctx.globalCompositeOperation = 'multiply'; let g = ctx.createLinearGradient(side ? B : A, 0, W / 2, 0); g.addColorStop(0, side ? '#6c6876' : '#6a4c50'); g.addColorStop(0.55, side ? '#f2eef4' : '#f8e4dc'); g.addColorStop(1, side ? '#fbeec8' : '#fbc8b0'); ctx.fillStyle = g; ctx.fillRect(A, -30, B - A, H + 60); ctx.restore();
     g = ctx.createLinearGradient(0, H * 0.45, 0, H); g.addColorStop(0, 'rgba(5,3,7,0)'); g.addColorStop(0.75, 'rgba(5,3,7,0.78)'); g.addColorStop(1, 'rgba(5,3,7,0.95)'); ctx.fillStyle = g; ctx.fillRect(A, -30, B - A, H + 60); g = ctx.createLinearGradient(0, 0, 0, 150); g.addColorStop(0, 'rgba(5,3,7,0.7)'); g.addColorStop(1, 'rgba(5,3,7,0)'); ctx.fillStyle = g; ctx.fillRect(A, -30, B - A, 190);
     if (F.id === 'red') { ctx.save(); ctx.globalAlpha *= 0.8; uFireWall(ctx, rx - 40, rx + rw + 40, H + 92, 210, t * 0.42 + side * 5, { a: 0.85 }); ctx.restore(); uEmbers(ctx, 40, t, 0.9); }
+    else if (F.id === 'dark') { darkFire(ctx, rx - 40, rx + rw + 40, H + 88, 220, t * 0.42 + side * 5); uGlow(ctx, rx + rw / 2, H, 560, RGB.dark, 0.36, 0.34); darkMotes(ctx, 30, t, 0.9); }
     else { const q = Math.floor(t / 4), d = 1 - (t % 4) / 6; for (let i = 0; i < 2; i++) uBolt(ctx, rx + rw * (0.15 + 0.7 * uHash(q + i * 7)), H + 20, rx + rw * (0.1 + 0.8 * uHash(q * 3 + i)), H - 210, q * 3 + i, { w: 3.4, a: d * 0.8, br: 5 }); uGlow(ctx, rx + rw / 2, H, 560, '70,140,255', 0.34, 0.34); uEmbers(ctx, 26, t, 0.7, true); }
     ctx.restore();
-    const nx = side ? W + VX * 0.55 - 60 : 60 - VX * 0.55, nk = easeOut((t - 14) / 14); if (nk > 0) { ctx.save(); ctx.globalAlpha *= nk; ctx.textAlign = side ? 'right' : 'left'; ctx.translate(s * (1 - nk) * 140, 0); const lab = G.online ? (F === G.me ? '你' : '对手') : (F === G.p1 ? '玩家' : '电脑'); thinText(ctx, `${side ? '2P' : '1P'}  ${lab}`, nx, 452, 20, side ? '#ffe08a' : '#ff8a72', 4); goldText(ctx, F.name, nx, 532, Math.min(116, 430 / Math.max(2, [...F.name].length)), { sp: 8, shine: (t - 40) / 40 }); hair(ctx, side ? nx - 380 : nx + 380, side ? nx + 380 : nx - 380, 598, 0.8); thinText(ctx, ch.tag, nx, 620, 19, 'rgba(234,210,160,0.95)', 3); ctx.restore(); }
+    const nx = side ? W + VX * 0.55 - 60 : 60 - VX * 0.55, nk = easeOut((t - 14) / 14); if (nk > 0) { ctx.save(); ctx.globalAlpha *= nk; ctx.textAlign = side ? 'right' : 'left'; ctx.translate(s * (1 - nk) * 140, 0); const lab = G.online ? (F === G.me ? '你' : '对手') : (F === G.p1 ? '玩家' : '电脑'); thinText(ctx, `${side ? '2P' : '1P'}  ${lab}`, nx, 452, 20, { red: '#ff8a72', gold: '#ffe08a', dark: '#cdb4ff' }[F.id], 4); goldText(ctx, F.name, nx, 532, Math.min(116, 430 / Math.max(2, [...F.name].length)), { sp: 8, shine: (t - 40) / 40 }); hair(ctx, side ? nx - 380 : nx + 380, side ? nx + 380 : nx - 380, 598, 0.8); thinText(ctx, ch.tag, nx, 620, 19, 'rgba(234,210,160,0.95)', 3); ctx.restore(); }
     ctx.restore();
   }
   if (t >= 14 && eK < 0.6) {   // 中缝：一道亮刃，火往左、电往右
@@ -365,6 +379,8 @@ function drawCutPhoto(ctx, c, u) {
       g.addColorStop(0, 'rgba(255,230,140,0.9)'); g.addColorStop(1, 'rgba(255,70,0,0)'); ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(x, y, r * 3, 0, TAU); ctx.fill();
     }
+  } else if (ch.id === 'dark') {   // 暗：黑火从底下烧上来，影子碎片往上飘
+    ctx.globalCompositeOperation = 'source-over'; darkFire(ctx, -VX - 40, W + VX + 40, H + 80, 300, u * 0.5 + 20, 0.9); darkMotes(ctx, 44, u * 1.6 + 60, 0.95);
   } else {   // 安皇：油光闪闪 —— 往上飘的油珠和闪光
     for (let i = 0; i < 40; i++) {
       const sp = 2 + hash01(i + 50) * 5, x = hash01(i) * W + Math.sin(u * 0.08 + i) * 16, y = H + 30 - ((u + 2) * sp + hash01(i + 99) * H) % (H + 60);
@@ -528,7 +544,7 @@ function drawFinale(ctx) {
   }
 }
 // 赢家说的话、输家的收尾：开打前后各一句，按这一场的情况挑
-const WIN_SAY = { red: ['火还没烧完，你就倒了', '下一个，谁来'], gold: ['雷一响，就该认输了', '眼镜都没掉，你就倒了'] };
+const WIN_SAY = { red: ['火还没烧完，你就倒了', '下一个，谁来'], gold: ['雷一响，就该认输了', '眼镜都没掉，你就倒了'], dark: ['砍你的不是我，是我的影子', '你自己的影子，都站在我这边'] };
 // 这一招叫什么（game.log / koMv 里存的是动作代号）；没有代号的（飞出去的火球打中）就只写「一击」
 function moveName(mv) {
   if (!mv) return '一击'; if (mv === 'time') return '时间到'; const [id, k] = mv.split('_'), ch = CHARS[id]; if (!ch || !k) return '一击';
@@ -571,9 +587,9 @@ function statRow(ctx, A, x, y, t, cold) {   // 三个数字从零滚上来
 // 逐字打出来的一句话
 function typeLine(ctx, s, x, y, size, t, col) { const n = clamp(Math.floor(t / 3.2), 0, s.length); if (n <= 0) return; ctx.save(); ctx.textAlign = 'center'; thinText(ctx, s.slice(0, n), x, y, size, col, size * 0.22); ctx.restore(); }
 
-// 胜利画面：隆帝在左，身后一轮烈日、脚下前后两层火；安皇在右，身后是月亮和云海、一道道雷。两个人的版面左右相反
+// 胜利画面：隆帝在左，身后一轮烈日、脚下前后两层火；安皇在右，身后是月亮和云海、一道道雷；暗的在右，身后是被一刀劈开的黑幕
 function drawWinCard(ctx, w, l, t) {
-  const ch = w.ch, red = w.id === 'red', key = ch.pics.win, imp = t >= 26 ? Math.max(0, 1 - (t - 26) / 14) : 0, D = red ? 1 : -1, px = red ? 366 : 934, tx = red ? 930 : 296, a = clamp(t / 10, 0, 1), sw = slabW(IMG[key]), rise = easeOut((t - 4) / 70);
+  const ch = w.ch, red = w.id === 'red', dk = w.id === 'dark', key = ch.pics.win, imp = t >= 26 ? Math.max(0, 1 - (t - 26) / 14) : 0, D = red ? 1 : -1, px = red ? 366 : 934, tx = red ? 930 : 296, a = clamp(t / 10, 0, 1), sw = slabW(IMG[key]), rise = easeOut((t - 4) / 70);
   ctx.save(); ctx.translate((hash01(t * 2.3) - 0.5) * 16 * imp, (hash01(t * 4.1) - 0.5) * 12 * imp);
   photoBg(ctx, key, ch, red ? 0.72 : 0.8); ctx.globalAlpha = a; let g;
   if (red) {
@@ -581,6 +597,11 @@ function drawWinCard(ctx, w, l, t) {
     ghostWord(ctx, '炎', tx + 40, 380 - t * 0.12, 660, '255,120,50', 0.085);
     selSun(ctx, px + 250, 236 + (1 - rise) * 170, 168, t, false); uRays(ctx, px + 250, 236, 180, 1500, t * 0.003, '255,196,120', 0.1, 16);
     ctx.save(); ctx.globalAlpha *= 0.62; uFireWall(ctx, -VX - 40, W + VX + 40, H + 60, 300, t * 0.3 + 9, { a: 0.7 }); ctx.restore();
+  } else if (dk) {   // 身后是一块黑幕，被一道刀光斜着劈开，缝里透出紫光；底下是黑火
+    g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(6,3,14,0.92)'); g.addColorStop(0.6, 'rgba(22,10,48,0.8)'); g.addColorStop(1, 'rgba(48,22,104,0.62)'); ctx.fillStyle = g; ctx.fillRect(-VX - 30, -30, VW + 60, H + 60);
+    ghostWord(ctx, '影', tx - 20, 380 - t * 0.12, 660, '150,100,255', 0.1);
+    { const q = easeOut((t - 6) / 12), op = 26 + 34 * rise, A = -0.62, L = 1300; ctx.save(); ctx.translate(px - 70, 330); ctx.rotate(A); uGlow(ctx, 0, 0, 760, RGB.dark, 0.5 * q, 0.5); const h = ctx.createLinearGradient(0, -op, 0, op); h.addColorStop(0, 'rgba(120,64,255,0)'); h.addColorStop(0.42, 'rgba(150,96,255,0.55)'); h.addColorStop(0.5, 'rgba(236,224,255,0.9)'); h.addColorStop(0.58, 'rgba(150,96,255,0.55)'); h.addColorStop(1, 'rgba(120,64,255,0)'); ctx.beginPath(); ctx.moveTo(-L * q, 0); ctx.quadraticCurveTo(0, -op * 1.6, L * q, 0); ctx.quadraticCurveTo(0, op * 1.6, -L * q, 0); ctx.fillStyle = h; ctx.fill(); ctx.restore(); dkSlit(ctx, px - 70, 330, A, L * q, 5 + 1.5 * Math.sin(t * 0.1), q); }
+    darkFire(ctx, -VX - 40, W + VX + 40, H + 60, 300, t * 0.3 + 9, 0.75);
   } else {
     g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(5,9,24,0.88)'); g.addColorStop(0.6, 'rgba(14,30,66,0.72)'); g.addColorStop(1, 'rgba(24,52,104,0.6)'); ctx.fillStyle = g; ctx.fillRect(-VX - 30, -30, VW + 60, H + 60);
     ghostWord(ctx, '雷', tx - 20, 380 - t * 0.12, 660, '110,170,255', 0.085);
@@ -596,6 +617,7 @@ function drawWinCard(ctx, w, l, t) {
   if (t < 20 && t > 12) { ctx.save(); slabPath(ctx, sw, 590); ctx.fillStyle = `rgba(255,250,238,${(20 - t) / 8 * 0.8})`; ctx.fill(); ctx.restore(); } slabTrim(ctx, sw, 590, (t - 22) / 14, ch.tag); ctx.restore();
   // 前景：火苗 / 地面电弧压在照片板下沿前面，人就站在里面
   if (red) { uFireWall(ctx, -VX - 40, px + 330, H + 34, 210, t * 0.44, { a: 0.95 * clamp((t - 8) / 20, 0, 1) }); ctx.save(); ctx.globalAlpha *= 0.5; uFireWall(ctx, px + 300, W + VX + 40, H + 46, 120, t * 0.44 + 4, { a: 0.8 }); ctx.restore(); uEmbers(ctx, 60, t, 0.95); }
+  else if (dk) { darkFire(ctx, px - 330, W + VX + 40, H + 40, 220, t * 0.44, clamp((t - 8) / 20, 0, 1)); darkFire(ctx, -VX - 40, px - 300, H + 50, 120, t * 0.44 + 4, 0.55); darkMotes(ctx, 50, t, 0.95); }
   else { uClouds(ctx, 610, 190, t * 1.5 + 300, '#0b142a', '#7fa0d8', 0.9); ctx.save(); ctx.globalAlpha *= clamp((t - 8) / 20, 0, 1); for (let i = 0; i < 4; i++) { const s = i * 7.7 + (t >> 2) * 2.3, x = px - 260 + i * 150; uBolt(ctx, x, 650 + 30 * uHash(s), x + 120 + 90 * uHash(s + 2), 640 + 50 * uHash(s + 3), s, { w: 3, a: 0.75 * uHash(s + 5), rgb: '110,180,255', br: 4 }); } ctx.restore(); uEmbers(ctx, 46, t, 0.85, true); }
   // 文字那一侧垫一层暗，字才清楚
   g = ctx.createRadialGradient(tx, 350, 60, tx, 350, 520); g.addColorStop(0, 'rgba(8,5,9,0.66)'); g.addColorStop(0.6, 'rgba(8,5,9,0.42)'); g.addColorStop(1, 'rgba(8,5,9,0)'); ctx.fillStyle = g; ctx.fillRect(tx - 520, -60, 1040, H + 120);
@@ -615,7 +637,7 @@ function drawWinCard(ctx, w, l, t) {
 // 失败画面：雨夜。照片先褪色，再从裂纹处断成几块慢慢错开，碎玻璃往下掉；地上积水映着倒影；隆帝剩几缕将熄的火星，安皇剩断断续续的电
 const SHARDS = [[[-1, -1], [0.35, -1], [0.12, -0.1], [-1, 0.22]], [[0.35, -1], [1, -1], [1, 0.12], [0.12, -0.1]], [[-1, 0.22], [0.12, -0.1], [0.3, 1], [-1, 1]], [[0.12, -0.1], [1, 0.12], [1, 1], [0.3, 1]]], SHARD_MV = [[-7, -3, -0.008], [9, -6, 0.014], [-5, 9, -0.012], [13, 16, 0.03]];
 function drawLoseCard(ctx, l, t) {
-  const ch = l.ch, red = l.id === 'red', key = ch.pics.lose, gim = grayPic(key), D = red ? 1 : -1, px = red ? 366 : 914, tx = red ? 930 : 350, a = clamp(t / 12, 0, 1), bk = 58, FLOOR = 648;
+  const ch = l.ch, red = l.id === 'red', dk = l.id === 'dark', key = ch.pics.lose, gim = grayPic(key), D = red ? 1 : -1, px = red ? 366 : 914, tx = red ? 930 : 350, a = clamp(t / 12, 0, 1), bk = 58, FLOOR = 648;
   const fl = t >= 72 && t < 90 ? (1 - (t - 72) / 18) * (t % 5 < 3 ? 1 : 0.4) : t >= 176 && t < 190 ? (1 - (t - 176) / 14) * 0.6 : 0, brk = clamp((t - bk) / 60, 0, 1);
   ctx.save(); photoBg(ctx, key, ch, 0.8); let g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(26,36,54,0.75)'); g.addColorStop(0.85, 'rgba(8,12,20,0.9)'); g.addColorStop(1, 'rgba(5,7,11,0.95)'); ctx.fillStyle = g; ctx.fillRect(-VX - 30, -30, VW + 60, H + 60);
   ctx.globalAlpha = a; ghostWord(ctx, '败', tx, 372 + t * 0.1, 620, '150,172,210', 0.05); uClouds(ctx, -60, 300, t * 0.5, '#0b1120', fl > 0 ? '#cfe0ff' : '#34425e', 0.6, true);
@@ -635,7 +657,7 @@ function drawLoseCard(ctx, l, t) {
   }
   slabTrim(ctx, w, h, t < bk ? (t - 24) / 12 : 1 - (t - bk) / 6, ch.tag, true); ctx.restore();
   // 余下的一点火 / 电
-  if (red) { ctx.save(); ctx.globalAlpha *= 0.55 * clamp(1 - t / 200, 0.15, 1); uEmbers(ctx, 16, t * 0.6, 0.8); ctx.restore(); } else if (uHash(Math.floor(t / 9) * 2.1) > 0.55) { const s = Math.floor(t / 3); uBolt(ctx, px - 180, 610, px + 60 + 120 * uHash(s), 630, s, { w: 2, a: 0.55 * (1 - (t % 9) / 9), rgb: '110,170,240', br: 3 }); }
+  if (red) { ctx.save(); ctx.globalAlpha *= 0.55 * clamp(1 - t / 200, 0.15, 1); uEmbers(ctx, 16, t * 0.6, 0.8); ctx.restore(); } else if (dk) { darkMotes(ctx, 14, t * 0.6, 0.6 * clamp(1 - t / 200, 0.15, 1)); } else if (uHash(Math.floor(t / 9) * 2.1) > 0.55) { const s = Math.floor(t / 3); uBolt(ctx, px - 180, 610, px + 60 + 120 * uHash(s), 630, s, { w: 2, a: 0.55 * (1 - (t % 9) / 9), rgb: '110,170,240', br: 3 }); }
   uRain(ctx, t + 40, 40, 0.5, fl);
   const nk = easeOut((t - 18) / 16); ctx.textAlign = 'center';
   if (nk > 0) {

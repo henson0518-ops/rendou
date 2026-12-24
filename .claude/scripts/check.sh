@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # 一次做完改游戏后的检查：重新打包 → 看 index.html 和源文件是否一致 → 跑浏览器测试。
 # 用法：bash .claude/scripts/check.sh [quick|all]
-#   不带参数：smoke、moves、scenes、net_room 四个测试
-#   quick：只跑 smoke
+#   不带参数：smoke、dark、moves、scenes、net_room 五个测试
+#   quick：只跑 smoke 和 dark（dark 不用浏览器，几秒钟）
 #   all：再加 net_p2p（需要先在 source/tests 里 npm install）
 # 有任何一项不通过，最后会列出来，退出码为 1。
 set -u
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 2
 mode="${1:-default}"
 case "$mode" in
-  quick) tests="smoke" ;;
-  all) tests="smoke moves scenes net_room net_p2p" ;;
-  default|"") tests="smoke moves scenes net_room" ;;
+  quick) tests="smoke dark" ;;
+  all) tests="smoke door dark solo_pick net_pick moves scenes net_room net_p2p" ;;
+  default|"") tests="smoke door dark solo_pick net_pick moves scenes net_room" ;;
   *) echo "不认识的参数：$mode（可用：quick、all）"; exit 2 ;;
 esac
 

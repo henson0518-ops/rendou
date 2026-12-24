@@ -5,6 +5,7 @@ const [file, diff, N] = [process.argv[2] || path.resolve(__dirname, '../../index
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.addInitScript(() => { window.__NODOOR = 1; });   // 跳过开场的铁门（门自己的检查在 door.js）
   await p.goto('file://' + path.resolve(file)); await p.waitForTimeout(1200);
   const res = await p.evaluate(([diff, N]) => {
     const g = __ND.game, out = { rounds: { red: 0, gold: 0, draw: 0 }, matches: { red: 0, gold: 0, draw: 0 }, dmg: {}, uses: {}, tfFrames: { red: 0, gold: 0 }, dps: { red: [0, 0, 0, 0], gold: [0, 0, 0, 0] }, frames: 0, hpLeft: { red: [], gold: [] }, timeouts: 0 };
