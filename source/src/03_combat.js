@@ -144,6 +144,7 @@ function tradeHit(att, def, p, w) {
 function applyHit(att, def, p) { const w = foeFirst(att); return w === 'cut' ? 'block' : w ? tradeHit(att, def, p, w) : landHit(att, def, p); }
 function landHit(att, def, p) {
   if (def.state === 'ko' || def.inv > 0 || def.hp <= 0) return false;
+  if (p.grab && def.jq > 0 && def.jqN <= JUMP.squat) return false;   // 看准了起跳：蹲下去那几帧影抓抓不到（刚落地又跳的不算）
   const linked = !p.loose && att.link && att.state === 'action' && att.actSerial === att.link.ser;   // 平A接出来的技能：倒地也打得到
   if ((def.state === 'down' || def.state === 'getup') && !p.otg && !linked) return false;
   const dirX = p.dirX || sgn(def.x - att.x);
@@ -183,7 +184,7 @@ function landHit(att, def, p) {
   }
   // 反击：对手正在出招时被打中，伤害和硬直加成
   const counter = (def.state === 'whiff' || def.state === 'action' && def.act && !def.act.ult && def.actName !== 'dash') && !p.noScale;   // 打空站着收招时挨打也算
-  const scale = p.noScale ? 1 : Math.max(0.4, 1 - def.combo * 0.075);
+  const scale = p.noScale ? 1 : def.combo <= 8 ? 1 - def.combo * 0.075 : Math.max(0.2, 0.4 - (def.combo - 8) * 0.015);   // 连得越久越不痛
   const sk = att.ch.skMul && dkSkillHit(att, p) && !dkShun(att, p) ? att.ch.skMul : 1;   // 技能加伤：画面、声音照原来的轻重，见下面 vd
   let dmg = Math.max(1, Math.round(p.dmg * scale * sk * (ULT_SRC[p.src] && att.ch.ultMul || att.ch.dmgMul || 1) * (counter ? 1.2 : 1) * (att.bulkT > 0 ? BULK_DMG : 1) * (att.maskT > 0 ? MASK_DMG : 1) * (def.bulkT > 0 ? BULK_DEF : 1) * (ULT_SRC[p.src] ? ULT_DMG * (p.up || 1) : 1)));   // up：奥义里最重的那几下再乘多少（只加伤害，画面和停顿照旧，见下面的 vd）
   const burn = p.burn || 0;
@@ -205,9 +206,12 @@ function landHit(att, def, p) {
   def.pullX = p.pull ? att.x + att.face * 74 : null;
   if (p.slow) def.slow = p.slow;
   const airborne = !def.grounded;
+  const far = !ULT_SRC[p.src] && !p.keep && def.hp > 0 && FRAME - def.cbF > COMBO_LONG;   // 连太久了：这一下打飞出去，这一套到此为止
   if (def.hp <= 0) {
     def.hp = 0; def.setState('launched'); def.vy = -12; def.vx = dirX * 7; def.y = Math.min(def.y, GROUND - 1);
     game.onKO(def, att, !!ULT_SRC[p.src]);
+  } else if (far) {
+    def.setState('launched'); def.vy = -10; def.vx = dirX * 12; def.y = Math.min(def.y, GROUND - 1); def.inv = 80; def.pullX = null; att.link = null;
   } else if (p.type === 'stun') {
     def.setState('stun'); def.stunT = p.stunT || 80; def.vx = 0;
   } else if (def.state === 'down') {
@@ -216,7 +220,6 @@ function landHit(att, def, p) {
     def.setState('launched'); def.juggle++;
     def.vy = p.kbY !== undefined ? p.kbY : -8; if (def.juggle > 5) def.vy = Math.max(def.vy, p.pop ? -10 : -4);   // 连得多了越打越低；pop：专门把人顶起来的招（雷蝎尾、飞膝、风火轮最后一脚）还能再顶一下
     def.vx = dirX * Math.abs(p.kb || 4); def.y = Math.min(def.y, GROUND - 1);
-    if (att.id !== 'dark' && !ULT_SRC[p.src] && FRAME - def.cbF > COMBO_LONG) { def.vy = -10; def.vx = dirX * 12; def.inv = 50; def.pullX = null; }   // 连太久了：打飞出去
   } else {
     def.setState('hit'); def.hitstun = (p.stun || 18) + (counter ? 8 : 0); def.vx = dirX * Math.abs(p.kb || 3);
   }
@@ -272,7 +275,8 @@ function landHit(att, def, p) {
   if (!p.clean) { const n = def.combo % 5;   // 连着打的伤害数字左右错开、上下错开，不叠成一团（纯画面）
     popText(def.x + [0, 46, -46, 78, -78][n] + rnd(-4, 4), def.y - 246 - [0, 16, 16, -8, -8][n], '-' + dmg, dmg >= 55 ? '#ffd23a' : '#fff', dmg >= 55 ? 30 : 24, 36); }
   if (def.combo >= 2) game.comboPop = { side: att.side, n: def.combo, dmg: def.comboDmg, t: 70 };
-  if (att.state === 'action' && !p.loose) { att.hitSer = att.actSerial; att.hitAt = att.actF; }   // loose：影子自己打的，不算进他现在这一招
+  if (att.state === 'action' && !p.loose) { att.hitSer = att.actSerial; att.hitAt = att.actF; }
+  if (!p.loose) att.n6Hit = p.src === 'n6far' || !!(att.act && att.act.n6 && !p.src);   // 第六下打中：之后不能用平A捞（04_fighter.js 的 canLink）   // loose：影子自己打的，不算进他现在这一招
   if (TURN && att === TURN.f) TURN.hit = true;
   if (linked) att.link = null;   // 接上了   // 记下这一招打中了（技能取消用）
   return 'hit';
@@ -1201,7 +1205,7 @@ class Quake extends Ent {
     if (this.t % 7 === 2) { const x = this.x, k = this.t; fxq(() => spPeak(x, 280 + Math.min(k, 28) * 5, 36)); }
     if (this.t % 5 === 0) { const x = this.x, d = this.dir; fxq(() => { fxPuff(x, GROUND - 2, 3, { dir: d > 0 ? Math.PI : 0, spread: 0.6, sp: 1.6 }); fxRocks(x, GROUND, 4, { sp: 0.4, lit: [255, 214, 140] }); }); }
     const o = this.owner.opp;
-    if (o.grounded && overlap({ x: this.x - 40, y: GROUND - 70, w: 80, h: 70 }, o.hurt())) {
+    if ((o.grounded || (o.combo > 0 && o.state === 'launched' && o.y > GROUND - 110)) && overlap({ x: this.x - 40, y: GROUND - 70, w: 80, h: 70 }, o.grounded ? o.hurt() : { x: o.x - 40, y: GROUND - 70, w: 80, h: 70 })) {   // 连招里低低飘着的人也打得到
       const r = applyHit(this.owner, o, { src: 'quake', dmg: 75, kb: 3, kbY: -14, type: 'launch', fx: 'bulk', heavy: true, dirX: this.dir, hitstop: 8, sfx: 'heavy', hy: GROUND - 60 });
       if (r) { this.dead = true; const x = o.x, d = this.dir; fxq(() => { spPeak(x + d * 10, 560, 50); spPeak(x - d * 120, 330, 42, { delay: 2 }); spPeak(x + d * 140, 300, 42, { delay: 4 }); }); return; }
     }

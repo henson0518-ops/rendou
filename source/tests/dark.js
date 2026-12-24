@@ -18,7 +18,7 @@ load().then(ND => {
     const [a, b] = set(d, { vs }), T = ND.N_TIMES ? ND.N_TIMES.dark : [0, 9, 18, 29, 42, 55], acts = []; let f = 0;
     for (let i = 0; i < 400 && !(a.state === 'idle' && f > 70); i++) { if (g.hitstop <= 0) { if (T.includes(f)) ND.P1IN.press('atk'); f++; } ND.tick(); if (a.actName && acts[acts.length - 1] !== a.actName) acts.push(a.actName); }
     ok(acts.slice(0, 6).join() === 'dark_n1,dark_n2,dark_n3,dark_n4,dark_n5,dark_n6' && acts.length === 6, `平A六连接得上（对 ${vs}，距离 ${d}）：` + acts.map(x => x.slice(5)).join(' '));
-    const n = b.maxHp - b.hp; ok(n > 90 && n < 200, '六连总伤害 ' + Math.round(n)); ok(b.state === 'down' || b.state === 'getup' || b.state === 'idle', '最后一下把人打倒');
+    const n = b.maxHp - b.hp; ok(n > 88 && n < 200, '六连总伤害 ' + Math.round(n)); ok(b.state === 'down' || b.state === 'getup' || b.state === 'idle', '最后一下把人打倒');
   }
   { const [p] = set(420); const x = p.x; p.beginAct('dark_n3'); run(8); ok(Math.abs(p.x - x) < 1, '低身斩不自己往前冲'); }
   ok(dmg('dark_n1', 330) === 0, '平A第一下：站远了打不到'); ok(dmg('dark_n6', 420) > 0, '第六下：远处有贴地的刀影');

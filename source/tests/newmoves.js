@@ -74,5 +74,17 @@ load().then(N => {
   }
   { const [a, b, I] = start('gold', 'red'); a.x = 600; b.x = 685; b.setState('hit'); b.hitstun = 30; b.en = 100; a.beginAct('gold_n6'); run(60, () => { if (b.state === 'held' && g.hitstop <= 0) { I.press('dash'); } return b.state === 'held' || !(a.hugF >= 0); }); const hp = b.hp; run(60); ok(b.hp === hp && hp > 8900, '被扛着时用替身脱得了身，不再挨砸'); }
   { const [a, b] = start('gold', 'red'); a.x = 600; b.x = 685; b.setState('hit'); b.hitstun = 30; a.beginAct('gold_n6'); run(60, () => !(a.hugF >= 0 && a.actF - a.hugF > 4)); N.applyHit(b, a, { dmg: 10, type: 'hit', kb: 3, unblock: true, fx: 'red' }); run(3); ok(b.state !== 'held', '扛到一半自己挨打：放手，不会把人卡在半空'); }
+  // ---------- 接招：普通手速也接得上（CHAIN），跳跃不能随便躲（JUMP） ----------
+  const link2 = (id, x, y, lag, o = {}) => { const [a, b] = start(id, id === 'gold' ? 'red' : 'gold'); a.x = 500; b.x = 600; a.en = o.en === undefined ? 100 : o.en; let hit = -1, p = 0, c = 0, ok2 = false, used = '';
+    const press = k => { if (k === 'atk') IN.press('atk'); else { KB.down = IN.down = k[0] === 'd' && !o.late; IN.press('s' + k[1]); } }; press(x);
+    for (let i = 0; i < 260; i++) { if (o.late && p && i === p + o.late) KB.down = true; N.tick(); if (!(o.late && p && i < p + o.late + 6)) KB.down = false; if (hit < 0 && b.combo && a.hitSer === a.actSerial && (typeof a.act.cancelF === 'function' ? a.actF >= a.act.cancelF(a) : a.actF >= (a.act.cancelF || 0))) hit = i; if (hit >= 0 && !p && i >= hit + lag) { c = b.combo; p = i; press(y); } if (p && (a.actName || '') !== used) used = a.actName || used; if (p && b.combo > c && i > p + 1 && a.actName && a.actName.endsWith(y === 'atk' ? '_n1' : '_' + y)) { ok2 = true; break; } if (p && !b.combo) break; }
+    KB.down = false; return { ok: ok2, used, en: a.en }; };
+  for (const [id, L] of [['gold', ['s1', 's2', 'd1', 'd3']], ['red', ['s2', 'd3']], ['dark', ['s2', 'd3', 's1']]]) { let n = 0, g1 = 0; const miss = [];
+    for (const x of L) for (const y of ['atk', ...L]) if (x !== y) for (const lag of [0, 6, 12, 18]) { n++; const r = link2(id, x, y, lag); if (r.ok) g1++; else miss.push(x + '→' + y + '@' + lag); }
+    ok(g1 >= n * 0.92, `${id} 技能打中后隔 0 / 6 / 12 / 18 帧再按下一招：${g1}/${n} 接得上 ` + miss.slice(0, 6).join(' ')); }
+  { const r = link2('gold', 's2', 'd3', 4, { late: 3 }); ok(r.ok && r.used === 'gold_d3', '先按 O、慢 3 帧才按到防：还是出防＋O ' + r.used); }
+  { const [a] = start('gold', 'red'); a.x = 200; g.p2.x = 900; a.en = 50; a.trySkill('s2'); const e1 = a.en; const [c, d] = start('gold', 'red'); c.x = 500; d.x = 590; c.en = 50; d.setState('hit'); d.hitstun = 30; d.combo = 1; d.cbF = N.FRAME; c.trySkill('s2'); ok(e1 === 30 && c.en === 40, `连招里接的技能气减半，平时照旧：${50 - e1} / ${50 - c.en}`); }
+  for (const id of ['gold', 'red', 'dark']) { const [a, b, I] = start('red', id); a.x = 200; b.x = 900; I.press('jump'); let up = -1, land = -1; run(90, i => { if (up < 0 && b.y < G0) up = i; if (up >= 0 && land < 0 && b.grounded) land = i; }); ok(up >= 3 && up <= 6 && land - up >= 30 && land - up <= 40, `${id} 起跳先蹲 ${up} 帧，单跳在空中 ${land - up} 帧`); }
+  { const [a, b, I] = start('red', 'gold'); a.x = 200; b.x = 900; I.press('jump'); run(44, () => true); let k = -1; for (let i = 0; i < 40; i++) { if (b.grounded && b.state !== 'land' && k < 0) { k = i; I.press('jump'); } N.tick(); if (k >= 0 && b.y < G0) { ok(i - k >= 8, `刚落地又跳要多蹲：${i - k} 帧`); break; } } }
   console.log(bad ? `没通过 ${bad} 项` : '全部通过'); process.exit(bad ? 1 : 0);
 }).catch(e => { console.log('测试中断 ' + e.stack); process.exit(3); });

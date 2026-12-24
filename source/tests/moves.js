@@ -147,7 +147,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => __ND.game.ai2.inp.press('s1')); await step(2); await ev(() => { __ND.game.p2.clT = 0; });   // 对手是安皇：连掌蓄电时打中他（关掉抢招，不然是他抢赢；抢招在 timing.js 里测）
   await ev(() => __ND.P1IN.press('atk')); await step(8);
   s = await st();
-  ok(s.b.hp === 1000 - Math.round(20 * 1.01 * 1.2) && s.texts.includes('反击!'), '反击：伤害 ×1.2 ' + s.b.hp);
+  ok(s.b.hp === 1000 - Math.round(20 * 1.12 * 1.2) && s.texts.includes('反击!'), '反击：伤害 ×1.2 ' + s.b.hp);
   // 撞墙：在场边打出平A 六段
   await place({ ax: 1080, bx: 1170 });
   await chain(6);
@@ -199,13 +199,11 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   ok(cx.a === 'red_s2', '连拳没打完（最后一下上勾之前）不能取消 ' + JSON.stringify(cx));
   cx = await cancelTry({ from: 's2', at: 47, to: 's1' });
   ok(cx.a === 'red_s1', '连拳上勾打中后可以取消 ' + JSON.stringify(cx));
-  // 一段连击最多取消 2 次
-  await ev(() => { __ND.game.p1.cancelN = 2; __ND.game.p2.combo = 3; });
-  await ev(() => __ND.P1IN.press('d2'));
+  // 同一招在一套里只能取消出来一次（skUsed）；别的招照样接得上
   await place({ ax: 500, bx: 590 });
-  await ev(() => { __ND.KB.down = true; __ND.P1IN.press('s2'); }); await step(1); await ev(() => { __ND.KB.down = false; __ND.game.p1.cancelN = 2; });
-  await step(7); await ev(() => { __ND.game.p1.cancelN = 2; __ND.P1IN.press('s2'); }); await step(2);
-  s = await st(); ok(s.a.a === 'red_d2', '一段连击最多取消 2 次 ' + s.a.a);
+  await ev(() => { __ND.KB.down = true; __ND.P1IN.press('s2'); }); await step(1); await ev(() => { __ND.KB.down = false; });
+  await step(3); await ev(() => { const a = __ND.game.p1; a.skUsed.add('red_s1'); a.cd.s1 = 0; __ND.P1IN.press('s1'); }); await step(4);
+  s = await st(); ok(s.a.a === 'red_d2', '这一套里用过的招不能再取消出来 ' + s.a.a);
   // 按节奏打出平A第 n 下，最后一下后 d 帧按技能，看技能是不是在对手没缓过来时打中（接上了）
   const linkTry = (o) => ev(o => {
     const g = __ND.game, A = g.p1, B = g.p2, I = __ND.P1IN, T = window.__N_TIMES[A.id]; let c = 0, broke = false, ok = false, act = '';

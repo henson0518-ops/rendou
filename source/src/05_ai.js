@@ -14,7 +14,7 @@ class AI {
     this.aaRoll = null; this.trapSeen = {}; this.stanceSeen = -1; this.uj = 0; this.tur = 0; me.isAI = true;
     this.near = me.id === 'dark' ? 152 : 92; this.keep = me.id === 'dark' ? 133 : 80;   // 多近开始平A、离多远要跟上去：拿巨刀的人不用贴那么近
   }
-  can(k) { const me = this.me, [, sk] = me.skillOf(k); if (me.cd[sk.cdKey || k] > 0) return false; return me.en >= sk.cost; }
+  can(k) { const me = this.me, [, sk] = me.skillOf(k); if (me.cd[sk.cdKey || k] > 0) return false; return me.en >= me.costOf(sk, me.id + '_' + me.skillOf(k)[0]); }
   tick() {
     const me = this.me, op = me.opp, L = this.L, inp = this.inp;
     inp.left = inp.right = inp.down = false;
@@ -85,8 +85,8 @@ class AI {
         const low = GROUND - me.y < 60;
         if (low && me.en >= ULT_COST && dist < 330 && Math.random() < this.L.ult * 0.5) this.cx = 'ult';
         else {
-          const list = (low ? (me.id === 'red' ? ['s2', 'd2', 'd3', 's1'] : me.id === 'dark' ? ['s2', 'd1', 's1', 'd3'] : ['s2', 's1', 'd1', 'd3']) : ['a2']).filter(k => this.can(k) && me.id + '_' + me.skillOf(k)[0] !== me.actName);
-          if (list.length && me.cancelN < CANCEL_MAX) this.cx = list[(Math.random() * list.length) | 0];
+          const list = (low ? (me.id === 'red' ? ['s2', 'd2', 'd3', 's1'] : me.id === 'dark' ? ['s2', 'd1', 's1', 'd3'] : ['s2', 's1', 'd1', 'd3']) : ['a2']).filter(k => this.can(k) && !me.skUsed.has(me.id + '_' + me.skillOf(k)[0]));
+          if (list.length) this.cx = list[(Math.random() * list.length) | 0];
         }
       }
     }

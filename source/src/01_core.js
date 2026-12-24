@@ -702,6 +702,7 @@ class Input {
   press(a) { this.buf.push({ a, t: FRAME, d: this.down }); if (this.buf.length > 12) this.buf.shift(); }
   take(a) { const i = this.buf.findIndex(b => b.a === a); if (i < 0) return false; this.dn = this.buf[i].d || this.down; this.buf.splice(i, 1); return true; }   // dn：刚取出的这个键算不算“防御＋”
   isD(a) { const b = this.buf.find(b => b.a === a); return !!(b && b.d) || this.down; }   // 还没取出来，先看这个键算不算“防御＋”
+  lateDown(dn) { for (const b of this.buf) if (b.a[0] === 's') { b.n = (b.n || 0) + 1; if (dn && b.n <= CHAIN.slip) b.d = true; } }
   prune() { if (this.buf.length) this.buf = this.buf.filter(b => FRAME - b.t <= 8); }
   clear() { this.left = this.right = this.down = false; this.buf.length = 0; this.emo = 0; }
 }
