@@ -124,7 +124,33 @@ function star(ctx, x, y, r, rot) {
 // 被平A第 6 下击倒时喊的语音：角色 id + 'Oi'（变身 Box、奥义 Ult、胜利 Win 也是这样起名，见 assets/voice.json）
 const ATK_HIT = { red: 'el_rx', gold: 'el_gx', dark: 'el_dx' };   // 打中时的属性音效
 function knockCry(F) { if (!F.oiP) return; F.oiP = 0; if (F.vCd > 0) return; F.vCd = 480; AU.voice(F.id + 'Oi'); }   // oiP：该喊还没喊（站稳了就清掉，见 Fighter.setState）
-function applyHit(att, def, p) {
+// 两边公平：一帧里总有一个人先算。先算的人要打对方之前，先让对方把这一帧走完（该出的拳照出、该按下的防御照按、位置也是新的），再看打没打到
+// 所以两个人同一刻互相打到，就是两边都中，不会谁站左边谁赢。TURN：先算的 a、还没走的 f 和他的按键；只在 stepTwo 里有值，不用存档
+let TURN = null;
+function stepTwo(a, b, ia, ib) {
+  // 谁先算：没在出招的先走，出招的人看到的就都是对方这一帧的位置；两个人都在出招（或都没有）：看一共出过几招，单双数轮流（联机两边都一样），一招没完不会换来换去
+  const p = a.state === 'action', q = b.state === 'action', sw = p !== q ? p : ((a.actSerial + b.actSerial) & 1) === 1;
+  const [x, y, ix, iy] = sw ? [b, a, ib, ia] : [a, b, ia, ib];
+  const T = TURN = { a: x, f: y, inp: iy, done: false, hit: false }; x.update(ix);
+  if (!T.done) { T.done = true; y.update(iy); }
+  TURN = null;
+}
+// att 要打人了：对方这一帧还没走的话先走。回 null = 没事，照打；'cut' = 被抢招、看破、弹开了，打不出来；其余 = 同一刻对方也打中了我，这一拳已经出去了，照样算数
+function foeFirst(att) {
+  const T = TURN; if (!T || T.done || att !== T.a) return null;
+  const st = att.state, act = att.act, nm = att.actName, ser = att.actSerial; T.done = true; T.f.update(T.inp);
+  return att.state === st && att.act === act && att.actSerial === ser ? null : T.hit ? { act, nm } : 'cut';
+}
+function tradeHit(att, def, p, w) {
+  att.act = w.act; att.actName = w.nm;   // 伤害按原来那一招算
+  const r = landHit(att, def, p);
+  if (att.state !== 'action') { att.act = null; att.actName = null; }
+  if (r === 'hit' && (att.state === 'held' || (att.state === 'stun' && att.paraT <= 0)) && att.hp > 0) { att.setState('hit'); att.hitstun = 20; att.pullX = null; }   // 他是来抓人的：被打断了，就放手
+  if (r === 'hit' && att.state === 'hit' && def.state === 'hit') att.hitstun = def.hitstun = Math.min(att.hitstun, def.hitstun);   // 都只是挨了一下：两个人同时缓过来，谁也接不上谁
+  return r;
+}
+function applyHit(att, def, p) { const w = foeFirst(att); return w === 'cut' ? 'block' : w ? tradeHit(att, def, p, w) : landHit(att, def, p); }
+function landHit(att, def, p) {
   if (def.state === 'ko' || def.inv > 0 || def.hp <= 0) return false;
   const linked = !p.loose && att.link && att.state === 'action' && att.actSerial === att.link.ser;   // 平A接出来的技能：倒地也打得到
   if ((def.state === 'down' || def.state === 'getup') && !p.otg && !linked) return false;
@@ -255,6 +281,7 @@ function applyHit(att, def, p) {
     popText(def.x + [0, 46, -46, 78, -78][n] + rnd(-4, 4), def.y - 246 - [0, 16, 16, -8, -8][n], '-' + dmg, dmg >= 55 ? '#ffd23a' : '#fff', dmg >= 55 ? 30 : 24, 36); }
   if (def.combo >= 2) game.comboPop = { side: att.side, n: def.combo, dmg: def.comboDmg, t: 70 };
   if (att.state === 'action' && !p.loose) { att.hitSer = att.actSerial; att.hitAt = att.actF; }   // loose：影子自己打的，不算进他现在这一招
+  if (TURN && att === TURN.f) TURN.hit = true;
   if (linked) att.link = null;   // 接上了   // 记下这一招打中了（技能取消用）
   return 'hit';
 }

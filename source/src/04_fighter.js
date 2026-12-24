@@ -108,9 +108,9 @@ class Fighter {
   }
   strike(id, box, p) {
     if (this.hitIds.has(id)) return false;
-    if (!overlap(this.boxW(box), this.opp.hurt())) return false;
+    const w = foeFirst(this); if (w === 'cut' || !overlap(this.boxW(box), this.opp.hurt())) return false;
     this.hitIds.add(id);
-    const r = applyHit(this, this.opp, p);
+    const r = w ? tradeHit(this, this.opp, p, w) : applyHit(this, this.opp, p);
     if (r && r !== 'parry') this.hitConfirm = true;
     return r;
   }
@@ -281,6 +281,7 @@ class Fighter {
     this.physics();
   }
   startUlt() {
+    if (game.cutin) return;   // 同一刻两个人一起按奥义：只放先算的那一个，另一个不扣气
     this.en -= ULT_COST; this.vx = 0; this.setState('ultwait'); this.ultN = (this.ultN || 0) + 1;
     // 放奥义先喊台词，说完再出招（隆帝「做么一直拍我的脸」约 1.9 秒，演出拉长到说完；安皇「妈的你」1 秒，原长就够）；按帧数算，联机两边一致
     game.cutin = { f: this, t: 0, dur: this.ch.cutDur || CUT_DUR }; sfx('cutin');
