@@ -6,7 +6,7 @@
 // 同步方式是“帧锁定”：双方各自跑同一套模拟，只交换每一帧的按键；某一帧双方的按键都到了才往前算，
 // 所以两边结果完全一致。为了手感，对手按键没到时先猜着往前算，猜错了读档重算（“回滚”，见下面 rbRedo），
 // 自己的按键只延后 D 帧（通常 2 帧，网络特别慢时才加大）。
-const PROTO = 5;   // 2：回滚联机；3：按键码里带表情（发表情的那帧多一个字，和旧版本不互通）；4：第三个角色，进房后才选角色（见 08b_pick.js）；5：暗黑汶帝平A 不叠影痕
+const PROTO = 6;   // 2：回滚联机；3：按键码里带表情（发表情的那帧多一个字，和旧版本不互通）；4：第三个角色，进房后才选角色（见 08b_pick.js）；5：暗黑汶帝平A 不叠影痕；6：他的平A 缩短，影抓能用完美防御弹开
 const NET = {
   room: null, status: 'init', conn: false, err: null, me: null, peers: [], pres: {},
   role: null, phase: 'idle', code: null, opp: null, mt: null, mid: null, note: '', pk: null,

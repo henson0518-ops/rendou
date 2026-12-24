@@ -1,17 +1,17 @@
 // ================= 第三个角色（暗属性，短刀 + 影子巨刀）：招式 + 画法 =================
 // 手里一直是那把小刀，砍人的是它的影子：一把比人还长的黑刀，刃口一线紫白光。黑火（FX_RAMP.dark）和影子都用现成的流体贴图换材质，不另外加图。
 // 判定跟着看得见的刀走：dkCut 里刀尖到哪，ACT 里的 x1 就写到哪，两边要一起改。
-const MASK_DUR = 900, MASK_SPD = 1.08, MASK_DMG = 1.06, MASK_LEN = 1.16;   // 变身（戴口罩）：持续帧数、走速、刀长倍率
+const MASK_DUR = 900, MASK_SPD = 1.08, MASK_DMG = 1.06, MASK_LEN = 1.16, MASK_NLEN = 1.08;   // 变身（戴口罩）：持续帧数、走速、技能的刀长倍率、平A 的刀长倍率（用户 12-24「平a距离比较长」：平A 1.16 → 1.08）
 const MASK_CHG = 78;    // 变身语音 voiceDarkBox.mp3 最后一个重音在约 1.3 秒，那一帧口罩戴上
 const MASK_SKILL = { s1: 'k1', s2: 'k2', s3: 'k3', d1: 'kd1', d2: 'kd2', d3: 'kd3', a2: 'ka2' };   // 变身后技能键换成的招式（写在 03n_dark_mask.js，kd3 在这个文件）
 const DK_POP = 5, DK_LOOP = 13;   // 第六下打中后第几帧弹起 / 接第一下（同 RED_POP / RED_LOOP）
-const dkL = F => F.maskT > 0 ? MASK_LEN : 1;
-// 平A 每一刀的判定盒（朝右，变身后往前的距离乘 MASK_LEN）
+const dkL = F => F.maskT > 0 ? MASK_LEN : 1, dnL = F => F.maskT > 0 ? MASK_NLEN : 1;
+// 平A 每一刀的判定盒（朝右，变身后往前的距离乘 MASK_NLEN）。12-24 六下都缩短一成多；看得见的刀在 03o_dark_basic.js 的 DN_ARC，两边一起改
 const DK_BOX = {
-  n1: { x0: 0, x1: 226, y0: -190, y1: -50 }, n2: { x0: -90, x1: 216, y0: -225, y1: -40 }, n3: { x0: 10, x1: 236, y0: -130, y1: 0 },
-  n4: { x0: -80, x1: 222, y0: -290, y1: -10 }, n5: { x0: 0, x1: 244, y0: -240, y1: -20 }, n6: { x0: 0, x1: 252, y0: -260, y1: 0 }
+  n1: { x0: 0, x1: 200, y0: -190, y1: -50 }, n2: { x0: -90, x1: 191, y0: -225, y1: -40 }, n3: { x0: 10, x1: 209, y0: -130, y1: 0 },
+  n4: { x0: -80, x1: 196, y0: -290, y1: -10 }, n5: { x0: 0, x1: 216, y0: -240, y1: -20 }, n6: { x0: 0, x1: 223, y0: -260, y1: 0 }
 };
-const dkBox = (F, k) => { const b = DK_BOX[k], m = dkL(F); return m === 1 ? b : { x0: b.x0, x1: b.x1 * m, y0: b.y0, y1: b.y1 }; };
+const dkBox = (F, k) => { const b = DK_BOX[k], m = dnL(F); return m === 1 ? b : { x0: b.x0, x1: b.x1 * m, y0: b.y0, y1: b.y1 }; };
 const dkStrike = (F, k, p) => { const r = F.strike(k, dkBox(F, k), Object.assign({ fx: 'dark' }, p)); return r; };
 // 变身后，影子会照着你刚才那一刀再补一刀（晚 ECHO_T 帧）
 const ECHO_T = 7;
@@ -29,32 +29,32 @@ const dkEcho = (F, k) => { if (F.maskT > 0) game.ents.push(new ShadeEcho(F, k));
 // ---------- 平A「拔刀斩」：六下六个样子，刀到就爆；第六下背对着收刀，静半拍，留下的伤口一起炸 ----------
 // 命中的画面（伤口、碎片）各画各的，不用普通命中那一套（late: 2），画法在 03o_dark_basic.js，身体怎么动在 02c_motion.js
 ACT.dark_n1 = {   // 压低拔刀：手按在腰上，一下拔出来，平平一刀
-  dur: 18, chain: 9, next: 'dark_n2', normal: true, hitF: 5, threat: { range: 235, kind: 'melee' },
+  dur: 18, chain: 9, next: 'dark_n2', normal: true, hitF: 5, threat: { range: 208, kind: 'melee' },
   run(F, f) { if (f === 3) sfx('el_dl'); if (f >= 5 && f <= 7) dkStrike(F, 'n1', { dmg: 17, stun: 20, kb: 2, hitstop: 7, shake: 2, late: 2 }); if (f === 5) dkEcho(F, 'n1'); },
   pose(F, f) { return f < 4 ? P({ lean: 0.4, bob: 10, aF: [0.2, 1.7], aB: [0.5, 1.2], lF: [1.1, -1.4], lB: [-0.7, -0.6] }) : f < 11 ? P({ lean: 0.62, bob: 6, aF: [1.62, 0], aB: [-0.35, 1.9], lF: [1.3, -1.45], lB: [-1.1, -0.15], hd: -0.3 }) : P({}); }
 };
 ACT.dark_n2 = {   // 仰身反手：从低处往上挑，人往后仰
-  dur: 19, chain: 9, next: 'dark_n3', normal: true, hitF: 6, threat: { range: 230, kind: 'melee' },
+  dur: 19, chain: 9, next: 'dark_n3', normal: true, hitF: 6, threat: { range: 203, kind: 'melee' },
   run(F, f) { if (f === 4) sfx('el_dl'); if (f >= 6 && f <= 8) dkStrike(F, 'n2', { dmg: 17, stun: 20, kb: 1.6, hitstop: 7, shake: 2, late: 2 }); if (f === 6) dkEcho(F, 'n2'); },
   pose(F, f) { return f < 4 ? P({ lean: 0.5, bob: 14, aF: [-0.2, 0.4], aB: [0.7, 1.3], lF: [1.0, -1.3], lB: [-0.55, -0.6] }) : f < 13 ? P({ lean: -0.28, bob: 2, aF: [2.5, 0], aB: [-0.8, 0.6], lF: [0.8, -0.15], lB: [-0.55, -0.7], hd: 0.02 }) : P({}); }
 };
 ACT.dark_n3 = {   // 贴地一刀：整个人压到地上（只是身体探出去，不自己往前冲，移动还是听玩家的）
-  dur: 22, chain: 11, next: 'dark_n4', normal: true, hitF: 6, threat: { range: 285, kind: 'melee' },
+  dur: 22, chain: 11, next: 'dark_n4', normal: true, hitF: 6, threat: { range: 242, kind: 'melee' },
   run(F, f) { if (f === 4) sfx('el_dl'); if (f >= 6 && f <= 8) dkStrike(F, 'n3', { dmg: 20, stun: 23, kb: 2, hitstop: 8, shake: 3, late: 2 }); if (f === 6) dkEcho(F, 'n3'); },
   pose(F, f) { return f < 4 ? P({ lean: 0.4, bob: 20, aF: [-1.0, 0.4], aB: [1.1, 0.9], lF: [1.0, -1.6], lB: [-0.4, -1.2] }) : f < 14 ? P({ lean: 0.95, bob: 14, aF: [1.42, 0], aB: [-1.4, 0.1], lF: [1.45, -1.75], lB: [-1.3, -0.02], hd: -0.6 }) : P({ bob: 8 }); }
 };
 ACT.dark_n4 = {   // 跳起竖切：人拔起来，从头顶一刀划到底
-  dur: 24, chain: 13, next: 'dark_n5', normal: true, hitF: 7, threat: { range: 235, kind: 'melee' },
+  dur: 24, chain: 13, next: 'dark_n5', normal: true, hitF: 7, threat: { range: 208, kind: 'melee' },
   run(F, f) { F.pose.rot = 0.2 * Math.sin(Math.PI * clamp((f - 2) / 10, 0, 1)); if (f === 5) sfx('el_dl'); if (f >= 7 && f <= 9) dkStrike(F, 'n4', { dmg: 21, stun: 25, kb: 1.4, hitstop: 8, shake: 3, late: 2 }); if (f === 7) dkEcho(F, 'n4'); },
   pose(F, f) { if (f < 10) return P({ rot: 0.2 * Math.sin(Math.PI * clamp((f - 2) / 10, 0, 1)), lean: f < 6 ? 0 : 0.35, bob: -112, aF: f < 6 ? [2.9, 0.2] : [1.05, 0], aB: [-1.0, 0.2], lF: [0.9, -1.9], lB: [-0.7, -1.2] }); return f < 17 ? P({ lean: 0.5, bob: 14, aF: [0.7, 0], aB: [-0.8, 0.4], lF: [1.1, -1.6], lB: [-0.6, -0.9], hd: 0.1 }) : P({ bob: 6 }); }
 };
 ACT.dark_n5 = {   // 转身背着砍：背对着他，刀从身后甩过去
-  dur: 23, chain: 13, next: 'dark_n6', normal: true, hitF: 7, threat: { range: 250, kind: 'melee' },
+  dur: 23, chain: 13, next: 'dark_n6', normal: true, hitF: 7, threat: { range: 226, kind: 'melee' },
   run(F, f) { if (f === 5) sfx('el_dl'); if (f >= 7 && f <= 9) dkStrike(F, 'n5', { dmg: 22, stun: 26, kb: 1.8, hitstop: 9, shake: 3, late: 2 }); if (f === 7) dkEcho(F, 'n5'); },
   pose(F, f) { return f < 15 ? P({ lean: 0.06, bob: 8, aF: [1.25, 0], aB: [-0.5, 0.9], lF: [0.8, -0.8], lB: [-0.8, -0.2] }) : P({}); }
 };
 ACT.dark_n6 = {   // 收刀：背对着他慢慢把刀推回去，「咔」一声，身后几道伤口一起炸开，撕出一小道虚空
-  dur: 42, chain: 24, normal: true, n6: true, hitF: 12, threat: { range: 430, kind: 'melee' },
+  dur: 42, chain: 24, normal: true, n6: true, hitF: 12, threat: { range: 390, kind: 'melee' },
   cancelF: F => !F.hitIds.has('n6') && n6ProjAlive(F) ? 999 : 16,
   start(F) { F.n6Again = false; },
   run(F, f, inp) {
@@ -73,9 +73,9 @@ ACT.dark_n6 = {   // 收刀：背对着他慢慢把刀推回去，「咔」一�
     return P({ lean: 0.1, bob: 6, aF: [-0.35, 0.9], aB: [0.2, 0.9], lF: [0.5, -0.5], lB: [-0.4, -0.15], hd: 0.1 });
   }
 };
-// 影刀钻进地里往前割：地上一道黑影，露出一截刀尖
+// 影刀钻进地里往前割：地上一道黑影，露出一截刀尖。最远 445，和另外两个人的第六下一样
 class N6Shade extends Ent {
-  constructor(F) { super(F); this.dir = F.face; this.m = F.maskT > 0; this.x = F.x + F.face * 200; this.y = GROUND; this.x0 = this.x; this.vx = F.face * 17; this.life = 14; this.threat = { range: 300, kind: 'proj' }; }
+  constructor(F) { super(F); this.dir = F.face; this.m = F.maskT > 0; this.x = F.x + F.face * 177; this.y = GROUND; this.x0 = this.x; this.vx = F.face * 17; this.life = 12; this.threat = { range: 300, kind: 'proj' }; }
   update() {
     this.t++; this.x += this.vx; const o = this.owner.opp;
     if (overlap({ x: this.x - 34, y: this.y - 118, w: 68, h: 118 }, o.hurt())) {
@@ -282,22 +282,24 @@ ACT.dark_d2c = {
   pose(F, f) { return f < 4 ? P({ lean: 0.2, bob: 12, aF: [-0.4, 0.6], aB: [1.2, 1.1], lF: [0.7, -0.8], lB: [-0.6, -0.4] }) : f < 20 ? P({ lean: 0.1, bob: 2, aF: [2.3, 0.05], aB: [-0.6, 0.8], lF: [0.7, -0.4], lB: [-0.6, 0] }) : P({}); }
 };
 // 影抓：手从他脚下的影子里长出来，贴着地伸过去攥住人（跳得高就抓不到），拖到面前往地上一摔
-const HAND = { s: { f0: 12, v: 52, far: 400, dmg: 26, end: 38 }, b: { f0: 9, v: 66, far: 500, dmg: 38, end: 35 } }, HAND_PULL = 12;
+// 克制（用户 12-24「影抓要可以克制」）：平时单独出手先蓄 HAND_SLOW 帧，影子先往前爬，看得见；对手跳起来能躲，看准时机按防御（完美防御）能弹开，一直按着防御照样被抓。
+// 对手正在挨打（连段里接的）不蓄，还是接得上。F.hw：这一次多蓄了几帧
+const HAND = { s: { f0: 12, v: 52, far: 400, dmg: 26, end: 38 }, b: { f0: 9, v: 66, far: 500, dmg: 38, end: 35 } }, HAND_PULL = 12, HAND_SLOW = 6;
 const dkHandX = (H, f) => 70 + Math.max(0, f - H.f0 + 1) * H.v;   // 手伸到多远（离他）
 const dkGrab = (H, S) => ({
-  dur: H.end + 20, hitF: H.f0 + 3, cancelF: F => F.hugF >= 0 ? F.hugF + HAND_PULL + 2 : 99, freeF: F => F.hugF >= 0 ? F.hugF + HAND_PULL + 2 : 99, threat: { range: H.far, kind: 'grab', unblock: true },
-  start(F) { F.hugF = -1; F.vx = 0; sfx('charge'); dkOpen(F, S + 'o'); }, end(F) { holdRelease(F); },
+  dur: H.end + 20 + HAND_SLOW, hitF: H.f0 + 3, eta: (F, d) => H.f0 + F.hw + Math.ceil(Math.max(0, d - 100) / H.v), cancelF: F => F.hugF >= 0 ? F.hugF + HAND_PULL + 2 : 99, freeF: F => F.hugF >= 0 ? F.hugF + HAND_PULL + 2 : 99, threat: { range: H.far, kind: 'grab', unblock: true },
+  start(F) { F.hugF = -1; F.vx = 0; F.hw = COMBO_ST.has(F.opp.state) || F.opp.state === 'down' ? 0 : HAND_SLOW; sfx('charge'); dkOpen(F, S + 'o'); }, end(F) { holdRelease(F); },
   run(F, f) {
-    const o = F.opp; F.vx = 0; if (f === H.f0) sfx('dash');
+    const o = F.opp, h = f - F.hw; F.vx = 0; if (h === H.f0) sfx('dash');
     if (F.hugF < 0) {
-      if (f >= H.f0 && dkHandX(H, f) <= H.far + H.v) { const x = Math.min(H.far, dkHandX(H, f)), r = F.strike('hand', { x0: 40, x1: x, y0: -120, y1: 0 }, { dmg: 14, type: 'stun', stunT: 60, unblock: true, kb: 0, fx: 'dark', late: 2, hitstop: 9, sfx: 'hitM', dt: S + 'm' }); if (r === 'hit' && o.hp > 0) { F.hugF = f; F.hx = (o.x - F.x) * F.face; o.setState('held'); o.heldRot = 0; o.heldPose = 'jolt'; o.vx = o.vy = 0; } }
-      if (F.hugF < 0 && f >= H.end) F.endAct(); return;
+      if (h >= H.f0 && dkHandX(H, h) <= H.far + H.v) { const x = Math.min(H.far, dkHandX(H, h)), r = F.strike('hand', { x0: 40, x1: x, y0: -120, y1: 0 }, { dmg: 14, type: 'stun', stunT: 60, unblock: true, grab: 1, kb: 0, fx: 'dark', late: 2, hitstop: 9, sfx: 'hitM', dt: S + 'm' }); if (r === 'hit' && o.hp > 0) { F.hugF = f; F.hx = (o.x - F.x) * F.face; o.setState('held'); o.heldRot = 0; o.heldPose = 'jolt'; o.vx = o.vy = 0; } }
+      if (F.hugF < 0 && F.state === 'action' && h >= H.end) F.endAct(); return;
     }
     const k = f - F.hugF; if (k >= HAND_PULL + 14) { F.endAct(); return; } if (o.state !== 'held') return;
     if (k < HAND_PULL) { const u = k / HAND_PULL, e = u * u * (3 - 2 * u); o.x = clamp(F.x + F.face * lerp(F.hx, 108, e), ARENA_L, ARENA_R); o.y = GROUND - 62 * Math.sin(Math.PI * Math.min(1, u * 0.62)); o.heldRot = F.face * 0.18 * e; }
     else { o.heldRot = 0; o.y = GROUND - 1; o.setState('hit'); applyHit(F, o, { dmg: H.dmg, type: 'launch', kb: 1.2, kbY: H === HAND.b ? -13 : -11, unblock: true, fx: 'dark', late: 2, heavy: true, hitstop: 9, shake: 11, sfx: 'heavy', dt: S + 't', hy: GROUND - 60 }); sfx('crack'); const x = o.x, two = H === HAND.b; fxq(() => dkDrop(x, two)); }
   },
-  pose(F, f) { const k = F.hugF < 0 ? -1 : f - F.hugF; return k < 0 ? (f < H.f0 ? P({ lean: 0.24, bob: 16, aF: [0.5, 1.8], aB: [0.6, 0.6], lF: [0.8, -1.0], lB: [-0.6, -0.5] }) : P({ lean: 0.3, bob: 10, aF: [0.4, 1.8], aB: [1.62, 0], lF: [0.8, -0.7], lB: [-0.7, -0.1] })) : k < HAND_PULL ? P({ lean: -0.26, bob: 10, aF: [0.4, 1.8], aB: [1.5, 0.9], lF: [0.6, -0.7], lB: [-0.7, -0.2], hd: -0.06 }) : P({ lean: 0.42, bob: 18, aF: [0.3, 1.6], aB: [0.7, 0.1], lF: [0.9, -1.0], lB: [-0.6, -0.4], hd: 0.12 }); }
+  pose(F, f) { const k = F.hugF < 0 ? -1 : f - F.hugF; return k < 0 ? (f < H.f0 + F.hw ? P({ lean: 0.24, bob: 16, aF: [0.5, 1.8], aB: [0.6, 0.6], lF: [0.8, -1.0], lB: [-0.6, -0.5] }) : P({ lean: 0.3, bob: 10, aF: [0.4, 1.8], aB: [1.62, 0], lF: [0.8, -0.7], lB: [-0.7, -0.1] })) : k < HAND_PULL ? P({ lean: -0.26, bob: 10, aF: [0.4, 1.8], aB: [1.5, 0.9], lF: [0.6, -0.7], lB: [-0.7, -0.2], hd: -0.06 }) : P({ lean: 0.42, bob: 18, aF: [0.3, 1.6], aB: [0.7, 0.1], lF: [0.9, -1.0], lB: [-0.6, -0.4], hd: 0.12 }); }
 });
 ACT.dark_d3 = dkGrab(HAND.s, 'd3'); ACT.dark_kd3 = dkGrab(HAND.b, 'kd3');
 // 空中坠斩：空中停一下，刀尖朝下，连人带刀劈到地上

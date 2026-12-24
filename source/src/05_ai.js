@@ -3,16 +3,16 @@
 const LEVELS = {
   easy: { think: [30, 52], react: 26, block: 0.12, sub: 0.06, skill: 0.22, combo: 0.45, aggr: 0.45, ult: 0.3, dodge: 0.12, cancel: 0, anti: 0.06, parry: 0, jg: 0, cl: 0.01, adv: 0.15 },
   normal: { think: [16, 30], react: 15, block: 0.36, sub: 0.25, skill: 0.42, combo: 0.8, aggr: 0.62, ult: 0.6, dodge: 0.35, cancel: 0.3, dk: -5, anti: 0.28, parry: 0.1, jg: 0.03, cl: 0.05, adv: 0.35 },
-  hard: { think: [7, 15], react: 8, block: 0.64, sub: 0.5, skill: 0.6, combo: 1, aggr: 0.78, ult: 0.9, dodge: 0.6, cancel: 0.75, dk: 4, anti: 0.6, parry: 0.25, jg: 0.1, cl: 0.12, adv: 0.55 },
-  hell: { think: [4, 9], react: 5, block: 0.78, sub: 0.7, skill: 0.7, combo: 1, aggr: 0.84, ult: 1, dodge: 0.75, cancel: 0.95, dk: 1, anti: 0.85, parry: 0.4, jg: 0.2, cl: 0.18, adv: 0.7 },
+  hard: { think: [7, 15], react: 8, block: 0.64, sub: 0.5, skill: 0.6, combo: 1, aggr: 0.78, ult: 0.9, dodge: 0.6, cancel: 0.75, dk: 1, anti: 0.6, parry: 0.25, jg: 0.1, cl: 0.12, adv: 0.55 },
+  hell: { think: [4, 9], react: 5, block: 0.78, sub: 0.7, skill: 0.7, combo: 1, aggr: 0.84, ult: 1, dodge: 0.75, cancel: 0.95, dk: 0, anti: 0.85, parry: 0.4, jg: 0.2, cl: 0.18, adv: 0.7 },
   // 噩梦：反应更快，而且会动脑子（smart）：看打中没有再决定连不连、第六下打中再接一轮、对手出招落空或被防住就马上反打、奥义只在打中后接
-  nightmare: { think: [2, 6], react: 3, block: 0.94, sub: 0.9, skill: 0.75, combo: 1, aggr: 0.86, ult: 1, dodge: 0.92, cancel: 1, dk: 1, anti: 1, parry: 0.55, jg: 0.3, cl: 0.26, adv: 0.8, smart: true }
+  nightmare: { think: [2, 6], react: 3, block: 0.94, sub: 0.9, skill: 0.75, combo: 1, aggr: 0.86, ult: 1, dodge: 0.92, cancel: 1, dk: -2, anti: 1, parry: 0.55, jg: 0.3, cl: 0.26, adv: 0.8, smart: true }
 };
 class AI {
   constructor(me, lv) {
     this.me = me; this.L = LEVELS[lv] || LEVELS.normal; this.inp = new Input(); this.plan = null; this.wait = 30; this.threat = null; this.subDone = false;
     this.aaRoll = null; this.trapSeen = {}; this.stanceSeen = -1; me.isAI = true;
-    this.near = me.id === 'dark' ? 172 : 92; this.keep = me.id === 'dark' ? 150 : 80;   // 多近开始平A、离多远要跟上去：拿巨刀的人不用贴那么近
+    this.near = me.id === 'dark' ? 152 : 92; this.keep = me.id === 'dark' ? 133 : 80;   // 多近开始平A、离多远要跟上去：拿巨刀的人不用贴那么近
   }
   can(k) { const me = this.me, [, sk] = me.skillOf(k); if (me.cd[sk.cdKey || k] > 0) return false; return me.en >= sk.cost; }
   tick() {
@@ -48,7 +48,7 @@ class AI {
       if (r === 'guard') { inp.down = true; this.plan = null; return; }
       if (r === 'jguard') {   // 卡着出手的瞬间才按防御 → 完美防御（AI 只通过按键操作角色，联机测试机器人也用它）
         const A = op.act;
-        if (op.state === 'action' && A && op.actName === this.threat.act) { if (op.actF >= (A.hitF || 4) - this.threat.off) inp.down = true; this.plan = null; return; }
+        if (op.state === 'action' && A && op.actName === this.threat.act) { if (op.actF >= (A.eta ? A.eta(op, dist) - 4 : A.hitF || 4) - this.threat.off) inp.down = true; this.plan = null; return; }
       }
       if (r === 'clash') {   // 抢招：看着对方平A快到了才按技能
         const A = op.act; if (op.state === 'action' && A && op.actName === this.threat.act && op.actF >= (A.hitF || 4) - this.threat.off) { const k = this.clashKey(dist); if (k) { if (k[0] === 'd') inp.down = true; inp.press('s' + k[1]); } this.threat.resp = 'done'; this.plan = null; return; }
@@ -120,7 +120,7 @@ class AI {
   chooseResp(th, dist) {
     const L = this.L, r = Math.random(), me = this.me, op = me.opp;
     if (th.kind === 'tele') return 'none';
-    if (th.unblock) { if (th.kind === 'grab') return r < L.dodge ? 'jump' : 'none'; return r < L.dodge ? 'back' : 'none'; }
+    if (th.unblock) { if (th.kind === 'grab') return Math.random() < L.jg ? 'jguard' : r < L.dodge ? 'jump' : 'none'; return r < L.dodge ? 'back' : 'none'; }
     if (th.kind === 'melee' && !th.far) {
       if (me.id !== 'red' && dist < 200 && this.can('d2') && r < L.parry) return 'parry';
       if (Math.random() < L.jg) return 'jguard';
@@ -337,6 +337,6 @@ class Dummy {
     const inp = this.own; inp.left = inp.right = false;
     inp.down = this.mode === 'guard' && game.phase === 'fight';
     if (this.mode === 'jump' && game.phase === 'fight' && this.me.grounded && NEUTRAL.has(this.me.state) && FRAME % 50 === 0) inp.press('jump');
-    if (this.mode === 'poke' && game.phase === 'fight' && NEUTRAL.has(this.me.state)) { const me = this.me, dx = me.opp.x - me.x, d = Math.abs(dx), near = me.id === 'dark' ? 150 : me.id === 'red' ? 130 : 105; if (d > near + 6) inp[dx > 0 ? 'right' : 'left'] = true; else if (FRAME % 90 === 0) inp.press('atk'); }
+    if (this.mode === 'poke' && game.phase === 'fight' && NEUTRAL.has(this.me.state)) { const me = this.me, dx = me.opp.x - me.x, d = Math.abs(dx), near = me.id === 'dark' ? 133 : me.id === 'red' ? 130 : 105; if (d > near + 6) inp[dx > 0 ? 'right' : 'left'] = true; else if (FRAME % 90 === 0) inp.press('atk'); }
   }
 }

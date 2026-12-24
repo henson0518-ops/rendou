@@ -24,14 +24,14 @@ function dnBurst(c, l, R, t, life, sd, al, many) {
 }
 const dnNoHead = c => { for (const F of [game.p1, game.p2]) { const q = headWorld(MOTION.view(F)), k = F.bulkT > 0 ? BULK_SIZE : 1; c.beginPath(); c.rect(-900, -900, 4200, 2600); c.ellipse(F.x + (q[0] - F.x) * k, F.y + (q[1] - F.y) * k, 52 * k, 62 * k, 0, 0, TAU); c.clip('evenodd'); } };   // 爆开的刺绕开两个人的脸
 // ---------- 影子巨刀的刀路 ----------
-// cx / cy 圆心（离他多远、离地多高），rx / ry 半径（ry 小 = 横着扫，看起来是扁的），a0 → a1 从哪扫到哪（0 是正前方，往下为正），t0 → t1 第几帧到第几帧，W 刀光多厚
+// cx / cy 圆心（离他多远、离地多高），rx / ry 半径（ry 小 = 横着扫，看起来是扁的；cx + rx 要和 DK_BOX 的 x1 差不多，别画得比打得到的远），a0 → a1 从哪扫到哪（0 是正前方，往下为正），t0 → t1 第几帧到第几帧，W 刀光多厚
 const DN_ARC = {
-  n1: [{ cx: 18, cy: 100, rx: 214, ry: 54, a0: 2.9, a1: -0.4, t0: 3, t1: 6.8, W: 0.46 }],
-  n2: [{ cx: 34, cy: 128, rx: 194, ry: 200, a0: 2.1, a1: -1.95, t0: 4, t1: 8.4, W: 0.36 }],
-  n3: [{ cx: 40, cy: 20, rx: 236, ry: 34, a0: -2.8, a1: 0.75, t0: 4, t1: 8.2, W: 0.5 }],
-  n4: [{ cx: 6, cy: 146, rx: 226, ry: 232, a0: -2.5, a1: 0.86, t0: 4.8, t1: 8.8, W: 0.42 }],
-  n5: [{ cx: 16, cy: 124, rx: 212, ry: 186, a0: -2.2, a1: 0.85, t0: 3, t1: 5.8, W: 0.34 }, { cx: 16, cy: 124, rx: 222, ry: 200, a0: 1.7, a1: -1.35, t0: 5.8, t1: 9.2, W: 0.4 }],
-  n6: [{ cx: 6, cy: 100, rx: 292, ry: 66, a0: 3.0, a1: -3.7, t0: 2.4, t1: 8.6, W: 0.5 }]
+  n1: [{ cx: 18, cy: 100, rx: 183, ry: 47, a0: 2.9, a1: -0.4, t0: 3, t1: 6.8, W: 0.46 }],
+  n2: [{ cx: 34, cy: 128, rx: 161, ry: 172, a0: 2.1, a1: -1.95, t0: 4, t1: 8.4, W: 0.36 }],
+  n3: [{ cx: 40, cy: 20, rx: 176, ry: 27, a0: -2.8, a1: 0.75, t0: 4, t1: 8.2, W: 0.5 }],
+  n4: [{ cx: 6, cy: 146, rx: 191, ry: 200, a0: -2.5, a1: 0.86, t0: 4.8, t1: 8.8, W: 0.42 }],
+  n5: [{ cx: 16, cy: 124, rx: 186, ry: 165, a0: -2.2, a1: 0.85, t0: 3, t1: 5.8, W: 0.34 }, { cx: 16, cy: 124, rx: 195, ry: 177, a0: 1.7, a1: -1.35, t0: 5.8, t1: 9.2, W: 0.4 }],
+  n6: [{ cx: 6, cy: 100, rx: 230, ry: 53, a0: 3.0, a1: -3.7, t0: 2.4, t1: 8.6, W: 0.5 }]
 };
 const dnEase = u => { u = clamp(u, 0, 1); return u < 0.5 ? 0.5 * Math.pow(u * 2, 1.7) : 1 - 0.5 * Math.pow(2 - u * 2, 1.7); };
 // 一弯刀光：at 尾、ah 头。一整块一次填，不分段，看不出接缝
@@ -44,7 +44,7 @@ function dnFan(c, G, m, at, ah, al, thin) {
   c.fillStyle = `rgba(${DKV},0.4)`; shape(u => 11 * fat * tp(u), u => 9 * fat * tp(u)); c.fillStyle = 'rgba(196,150,255,0.75)'; shape(u => 4.5 * fat * tp(u), u => 4.5 * fat * tp(u)); c.fillStyle = '#fff'; shape(u => 1.8 * fat * tp(u), u => 2.2 * fat * tp(u)); c.restore();
 }
 function dnSwing(F, k) {
-  const ser = F.actSerial, d = F.face, m = dkL(F), hot = F.maskT > 0, x0 = F.x, L = DN_ARC[k]; if (k !== 'n6') sfx('swing'); if (k === 'n4' || k === 'n5') sfx('dash');   // 破风声
+  const ser = F.actSerial, d = F.face, m = dnL(F), hot = F.maskT > 0, x0 = F.x, L = DN_ARC[k]; if (k !== 'n6') sfx('swing'); if (k === 'n4' || k === 'n5') sfx('dash');   // 破风声
   L.forEach((G, gi) => { const D = G.t1 - G.t0, flat = G.ry < G.rx * 0.5, hd = p => lerp(G.a0, G.a1, dnEase((p - G.t0) / D)), T = { p: F.actF, off: 0 };
     for (const z of flat ? [0, 1] : [1]) fxAdd({ z, life: 60, step(q, dt) {
       if (z === 0 || !flat) { T.p += dt; if (!dnIsN(F)) T.off += dt / 4; T.x = F.actSerial === ser ? F.x : T.x || x0; } q.dead = T.off >= 1 || T.p > G.t1 + 14;
@@ -97,7 +97,7 @@ const DN_BEND = {
 const DN_QK = { n1: [5, 9, 0, 0], n2: [6, 4, -11, 0.02], n3: [7, 9, 2, 0.02], n4: [12, 2, 15, 0.055], n5: [11, 14, -3, 0.05] };   // 震多大、镜头往哪边推（横、竖）、推近多少
 const DN_SND = { n1: ['el_dp', 'thM', 'hitM'], n2: ['el_dp', 'thM', 'hitM', 'thump'], n3: ['el_dp', 'thH', 'thump'], n4: ['el_dp', 'thH', 'heavy', 'thump'], n5: ['el_dp', 'thX', 'hitM', 'thump'] };
 function dnPop(F, k) {   // 刀到的那一帧：伤口、打歪、震、声音一起来
-  const o = F.opp, d = F.face, [n, P] = DN_BEND[k], [qk, px, py, cam] = DN_QK[k]; MOTION.bend(o, P, n, o.face === -d ? 1 : -1); DN_POP[k](F, o, d, dkL(F)); FX.qk = Math.max(FX.qk || 0, qk); FX.px = d * px; FX.py = py;
+  const o = F.opp, d = F.face, [n, P] = DN_BEND[k], [qk, px, py, cam] = DN_QK[k]; MOTION.bend(o, P, n, o.face === -d ? 1 : -1); DN_POP[k](F, o, d, dnL(F)); FX.qk = Math.max(FX.qk || 0, qk); FX.px = d * px; FX.py = py;
   if (cam && VFX2.cam < cam) { VFX2.cam = cam; VFX2.cx = o.x; VFX2.cy = GROUND - 120; VFX2.tilt = 0; }
   if (o.hp > 0) { for (const s of DN_SND[k]) sfx(s); }   // 切开的一声 + 闷重的一声 + 底下的低频，越往后越厚
 }
@@ -133,7 +133,7 @@ function dnCrack(x, y, a, len, w) { const sd = Math.random() * 900 | 0; fxAdd({ 
 // ---------- 第六下 ----------
 const DN_SHUT = 19;   // 口子从撕开到合上几帧（画面钟）：再按平A 时，对手弹起来接第一刀之前一定合上
 // 巨刀穿过他的那一格：一条白线横着划过身体，人只是一愣，还没炸
-function dnThru(F) { const o = F.opp, d = F.face, gap = (o.x - F.x) * d; sfx('el_dl'); FX.px = d * 10; FX.qk = Math.max(FX.qk || 0, 4); if (gap < 0 || gap > DK_BOX.n6.x1 * dkL(F) + 34 || o.y < GROUND - 230 || !(o.combo > 0)) return; MOTION.bend(o, DN_BEND.cut[1], DN_BEND.cut[0], o.face === -d ? 1 : -1);
+function dnThru(F) { const o = F.opp, d = F.face, gap = (o.x - F.x) * d; sfx('el_dl'); FX.px = d * 10; FX.qk = Math.max(FX.qk || 0, 4); if (gap < 0 || gap > DK_BOX.n6.x1 * dnL(F) + 34 || o.y < GROUND - 230 || !(o.combo > 0)) return; MOTION.bend(o, DN_BEND.cut[1], DN_BEND.cut[0], o.face === -d ? 1 : -1);
   const ser = F.actSerial; fxAdd({ z: 1, life: 14, step(q) { if (F.actSerial !== ser || dnHit(F, ser, 'n6') || !(o.combo > 0)) q.dead = true; }, draw(c, t) { dnNoHead(c); c.translate(o.x, Math.min(o.y, GROUND) - 104); c.scale(d, 1); c.rotate(-0.06); dnLine(c, 150, t < 3 ? 5.5 - t : 1.3 + 0.5 * Math.sin(t * 2.2), 1, -1, -1 + 2 * uOut(Math.min(1, t / 1.8))); fxGlow(c, 0, 0, 90, DKV, 0.5); } }); }
 function dnBoom(F) {
   const o = F.opp, d = F.face, ser = F.actSerial, hot = F.maskT > 0, m = hot ? 1.12 : 1, x0 = o.x, y0 = Math.min(o.y, GROUND) - 106, sd = Math.random() * 900 | 0, A = -0.1;
@@ -152,7 +152,7 @@ function dnBoom(F) {
 }
 // 戴口罩：影子补的那一刀只在第二、四下看得到（伤害每下照算，用户嫌每下都补太重复）；同一条弧，晚 ECHO_T 帧，偏一点
 function dnEcho(F, k) {
-  if (!(F.maskT > 0)) return; if (k === 'n2') dkGhost(F, ECHO_T); const up = k === 'n2', d = F.face, o = F.opp, x = F.x + d * 60, y = GROUND - 132, R = 196;
+  if (!(F.maskT > 0)) return; if (k === 'n2') dkGhost(F, ECHO_T); const up = k === 'n2', d = F.face, o = F.opp, x = F.x + d * 52, y = GROUND - 132, R = 166;
   fxAdd({ z: 1, life: 13, delay: ECHO_T - 3, off: 0, step(q, dt) { if (!dnIsN(F)) q.off += dt / 5; if (q.off >= 1) q.dead = true; }, draw(c, t, q) { const g = uOut(Math.min(1, t / 3.4)), k2 = 1 - clamp((t - 4) / 9, 0, 1), a0 = up ? 1.15 : -1.5, a1 = up ? -1.35 : 1.1, tail = lerp(a0, a1, clamp((t - 3) / 8, 0, 0.8)), hd = lerp(a0, a1, g), n = 18; dnNoHead(c); c.translate(x, y); c.scale(d, 1); c.globalCompositeOperation = 'lighter'; c.globalAlpha = (1 - q.off) * k2; for (const [w, col] of [[8, `rgba(${DKV},0.3)`], [2, `rgb(${DKL})`]]) { c.strokeStyle = col; for (let i = 0; i < n; i++) { const u = (i + 0.5) / n; c.lineWidth = w * Math.sin(Math.PI * u) + 0.1; c.beginPath(); c.arc(0, 0, R, lerp(tail, hd, i / n), lerp(tail, hd, (i + 1.05) / n), hd < tail); c.stroke(); } } } });
 }
 const dnM = (k, from, echo, ex = []) => ({ cues: [[from, F => dnSwing(F, k)], [ACT['dark_' + k].hitF - 1, F => dnSmear(F)], [ACT['dark_' + k].hitF, F => dnSmear(F)], ...(echo ? [[ACT['dark_' + k].hitF, F => dnEcho(F, k)]] : []), ...ex].sort((a, b) => a[0] - b[0]), run(F, M) { if (!M.m.p && dnHit(F, F.actSerial, k)) { M.m.p = 1; dnPop(F, k); } } });

@@ -55,7 +55,7 @@ const CHARS = {
     id: 'dark', defName: '暗黑汶帝', tag: '短刀暗影 · 重刀压制型',
     desc: '手里只有一把小刀，砍人的是它的影子。',
     head: 'headD', headM: 'headD2', hitHead: null, noWound: true, cut: 'cutD', pics: { vs: 'vsD', ult: 'ultD', hit: 'hitD', win: 'winD', lose: 'loseD' }, chinX: 0.6, chinXM: 0.46, eyeY: 0.53, headH: 104, headHM: 112,
-    col: '#9a6bff', col2: '#d9c8ff', rgb: '150,100,255', dmgMul: 0.83, skMul: 1.2, cutDur: 126,   // skMul：只加在技能上（用户 12-24「太弱了，加点伤害」），平A、影痕、奥义、瞬影连斩不吃
+    col: '#9a6bff', col2: '#d9c8ff', rgb: '150,100,255', dmgMul: 0.83, skMul: 1.25, cutDur: 126,   // skMul：只加在技能上（用户 12-24「太弱了，加点伤害」；平A 缩短、影抓能被弹开以后 1.2 → 1.25），平A、影痕、奥义、瞬影连斩不吃
     skills: {
       s1: { name: '隔空斩', short: '隔空斩', cost: 20, cd: 330, desc: '多远都打得到：对手身边裂开一小道虚空，跟着他走，停住后影子巨刀冲出来（看准时机跳起来或防御能躲）；打中后再按一次，从裂口走到他面前接平A' },
       s1w: { name: '踏出裂口', short: '走过去', cost: 0, cd: 1, desc: '隔空斩打中以后再按一次：从裂口走出来，站到对手面前' },
@@ -64,7 +64,7 @@ const CHARS = {
       ult: { name: '奥义·一刀', short: '奥义', cost: ULT_COST, desc: '打一个响指，时间停住；收刀，天空裂开，把一切都吸进去' },
       d1: { name: '地刺', short: '地刺', cost: 20, cd: 330, desc: '小刀插地，影子窜到对手脚下，影刀刺出来把人挑上天' },
       d2: { name: '挡反', short: '挡反', cost: 15, cd: 300, desc: '巨刀插在身前当盾，正面挡到就马上砍回去；没挡到，刀会往前倒下去砸人' },
-      d3: { name: '影抓', short: '影抓', cost: 20, cd: 360, desc: '影子变成大手，攥住对手拖到面前往地上一摔（无法防御，跳起来能躲）' },
+      d3: { name: '影抓', short: '影抓', cost: 20, cd: 360, desc: '影子变成大手，攥住对手拖到面前往地上一摔（按住防御挡不住；跳起来能躲，看准时机按防御能弹开）' },
       a2: { name: '空中坠斩', short: '坠斩', cost: 15, cd: 220, desc: '巨刀朝下，从空中直直劈到地上' },
       // 变身（戴口罩）期间，七个键换成下面这些（动作在 03n_dark_mask.js；影抓·双手在 03l_dark.js）
       k1: { name: '瞬影连斩', short: '瞬影', cost: 20, cd: 300, desc: '整个人化成黑影，绕着对手闪五下、连砍五刀，停在他身后时刀口一起裂开' },
@@ -72,7 +72,7 @@ const CHARS = {
       k3: { name: '影牢', short: '影牢', cost: 25, cd: 420, desc: '对手脚下长出一圈影刀把他关住，手一握，全部合拢（先看得到影子，走开就能躲）' },
       kd1: { name: '刀浪', short: '刀浪', cost: 20, cd: 330, desc: '小刀往地上一划，一排影刀贴着地冲过去，越冲越高，很远也打得到' },
       kd2: { name: '影遁', short: '影遁', cost: 15, cd: 300, desc: '快被打中的那一下化成影子散开，从他背后砍回来；前后都躲得掉，没人打就只是站着' },
-      kd3: { name: '影抓·双手', short: '影抓', cost: 20, cd: 360, desc: '两只大手一起抓，更快更远，摔得更重' },
+      kd3: { name: '影抓·双手', short: '影抓', cost: 20, cd: 360, desc: '两只大手一起抓，更快更远，摔得更重（看准时机按防御也能弹开）' },
       ka2: { name: '黑月坠', short: '黑月坠', cost: 15, cd: 240, desc: '背后升起一轮黑月，连月亮一起劈开，斜着砸到地下，两边都震得到' }
     },
     trait: { name: '影痕', desc: '技能砍中才留下影痕，平A不算；叠满三道，对手自己的影子就站起来砍他一刀' }
