@@ -6,7 +6,7 @@ function goldRush(F, f) {
   if (f === 12) { sfx('dash'); sfx('swing'); }
   if (f >= 12 && f < 36 && F.ultLock < 0 && !F.ultMiss) {
     const rel = (o.x - F.x) * F.face; F.vx = rel > 70 ? F.face * 21 : F.face * 2; if (f % 2 === 0) F.addGhost();
-    const r = F.strike('ugrab', { x0: 0, x1: 100, y0: -215, y1: -25 }, { src: 'bulk', dmg: 15, type: 'stun', stunT: 200, unblock: true, noScale: true, otg: true, keep: 1, clean: 1, mute: 1, hitstop: 8 });
+    const r = F.strike('ugrab', { x0: 0, x1: 100, y0: ultTop(o), y1: -25 }, { src: 'bulk', dmg: 15, type: 'stun', stunT: 200, unblock: true, noScale: true, otg: true, keep: 1, clean: 1, mute: 1, hitstop: 8 });
     if (r === 'hit') { F.ultLock = f; ultGrab(F, o, ''); F.uf = F.face; F.ux = F.x; ultStop(18); AU.play('ult_gp', { duck: 0.2 }); }
   }
   if (f === 36 && F.ultLock < 0) F.ultMiss = true;

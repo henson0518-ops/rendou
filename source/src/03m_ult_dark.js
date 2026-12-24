@@ -42,7 +42,7 @@ ACT.dark_ult = {
     if (f === 3) sfx('charge'); if (f === DU_SN) { ultStop(DU_SNSTOP); AU.play('ult_dn', { v: 1.1, duck: 1 }); duHush(0.3, 0.08); }
     if (F.maskT <= 0 && (F.ultMiss ? f === 44 : F.ultLock >= 0 && f - F.ultLock === DU_MOFF)) fxq(() => dkUnmask(F));   // 影子散开，口罩从脸上掉下来（只是样子，不是真的变身）
     if (f >= 14 && f < 36 && F.ultLock < 0 && !F.ultMiss) {
-      const x = duReach(f), rot = o.pose.rot, lie = o.pose.ly > 0.3, y = o.y, r = F.strike('ushade', { x0: x - 70, x1: x + 40, y0: -150, y1: 0 }, { src: 'shade', dmg: 26, type: 'stun', stunT: 80, noScale: true, otg: true, keep: 1, clean: 1, mute: 1, hitstop: 8 });
+      const x = duReach(f), rot = o.pose.rot, lie = o.pose.ly > 0.3, y = o.y, r = F.strike('ushade', { x0: x - 70, x1: x + 40, y0: -150, y1: 0 }, { src: 'shade', dmg: 26, type: 'stun', stunT: 80, unblock: true, noScale: true, otg: true, keep: 1, clean: 1, mute: 1, hitstop: 8 });
       if (r === 'hit') {   // 时间停住：他当时是什么姿势就定在什么姿势（跳到一半就停在半空）
         F.ultLock = f; HELD_POSE.still = lie ? HELD_POSE.slump : clonePose(o.pose); ultGrab(F, o, 'still'); o.heldRot = lie ? 0 : rot; o.y = lie ? GROUND : clamp(y, GROUND - 130, GROUND);
         F.uf = F.face; F.ux = clamp(o.x, W / 2 + F.uf * 90 - 190, W / 2 + F.uf * 90 + 190); F.px = F.x; F.uy = o.y; F.ur = o.heldRot; ultStop(DU_LSTOP); AU.play('ult_dg', { v: 0.95, duck: 1.4, dr: 0.16 }); duHush(0.03, 0.5); AU.play('du_stop', { d: 0.06, y: [0.05, 0.03] }); AU.play('du_open', { d: 8 / 60 + 0.02 });   // 口子要在画面中间撕开，太靠墙就往里带一点（换镜头的时候）

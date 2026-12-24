@@ -17,6 +17,10 @@ const LINK_T = 36;
 const CLASH = { win: 10, lock: 90, again: 40, take: 0.4, stag: 26, tie: 4, back: 16 };
 // 完美防御：按下防御后的前 win 帧挡到；lock：隔这么久才给下一次，连点防御不算；stag：近身的对手愣几帧，这期间按技能一定接得上
 const JUST = { win: 12, lock: 40, stag: 34 };
+// 防守体力：按住防御一直扣（hold，约 3 秒用完；正被打得后退的那几帧不扣），挡下一招按它的伤害扣（hit，至少 least）；用完 = 破防，愣 stun 帧，体力补满，之后 imm 帧里不扣，不会一破再破
+//   松开以后先等 wait 帧，才慢慢回（regen，空到满约 5 秒）：点一下松一下不算休息。完美防御不扣
+//   chip / chipN：防住技能 / 平A 时照样掉原伤害的几成
+const GRD = { max: 100, hold: 100 / 180, hit: 0.4, least: 4, wait: 45, regen: 100 / 300, stun: 60, imm: 120, low: 35, chip: 0.35, chipN: 0.12 };
 // 打空要还：平A打空，整下要站满 norm 帧（至少多站 least 帧）才能接下一下——出手慢的人本来就站得久，少罚一点；技能打空多站 skill 帧（只算自己身上打出去的招；飞出去的、埋在地上的还没分出中没中，不算）
 const MISS = { norm: 22, least: 3, skill: 13 };
 const FLOW_KEEP = 24;   // 第三个人：没打中时，提前按的下一招最多记多少帧
@@ -46,7 +50,7 @@ class Fighter {
     this.qT = 0;   // 第三个人：技能途中先记下的下一招是第几帧按的
     // 状态：灼烧 / 感电 / 麻痹 / 完美防御窗口 / 撞墙 / 直播
     this.burn = 0; this.burnT = 0; this.shock = 0; this.shockT = 0; this.shockImm = 0; this.paraT = 0;
-    this.jgWin = 0; this.jgLock = 0; this.clT = 0; this.clLock = 0; this.clSer = -1; this.clF = 0; this.stagT = 0; this.landT = -1; this.actT = 0; this.whN = 0; this.whBig = 0; this.whNx = null; this.whQ = null; this.wallUsed = false; this.liveT = 0; this.liveHits = 0; this.landF = -1;
+    this.jgWin = 0; this.jgLock = 0; this.gst = GRD.max; this.gWait = 0; this.gImm = 0; this.clT = 0; this.clLock = 0; this.clSer = -1; this.clF = 0; this.stagT = 0; this.landT = -1; this.actT = 0; this.whN = 0; this.whBig = 0; this.whNx = null; this.whQ = null; this.wallUsed = false; this.liveT = 0; this.liveHits = 0; this.landF = -1;
     this.bulkT = 0;   // 安皇爆衣变身剩余帧数
     this.boxT = 0; this.atkAcc = 0;   // 隆帝拳王附身剩余帧数、攻速累计
     this.maskT = 0; this.hugF = -1; this.hw = 0; this.gkT = 0; this.gkS = -1; this.gkH = -1; this.gkX = 0; this.gkD = 1; this.gkF = 0; this.gkQ = 0; this.mark = 0; this.markT = 0; this.markCd = 0;   // 暗：戴口罩剩余帧数；mark 是身上被砍的影痕
@@ -124,6 +128,8 @@ class Fighter {
     if (this.dashCd > 0) this.dashCd--; if (this.gkT > 0) this.gkT--; if (this.clT > 0) this.clT--; if (this.clLock > 0) this.clLock--; if (this.stagT > 0) this.stagT--; if (this.inv > 0) this.inv--; if (this.slow > 0) this.slow--;
     if (this.flash > 0) this.flash--; if (this.hurtT > 0) this.hurtT--; if (this.vCd > 0) this.vCd--; if (this.squash > 0) this.squash--; if (this.hidden > 0) this.hidden--; if (this.denyT > 0) this.denyT--;
     if (this.jgWin > 0) this.jgWin--; if (this.jgLock > 0) this.jgLock--; if (this.paraT > 0) this.paraT--; if (this.shockImm > 0) this.shockImm--;
+    if (this.gImm > 0) this.gImm--;
+    if (this.state !== 'guard') { if (this.gWait > 0) this.gWait--; else if (this.gst < GRD.max) this.gst = Math.min(GRD.max, this.gst + GRD.regen); }
     if (this.shock > 0 && --this.shockT <= 0) this.shock = 0;
     if (this.burn > 0) this.burnTick();
     if (this.shock > 0 && this.paraT <= 0 && this.hp > 0 && FRAME % (10 - this.shock * 2) === 0) {
@@ -186,8 +192,11 @@ class Fighter {
     if (this.burnT <= 0) this.burn = 0;
     if (this.hp > 0 && FRAME % (5 - this.burn) === 0) fireAt(this.x + rnd(-26, 26), this.y - rnd(20, 190), 1, 0.5 + this.burn * 0.15);
   }
+  // 按住防御扣体力（每帧）；扣完就破防，回 true
+  guardHold() { this.gWait = GRD.wait; if (this.blockstun > 0 || this.gImm > 0 || game.phase !== 'fight') return false; this.gst -= GRD.hold; if (this.gst > 0) return false; guardBreak(this, this.face * -1); return true; }
   sNeutral(inp) {
     const o = this.opp;
+    if (this.state === 'guard' && this.guardHold()) return;
     if (this.blockstun > 0) { this.blockstun--; this.state = 'guard'; this.vx *= 0.82; this.physics(); return; }
     if (this.state !== 'guard' && Math.abs(o.x - this.x) > 4) this.face = sgn(o.x - this.x);
     if (this.state === 'land' && this.st < 4) { this.vx *= 0.6; this.physics(); return; }

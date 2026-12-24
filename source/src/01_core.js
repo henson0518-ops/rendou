@@ -631,6 +631,7 @@ const SOUNDS = {
   cancel: (a, n) => { const f = n >= 3 ? 1.5 : n === 2 ? 1.25 : 1; a.n(0.12, 0.45, 'bandpass', 1500 * f, 6000, 0, 1.6); a.o('triangle', 1250 * f, 2400 * f, 0.1, 0.1); a.o('sine', 2500 * f, 2500 * f, 0.18, 0.05, 0.04); },
   block: a => a.ui('block', { r: rnd(0.93, 1.08) }),
   blockH: a => a.ui('blockH', { r: rnd(0.96, 1.04) }),
+  gbreak: a => { a.ui('blockH', { r: 0.78, v: 1.05 }); a.ui('counter', { v: 0.6, off: 0.09, r: 0.72 }); a.buf('boneS', 0.8, 0.02); },   // 破防：重防那一声压低，再碎开
   slam: a => { a.n(0.22, 0.7, 'lowpass', 900, 120); a.o('sine', 95, 35, 0.28, 0.6); a.n(0.3, 0.2, 'bandpass', 600, 200, 0.05, 0.8); },
   wall: a => { a.n(0.2, 0.6, 'bandpass', 500, 180, 0, 1.2); a.o('square', 75, 40, 0.2, 0.15); a.n(0.05, 0.5, 'highpass', 2500, 2500, 0.01); },
   jump: a => a.o('square', 260, 620, 0.1, 0.06),

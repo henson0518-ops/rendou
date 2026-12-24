@@ -153,11 +153,11 @@ function applyHit(att, def, p) {
   // 防御
   if (!p.unblock && def.state === 'guard' && def.face === -dirX && def.grounded) {
     if (def.jgWin > 0) { justGuard(att, def, p, dirX, hx, hy); return 'block'; }
-    const chip = Math.max(1, Math.round(p.dmg * 0.12));
+    const chip = Math.max(1, Math.round(p.dmg * (dkSkillHit(att, p) ? GRD.chip : GRD.chipN)));   // 防得住，但技能照样掉三成多
     const c0 = def.hp; def.hp = Math.max(1, def.hp - chip); noteDmg(att, def, c0 - def.hp, 'chip');
     def.blockstun = Math.round(8 + (p.stun || 16) * 0.5);
     def.vx = dirX * Math.min(8, Math.abs(p.kb || 3) * 0.8 + 1);
-    def.en = Math.min(100, def.en + 2.5);
+    if (def.gImm <= 0) { def.gst -= Math.max(GRD.least, p.dmg * GRD.hit); if (def.gst <= 0) { guardBreak(def, dirX); return 'block'; } }   // 按住防御挡招不涨气，还扣体力
     hitFx(hx, hy, 'block', false); sfx(p.heavy || p.dmg >= 55 ? 'blockH' : 'block');
     game.hitstop = Math.max(game.hitstop, 3);
     return 'block';
@@ -304,6 +304,15 @@ function justGuard(att, def, p, dirX, hx, hy) {
     stagger(att, def, dirX, JUST.stag);
     popText(att.x, att.y - 305, '破绽!', '#ffb36b', 26, 42);
   }
+}
+// 破防：防守体力用完，架子被打散，愣在原地 1 秒，谁都能上来打一套；体力当场补满，接下来一小段不扣，不会破了又破
+function guardBreak(def, dirX) {
+  def.setState('stun'); def.stunT = GRD.stun; def.paraT = 0; def.blockstun = 0; def.jgWin = 0; def.vx = dirX * 3; def.pullX = null; def.combo = 0;
+  def.gst = GRD.max; def.gWait = 0; def.gImm = GRD.stun + GRD.imm; def.flash = 3;
+  game.hitstop = Math.max(game.hitstop, 12); game.shake = Math.max(game.shake, 11);
+  sfx('gbreak'); popText(def.x, def.y - 290, '破防!', '#ffb08a', 36, 54);
+  if (def.stats) def.stats.broke = (def.stats.broke || 0) + 1;
+  const F = def; fxq(() => guardShatter(F));
 }
 // 影抓被完美防御弹开：和挡平A 一样不掉血、马上能动；出手的人被自己的影手带着往前一个踉跄，站在面前愣一会儿（比挡平A 多 6 帧，因为要先被拉过来）
 function handBreak(att, def, dirX, hx, hy) {
