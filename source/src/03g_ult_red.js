@@ -1,5 +1,3 @@
-// 三个奥义都防不住，只能躲。冲上去抓人的那两个：对手自己跳起来了，就只抓得到这么高；被打飞在半空的照样抓得到
-const ULT_TOP = 120, ultTop = o => (o.grounded || COMBO_ST.has(o.state) || DOWN_ST.has(o.state) ? -210 : -ULT_TOP);
 // 奥义通用：贴身命中（中间几下不打死人、不出普通火花），打完对手仍处在 held
 function ultHit(F, o, p) {
   const vb = p.vib; if (vb) FXQ.on ? FXQ.fx.push(() => vibrateHit(vb)) : vibrateHit(vb);   // 手机震动
@@ -21,25 +19,26 @@ ACT.red_ult = {
   run(F, f) {
     const o = F.opp;
     if (F.ultLock < 0 && F.y < GROUND) F.y = Math.min(GROUND, F.y + 9);   // 刚离地一点点就放奥义：先落回地面
+    if (f < 14) ultAim(F);
     if (f === 6) { F.boxT = Math.max(F.boxT, 300); sfx('ting'); }
     if (f === 14) { sfx('dash'); sfx('fire'); }
     if (f >= 14 && f < 34 && F.ultLock < 0 && !F.ultMiss) {
-      const rel = (o.x - F.x) * F.face; F.vx = rel > 80 ? F.face * 26 : 0; if (f % 2 === 0) F.addGhost();
-      const r = F.strike('urush', { x0: 0, x1: 110, y0: ultTop(o), y1: -30 }, { src: 'fist', dmg: 30, type: 'stun', stunT: 80, unblock: true, noScale: true, otg: true, keep: 1, clean: 1, mute: 1, hitstop: 6 });
-      if (r === 'hit') { F.ultLock = f; ultGrab(F, o, 'jolt'); F.ux = clamp(F.x, 170, W - 170); ultStop(RA_STOP[0]); AU.play('ult_rp', { v: 0.95 }); }
-      else if (r) F.ultMiss = true;
+      if (f % 2 === 0) F.addGhost();
+      const r = ultRush(F, 'urush', { v: 26, near: 80, x1: 110 }, { src: 'fist', dmg: 30, stunT: 80, hitstop: 6 });
+      if (r === 'hit') { F.ultLock = f; ultGrab(F, o, 'jolt'); o.heldRot = F.uor; F.ux = clamp(F.x, 170, W - 170); ultStop(RA_STOP[0]); AU.play('ult_rp', { v: 0.95 }); }
+      else if (r) ultWhiff(F);
     }
-    if (f === 34 && F.ultLock < 0) { F.ultMiss = true; F.vx *= 0.3; }
-    if (F.ultMiss) { F.vx *= 0.8; if (f >= 44) F.endAct(); return; }
+    if (f === 34 && F.ultLock < 0) { ultWhiff(F); F.vx *= 0.3; }
+    if (F.ultMiss) { F.vx *= 0.8; ultDrop(F); if (f >= 44) F.endAct(); return; }
     if (F.ultLock < 0) return;
     F.inv = Math.max(F.inv, 2);
     const k = f - F.ultLock, d = F.face; F.vx = 0; F.vy = 0;
     if (k < RA_UP) {
-      F.x += (F.ux - F.x) * 0.2; F.y = GROUND;
+      F.x += (F.ux - F.x) * 0.2; F.y = GROUND - ultLift(F.uh, k); if (F.uh > 60 && k === ULT_GRAB.fall) { sfx('land'); dust(F.x, GROUND, 12); }   // 半空抓到的：揪着他一起落地，接着打
       const i = RA_HIT.indexOf(k), n = raN(k), since = k - RA_HIT[n - 1];
       if (i > 0) { ultHit(F, o, { src: 'fist', dmg: 12, vib: i === 9 ? 60 : 18 }); ultStop(RA_STOP[i]); i === 9 ? AU.play('ult_rx', { duck: 0.3, solo: 1 }) : AU.play('ult_rp', { v: 0.72 + i * 0.03, r: 0.94 + i * 0.022 + (i % 2) * 0.05 }); }
       o.heldPose = k > 60 ? 'slump' : n % 2 ? 'jolt' : 'fold';
-      o.x = F.x + d * (84 + 16 * Math.exp(-since * 0.3)); o.y = GROUND;
+      const rx = 84 + 16 * Math.exp(-since * 0.3); o.x = F.x + d * (F.uoh > 50 ? lerp(F.uox, rx, uEase(k / ULT_GRAB.fall)) : rx); o.y = GROUND - ultLift(F.uoh, k); o.heldRot = ultTurn(F, k);
     }
     if (k === RA_UP - 19) AU.play('ult_rc');
     if (k === RA_UP) { ultHit(F, o, { src: 'fist', dmg: 45, up: 1.91, vib: [70, 40, 120] }); ultStop(RA_USTOP); ultPunch(W / 2, H / 2, 0.8, d); AU.play('ult_r1', { duck: 1.2, solo: 1 }); o.heldPose = 'limp'; }
@@ -84,7 +83,7 @@ ACT.red_ult = {
     rumble: k => k < RA_UP ? 3.5 * uSpan(k, 60, 76) : k < RA_LAND ? 5 * uSpan(k, 122, RA_DOWN) + 14 * uSpan(k, RA_DOWN, RA_LAND) : 14 * (1 - uSpan(k, RA_LAND + 10, RA_LAND + 60)),
     cam(F, k) {
       const o = F.opp, mid = F.ux + F.face * 44;
-      if (k < RA_UP + 3) { const n = raN(k), pun = Math.exp(-(k - RA_HIT[Math.max(0, n - 1)]) * 0.35) * 0.05; return { x: mid + F.face * uKey(k, [[0, 0], [57, 26], [74, -14]]), y: uKey(k, [[0, 480], [57, 478], [74, 505]]), z: uKey(k, [[0, 1.1], [8, 1.7, uOut], [57, 1.95], [74, 2.25]]) + pun, r: F.face * uKey(k, [[0, 0], [57, -0.03], [74, 0.045]]) }; }
+      if (k < RA_UP + 3) { const n = raN(k), pun = Math.exp(-(k - RA_HIT[Math.max(0, n - 1)]) * 0.35) * 0.05; return { x: mid + F.face * uKey(k, [[0, 0], [57, 26], [74, -14]]), y: uKey(k, [[0, 480], [57, 478], [74, 505]]) - ultLift(F.uh, k) * 0.6, z: uKey(k, [[0, 1.1], [8, 1.7, F.uh > 60 ? uIn : uOut], [57, 1.95], [74, 2.25]]) + pun, r: F.face * uKey(k, [[0, 0], [57, -0.03], [74, 0.045]]) }; }
       if (k < RA_DOWN) { const a = uSpan(k, RA_UP + 3, RA_SKY + 4); const ty = uKey(k, [[RA_UP + 3, 505], [RA_UP + 8, 430], [RA_SKY, RA_TOP + 20, uOut], [146, RA_TOP - 232], [RA_DOWN, RA_TOP - 250]]); return { sky: 1, x: lerp(mid, clamp(F.ux + F.face * 90, 300, W - 300), uEase(a)), y: ty, z: uKey(k, [[RA_UP + 3, 2.2], [RA_UP + 12, 1.25], [RA_SKY, 1.3], [146, 0.98], [RA_DOWN, 1.04]]), r: F.face * uKey(k, [[RA_UP, 0.04], [RA_UP + 20, -0.05], [RA_DOWN, 0.03]]) }; }
       if (k < RA_LAND) { const q = uIn((k - RA_DOWN - 1) / (RA_LAND - RA_DOWN - 1)); return { sky: 1, x: F.x + F.face * 20, y: lerp(RA_TOP - 250, H / 2, q), z: lerp(1.04, 1, q), r: F.face * lerp(0.03, -0.04, q) }; }
       return { x: F.x, y: uKey(k, [[RA_LAND, 640], [RA_LAND + 24, 420], [240, 430]]), z: uKey(k, [[RA_LAND, 1.02], [RA_LAND + 24, 1.12], [236, 1.5]]) - uSpan(k, 242, RA_END) * 0.45, r: 0 };

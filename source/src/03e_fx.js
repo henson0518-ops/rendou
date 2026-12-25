@@ -53,7 +53,7 @@ function fxClock() {
   FX.f = FRAME; FX.hs = hs; return dt;
 }
 function fxFrame() {   // render 开头调用一次
-  FX.fr = (FX.fr || 0) + 1; const dt = fxClock(); if (!FX.spw && game.p1 && (game.p1.id === 'gold' || game.p2.id === 'gold')) { FX.spw = true; spWarm(); }
+  FX.fr = (FX.fr || 0) + 1; const dt = fxClock(); if (!FX.spw && game.p1 && (game.p1.id === 'gold' || game.p2.id === 'gold')) { FX.spw = true; const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 2; for (const n of ['fx_shark', 'fx_beast']) if (IMG[n]) x.drawImage(IMG[n], 0, 0, 2, 2); }
   if (!FX.dkW && game.p1 && (game.p1.id === 'dark' || game.p2.id === 'dark')) dkWarm();
   if (dt > 0) {
     FX.T += dt; warmCrim(); if (FX.qk) { FX.qk *= Math.pow(0.8, dt); if (FX.qk < 0.3) FX.qk = 0; } if (FX.px || FX.py) { const k = Math.pow(0.7, dt); FX.px *= k; FX.py *= k; if (Math.abs(FX.px) + Math.abs(FX.py) < 0.4) FX.px = FX.py = 0; }
@@ -237,7 +237,7 @@ function fxRibDraw(ctx, t, R) {
 }
 // 一道电弧：uBolt 的轻量版（两遍描边），gold = 金色
 function fxBolt(ctx, x1, y1, x2, y2, seed, o = {}) {
-  const a = o.a === undefined ? 1 : o.a; if (a <= 0.02) return; const w = Math.max(0.6, o.w || 2), len = Math.hypot(x2 - x1, y2 - y1), lv = len > 220 ? 6 : len > 70 ? 5 : 4, main = uBoltPts(x1, y1, x2, y2, seed, o.amp || 0.45, lv), C = o.gold ? RGB.gold : RGB.volt;
+  const a = o.a === undefined ? 1 : o.a; if (a <= 0.02) return; const w = Math.max(0.6, o.w || 2), len = Math.hypot(x2 - x1, y2 - y1), lv = len > 220 ? 6 : len > 70 ? 5 : 4, main = uBoltPts(x1, y1, x2, y2, seed, o.amp || 0.45, lv), C = o.rgb || (o.gold ? RGB.gold : RGB.volt);
   ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = ctx.lineJoin = 'round'; ctx.globalAlpha = 1;
   const line = (P, m, wm) => { ctx.beginPath(); P.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.strokeStyle = `rgba(${C},${(0.13 * a * m).toFixed(3)})`; ctx.lineWidth = w * 7 * wm; ctx.stroke(); ctx.strokeStyle = `rgba(${C},${(0.5 * a * m).toFixed(3)})`; ctx.lineWidth = w * 2.6 * wm; ctx.stroke(); ctx.strokeStyle = o.gold ? `rgba(255,246,222,${(a * m).toFixed(3)})` : `rgba(240,249,255,${(a * m).toFixed(3)})`; ctx.lineWidth = Math.max(0.8, w * wm); ctx.stroke(); };
   line(main, 1, 1); const br = o.br === undefined ? 2 : o.br;
@@ -309,9 +309,9 @@ const fxFloorLight = (x, r, rgb, a, life) => fxAdd({ z: -1, life, draw(c, t) { c
 // 一串地面电弧往两边 / 一边爬
 function fxGroundZap(x, L, n, dirs, gold, life = 14) { for (let i = 0; i < (lite() ? Math.ceil(n / 2) : n); i++) { const d = dirs === 0 ? (i % 2 ? 1 : -1) : dirs, l = L * fxRnd(0.5, 1.05), yo = fxRnd(0, 12), lf = fxRnd(life * 0.6, life * 1.2), w = fxRnd(1.4, 2.8); fxAdd({ z: yo > 7 ? 1 : 0, life: lf, delay: fxRnd(0, 2), draw(c, t, q) { const k = t / lf, g = uOut(t / 4), s = q.seed + (t >> 1) * 7; if (k > 0.5 && uHash(s) < k * 0.6) return; fxBolt(c, x + d * l * Math.max(0, k - 0.45), GROUND + yo, x + d * l * g, GROUND + yo + 3 * Math.sin(s), s, { w: w * (1 - k * 0.6), a: 1 - k * k, amp: 0.2, gold, br: 2 }); } }); } }
 // 定点电弧：from / to 可以是函数（跟着人动）
-const fxZapLine = (from, to, w, life, o = {}) => fxAdd({ z: o.z === undefined ? 1 : o.z, life, delay: o.delay, draw(c, t, q) { const k = t / life, s = q.seed + (t >> 1) * 7; if (k > 0.55 && uHash(s) < (k - 0.4)) return; const a = typeof from === 'function' ? from() : from, b = typeof to === 'function' ? to() : to; fxBolt(c, a[0], a[1], b[0], b[1], s, Object.assign({ w: w * (1 - 0.55 * k), a: 1 - k * k }, o)); if (o.node) fxGlow(c, b[0], b[1], w * 11, o.gold ? RGB.gold : RGB.volt, 0.8 * (1 - k)); } });
+const fxZapLine = (from, to, w, life, o = {}) => fxAdd({ z: o.z === undefined ? 1 : o.z, life, delay: o.delay, draw(c, t, q) { const k = t / life, s = q.seed + (t >> 1) * 7; if (k > 0.55 && uHash(s) < (k - 0.4)) return; const a = typeof from === 'function' ? from() : from, b = typeof to === 'function' ? to() : to; fxBolt(c, a[0], a[1], b[0], b[1], s, Object.assign({ w: w * (1 - 0.55 * k), a: 1 - k * k }, o)); if (o.node) fxGlow(c, b[0], b[1], w * 11, o.rgb || (o.gold ? RGB.gold : RGB.volt), 0.8 * (1 - k)); } });
 // 电缠在一个人身上：关节之间窜
-function fxBodyZap(o, n, life, gold) { const N = ['neck', 'hdF', 'hdB', 'knF', 'knB', 'elF', 'hip']; for (let i = 0; i < n; i++) { const a = N[Math.random() * N.length | 0], b = N[Math.random() * N.length | 0]; if (a !== b) fxZapLine(() => fxPt(o, a), () => fxPt(o, b), fxRnd(1.2, 2.2), life * fxRnd(0.6, 1), { gold, br: 1, delay: fxRnd(0, life * 0.4), amp: 0.5 }); } }
+function fxBodyZap(o, n, life, gold, rgb) { const N = ['neck', 'hdF', 'hdB', 'knF', 'knB', 'elF', 'hip']; for (let i = 0; i < n; i++) { const a = N[Math.random() * N.length | 0], b = N[Math.random() * N.length | 0]; if (a !== b) fxZapLine(() => fxPt(o, a), () => fxPt(o, b), fxRnd(1.2, 2.2), life * fxRnd(0.6, 1), { gold, rgb, br: 1, delay: fxRnd(0, life * 0.4), amp: 0.5 }); } }
 // 天上劈到地上的一道雷
 function fxSkyBolt(x, y, w, life, o = {}) { const ox = o.ox === undefined ? fxRnd(-90, 90) : o.ox; fxZapLine(o.top || [x + ox, -60], [x, y], w, life, Object.assign({ z: 0, br: 5, amp: 0.2, node: true }, o)); fxZapLine(o.top || [x + ox * 0.6 + 30, -60], [x, y], w * 0.5, life * 0.7, Object.assign({ z: 0, br: 3, amp: 0.26 }, o)); fxAdd({ z: 0, life: 7, draw(c, t) { const k = 1 - t / 7; c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.3 * k; const r = 90; c.drawImage(flashSprite(o.gold ? RGB.gold : RGB.volt), x - r, -140, r * 2, y + 200); } }); }
 // 蓄力：四周的火星 / 电丝往手上收
@@ -327,7 +327,7 @@ const fxShade = (x, y, r, a, life) => {   // 身后压暗一块，火和雷才�
 function fxImpact(att, def, x, y, dir, lv, S) {
   const d = dir || 1, a0 = d > 0 ? 0 : Math.PI, up = /_n5$|_d2$|_md1$|_b3$/.test(att.actName || '') || (att.actName === 'red_s2' && lv >= 2) ? -1.05 : /_a2$|_ba2$|_ma2$/.test(att.actName || '') ? 0.35 : -0.12;
   const ang = d > 0 ? up : Math.PI - up, ex = x + d * 26, big = lv >= 2, gy = y > GROUND - 260;
-  if (big) fxShade(x + d * 40, y, 190 + lv * 40, 0.55, 20);
+  if (big) { const q = fxShade(x + d * 40, y, 190 + lv * 40, 0.55, 20); if (/^gold_[^n]/.test(att.actName || '')) q.z = -1; }   // 安皇的技能背后有大家伙，压暗垫在它后面
   // 接触点：一小颗白热，顺着打的方向一道细长的闪
   fxGlowPop(x, y, 22 + lv * 7, '255,255,255', 0.95, 7);
   fxAdd({ z: 1, life: 8, draw(c, t) { const k = 1 - t / 8; c.globalCompositeOperation = 'lighter'; c.translate(x, y); c.rotate(ang + Math.PI / 2); c.scale(1, 0.07); c.globalAlpha = k; drawGlow(c, flashSprite('255,255,255'), 0, 0, (46 + lv * 26) * (0.6 + 0.6 * (1 - k))); c.scale(1, 1 / 0.07); c.rotate(-ang - Math.PI / 2); c.translate(-x, -y); } });

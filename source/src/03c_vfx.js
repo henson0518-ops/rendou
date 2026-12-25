@@ -94,7 +94,8 @@ function drawPartX(ctx, p, k) {
 // 隆帝附身的火在 03e_fx.js 的 fxBodyBack；安皇：背后一层暖光 + 身上偶尔窜过一道金色电弧
 function drawAura(ctx, F) {
   if (F.hp <= 0 || F.state === 'ko' || F.bulkT <= 0) return;
-  uGlow(ctx, F.x, F.y - 115, 140, '255,205,120', 0.26 + 0.08 * Math.sin(FRAME * 0.12)); uGlow(ctx, F.x, F.y + 2, 110, '255,205,120', 0.45, 0.17);
+  const act = F.state === 'action' && (F.actName || '').startsWith('gold_m') ? 0.25 : 1;   // 出招时背后有大家伙，暖光收小，不把它洗白
+  uGlow(ctx, F.x, F.y - 115, 140, '255,205,120', (0.26 + 0.08 * Math.sin(FRAME * 0.12)) * act); uGlow(ctx, F.x, F.y + 2, 110, '255,205,120', 0.45, 0.17);
   const q = Math.floor(FRAME / 3) + F.side * 50, N = ['neck', 'hdF', 'hdB', 'knF', 'knB', 'elF', 'elB'];
   if (uHash(q) < 0.45) { const a = fxPt(F, N[uHash(q + 1) * 7 | 0]), b = fxPt(F, N[uHash(q + 2) * 7 | 0]); ctx.save(); fxBolt(ctx, a[0], a[1], b[0], b[1], q, { w: 1.3, a: 0.75, gold: true, br: 1 }); ctx.restore(); }
 }
@@ -163,6 +164,7 @@ function vfxHit(att, def, x, y, dmg, big, ult, dirX, blood, late) {
   // 手机震动（只是本机的感觉，不影响对战）
   vibrateHit(ult && big ? 90 : big ? 40 : dmg >= 25 ? 18 : 0);
   // 火 / 电 / 气浪：从对手身后喷出去（03e_fx.js）
+  if (late === 4) { bloodFx(x, y, dirX, blood || 0); return; }   // 惊雷安平A：打中的雷在 gPop 里各画各的
   if (late) { if (late === 3) ikNick(att, x, y, dirX || 1); return; }   // 拔刀斩：伤口慢半拍自己爆（03o_dark_basic.js）；3 = 墨影招路过划到的一下（03s_dark_ink2.js）
   fxImpact(att, def, x, y, dirX || 1, big ? (dmg >= 70 || ult ? 3 : 2) : dmg >= 25 ? 1 : 0, S);
   // 喷血最后发，画在火光上面，不会被爆炸的亮光盖掉
@@ -420,8 +422,8 @@ function cancelFx(F, n) {
   const col = { red: '#ff8a4a', gold: '#ffd46b' }[F.id] || '#fff';
   part({ x: F.x, y: F.y - 120, type: 'ring', col, life: 14, size: 26, grow: 9, glow: true });
   part({ x: F.x, y: F.y - 120, type: 'ring', col: '#fff', life: 9, size: 16, grow: 13, glow: true });
-  popText(F.x - F.face * 40, F.y - 300, n >= 3 ? '取消→奥义!' : n === 2 ? '再取消!' : '取消!', '#bff4ff', n >= 2 ? 28 : 24, 36);
-  AU.play('cancel', n);
+  popText(F.x - F.face * 40, F.y - 300, n === 9 ? '取消→奥义!' : n >= 2 ? '再取消!' : '取消!', '#bff4ff', n >= 2 ? 28 : 24, 36);
+  AU.play('cancel', Math.min(n, 3));
 }
 
 // =====================================================================
