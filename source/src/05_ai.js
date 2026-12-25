@@ -8,6 +8,7 @@ const LEVELS = {
   // 噩梦：反应更快，而且会动脑子（smart）：看打中没有再决定连不连、第六下打中再接一轮、对手出招落空或被防住就马上反打、奥义只在打中后接
   nightmare: { think: [2, 6], react: 3, block: 0.94, sub: 0.9, skill: 0.75, combo: 1, aggr: 0.86, ult: 1, dodge: 0.92, cancel: 1, dk: -2, anti: 1, parry: 0.55, jg: 0.3, cl: 0.26, adv: 0.8, smart: true }
 };
+const AI_RICH = 0.2;   // 奥义在冷却、气又多：放技能的概率多加这么多（气留着也没用）
 class AI {
   constructor(me, lv) {
     this.me = me; this.L = LEVELS[lv] || LEVELS.normal; this.inp = new Input(); this.plan = null; this.wait = 30; this.threat = null; this.subDone = false;
@@ -178,7 +179,7 @@ class AI {
     if (me.ultOk && !L.smart && R() < L.ult * 0.3) { this.plan = { k: 'press', a: 'ult' }; return; }
     if (this.tur > 45 && R() < L.aggr) { this.plan = this.crack(dist, toward); return; }   // 对手一直按着防御：专门去破他
     const saving = this.save() && R() < 0.7;
-    if (!saving && R() < L.skill) { const s = this.pickSkill(dist); if (s) { this.plan = { k: 'press', a: 's' + s[1], down: s[0] === 'd' }; return; } }
+    if (!saving && R() < L.skill + (me.ucd > 300 && me.en > 40 ? AI_RICH : 0)) { const s = this.pickSkill(dist); if (s) { this.plan = { k: 'press', a: 's' + s[1], down: s[0] === 'd' }; return; } }
     const r = R();
     if (dist > 260) {
       if (r < L.aggr * 0.6) this.plan = { k: 'walk', dir: toward, t: (rnd(18, 40) | 0) };
@@ -326,7 +327,7 @@ class AI {
         if (p.i < p.n && el >= times[p.i]) { inp.press('atk'); p.i++; }
         if (p.i >= p.n && !p.fin) {
           p.fin = true;
-          if (Math.random() < this.L.cancel && !this.save()) {
+          if (Math.random() < this.L.cancel + (me.ucd > 300 ? AI_RICH : 0) && !this.save()) {
             // 连段收尾：隆帝连拳 / 升龙炎拳，安皇雷鲨 / 皮带鞭
             const list = me.id === 'red' ? ['s2', 'd2'] : ['s2', 's1'];   // 暗：千刃 / 隔空斩
             const s = list[(Math.random() * list.length) | 0];
