@@ -28,7 +28,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   const place = (o) => ev(o => {
     const g = __ND.game, a = g.p1, b = g.p2, K = __ND.KB;
     K.left = K.right = K.down = false; __ND.P1IN.clear(); g.ai2.inp.clear();
-    for (const F of [a, b]) { F.setState('idle'); F.y = 615; F.vx = F.vy = 0; F.hp = 1000; F.en = 100; F.inv = 0; F.combo = 0; F.burn = 0; F.shock = 0; F.shockImm = 0; F.bulkT = 0; F.boxT = 0; F.jgWin = 0; F.jgLock = 0; F.blockstun = 0; F.slow = 0; F.hitstun = 0; for (const k in F.cd) F.cd[k] = 0; F.pullX = null; F.qSk = null; F.link = null; }
+    for (const F of [a, b]) { F.setState('idle'); F.y = 615; F.vx = F.vy = 0; F.hp = 1000; F.en = 100; F.ucd = 0; F.inv = 0; F.combo = 0; F.burn = 0; F.shock = 0; F.shockImm = 0; F.bulkT = 0; F.boxT = 0; F.jgWin = 0; F.jgLock = 0; F.blockstun = 0; F.slow = 0; F.hitstun = 0; for (const k in F.cd) F.cd[k] = 0; F.pullX = null; F.qSk = null; F.link = null; }
     g.ents = []; g.parts = []; g.hitstop = 0; g.slow = 0; g.cutin = null; g.react = null; g.timer = 99 * 60;
     a.x = o.ax; b.x = o.bx; a.face = Math.sign(b.x - a.x); b.face = -a.face;
   }, o);
@@ -404,7 +404,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
 
   // ================= 安皇·爆衣变身 =================
   const press = async (k, down) => { await ev(([k, d]) => { __ND.KB.down = d; __ND.P1IN.press(k); }, [k, !!down]); await step(1); await ev(() => { __ND.KB.down = false; }); };
-  const refill = () => ev(() => { const a = __ND.game.p1; a.en = 100; for (const k in a.cd) a.cd[k] = 0; });
+  const refill = () => ev(() => { const a = __ND.game.p1; a.en = 100; a.ucd = 0; for (const k in a.cd) a.cd[k] = 0; });
   // 记录播了哪些语音（真人录音），并确认 mp3 能解码
   await ev(() => { const A = __ND.AU; A.init(); window.__vlog = []; const v = A.voice.bind(A); A.voice = (n, vol) => { window.__vlog.push(n); v(n, vol); }; });
   await p.waitForFunction(() => __ND.AU.vbuf.goldUlt && __ND.AU.vbuf.goldWin && __ND.AU.vbuf.redOi, null, { timeout: 5000 }).catch(() => {});

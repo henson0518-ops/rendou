@@ -9,7 +9,7 @@ function goldRush(F, f) {
     const r = F.strike('ugrab', { x0: 0, x1: 100, y0: ultTop(o), y1: -25 }, { src: 'bulk', dmg: 15, type: 'stun', stunT: 200, unblock: true, noScale: true, otg: true, keep: 1, clean: 1, mute: 1, hitstop: 8 });
     if (r === 'hit') { F.ultLock = f; ultGrab(F, o, ''); F.uf = F.face; F.ux = F.x; ultStop(18); AU.play('ult_gp', { duck: 0.2 }); }
   }
-  if (f === 36 && F.ultLock < 0) F.ultMiss = true;
+  if (f === 36 && F.ultLock < 0) ultWhiff(F);
   if (F.ultMiss) { F.vx *= 0.8; if (f >= 50) F.endAct(); return -1; }
   if (F.ultLock < 0) return -1;
   F.inv = Math.max(F.inv, 2); F.vx = 0; F.vy = 0;   // 演出中不会被地雷之类打断

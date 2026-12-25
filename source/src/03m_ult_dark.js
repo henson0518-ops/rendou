@@ -46,9 +46,9 @@ ACT.dark_ult = {
       if (r === 'hit') {   // 时间停住：他当时是什么姿势就定在什么姿势（跳到一半就停在半空）
         F.ultLock = f; HELD_POSE.still = lie ? HELD_POSE.slump : clonePose(o.pose); ultGrab(F, o, 'still'); o.heldRot = lie ? 0 : rot; o.y = lie ? GROUND : clamp(y, GROUND - 130, GROUND);
         F.uf = F.face; F.ux = clamp(o.x, W / 2 + F.uf * 90 - 190, W / 2 + F.uf * 90 + 190); F.px = F.x; F.uy = o.y; F.ur = o.heldRot; ultStop(DU_LSTOP); AU.play('ult_dg', { v: 0.95, duck: 1.4, dr: 0.16 }); duHush(0.03, 0.5); AU.play('du_stop', { d: 0.06, y: [0.05, 0.03] }); AU.play('du_open', { d: 8 / 60 + 0.02 });   // 口子要在画面中间撕开，太靠墙就往里带一点（换镜头的时候）
-      } else if (r) { F.ultMiss = true; duHush(1, 0.8); }
+      } else if (r) { ultWhiff(F); duHush(1, 0.8); }
     }
-    if (f === 36 && F.ultLock < 0 && !F.ultMiss) { F.ultMiss = true; duHush(1, 0.8); }
+    if (f === 36 && F.ultLock < 0 && !F.ultMiss) { ultWhiff(F); duHush(1, 0.8); }
     if (F.ultMiss) { if (f >= 52) F.endAct(); return; }
     if (F.ultLock < 0) return;
     F.inv = Math.max(F.inv, 2);

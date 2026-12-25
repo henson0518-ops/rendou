@@ -15,6 +15,8 @@ class AI {
     this.near = me.id === 'dark' ? 152 : 92; this.keep = me.id === 'dark' ? 133 : 80;   // 多近开始平A、离多远要跟上去：拿巨刀的人不用贴那么近
   }
   can(k) { const me = this.me, [, sk] = me.skillOf(k); if (me.cd[sk.cdKey || k] > 0) return false; return me.en >= me.costOf(sk, me.id + '_' + me.skillOf(k)[0]); }
+  // 快攒够奥义了，先省着气；奥义还在冷却、等它好了气也早够了，就照常放技能
+  save() { const me = this.me; return me.en >= ULT_COST - 30 && me.en < ULT_COST && me.ucd >= 0 && me.ucd < 300; }
   tick() {
     const me = this.me, op = me.opp, L = this.L, inp = this.inp;
     inp.left = inp.right = inp.down = false;
@@ -83,7 +85,7 @@ class AI {
       this.cxSer = me.actSerial; this.cx = null;
       if (Math.random() < this.L.cancel * 0.6) {
         const low = GROUND - me.y < 60;
-        if (low && me.en >= ULT_COST && dist < 330 && Math.random() < this.L.ult * 0.5) this.cx = 'ult';
+        if (low && me.ultOk && dist < 330 && Math.random() < this.L.ult * 0.5) this.cx = 'ult';
         else {
           const list = (low ? (me.id === 'red' ? ['s2', 'd2', 'd3', 's1'] : me.id === 'dark' ? ['s2', 'd1', 's1', 'd3'] : ['s2', 's1', 'd1', 'd3']) : ['a2']).filter(k => this.can(k) && !me.skUsed.has(me.id + '_' + me.skillOf(k)[0]));
           if (list.length) this.cx = list[(Math.random() * list.length) | 0];
@@ -170,12 +172,12 @@ class AI {
     if (op.stagT > 6 && op.state === 'hit' && R() < L.combo) { const k = this.clashKey(dist); if (k) { this.plan = { k: 'press', a: 's' + k[1] }; return; } }   // 对手被弹开愣着：放技能一定接得上
     if (op.state === 'whiff' && dist < 210 && R() < L.combo) { this.plan = { k: 'combo', n: 6 }; return; }   // 对手打空了站着收招：上去打
     if (op.state === 'stun' || (op.state === 'hit' && op.hitstun > 14)) {
-      if (me.en >= ULT_COST && R() < L.ult) { this.plan = { k: 'press', a: 'ult' }; return; }
+      if (me.ultOk && R() < L.ult) { this.plan = { k: 'press', a: 'ult' }; return; }
       this.plan = { k: 'combo', n: R() < L.combo ? (R() < 0.6 ? 6 : 3) : 2 }; return;
     }
-    if (me.en >= ULT_COST && !L.smart && R() < L.ult * 0.3) { this.plan = { k: 'press', a: 'ult' }; return; }
+    if (me.ultOk && !L.smart && R() < L.ult * 0.3) { this.plan = { k: 'press', a: 'ult' }; return; }
     if (this.tur > 45 && R() < L.aggr) { this.plan = this.crack(dist, toward); return; }   // 对手一直按着防御：专门去破他
-    const saving = me.en >= ULT_COST - 30 && me.en < ULT_COST && R() < 0.7;
+    const saving = this.save() && R() < 0.7;
     if (!saving && R() < L.skill) { const s = this.pickSkill(dist); if (s) { this.plan = { k: 'press', a: 's' + s[1], down: s[0] === 'd' }; return; } }
     const r = R();
     if (dist > 260) {
@@ -199,7 +201,7 @@ class AI {
   // 对付一直按着防御的人：有气就放奥义，不然用防不住的招，再不然贴上去打满六下，把他的体力打光
   crack(dist, toward) {
     const me = this.me, L = this.L, R = Math.random, K = { red: me.boxT > 0 ? [['s3', 0, 150]] : [], gold: me.bulkT > 0 ? [['s2', 0, 95]] : [['s2', 60, 350]], dark: [['d3', 100, me.maskT > 0 ? 480 : 380]] }[me.id];
-    if (me.en >= ULT_COST && dist < 420 && R() < L.ult) return { k: 'press', a: 'ult' };
+    if (me.ultOk && dist < 420 && R() < L.ult) return { k: 'press', a: 'ult' };
     for (const [k, a, b] of K) if (dist > a && dist < b && this.can(k) && R() < 0.6) return { k: 'press', a: 's' + k[1], down: k[0] === 'd' };
     return dist > 260 ? { k: 'walk', dir: toward, t: 16 } : { k: 'combo', n: 6 };
   }
@@ -217,7 +219,7 @@ class AI {
     if (!open) return false;
     if (this.punSer === op.actSerial + op.state) return false;
     this.punSer = op.actSerial + op.state;
-    if (me.en >= ULT_COST && dist < 260 && (op.state === 'stun' || op.state === 'action')) { this.plan = null; this.inp.press('ult'); this.wait = 6; return true; }
+    if (me.ultOk && dist < 260 && (op.state === 'stun' || op.state === 'action')) { this.plan = null; this.inp.press('ult'); this.wait = 6; return true; }
     this.plan = { k: 'combo', n: 6 }; this.threat = null;
     return false;
   }
@@ -250,7 +252,7 @@ class AI {
   }
   finisher() {
     const me = this.me;
-    if (me.en >= ULT_COST) return 'ult';
+    if (me.ultOk) return 'ult';
     const list = (me.id === 'red' ? (me.boxT > 0 ? ['s2', 's3', 's1', 'd3'] : ['s2', 'd2', 's1', 'd3']) : me.id === 'dark' ? ['s2', 's1', 'd1'] : (me.bulkT > 0 ? ['s2', 's1', 's3', 'd3'] : ['s1', 's2', 'd3', 'd1'])).filter(k => this.can(k));
     return list[0] || null;
   }
@@ -324,7 +326,7 @@ class AI {
         if (p.i < p.n && el >= times[p.i]) { inp.press('atk'); p.i++; }
         if (p.i >= p.n && !p.fin) {
           p.fin = true;
-          if (Math.random() < this.L.cancel && (me.en < ULT_COST - 30 || me.en >= ULT_COST)) {
+          if (Math.random() < this.L.cancel && !this.save()) {
             // 连段收尾：隆帝连拳 / 升龙炎拳，安皇雷鲨 / 皮带鞭
             const list = me.id === 'red' ? ['s2', 'd2'] : ['s2', 's1'];   // 暗：千刃 / 隔空斩
             const s = list[(Math.random() * list.length) | 0];

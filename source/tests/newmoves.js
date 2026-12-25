@@ -104,5 +104,18 @@ load().then(N => {
   { const [a, b, I] = start('gold', 'red'); a.x = 500; b.x = 590; a.en = 60; a.bulkT = 900; a.beginAct('gold_md1'); let pk = 0, pn = 0, ok2 = false; run(160, i => { if (a.hitSer === a.actSerial && a.actName === 'gold_md1' && a.actF > 14 && !pk) { pk = 1; IN.press('atk'); } if (a.actName === 'airk' && a.hitSer === a.actSerial && !pn) { pn = 1; IN.press('atk'); } if (a.actName === 'gold_n1' && a.hitSer === a.actSerial && b.combo >= 3) ok2 = true; return !ok2; }); ok(ok2, '惊雷安变身：上勾 → 空中踢 → 落地平A，只按一次也接得上'); }
   for (const id of ['gold', 'red', 'dark']) { const [a, b, I] = start('red', id); a.x = 200; b.x = 900; I.press('jump'); let up = -1, land = -1; run(90, i => { if (up < 0 && b.y < G0) up = i; if (up >= 0 && land < 0 && b.grounded) land = i; }); ok(up >= 3 && up <= 6 && land - up >= 30 && land - up <= 40, `${id} 起跳先蹲 ${up} 帧，单跳在空中 ${land - up} 帧`); }
   { const [a, b, I] = start('red', 'gold'); a.x = 200; b.x = 900; I.press('jump'); run(44, () => true); let k = -1; for (let i = 0; i < 40; i++) { if (b.grounded && b.state !== 'land' && k < 0) { k = i; I.press('jump'); } N.tick(); if (k >= 0 && b.y < G0) { ok(i - k >= 8, `刚落地又跳要多蹲：${i - k} 帧`); break; } } }
+  // ---------- 奥义：打空气降到 10、放完有冷却（ULT_RULE） ----------
+  const UR = N.ULT_RULE;
+  for (const id of ['red', 'gold', 'dark']) {
+    const cast = (en, how) => { const [a, b, I] = start(id, id === 'gold' ? 'red' : 'gold'); a.x = 400; b.x = how === 'far' ? 1200 : 600; a.en = en; IN.press('ult'); let at = null, miss = null, t = 0, hit = 0;
+      run(1400, () => { if (how === 'inv' && a.act && a.act.ult && a.ultLock < 0) b.inv = 5; if (a.ultLock >= 0 && a.act && a.act.ult) hit = 1; if (a.ultMiss && miss === null) miss = a.en; if (a.ucd > 0 && at === null) { at = [a.state, b.state, a.ucd]; return false; } t++; }); return { a, b, at, miss, hit }; };
+    const far = cast(100, 'far'), inv = cast(95, 'inv'), low = cast(78, 'far'), hit = cast(100);
+    ok(!far.hit && !inv.hit && Math.abs(far.miss - 10) < 0.2 && Math.abs(inv.miss - 10) < 0.2, `${id} 奥义打空（离太远 / 对手无敌），气降到 10：${far.miss} / ${inv.miss}`);
+    ok(low.miss > 3 && low.miss < 8, `${id} 打空时本来就不到 10 的不补：${low.miss.toFixed(1)}`); ok(hit.hit && hit.miss === null && hit.a.en > 25, `${id} 打中了不降：演完还有 ${hit.a.en.toFixed(0)}`);
+    for (const how of ['far', '']) { const { a, b, at } = cast(100, how), free = F => F.state !== 'held' && F.state !== 'down' && F.state !== 'getup' && F.state !== 'launched' && !(F.act && F.act.ult); ok(at && at[2] === UR.cd && free(a) && free(b), `${id} ${how ? '打空' : '打中'}以后，两个人都能动了才开始数：${at}`);
+      a.en = 100; const n0 = a.ultN; IN.press('ult'); run(3); ok(a.ultN === n0 && !a.ultOk && a.en === 100, `${id} 冷却中按奥义放不出来，气不扣`); a.trySkill('s1'); ok(a.en < 100, `${id} 冷却中技能照放`); run(100); a.setState('idle'); let k = 0; run(UR.cd + 60, () => { a.en = 100; b.x = 1200; a.x = 300; if (a.ultOk) return false; k++; }); IN.press('ult'); run(3); ok(a.ultN === n0 + 1, `${id} 冷却完又能放`); }
+  }
+  { const [a, b] = start('red', 'gold'); a.ucd = 500; a.reset(); ok(a.ucd === 0, '每回合开始冷却归零'); a.ucd = 500; const s = N.rbSave(); a.ucd = 3; a.enGT = 9; N.rbLoad(s); ok(g.p1.ucd === 500 && g.p1.enGT === 0, '冷却进了回滚存档'); }
+  { N.SETTINGS.train.meter = 'inf'; N.startMatch({ pc: 'red', vsc: 'gold', diff: 'easy', stage: 'roof', train: true }); g.p1.ucd = 900; N.tick(); ok(g.p1.ucd === 0, '训练场无限气：奥义没有冷却'); g.train.meter = 'norm'; g.train.cd = 'norm'; g.p1.ucd = 900; N.tick(); ok(g.p1.ucd === 899, '训练场气和冷却都选正常：和对战一样'); }
   console.log(bad ? `没通过 ${bad} 项` : '全部通过'); process.exit(bad ? 1 : 0);
 }).catch(e => { console.log('测试中断 ' + e.stack); process.exit(3); });

@@ -27,9 +27,9 @@ ACT.red_ult = {
       const rel = (o.x - F.x) * F.face; F.vx = rel > 80 ? F.face * 26 : 0; if (f % 2 === 0) F.addGhost();
       const r = F.strike('urush', { x0: 0, x1: 110, y0: ultTop(o), y1: -30 }, { src: 'fist', dmg: 30, type: 'stun', stunT: 80, unblock: true, noScale: true, otg: true, keep: 1, clean: 1, mute: 1, hitstop: 6 });
       if (r === 'hit') { F.ultLock = f; ultGrab(F, o, 'jolt'); F.ux = clamp(F.x, 170, W - 170); ultStop(RA_STOP[0]); AU.play('ult_rp', { v: 0.95 }); }
-      else if (r) F.ultMiss = true;
+      else if (r) ultWhiff(F);
     }
-    if (f === 34 && F.ultLock < 0) { F.ultMiss = true; F.vx *= 0.3; }
+    if (f === 34 && F.ultLock < 0) { ultWhiff(F); F.vx *= 0.3; }
     if (F.ultMiss) { F.vx *= 0.8; if (f >= 44) F.endAct(); return; }
     if (F.ultLock < 0) return;
     F.inv = Math.max(F.inv, 2);
