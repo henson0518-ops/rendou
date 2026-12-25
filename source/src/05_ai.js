@@ -11,7 +11,7 @@ const LEVELS = {
 class AI {
   constructor(me, lv) {
     this.me = me; this.L = LEVELS[lv] || LEVELS.normal; this.inp = new Input(); this.plan = null; this.wait = 30; this.threat = null; this.subDone = false;
-    this.aaRoll = null; this.trapSeen = {}; this.stanceSeen = -1; this.uj = 0; this.tur = 0; me.isAI = true;
+    this.aaRoll = null; this.trapSeen = {}; this.stanceSeen = -1; this.ur = -1; this.us = -1; this.tur = 0; me.isAI = true;
     this.near = me.id === 'dark' ? 152 : 92; this.keep = me.id === 'dark' ? 133 : 80;   // 多近开始平A、离多远要跟上去：拿巨刀的人不用贴那么近
   }
   can(k) { const me = this.me, [, sk] = me.skillOf(k); if (me.cd[sk.cdKey || k] > 0) return false; return me.en >= me.costOf(sk, me.id + '_' + me.skillOf(k)[0]); }
@@ -20,17 +20,17 @@ class AI {
     inp.left = inp.right = inp.down = false;
     if (game.phase !== 'fight') { this.plan = null; return; }
     const dx = op.x - me.x, dist = Math.abs(dx), toward = dx > 0 ? 'right' : 'left', away = dx > 0 ? 'left' : 'right';
+    const ulting = op.state === 'action' && op.act && op.act.ult && op.ultLock < 0 && !op.ultMiss;   // 对手的奥义已经出手、还没抓到人
     if (me.state === 'hit' || me.state === 'launched') {
       this.plan = null;
+      if (ulting && this.us !== op.ultN) { this.us = op.ultN; if (me.en >= 25 && me.hp > 0 && Math.random() < L.sub * 0.5) inp.press('dash'); return; }   // 正挨着打，对手接奥义：用替身逃
       if (!this.subDone && me.en >= 25 && me.combo >= 2 && me.hp > 0) { this.subDone = true; if (Math.random() < L.sub) inp.press('dash'); }
       return;
     }
     if (NEUTRAL.has(me.state) || me.state === 'air') this.subDone = false;
     const neutral = NEUTRAL.has(me.state);
     this.tur = op.state === 'guard' ? this.tur + 1 : Math.max(0, this.tur - 3);   // 对手已经按住防御多久了
-    if (this.uj) {   // 躲奥义：跳起来以后按住后退，过一会儿在空中再跳一下
-      if (me.state !== 'air') { if (FRAME > this.uj) this.uj = 0; } else { inp[away] = true; if (FRAME >= this.uj) { this.uj = 0; inp.press('jump'); } return; }
-    }
+    if (this.ur === op.ultN && ulting && (neutral || me.state === 'air')) { inp[away] = true; this.plan = null; return; }   // 躲奥义：跳起来也会被抓，只能往外走，走出去就抓不到
     if (this.skillCancel(dist)) return;
     // 对空：对手每跳一次只掷一次骰子
     if (op.grounded) this.aaRoll = null;
@@ -62,7 +62,7 @@ class AI {
         const A = op.act;
         if (op.state === 'action' && A && op.actName === this.threat.act && op.actF > (A.hitF || 4) - 3) { this.threat.resp = 'guard'; inp.down = true; this.plan = null; return; }
         inp.down = true; inp.press('s2'); this.threat.resp = 'done'; this.plan = null; return; }
-      if (r === 'ultjump') { inp[away] = true; inp.press('jump'); this.uj = FRAME + 9 + (rnd(0, 5) | 0); this.threat.resp = 'done'; this.plan = null; return; }
+      if (r === 'ultrun') { this.ur = op.ultN; inp[away] = true; if (dist > 440 && dist < 520) inp.press('jump'); this.threat.resp = 'done'; this.plan = null; return; }   // 差一点点就在外面：往后跳比走快
       if (r === 'jump') { inp[away] = true; inp.press('jump'); this.threat.resp = 'done'; this.plan = null; return; }
       if (r === 'back') { inp[away] = true; inp.press('dash'); this.threat.resp = 'done'; this.plan = null; return; }
     }
@@ -124,7 +124,7 @@ class AI {
   }
   chooseResp(th, dist) {
     const L = this.L, r = Math.random(), me = this.me, op = me.opp;
-    if (th.kind === 'ult') return r < L.dodge ? 'ultjump' : 'none';   // 奥义防不住：特写一放完就往后跳
+    if (th.kind === 'ult') return r < L.dodge ? 'ultrun' : 'none';   // 奥义防不住、跳也躲不掉：特写一放完就往外走
     const g = this.resp0(th, dist, r); return g === 'guard' && me.gst < GRD.low && Math.random() < L.dodge ? 'jump' : g;   // 防守体力快没了：改成跳开，不硬撑到破防
   }
   resp0(th, dist, r) {

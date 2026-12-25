@@ -2,15 +2,16 @@
 function goldRush(F, f) {
   const o = F.opp;
   if (F.ultLock < 0 && F.y < GROUND) F.y = Math.min(GROUND, F.y + 9);
+  if (f < 12) ultAim(F);
   if (f === 6) { if (F.bulkT <= 0) sfx('crack'); F.bulkT = Math.max(F.bulkT, 600); sfx('heavy'); game.shake = Math.max(game.shake, 8); }
   if (f === 12) { sfx('dash'); sfx('swing'); }
   if (f >= 12 && f < 36 && F.ultLock < 0 && !F.ultMiss) {
-    const rel = (o.x - F.x) * F.face; F.vx = rel > 70 ? F.face * 21 : F.face * 2; if (f % 2 === 0) F.addGhost();
-    const r = F.strike('ugrab', { x0: 0, x1: 100, y0: ultTop(o), y1: -25 }, { src: 'bulk', dmg: 15, type: 'stun', stunT: 200, unblock: true, noScale: true, otg: true, keep: 1, clean: 1, mute: 1, hitstop: 8 });
-    if (r === 'hit') { F.ultLock = f; ultGrab(F, o, ''); F.uf = F.face; F.ux = F.x; ultStop(18); AU.play('ult_gp', { duck: 0.2 }); }
+    if (f % 2 === 0) F.addGhost();
+    const r = ultRush(F, 'ugrab', { v: 21, near: 70, creep: 2, x1: 100, y1: -25 }, { src: 'bulk', dmg: 15, stunT: 200, hitstop: 8 });
+    if (r === 'hit') { F.ultLock = f; ultGrab(F, o, ''); o.heldRot = F.uor; F.uf = F.face; F.ux = F.x; ultStop(18); AU.play('ult_gp', { duck: 0.2 }); }
   }
-  if (f === 36 && F.ultLock < 0) ultWhiff(F);
-  if (F.ultMiss) { F.vx *= 0.8; if (f >= 50) F.endAct(); return -1; }
+  if (f === 36 && F.ultLock < 0) { ultWhiff(F); F.vx *= 0.3; }   // 没抓到就刹住，不从人身边滑过去
+  if (F.ultMiss) { F.vx *= 0.8; ultDrop(F); if (f >= 50) F.endAct(); return -1; }
   if (F.ultLock < 0) return -1;
   F.inv = Math.max(F.inv, 2); F.vx = 0; F.vy = 0;   // 演出中不会被地雷之类打断
   return f - F.ultLock;
@@ -94,7 +95,7 @@ ACT.gold_ult = {
     const o = F.opp, k = goldRush(F, f); if (k < 0) return; const d = F.uf;
     if (k === 0) { F.uc = clamp(F.x, 330, W - 330); F.ugx = o.x; F.ugy = o.y; AU.play('ult_lw', { bed: 1 }); }   // 风和闷雷从抓住一直响到摔完，一条声音，中间每一下都叠在它上面
     F.y = GROUND; F.x = lerp(F.x, F.uc, 0.1); if (k > 60) F.x = F.uc; F.face = d;
-    if (k < GL_TOSS) { holdSwing(F, glSwing(k), 150); const e = uEase(k / 9); o.x = lerp(F.ugx, o.x, e); o.y = lerp(F.ugy, o.y, e); o.heldRot *= e; o.heldPose = 'limp'; }   // 从站着被抓的样子，几帧里被抱起来放倒，不是一下翻过去
+    if (k < GL_TOSS) { holdSwing(F, glSwing(k), 150); const e = uEase(k / 9); o.x = lerp(F.ugx, o.x, e); o.y = lerp(F.ugy, o.y, e); o.heldRot = lerp(F.uor, o.heldRot, e); o.heldPose = 'limp'; }   // 从站着被抓的样子，几帧里被抱起来放倒，不是一下翻过去
     if (k >= GL_TOSS && k < GL_WIND) { const p = glFoeA(Math.min(glGT(k), 140)); o.x = clamp(F.uc + d * p[0], ARENA_L, ARENA_R); o.y = p[1] + 130; o.face = -d; o.heldPose = k < GL_THROW ? 'limp' : 'fold'; o.heldRot = -p[2]; }
     if (k === GL_TOSS) { ultHit(F, o, { src: 'bulk', dmg: 16, vib: 40 }); ultStop(5); AU.play('ult_l1', { duck: 0.4, solo: 1, cut: 0.22 }); }
     if (k === GL_GRIP) AU.play('ult_l2', { duck: 0.5 });
@@ -370,8 +371,9 @@ function glHeld(ctx, F, t, C) {   // 枪还在手里
 }
 // 惊雷安自己：姿势是时间表上算出来的；画的是另存的一份，不碰对战状态
 const glOff = (F, t) => (F.ux - F.uc) * F.uf * (1 - uEase(t / 40));   // 靠墙抓到人时，几步挪回站位
+const glLift = (F, t) => ultLift(F.uh, t, 13);   // 半空抓到人：抱着他落回地面（t 是片子的格数，顿帧时也在落）
 function glSelf(ctx, F, t, C) {
-  const one = (T, al) => { const v = glThrower(T), q = Object.create(F), p = new Array(14).fill(0); p[11] = v.tw; p[13] = v.bd; q.update = null; q.pose = T < 12 ? Object.assign(glMix(F.pose, v.pose, uEase(T / 12)), {}) : v.pose; q.hk = [0, 0]; for (const h of glGrips(T)) q.hk[h.n === 'F' ? 0 : 1] = 'none'; q.sk = {}; q.face = 1; q.x = 0; q.y = GROUND; q.state = 'action'; q.mo = Object.assign({}, F.mo, { p, wF: 0, wB: 0 }); computeSkel(q); const a = glPj(C, v.x + glOff(F, T), GROUND, 0); ctx.save(); ctx.globalAlpha *= al; ctx.translate(a[0], a[1]); ctx.scale(a[2], a[2]); if (al === 1) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(0, 4, 66, 11, 0, 0, TAU); ctx.fill(); } ctx.translate(0, -GROUND); if (al === 1 && t > 40) uRim(ctx, q, '#a9ccff', 2, -2, 0.7 * uSpan(t, 40, 70)); drawFighter(ctx, q); ctx.restore(); };
+  const one = (T, al) => { const v = glThrower(T), q = Object.create(F), p = new Array(14).fill(0); p[11] = v.tw; p[13] = v.bd; q.update = null; q.pose = T < 12 ? Object.assign(glMix(F.pose, v.pose, uEase(T / 12)), {}) : v.pose; q.hk = [0, 0]; for (const h of glGrips(T)) q.hk[h.n === 'F' ? 0 : 1] = 'none'; q.sk = {}; q.face = 1; q.x = 0; q.y = GROUND; q.state = 'action'; q.mo = Object.assign({}, F.mo, { p, wF: 0, wB: 0 }); computeSkel(q); const a = glPj(C, v.x + glOff(F, T), GROUND, 0); ctx.save(); ctx.globalAlpha *= al; ctx.translate(a[0], a[1]); ctx.scale(a[2], a[2]); if (al === 1) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(0, 4, 66, 11, 0, 0, TAU); ctx.fill(); } ctx.translate(0, -GROUND - glLift(F, T)); if (al === 1 && t > 40) uRim(ctx, q, '#a9ccff', 2, -2, 0.7 * uSpan(t, 40, 70)); drawFighter(ctx, q); ctx.restore(); };
   if (t > 183 && t < 204) for (const [b, al] of [[2.4, 0.16], [1.2, 0.26]]) one(t - b, al); one(t, 1); glHands(ctx, F, t, C);
 }
 // 手扣在枪上：手掌后面那只拳头已经画了，这里把枪杆压回手掌上，再盖上手指；电从握住的地方顺着手臂往上爬
@@ -444,7 +446,7 @@ const GL_FELL = { held: 1, launched: 1, down: 1, ko: 1 };   // 对手还倒着�
 const glLimp = { lean: -0.3, bob: 0, hd: -0.45, aF: [2.3, 0.35], aB: [-1.0, -0.2], lF: [0.55, -0.8], lB: [-0.35, -0.5] };
 function glRide(ctx, F, k, C) {
   const t = C.t, o = F.opp, cs = Math.max(0, C.s); let X, Y, sz, r, ps;
-  if (t < GT.tip) { const p = glFoeA(t), off = glOff(F, t), e = uEase(t / 14), c0 = [(F.ugx - F.uc) * F.uf, F.ugy - 90]; X = lerp(c0[0], p[0] + off, e); Y = lerp(c0[1], p[1], e); r = p[2]; sz = lerp(1, 1.35, uEase(uSpan(t, 150, 205))); ps = e < 1 ? glMix(o.pose, glLimp, e) : glLimp; }
+  if (t < GT.tip) { const p = glFoeA(t), off = glOff(F, t), e = uEase(t / 14), c0 = [(F.ugx - F.uc) * F.uf, F.ugy - 90]; X = lerp(c0[0], p[0] + off, e); Y = lerp(c0[1], p[1], e); r = p[2] - ultTurn(F, t, 14); sz = lerp(1, 1.35, uEase(uSpan(t, 150, 205))); ps = e < 1 ? glMix(o.pose, glLimp, e) : glLimp; }
   else { const T = glTip(t), g = lerp(40, 52, uSpan(t, GT.tip, GT.tip + 20)) * 1.2; X = T[0] + Math.cos(T[2]) * g; Y = T[1] - Math.sin(T[2]) * g; sz = lerp(1.35, 1.2, uSpan(t, GT.tip, 260)); const a = lerp(-T[2], -0.3, uSpan(cs, 0, 0.88)), w = uOut((t - GT.tip) / 7); r = lerp(glFoeA(t)[2], a, w); ps = glMix(glLimp, glFold(t), w); if (t >= GT.mt) ps = glMix(ps, { ...glFold(t), hd: -0.35, lean: 0.7 }, uSpan(t, GT.mt, GT.mt + 6)); }
   const q = glPj(C, X, Y, 0), s = q[2], T = t >= GT.throw ? glTip(t) : null, inn = X - glPath().H[0]; if (inn > 130) return; if (q[3] < 60 || (t < GT.tip && q[0] > W + VX + 900)) return;
   if (t < GT.tip) {   // 几道雷从云里拖着他

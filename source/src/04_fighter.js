@@ -18,10 +18,8 @@ const LINK_T = 36;
 const CHAIN = { cost: 0.5, down: 16, gap: 92, gapS: 124, step: 32, air: 64, slip: 5, hold: 30 };
 const comboOn = F => { const o = F.opp; return o.combo > 0 && o.hp > 0 && FRAME - o.cbF <= COMBO_LONG && (COMBO_ST.has(o.state) || (o.state === 'down' && o.st <= CHAIN.down)); };
 // 跳跃：squat 起跳前先蹲几帧（还在地上，会被打到）；again / soon：落地 soon 帧以内又跳，要蹲 again 帧；land 落地站稳几帧；fall 往下掉时多加的重力
-//   对手正在放奥义时不蹲、不加重力，躲奥义的时机和以前一样
 const JUMP = { squat: 4, again: 10, soon: 30, land: 7, fall: 0.3 };
 const isAtk = A => !!A && !A.parry && !!(A.threat || A.hitF);   // 会打人的技能（变身、埋雷、看破这些不算）
-const ultOn = o => o.state === 'ultwait' || !!(o.state === 'action' && o.act && o.act.ult);
 // ---------- 看时机的规矩（三个人共用一套，数字都在这里） ----------
 // 抢招：站着按下技能后的前 win 帧里，对方平A（第六下除外）正好打到 → 吃得住，技能照出，对方被弹开。按完一次，lock 帧内不再给（抢中了只等 again 帧），乱按蒙不中几次
 //   take：抢中时扣原来伤害的几成；stag：对方最少愣几帧（愣到这招打中为止，最多 LINK_T 帧）；tie：两个人隔几帧以内一起出技能，就都弹开
@@ -249,8 +247,8 @@ class Fighter {
     if (this.blockstun > 0) { this.blockstun--; this.state = 'guard'; this.vx *= 0.82; this.physics(); return; }
     if (this.state !== 'guard' && Math.abs(o.x - this.x) > 4) this.face = sgn(o.x - this.x);
     if (this.kK && inp.down && FRAME - this.kF <= CHAIN.slip && comboOn(this)) { const d = 'd' + this.kK[1]; this.kK = ''; if (this.trySkill(d)) return; }
-    if (this.jq > 0) { this.vx *= 0.6; if (ultOn(o)) this.jq = 1; if (--this.jq > 0) this.physics(); else this.leap(inp); return; }   // 起跳前的一蹲
-    if (this.state === 'land' && this.st < (comboOn(this) ? 1 : ultOn(o) ? 4 : JUMP.land)) { this.vx *= 0.6; this.physics(); return; }
+    if (this.jq > 0) { this.vx *= 0.6; if (--this.jq > 0) this.physics(); else this.leap(inp); return; }   // 起跳前的一蹲
+    if (this.state === 'land' && this.st < (comboOn(this) ? 1 : JUMP.land)) { this.vx *= 0.6; this.physics(); return; }
     if (game.phase === 'fight' && this.tryActs(inp)) return;
     if (inp.down) {
       // 刚按下防御的几帧内挡住攻击 = 完美防御；连续乱按防御不算
@@ -324,7 +322,6 @@ class Fighter {
     this.denyT = 20; sfx('deny'); popText(this.x, this.y - 262, msg, '#c8c8c8', 20, 30);
   }
   doJump(inp) {
-    if (ultOn(this.opp)) { this.leap(inp); return; }
     this.setState('land'); this.jq = this.jqN = FRAME - this.landAt < JUMP.soon ? JUMP.again : JUMP.squat; this.vx *= 0.6; this.physics();
   }
   leap(inp) {
@@ -459,7 +456,7 @@ class Fighter {
     poofAt(this.x, this.y - 60, 12); popText(this.x, this.y - 150, '替身术!', '#9fe6ff', 26, 45);
   }
   physics(noGrav) {
-    if (!noGrav && (this.y < GROUND || this.vy < 0)) this.vy += GRAV + (this.state === 'air' && this.vy > 0 && !ultOn(this.opp) ? JUMP.fall : 0);
+    if (!noGrav && (this.y < GROUND || this.vy < 0)) this.vy += GRAV + (this.state === 'air' && this.vy > 0 ? JUMP.fall : 0);
     this.x += this.vx; this.y += this.vy;
     if (this.y >= GROUND) { this.y = GROUND; if (this.vy > 0) { this.vy = 0; this.onLand(); } }
     if (this.x < ARENA_L) { this.x = ARENA_L; this.wallHit(-1); }

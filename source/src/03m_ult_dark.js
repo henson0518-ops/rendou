@@ -14,7 +14,7 @@ const DU_AT = q => { let t = q; for (const [p, s] of DU_STOPS) if (p < q) t += s
 const DU_TR = DU_AT(DU_RIP), DU_TB = DU_AT(DU_BLADE), DU_TS = DU_AT(DU_SHUT);
 const DU_EYE0 = 3, DU_FROM = -236, DU_NEAR = -152, DU_TO = 158, DU_STEP = 74;   // 从对手哪一侧多远走到另一侧多远；一步多长
 const DU_SN = 13, DU_SNSTOP = 14;   // 起手第几帧打响指、打响那一下停几帧（两个人一起停，看得清手）
-const duReach = f => 60 + Math.max(0, f - 13) * 24;   // 停住的波推到多远
+const duReach = f => 44 + Math.max(0, f - 13) * 24;   // 停住的波推到多远
 const duX = k => uKey(k, [[DU_WALK, DU_FROM], [DU_STARE + DU_HOLD, DU_NEAR, t => t], [DU_BACK - 16, DU_TO - 24, t => t * (0.62 + 0.38 * t)], [DU_BACK, DU_TO, uOut]]);   // 走到哪了（相对对手，朝前为正）：眼睛瞪着的时候只是很慢地逼近，不挡住对手；眼睛一收，才从他身边走过去
 // 他每一步落地在第几帧；走过对手身边时，第 j 刀其实是在第几帧砍的；心跳在第几帧
 const DU_STEPS = [], DU_PASS = [-64, -36, -8, 20, 48, 76].map(v => { let k = DU_WALK; while (duX(k) < v) k++; return k; }), DU_BEAT = [12, 40, DU_STARE + 24, DU_STARE + 48, DU_BACK - 22, DU_DING - 13];   // 猛地一瞪的那一下心跳停一拍，瞪着的那一秒里再重重跳两下
@@ -39,12 +39,12 @@ ACT.dark_ult = {
   run(F, f) {
     const o = F.opp; F.vx = 0;
     if (F.ultLock < 0 && F.y < GROUND) F.y = Math.min(GROUND, F.y + 9);
-    if (f === 3) sfx('charge'); if (f === DU_SN) { ultStop(DU_SNSTOP); AU.play('ult_dn', { v: 1.1, duck: 1 }); duHush(0.3, 0.08); }
+    if (f <= DU_SN) ultAim(F); if (f === 3) sfx('charge'); if (f === DU_SN) { ultStop(DU_SNSTOP); AU.play('ult_dn', { v: 1.1, duck: 1 }); duHush(0.3, 0.08); }
     if (F.maskT <= 0 && (F.ultMiss ? f === 44 : F.ultLock >= 0 && f - F.ultLock === DU_MOFF)) fxq(() => dkUnmask(F));   // 影子散开，口罩从脸上掉下来（只是样子，不是真的变身）
     if (f >= 14 && f < 36 && F.ultLock < 0 && !F.ultMiss) {
-      const x = duReach(f), rot = o.pose.rot, lie = o.pose.ly > 0.3, y = o.y, r = F.strike('ushade', { x0: x - 70, x1: x + 40, y0: -150, y1: 0 }, { src: 'shade', dmg: 26, type: 'stun', stunT: 80, unblock: true, noScale: true, otg: true, keep: 1, clean: 1, mute: 1, hitstop: 8 });
+      const rot = o.pose.rot, lie = o.pose.ly > 0.3, y = o.y, r = ultRing(F, 'ushade', F.x + F.face * DU_SX, GROUND - DU_SY, duReach(f), { src: 'shade', dmg: 26, stunT: 80, hitstop: 8 });   // 画出来的圈多大，就多大
       if (r === 'hit') {   // 时间停住：他当时是什么姿势就定在什么姿势（跳到一半就停在半空）
-        F.ultLock = f; HELD_POSE.still = lie ? HELD_POSE.slump : clonePose(o.pose); ultGrab(F, o, 'still'); o.heldRot = lie ? 0 : rot; o.y = lie ? GROUND : clamp(y, GROUND - 130, GROUND);
+        F.ultLock = f; HELD_POSE.still = lie ? HELD_POSE.slump : clonePose(o.pose); ultGrab(F, o, 'still'); o.heldRot = lie ? 0 : rot; o.y = lie ? GROUND : Math.min(y, GROUND);
         F.uf = F.face; F.ux = clamp(o.x, W / 2 + F.uf * 90 - 190, W / 2 + F.uf * 90 + 190); F.px = F.x; F.uy = o.y; F.ur = o.heldRot; ultStop(DU_LSTOP); AU.play('ult_dg', { v: 0.95, duck: 1.4, dr: 0.16 }); duHush(0.03, 0.5); AU.play('du_stop', { d: 0.06, y: [0.05, 0.03] }); AU.play('du_open', { d: 8 / 60 + 0.02 });   // 口子要在画面中间撕开，太靠墙就往里带一点（换镜头的时候）
       } else if (r) { ultWhiff(F); duHush(1, 0.8); }
     }
@@ -57,6 +57,7 @@ ACT.dark_ult = {
     if (k === DU_STARE) { AU.play('ult_dh', { v: 0.95, r: 0.52 }); AU.play('du_wide'); AU.play('du_press', { d: 0.06 }); }
     if (k === DU_STARE + DU_HOLD) AU.play('du_shut');   // 开始合眼；23 格后眼皮碰上，那一声闷响录在里面
     if (k === DU_CUTS[0][0]) duHush(0.4, 0.3);
+    if (k === DU_WALK) o.y = F.uy = Math.max(F.uy, GROUND - 130);   // 停得太高的，换镜头时放低一点，后面的走位才对得上
     if (k >= DU_WALK && k < DU_SHUT) {   // 换镜头的那一帧两个人就位，之后他一步一步走过去
       const a = duX(k - 1), b = duX(k); F.x = F.ux + d * b; if (k < DU_CUTS[0][0]) o.x = F.ux;
       const st = DU_STEPS.indexOf(k); if (st >= 0) AU.play('ult_de', { v: 0.42 + 0.07 * st, r: st % 2 ? 0.94 : 1 });
@@ -101,7 +102,7 @@ ACT.dark_ult = {
     rumble: k => k < DU_LINE ? 0 : k < DU_RIP ? 1.5 : k < DU_HUSH ? 3.2 : k < DU_BLADE ? 3 * (1 - uSpan(k, DU_HUSH, DU_HUSH + 8)) : k < DU_SHUT ? 6 * (1 - uSpan(k, DU_BLADE, DU_BLADE + 14)) + 13 * uSpan(k, DU_BLADE + 20, DU_SHUT) : 14 * (1 - uSpan(k, DU_SHUT + 8, DU_SHUT + 46)),
     cam(F, k) {
       const o = F.opp, d = F.uf, X = F.ux;
-      if (k < DU_WALK) { const u = uSpan(k, 4, DU_WALK); return { x: lerp((F.px + o.x) / 2, o.x - d * 70, uEase(u)), y: lerp(390, 424, u), z: lerp(1.02, 1.3, uEase(u)), r: d * 0.022 * uEase(u) }; }
+      if (k < DU_WALK) { const u = uSpan(k, 4, DU_WALK); return { x: lerp((F.px + o.x) / 2, o.x - d * 70, uEase(u)), y: lerp(390, 424, u) - Math.max(0, GROUND - 130 - F.uy) * 0.7 * uEase(u), z: lerp(1.02, 1.3, uEase(u)), r: d * 0.022 * uEase(u) }; }
       if (k < DU_RIP) return { x: X + d * uKey(k, [[DU_WALK, -118], [DU_STARE + DU_HOLD, -78], [DU_BACK, 84], [DU_DING + 4, 80], [DU_CUTS[1][0], 34], [DU_LINE, 20], [DU_RIP, 0]]), y: uKey(k, [[DU_WALK, 440], [DU_STARE + DU_HOLD, 446], [DU_BACK, 462], [DU_DING, 474], [DU_CUTS[0][0], 480], [DU_LINE, 462], [DU_RIP, 440]]), z: uKey(k, [[DU_WALK, 1.38], [DU_STARE, 1.42], [DU_STARE + DU_HOLD, 1.58], [DU_BACK, 1.74], [DU_DING, 1.84], [DU_CUTS[0][0], 1.84], [DU_CUTS[4][0], 2.0], [DU_LINE, 1.9], [DU_RIP, 1.62]]), r: d * uKey(k, [[DU_WALK, -0.018], [DU_STARE + DU_HOLD, 0.012], [DU_BACK, 0.012], [DU_CUTS[0][0], 0], [DU_CUTS[2][0], -0.025], [DU_CUTS[4][0], 0.03], [DU_RIP, 0]]) };
       if (k < DU_BLADE) return { x: X + d * uKey(k, [[DU_RIP, -52], [DU_RIP + 40, -86], [DU_HUSH, -104], [DU_BLADE, -112]]), y: uKey(k, [[DU_RIP, 400], [DU_RIP + 16, 358, uOut], [DU_HUSH, 356], [DU_BLADE, 348]]), z: uKey(k, [[DU_RIP, 1.34], [DU_RIP + 12, 1.02, uOut], [DU_RIP + 40, 1.05], [DU_HUSH, 1.24], [DU_BLADE - 3, 1.36], [DU_BLADE, 1.3]]), r: d * uKey(k, [[DU_RIP, -0.03], [DU_RIP + 16, -0.008], [DU_SHADE[3][0], 0.012], [DU_HUSH, -0.012], [DU_BLADE, 0]]) };
       if (k < DU_SHUT) return { x: X + d * uKey(k, [[DU_BLADE, -112], [DU_BLADE + 14, -196, uOut], [DU_BLADE + 22, -190], [DU_SHUT, -110]]), y: uKey(k, [[DU_BLADE, 352], [DU_BLADE + 16, 330], [DU_SHUT, 430]]), z: uKey(k, [[DU_BLADE, 1.34], [DU_BLADE + 14, 1.12, uOut], [DU_BLADE + 24, 1.14], [DU_SHUT, 1.04]]), r: d * uKey(k, [[DU_BLADE, 0.04], [DU_BLADE + 20, -0.05], [DU_SHUT, 0]]) };
@@ -924,7 +925,7 @@ function duScars(c, F, e) {
 FXM.dark_ult = { cues: [[1, F => { if (F.maskT > 0) return; const ser = F.actSerial; dkPool(() => [F.x], 120, 26, { grow: 5 }); for (const z of [-1, 1]) fxAdd({ z, life: 20, draw(c, t) { if (F.actSerial === ser) duWrap(c, F, t, z); } }); }], [3, F => fxGather(() => fxPt(F, 'hdF'), 110, 16, 10, DKL)], [DU_SN, F => {
   const ser = F.actSerial, d = F.face, x0 = F.x + d * DU_SX, y0 = GROUND - DU_SY; duWarm();
   const q = { p: DU_SN, off: 0, e: 0 }, R = () => { const r = q.off ? duReach(q.p) * (1 - uIn(q.off / 14)) : duReach(q.p) * (q.e < DU_SNSTOP ? uOut(q.e / DU_SNSTOP) : 1); return Math.max(1, r); }, clk = () => { if (F.actSerial === ser && F.state === 'action') q.e = Math.max(q.e, duSnapE(F)); };
-  fxAdd({ z: 1, life: 80, step(_, dt) { clk(); if (F.actSerial === ser && F.state === 'action') { q.p = Math.min(36, Math.max(q.p, F.actF)); q.hit = F.ultLock >= 0; if (F.actF > 36 || F.ultMiss) q.off += dt; } else q.off += dt; if (q.off > 13 || q.hit) _.dead = true; }, draw(c) { clk(); if (duSnapE(F) < 0 && q.e <= 0) return; const al = 1 - q.off / 14, e = q.e; duWave(c, x0, y0, R(), al);
+  fxAdd({ z: 1, life: 80, step(_, dt) { clk(); if (F.actSerial === ser && F.state === 'action') { q.p = Math.min(35, Math.max(q.p, F.actF - 1)); q.hit = F.ultLock >= 0; if (F.actF > 36 || F.ultMiss) q.off += dt; } else q.off += dt; if (q.off > 13 || q.hit) _.dead = true; }, draw(c) { clk(); if (duSnapE(F) < 0 && q.e <= 0) return; const al = 1 - q.off / 14, e = q.e; duWave(c, x0, y0, R(), al);
     c.save(); c.globalCompositeOperation = 'lighter'; for (const g of [5, 10]) if (e > g && e < 34) { const r = R() * (1 - g * 0.05) - g * 1.5; if (r > 4) { c.strokeStyle = '#b594ff'; c.globalAlpha = 0.5 * al * (1 - e / 34); c.lineWidth = 1.3; c.beginPath(); c.arc(x0, y0, r, 0, TAU); c.stroke(); } }
     const k = Math.max(0, 1 - e / 15); if (k > 0) { uGlow(c, x0, y0, 70 * k + 14, '214,190,255', 0.95 * k); dkSlit(c, x0, y0, 0.3, 74 * k, 2.2 * k, k); dkSlit(c, x0, y0, 0.3 + Math.PI / 2, 40 * k, 2 * k, k); c.fillStyle = '#f6f0ff'; c.globalAlpha = 0.95 * k; c.beginPath(); for (let i = 0; i < 16; i++) { const h = j => uHash(i * 4.3 + j + 7), b = h(1) * TAU, r = (10 + 74 * h(2)) * uOut(e / 11), l = (5 + 20 * h(3)) * k; duLeaf(c, x0 + Math.cos(b) * r, y0 + Math.sin(b) * r, x0 + Math.cos(b) * (r + l * 0.5), y0 + Math.sin(b) * (r + l * 0.5), x0 + Math.cos(b) * (r + l), y0 + Math.sin(b) * (r + l), 0.6 + 1.4 * h(4)); } c.fill(); } c.restore(); } });
   fxAdd({ z: -1, life: 80, step(_) { if (q.off > 13 || q.hit) _.dead = true; }, draw(c) { clk(); if (lite() || q.e <= 0) return; c.save(); c.beginPath(); c.arc(x0, y0, R(), 0, TAU); c.clip(); duPic(c); c.restore(); } });
