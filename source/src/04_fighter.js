@@ -55,7 +55,7 @@ class Fighter {
     this.state = 'intro'; this.st = 0; this.act = null; this.actName = null; this.actF = 0; this.actSerial = 0;
     this.hitstun = 0; this.inv = 0; this.blockstun = 0; this.stunT = 0; this.slow = 0; this.downT = 0;
     this.cd = { s1: 0, s2: 0, s3: 0, d1: 0, d2: 0, d3: 0, a2: 0, tf: 0, s1w: 0 };   // tf：变身单独冷却，变身期间 O 键的招式不受影响 this.dashCd = 0; this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
-    this.combo = 0; this.comboDmg = 0; this.cbF = 0; this.cancelN = 0; this.skUsed = new Set(); this.n6Hit = false; this.kK = ''; this.kF = -99; this.jqN = 0; this.kP = 0; this.kA = -1; this.hov = 0; this.qN = false; this.jq = 0; this.landAt = -99; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.n6Pop = false; this.n6Snd = 0; this.oiP = 0; this.palmS = -1; this.heldRot = 0; this.heldPose = ''; this.holdTh = -Math.PI / 2; this.ultLock = -1; this.ultLand = -1; this.ultMiss = false; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0; this.vCd = 0;
+    this.combo = 0; this.comboDmg = 0; this.cbF = 0; this.cancelN = 0; this.skUsed = new Set(); this.n6Hit = false; this.kK = ''; this.kF = -99; this.jqN = 0; this.kP = 0; this.kA = -1; this.hov = 0; this.qN = false; this.qLd = ''; this.jq = 0; this.landAt = -99; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.n6Pop = false; this.n6Snd = 0; this.oiP = 0; this.palmS = -1; this.heldRot = 0; this.heldPose = ''; this.holdTh = -Math.PI / 2; this.ultLock = -1; this.ultLand = -1; this.ultMiss = false; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0; this.vCd = 0;
     this.ghosts = []; this.hitIds = new Set(); this.hitConfirm = false; this.qSk = null; this.link = null;
     this.noBelt = false; this.beltLen = 0; this.beltAmp = 0; this.flipT = -1; this.dashBack = false; this.walkDir = 1;
     this.denyT = 0;
@@ -84,22 +84,23 @@ class Fighter {
     this.jq = 0; this.state = 'action'; this.st = 0; this.act = A; this.actName = name; this.actF = 0; this.actSerial++; this.actT = FRAME; this.clT = 0; this.whQ = null;
     this.hitIds.clear(); this.hitConfirm = false; this.armorHit = false; this.qSk = null;
     if (on) { this.link = { ser: this.actSerial, t: Math.max(LINK_T, (A.hitF || 0) + 14), go: true }; if (!A.air && this.grounded && Math.abs(this.opp.x - this.x) > 20) this.face = sgn(this.opp.x - this.x); }
-    this.hov = 0; this.qN = false; if (!A.normal && !A.ult) this.skUsed.add(name);
+    this.hov = 0; this.qN = false; this.qLd = ''; if (!A.normal && !A.ult) this.skUsed.add(name);
     SFX_F = this; if (A.start) A.start(this, opts); SFX_F = null;
   }
   // 这一招算不算接招：平A 不能捞倒地的，也不能接在第六下后面（弹起来那次由 n6Loop 自己接）；变身、埋雷这些不打人的不算
   canLink(A, name) {
     if (A.ult || A === ACT.dash) return false;
-    if (A.normal) return !A.air && this.opp.state !== 'down' && !this.n6Hit;
+    if (A.normal && A.air) return !!this.ch.airLink && this.opp.state === 'launched';   // 连招里的空中踢：对手会停在脚边，踢得到
+    if (A.normal) return this.opp.state !== 'down' && !this.n6Hit;
     return isAtk(A) && !this.skUsed.has(name);
   }
   // 接招时：自己往对手身前滑，对手（在空中的）停在够得着的高度，直到打中或者 link 用完
   chase() {
     const L = this.link, A = this.act, o = this.opp;
     // 下一招已经按好了、这一招还没收完：对手快落地时先托住一下（最多 CHAIN.hold 帧）
-    if (this.qSk && (this.state === 'action' ? !A.n6 && !A.ult : this.state === 'air' || this.state === 'land') && this.hov < CHAIN.hold && o.state === 'launched' && o.combo > 0 && o.hp > 0 && this.hitSer === this.actSerial && o.vy > 0 && o.y > GROUND - 96) { this.hov++; o.vy = -GRAV; o.vx *= 0.8; return; }
+    if ((this.qSk || this.qLd) && (this.state === 'action' ? !A.n6 && !A.ult : this.state === 'air' || this.state === 'land') && this.hov < CHAIN.hold && o.state === 'launched' && o.combo > 0 && o.hp > 0 && this.hitSer === this.actSerial && o.vy > 0 && o.y > GROUND - 96) { this.hov++; o.vy = -GRAV; o.vx *= 0.8; return; }
     if (!L || !L.go || L.ser !== this.actSerial || this.state !== 'action' || this.hitSer === this.actSerial || !comboOn(this)) return;
-    if (o.state === 'launched') { const y = GROUND - CHAIN.air; o.vy = clamp((y - o.y) * 0.22, -9, 13) - GRAV; o.vx *= 0.6; }
+    if (o.state === 'launched') { const y = A.air && A.normal ? Math.min(this.y, GROUND - CHAIN.air) : GROUND - CHAIN.air; o.vy = clamp((y - o.y) * 0.22, -9, 13) - GRAV; o.vx *= 0.6; }
     const gap = A.normal ? CHAIN.gap : A.gap || CHAIN.gapS, rel = (o.x - this.x) * this.face, left = Math.max(1, (A.hitF || 6) - this.actF);
     if (this.grounded && !A.air && rel > gap && this.actF <= (A.hitF || 6) + 1) this.x = clamp(this.x + this.face * Math.min(CHAIN.step, Math.max(8, (rel - gap) / left)), ARENA_L, ARENA_R);
   }
@@ -380,6 +381,7 @@ class Fighter {
       if (A.normal) {
         // 平A途中按技能：先记下来（后按的覆盖先按的），到能取消的那一帧马上放。
         // 这样连按平A时按的技能不会被下一下平A吃掉，按早了（还没打中）也不会丢。
+        if (A.air && this.ch.airLink && this.opp.state === 'launched' && comboOn(this)) { if (inp.take('atk')) this.qLd = 'atk'; for (const k of ['s1', 's3']) if (inp.take(k)) this.qLd = inp.dn ? 'd' + k[1] : k; }   // 连招里在空中踢中了：接着按的平A、技能先记着，一落地就出
         for (const k of ['s1', 's2', 's3']) if (inp.take(k)) { this.key(k, inp.dn); const key = A.air ? (k === 's2' ? 'a2' : null) : (inp.dn ? 'd' + k[1] : k); if (key) this.qSk = key; }
         if (!A.air && inp.take('ult')) this.qSk = 'ult';
         if (this.qSk) {
@@ -478,7 +480,7 @@ class Fighter {
       if (this.hp <= 0) this.setState('ko'); else { this.setState('down'); this.downT = 40; }
       this.vx *= 0.5; dust(this.x, GROUND, 10); if (this.hp > 0 && !this.opp.qSk && !this.opp.link) knockCry(this);   // 连招最后真的倒地：补喊那声「oi！」；对面马上又要接技能的话再等等
       if (this.hp <= 0) { sfx(game.koUlt ? 'slam' : 'koland_' + game.koBy); game.shake = Math.max(game.shake, 12); } else { sfx(this.n6Snd ? 'n6down' : 'slam'); this.n6Snd = 0; game.shake = Math.max(game.shake, 5); }   // 被 K.O. 的人摔到地上：低沉的轰响 + 骨头声
-    } else if (this.state === 'action' && this.act && this.act.landEnd) { this.endAct(); this.setState('land'); dust(this.x, GROUND, 4); }
+    } else if (this.state === 'action' && this.act && this.act.landEnd) { const q = this.qLd; this.endAct(); this.setState('land'); dust(this.x, GROUND, 4); if (q) { this.qSk = q; this.qT = FRAME; this.qAir = true; this.qLd = ''; } }
     this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
   }
   updatePose() {

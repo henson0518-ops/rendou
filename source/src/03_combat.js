@@ -620,7 +620,7 @@ ACT.red_s3 = {   // 拳王附身：先喊「真是的」，喊到「的」字拳
 // ---------- 安皇（gold） ----------
 ACT.gold_s1 = {   // 雷电连掌：带电冲到面前（冲刺距离和隆帝连拳差不多），贴身连拍五掌（第 1、3 掌叠感电），最后一记雷掌把人震飞（也叠感电）
   dur: 72, hitF: 12, cancelF: F => F.palmS < 0 ? 99 : F.palmS + 32, threat: { range: 420, kind: 'melee' },
-  start(F) { F.palmS = -1; },
+  start(F) { F.palmS = -1; if (F.link && F.link.go) { F.actF = 4; sfx('charge'); sfx('zap'); } },   // 连招里接的：省掉蓄力，直接冲上去拍
   run(F, f) {
     const o = F.opp, rel = (o.x - F.x) * F.face;
     if (f === 0) { sfx('charge'); sfx('zap'); }
@@ -1102,7 +1102,7 @@ ACT.gold_ma2 = {  // 泰山压顶：空中斜着用身体压下去，落地震�
 {
   const hit = n => F => F.hitSer === F.actSerial ? F.hitAt + n : 99, land = n => F => F.hitSer === F.actSerial && F.landF >= 0 ? F.landF + n : 99, fin = (id, n) => F => F.hitIds.has(id) && F.hitSer === F.actSerial ? F.hitAt + n : 99;
   const T = {
-    gold_s1: fin('fin', 6), gold_s2: hit(17), gold_d2c: hit(9), gold_a2: land(7), gold_d1: hit(15), gold_d3: F => F.knF >= 0 ? F.knF + 13 : 99,
+    gold_s1: fin('fin', 4), gold_s2: hit(13), gold_d2c: hit(9), gold_a2: land(7), gold_d1: hit(11), gold_d3: F => F.knF >= 0 ? F.knF + 10 : 99,
     gold_m1: hit(9), gold_m2: F => F.hugF >= 0 ? F.hugF + 22 : 99, gold_m3: hit(9), gold_md1: land(3), gold_md2c: hit(9), gold_ma2: land(8),
     red_s1: hit(9), red_s2: fin('up', 7), red_d2: land(4), red_d3: fin('wf', 9), red_b1: hit(9), red_b2: fin('fin', 7), red_b3: hit(10), red_bd1: hit(9)
   };

@@ -27,7 +27,7 @@ const CHARS = {
     id: 'gold', defName: '惊雷安', tag: '金发眼镜 · 灵活控制型',
     desc: '金发眼镜青年，掌心带电，背后甩得出雷蝎尾，皮带能当鞭子也能当钩子，奶牛纹衬衫暗藏玄机。',
     head: 'headB', hitHead: 'hitHeadB', hitChinX: 0.4, hitSide: true, cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, eyesX: [0.31, 0.7], headH: 112,
-    col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 1.0, ultMul: 1.26, skMul: 0.9,
+    col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 0.975, ultMul: 1.26, skMul: 0.9, airLink: true,   // airLink：连招里在空中踢中以后，接着按的平A、技能先记着，一落地就出（04_fighter.js）
     buckle: '#d5d9de',
     skills: {
       s1: { name: '雷电连掌', short: '连掌', cost: 20, cd: 300, desc: '带电冲上去连拍五掌，最后一记雷掌把人打浮；一路叠感电，追上去再打就麻痹' },
