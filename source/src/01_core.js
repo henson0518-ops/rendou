@@ -190,8 +190,9 @@ function synthJump(id, mode, sr, R = Math.random) {
 // 拼法见 assets/sfx_atk/make_sfx_atk.py；每种两份 mp3（data URI 在 SFX_ATK 里，build.py 打包进来），开声音时解码，播放时随机挑一份。
 //   隆帝（火）rj 火刺拳 / rh 火勾拳 / ru 火上勾·升龙 / rb 炎·重拳 / rr 火拳突进 / rd 流星俯冲 / rm 火焰地雷 / rx 火焰命中
 //   安皇（电）gj 电掌 / gk 电旋腿 / gg 电摔 / gs 雷电突进 / gw 电鞭 / gl 落雷 / gb 肌肉电流 / gx 电击命中
+//   雷鲨四声（make_sfx_shark.py）：ga 按进地里 / gf 背鳍冲过去 / gq 咬住 / gt 甩回来
 //   重的招和命中都垫了真拳头的低频（280Hz 以下），打击感更实
-const ATK_KINDS = ['rj', 'rh', 'ru', 'rb', 'rr', 'rd', 'rm', 'rx', 'gj', 'gk', 'gg', 'gs', 'gw', 'gl', 'gb', 'gx', 'dj', 'dh', 'db', 'ds', 'dg', 'dv', 'dx', 'dn', 'dw', 'dl', 'dk', 'dp', 'dr', 'dJ', 'dA', 'dL'];   // d 开头是影刀（dl 细线 / dk 收刀 / dp 伤口爆开 / dr 撕开一小道虚空）；dJ / dA / dL 是跳、二段跳、落地
+const ATK_KINDS = ['rj', 'rh', 'ru', 'rb', 'rr', 'rd', 'rm', 'rx', 'gj', 'gk', 'gg', 'gs', 'gw', 'gl', 'gb', 'gx', 'ga', 'gf', 'gq', 'gt', 'wd', 'wq', 'ws', 'wu', 'wo', 'wt', 'wl', 'wb', 'wr', 'wk', 'wf', 'wc', 'wn', 'wm', 'wy', 'dj', 'dh', 'db', 'ds', 'dg', 'dv', 'dx', 'dn', 'dw', 'dl', 'dk', 'dp', 'dr', 'dJ', 'dA', 'dL'];   // d 开头是影刀（dl 细线 / dk 收刀 / dp 伤口爆开 / dr 撕开一小道虚空）；dJ / dA / dL 是跳、二段跳、落地
 const ULT_KINDS = ['ult_rp', 'ult_rx', 'ult_rc', 'ult_r1', 'ult_r2', 'ult_r3', 'ult_gp', 'ult_gs', 'ult_gb', 'ult_gm', 'ult_gc', 'ult_g1', 'ult_g2', 'ult_g3', 'ult_g4', 'ult_gh', 'ult_g5', 'ult_dg', 'ult_de', 'ult_dc', 'ult_dq', 'ult_dx', 'ult_dv', 'ult_dk', 'ult_dh', 'ult_dn', 'ult_d1'];   // 奥义的大音效（同一批真实录音拼的，见 make_sfx_ult.py）。隆帝：贴身重拳 / 第十拳 / 蓄力往里吸 / 上勾冲天 / 太阳和俯冲 / 砸地爆炸；安皇：抓住 / 蓄电 / 起跳 / 天雷 / 下坠 / 砸地雷
 // 暗黑汶帝奥义里的细节和巨眼（assets/sfx_dark/du_*，拼法见 make_sfx_dark_ult.py）：stop 世界倒转着停住 / open 巨眼撑开 / wide 猛地瞪开 / hb1～4 心跳 / press 瞪着时往上逼的低音 / shut 闭上 / c1～6 收刀后每一刀的小裂声 / wind 碎石被吸进去 / v1～7 影刀后的碎响 / spin 绕着转的风 / rub 碎石落地 / echo 远处回声
 const DET_KINDS = ['stop', 'open', 'wide', 'hb1', 'hb2', 'hb3', 'hb4', 'press', 'shut', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'wind', 'v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'spin', 'rub', 'echo'].map(k => 'du_' + k);
@@ -203,7 +204,7 @@ const UI_KINDS = ['select', 'back', 'ok', 'vs', 'round', 'fight', 'block', 'bloc
 const HIT_KINDS = ['m', 'h', 'x', 'r', 'd'].map(k => 'hit_' + k);
 // K.O. 声「连环炸」（用户从三版里选的），按谁赢分两套：hit 致命一拳炸开、停顿时往里吸 / go 停顿放开，连着三声 / land 人砸到地上（隆帝：连击大鼓 + 锣 + 火；安皇：三声大钟 + 雷）
 const KO_KINDS = ['red', 'gold', 'dark'].flatMap(c => ['hit', 'go', 'land'].map(k => `ko_${c}_${k}`));
-const ATK_VOL = { rj: 0.4, rh: 0.45, ru: 0.48, rb: 0.55, rr: 0.42, rd: 0.48, rm: 0.42, rx: 0.45, gj: 0.4, gk: 0.45, gg: 0.52, gs: 0.45, gw: 0.48, gl: 0.55, gb: 0.5, gx: 0.45, dj: 0.42, dh: 0.46, db: 0.55, ds: 0.42, dg: 0.5, dv: 0.55, dx: 0.45, dn: 0.9, dw: 0.4, dl: 0.4, dk: 0.6, dp: 0.55, dr: 0.6 };   // 素材都调到差不多的响度（约 -15 LUFS），重招和命中再大一点
+const ATK_VOL = { rj: 0.4, rh: 0.45, ru: 0.48, rb: 0.55, rr: 0.42, rd: 0.48, rm: 0.42, rx: 0.45, gj: 0.4, gk: 0.45, gg: 0.52, gs: 0.45, gw: 0.48, gl: 0.55, gb: 0.5, gx: 0.45, ga: 0.6, gf: 0.55, gq: 0.75, gt: 0.75, wd: 0.62, wq: 0.5, ws: 0.62, wu: 0.5, wo: 0.72, wt: 0.68, wl: 0.72, wb: 0.6, wr: 0.68, wk: 0.68, wf: 0.65, wc: 0.55, wn: 0.7, wm: 0.55, wy: 0.75, dj: 0.42, dh: 0.46, db: 0.55, ds: 0.42, dg: 0.5, dv: 0.55, dx: 0.45, dn: 0.9, dw: 0.4, dl: 0.4, dk: 0.6, dp: 0.55, dr: 0.6 };   // 素材都调到差不多的响度（约 -15 LUFS），重招和命中再大一点
 
 // ================= 音效（WebAudio 合成，无需外部文件） =================
 const AU = {
@@ -644,6 +645,8 @@ const SOUNDS = {
   ...Object.fromEntries([...DET_KINDS, ...SKD_KINDS].map(k => [k, (a, v) => a.det(a.atkS[k], v)])),
   dt_hold: a => a.detHold([0.05, 0.04]), dt_cut: (a, v) => a.detCut(v.o),
   ...Object.fromEntries(ATK_KINDS.map(k => [`el_${k}`, a => a.buf(a.atkS[k], ATK_VOL[k] || 0.32, 0, 0.94, 1.06)])),
+  drumB: a => SOUNDS.el_wo(a), bellB: a => SOUNDS.el_wn(a),   // 看破成功的大鼓、金钟被打响
+  sdive: a => SOUNDS.el_ga(a), sfin: a => SOUNDS.el_gf(a), sbite: a => SOUNDS.el_gq(a), stoss: a => SOUNDS.el_gt(a),   // 雷鲨
   qnset: () => {}, qnsnap: () => {},   // 千刃：影刀一把把定住、响指（声音都在属性音效 dw / dn 里）
   dash: a => a.n(0.18, 0.3, 'bandpass', 700, 2600, 0, 1.5),
   land: a => a.n(0.08, 0.22, 'lowpass', 600, 200),
@@ -702,6 +705,7 @@ class Input {
   press(a) { this.buf.push({ a, t: FRAME, d: this.down }); if (this.buf.length > 12) this.buf.shift(); }
   take(a) { const i = this.buf.findIndex(b => b.a === a); if (i < 0) return false; this.dn = this.buf[i].d || this.down; this.buf.splice(i, 1); return true; }   // dn：刚取出的这个键算不算“防御＋”
   isD(a) { const b = this.buf.find(b => b.a === a); return !!(b && b.d) || this.down; }   // 还没取出来，先看这个键算不算“防御＋”
+  lateDown(dn) { for (const b of this.buf) if (b.a[0] === 's') { b.n = (b.n || 0) + 1; if (dn && b.n <= CHAIN.slip) b.d = true; } }
   prune() { if (this.buf.length) this.buf = this.buf.filter(b => FRAME - b.t <= 8); }
   clear() { this.left = this.right = this.down = false; this.buf.length = 0; this.emo = 0; }
 }

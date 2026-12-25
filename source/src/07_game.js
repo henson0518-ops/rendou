@@ -147,6 +147,7 @@ function tick() {
     return;
   }
   if (reactTick()) return;
+  if (g.online) for (const i of NIN) i.lateDown(i.down); else P1IN.lateDown(KB.down || TOUCH.down);   // 打中的停顿里也看：先按技能、慢一点点才按到「防」，也算「防＋」
   if (g.hitstop > 0) { g.hitstop--; return; }
   if (g.slow > 0) { g.slow--; if (g.slow % 3 !== 0) return; }
   FRAME++;

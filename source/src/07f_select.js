@@ -5,7 +5,7 @@
 const SELF = { fig: {}, cv: {}, t: 0, skill: 'ult', pop: Object.fromEntries(Object.keys(CHARS).map(id => [id, 0])) };
 // 招式一栏：[技能编号, 键盘按法, 手机按法]。平A 不是技能，单独写
 const SEL_MOVES = [['n', 'J', '攻击'], ['s1', 'U', '拳键1'], ['s2', 'I', '拳键2'], ['s3', 'O', '拳键3'], ['ult', '空格', '奥义'], ['d1', 'S+U', ''], ['d2', 'S+I', ''], ['d3', 'S+O', ''], ['a2', '空中 I', '']];
-const SEL_NORMAL = { red: { name: '六连击', desc: '刺拳、直拳、勾拳越打越快，第六下双拳交叉接一记炎·重拳' }, gold: { name: '六连击', desc: '重掌、鞭腿、竖劈，第五下锁住对手，第六下过肩摔' } };
+const SEL_NORMAL = { red: { name: '六连击', desc: '刺拳、直拳、勾拳越打越快，第六下双拳交叉接一记炎·重拳' }, gold: { name: '六连击', desc: '带电的左右两掌、鞭腿、竖劈，第五下用电拉住对手，第六下过肩摔' } };
 SEL_NORMAL.dark = { name: '六连击', desc: '小刀怎么挥，影子巨刀就怎么砍：斜劈、反撩、横斩、直刺、转身斩，第六下影子站起来当头劈' };
 const SEL_ORDER = ['red', 'dark', 'gold'];   // 从左到右
 function selMove(id, k) {
