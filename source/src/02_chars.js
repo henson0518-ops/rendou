@@ -4,7 +4,7 @@ const CHARS = {
     id: 'red', defName: '焚天隆', tag: '红衣 · 近身爆发型',
     desc: '红衣少年，拳击迷，手机从不离手。拳脚带火，贴身连段凶猛。',
     head: 'headA', hitHead: 'hitHeadA', hitChinX: 0.445, cut: 'cutA', pics: { vs: 'vsA', ult: 'ultA', hit: 'hitA', win: 'winA', lose: 'loseA' }, chinX: 0.445, eyeY: 0.5, headH: 118,
-    col: '#ff4b3e', col2: '#ffb03a', rgb: '255,80,50', dmgMul: 1.01, ultMul: 1.05, skMul: 0.72, cutDur: 124,   // cutDur：奥义特写演多久（等语音说完）
+    col: '#ff4b3e', col2: '#ffb03a', rgb: '255,80,50', dmgMul: 1.12, ultMul: 1.05, skMul: 0.72, cutDur: 124,   // cutDur：奥义特写演多久（等语音说完）
     skills: {
       s1: { name: '烈焰拳风', short: '拳风', cost: 15, cd: 150, desc: '蓄火一记直拳，打出月牙形的火焰拳风，打中叠灼烧' },
       s2: { name: '焚天连拳', short: '连拳', cost: 25, cd: 300, desc: '火焰拳突进连打，最后一记升龙上勾可破防' },
@@ -27,13 +27,13 @@ const CHARS = {
     id: 'gold', defName: '惊雷安', tag: '金发眼镜 · 灵活控制型',
     desc: '金发眼镜青年，掌心带电，背后甩得出雷蝎尾，皮带能当鞭子也能当钩子，奶牛纹衬衫暗藏玄机。',
     head: 'headB', hitHead: 'hitHeadB', hitChinX: 0.4, hitSide: true, cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, eyesX: [0.31, 0.7], headH: 112,
-    col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 1.15, ultMul: 1.26, skMul: 0.8,
+    col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 0.975, ultMul: 1.26, skMul: 0.9, airLink: true,   // airLink：连招里在空中踢中以后，接着按的平A、技能先记着，一落地就出（04_fighter.js）
     buckle: '#d5d9de',
     skills: {
-      s1: { name: '雷电连掌', short: '连掌', cost: 20, cd: 300, desc: '带电冲上去连拍五掌，最后一记雷掌把人打浮；一路叠感电，追上去再打就麻痹' },
+      s1: { name: '雷鲨', short: '雷鲨', cost: 20, cd: 300, desc: '背鳍贴着地冲过去，大鲨鱼从对手脚下跳出来咬住，甩回面前接着打；看到背鳍跳起来就躲得掉，咬空了有破绽' },
       s2: { name: '皮带锁链鞭', short: '皮带鞭', cost: 20, cd: 360, desc: '抽皮带远距离鞭打并把对手拽到身前（无法防御），拽过来能接着打' },
       s3: { name: '爆衣变身', short: '变身', cost: 45, cd: 1500, cdKey: 'tf', desc: '肌肉充血撑爆衣服，15 秒内力量 +20%、速度 +10%，技能全部换成肌肉招式' },
-      ult: { name: '奥义·天雷坠', short: '奥义', cost: ULT_COST, desc: '倒提着人跳上月亮前，引雷上身，旋转着倒栽葱砸回地面' },
+      ult: { name: '奥义·雷枪贯山', short: '奥义', cost: ULT_COST, desc: '从云里拔出一杆雷枪掷出去，顶着人飞出城，打穿雪山' },
       d1: { name: '雷蝎尾', short: '蝎尾', cost: 15, cd: 260, desc: '一条雷电蝎尾从背后翻过头顶扎下来，跳过来的、站在面前的都扎得到，把人挑高接着打；扎空了有破绽' },
       d2: { name: '皮带看破', short: '看破', cost: 15, cd: 300, desc: '拉紧皮带摆架势，这时被打会化解并自动甩鞭反击；看错了就有破绽' },
       d3: { name: '皮带飞膝', short: '飞膝', cost: 20, cd: 360, desc: '皮带勾住对手，把自己拉过去一记飞膝，人被顶起来接着打；没勾到就飞不过去，有破绽' },
@@ -54,7 +54,7 @@ const CHARS = {
     id: 'dark', defName: '暗黑汶帝', tag: '短刀暗影 · 重刀压制型',
     desc: '手里只有一把小刀，砍人的是它的影子。',
     head: 'headD', headM: 'headD2', hitHead: 'hitHeadD', hitChinX: 0.52, hitHeadH: 104, noWound: true, cut: 'cutD', pics: { vs: 'vsD', ult: 'ultD', hit: 'hitD', win: 'winD', lose: 'loseD' }, chinX: 0.6, chinXM: 0.46, eyeY: 0.53, headH: 104, headHM: 112,
-    col: '#9a6bff', col2: '#d9c8ff', rgb: '150,100,255', dmgMul: 0.83, skMul: 1.25, cutDur: 126,   // skMul：只加在技能上（用户 12-24「太弱了，加点伤害」；平A 缩短、影抓能被弹开以后 1.2 → 1.25），平A、影痕、奥义、瞬影连斩不吃
+    col: '#9a6bff', col2: '#d9c8ff', rgb: '150,100,255', dmgMul: 0.81, skMul: 1.27, cutDur: 126,   // skMul：只加在技能上（用户 12-24「太弱了，加点伤害」；平A 缩短、影抓能被弹开以后 1.2 → 1.25），平A、影痕、奥义、瞬影连斩不吃
     skills: {
       s1: { name: '隔空斩', short: '隔空斩', cost: 20, cd: 330, desc: '多远都打得到：对手身边裂开一小道虚空，跟着他走，停住后影子巨刀冲出来（看准时机跳起来或防御能躲）；打中后再按一次，从裂口走到他面前接平A' },
       s1w: { name: '踏出裂口', short: '走过去', cost: 0, cd: 1, desc: '隔空斩打中以后再按一次：从裂口走出来，站到对手面前' },

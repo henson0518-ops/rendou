@@ -147,6 +147,7 @@ function tick() {
     return;
   }
   if (reactTick()) return;
+  if (g.online) for (const i of NIN) i.lateDown(i.down); else P1IN.lateDown(KB.down || TOUCH.down);   // 打中的停顿里也看：先按技能、慢一点点才按到「防」，也算「防＋」
   if (g.hitstop > 0) { g.hitstop--; return; }
   if (g.slow > 0) { g.slow--; if (g.slow % 3 !== 0) return; }
   FRAME++;
@@ -191,19 +192,23 @@ function render() {
   const UV = ultView(), base = UV ? ctx.getTransform() : null;   // 奥义演出中：镜头、背景、前景都由演出接管（03f_ult.js）
   if (UV) ultCam(ctx, UV); else { vfxCamera(ctx); duSnapCam(ctx); }
   fxFrame();   // 特效推进一格
-  drawStageBg(ctx, g.stage, K);
-  if (!UV || UV.y > GROUND - 200) drawStageAnim(ctx, g.stage);   // 飞上天时不画地砖倒影
-  if (!UV) drawStageDim(ctx);
-  drawBloodFloor(ctx);
-  drawLiveFloor(ctx);   // 雷、火雷留下的焦痕
+  const SO = UV && UV.act.view.solo ? UV.act.view.solo(ultK(UV), UV) : 0;   // 演出自己画的时候：1 不画自己 2 不画对手 4 不画场地
+  if (!(SO & 4)) {
+    drawStageBg(ctx, g.stage, K);
+    if (!UV || UV.y > GROUND - 200) drawStageAnim(ctx, g.stage);   // 飞上天时不画地砖倒影
+    if (!UV) drawStageDim(ctx);
+    drawBloodFloor(ctx);
+    drawLiveFloor(ctx);   // 雷、火雷留下的焦痕
+  }
   if (UV) ultLayer(ctx, UV, 'back', base);
   if (!UV) fxDraw(ctx, -1);   // 地裂、地上的光
-  drawShadow(ctx, g.p1); drawShadow(ctx, g.p2);
+  for (const f of [g.p1, g.p2]) if (!(SO & (f === UV ? 1 : 2))) drawShadow(ctx, f);
   if (!UV) fxDraw(ctx, 0);   // 平A / 跳跃 / 技能特效：人后面那层（03e_fx.js）
   for (const e of g.ents) if (e.under) e.draw(ctx);
   BEH.cam = UV ? null : ctx.getTransform();   // 这一帧的镜头，按键后面的轮廓跟着它走
   const order = g.p2.state === 'held' ? [g.p1, g.p2] : g.p1.state === 'held' ? [g.p2, g.p1] : (g.p2.state === 'action' || g.p1.state === 'hit' || g.p1.state === 'launched') ? [g.p1, g.p2] : [g.p2, g.p1];   // 被抓着抡的人画在前面
   for (const f of order) {
+    if (SO & (f === UV ? 1 : 2)) continue;
     const jx = UV && f !== UV && f.state !== 'idle' ? ultJolt(UV) : 0; if (jx) { ctx.save(); ctx.translate(jx, 0); }
     const cy = UV && f !== UV && UV.act.view.clipFoe ? UV.act.view.clipFoe(UV, ultK(UV)) : 0;   // 被栽进地里的人：地面以下不画
     if (cy) { ctx.save(); ctx.beginPath(); ctx.rect(-VX - 900, -4000, VW + 1800, 4000 + cy); ctx.clip(); renderFighter(ctx, f); ctx.restore(); } else renderFighter(ctx, f);
@@ -448,6 +453,9 @@ function hudSide(ctx, F, right) {
   ctx.globalAlpha = 1;
   ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(ex, ey + 1, (ew + 4) * F.en / 100, 1);
   if (full) { ctx.globalCompositeOperation = 'lighter'; const sx2 = ex + ((FRAME * 6) % ew), sg = ctx.createLinearGradient(sx2, 0, sx2 + 40, 0); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.35)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = sg; ctx.fillRect(sx2, ey, 40, eh); ctx.globalCompositeOperation = 'source-over'; }
+  if (F.enGT > 0 && F.enG > F.en) {   // 奥义打空：掉下去的那一截先亮一下，再暗下去往左收掉
+    const q = F.enGT / 50, x0 = ex + (ew + 4) * F.en / 100, ww = (ew + 4) * (F.enG - F.en) / 100 * Math.min(1, q * 2); ctx.fillStyle = q > 0.84 ? 'rgba(255,246,223,0.95)' : `rgba(216,67,46,${0.25 + 0.65 * q})`; ctx.fillRect(x0, ey, ww, eh);
+  }
   ctx.fillStyle = 'rgba(8,6,10,0.75)'; for (let i = 1; i < 4; i++) ctx.fillRect(ex + ew * i / 4 - 1, ey, 2, eh);
   ctx.restore();
   ctx.fillStyle = full ? '#fff6df' : '#c9a566'; ctx.fillRect(ex + ew * ULT_COST / 100 - 1, ey - 4, 2, eh + 8);   // 奥义线
@@ -470,7 +478,7 @@ function hudSide(ctx, F, right) {
   const mine = !(game.online ? F !== game.me : F.isAI);
   ctx.font = '600 11px sans-serif'; softText(ctx, tag, right ? tx - nw - 8 : tx + nw + 8, ny + nh / 2 + 2, mine ? '#ead2a0' : 'rgba(243,236,223,0.5)');
   if (full) { ctx.font = `900 13px ${FD}`; ctx.textAlign = 'center'; ctx.fillStyle = '#2a1208'; ctx.fillText('奥义', right ? W - (ex + ew + 12 + 34) : ex + ew + 12 + 34, ey + eh / 2 + 1); }
-  else { ctx.font = `600 14px ${FN}`; ctx.textAlign = right ? 'right' : 'left'; softText(ctx, String(Math.floor(F.en)), right ? W - (ex + ew + 12) : ex + ew + 12, ey + eh / 2 + 1, 'rgba(243,236,223,0.7)'); }
+  else { ctx.font = `600 14px ${FN}`; ctx.textAlign = right ? 'right' : 'left'; softText(ctx, String(Math.floor(F.en)), right ? W - (ex + ew + 12) : ex + ew + 12, ey + eh / 2 + 1, F.enGT > 0 ? '#ff8a72' : 'rgba(243,236,223,0.7)'); }
   // 状态标签：深底 + 左边一道色条
   let cx = right ? W - x + 10 : x - 10;
   ctx.font = '600 12px sans-serif';
@@ -939,5 +947,5 @@ Promise.all([loadImages(ASSETS), loadFonts()]).then(() => {
   show('scrTitle'); doorShow();
   requestAnimationFrame(loop);
   netInit();
-  window.__ND = { game, tick, render, startMatch, startDemo, openSelect, setTrain, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, DR, doorHit, NET, netHost, netJoin, netLeave, netAgain, pickToggle, pickChoose, pickSend, pickView, seatShow, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, ELEM_SFX, ATK_KINDS, rbSave, rbLoad, NIN, FXQ, LIVE, LOOPN, HM, drawHome };
+  window.__ND = { game, tick, render, startMatch, startDemo, openSelect, setTrain, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, DR, doorHit, NET, netHost, netJoin, netLeave, netAgain, pickToggle, pickChoose, pickSend, pickView, seatShow, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_RULE, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, ELEM_SFX, ATK_KINDS, rbSave, rbLoad, NIN, FXQ, LIVE, LOOPN, HM, drawHome };
 });

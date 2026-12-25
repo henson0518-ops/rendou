@@ -14,7 +14,7 @@ class AI {
     this.aaRoll = null; this.trapSeen = {}; this.stanceSeen = -1; this.uj = 0; this.tur = 0; me.isAI = true;
     this.near = me.id === 'dark' ? 152 : 92; this.keep = me.id === 'dark' ? 133 : 80;   // 多近开始平A、离多远要跟上去：拿巨刀的人不用贴那么近
   }
-  can(k) { const me = this.me, [, sk] = me.skillOf(k); if (me.cd[sk.cdKey || k] > 0) return false; return me.en >= sk.cost; }
+  can(k) { const me = this.me, [, sk] = me.skillOf(k); if (me.cd[sk.cdKey || k] > 0) return false; return me.en >= me.costOf(sk, me.id + '_' + me.skillOf(k)[0]); }
   tick() {
     const me = this.me, op = me.opp, L = this.L, inp = this.inp;
     inp.left = inp.right = inp.down = false;
@@ -85,8 +85,8 @@ class AI {
         const low = GROUND - me.y < 60;
         if (low && me.en >= ULT_COST && dist < 330 && Math.random() < this.L.ult * 0.5) this.cx = 'ult';
         else {
-          const list = (low ? (me.id === 'red' ? ['s2', 'd2', 'd3', 's1'] : me.id === 'dark' ? ['s2', 'd1', 's1', 'd3'] : ['s2', 's1', 'd1', 'd3']) : ['a2']).filter(k => this.can(k) && me.id + '_' + me.skillOf(k)[0] !== me.actName);
-          if (list.length && me.cancelN < CANCEL_MAX) this.cx = list[(Math.random() * list.length) | 0];
+          const list = (low ? (me.id === 'red' ? ['s2', 'd2', 'd3', 's1'] : me.id === 'dark' ? ['s2', 'd1', 's1', 'd3'] : ['s2', 's1', 'd1', 'd3']) : ['a2']).filter(k => this.can(k) && !me.skUsed.has(me.id + '_' + me.skillOf(k)[0]));
+          if (list.length) this.cx = list[(Math.random() * list.length) | 0];
         }
       }
     }
@@ -283,7 +283,7 @@ class AI {
       if (can('s3') && dist > 200 && op.grounded) opts.push('s3');
       if (can('d3') && dist > 130 && dist < 350 && adv()) opts.push('d3');   // 皮带飞膝
     } else {
-      if (can('s1') && dist < 380 && dist > 60) opts.push('s1');   // 雷电连掌
+      if (can('s1') && dist < 520 && dist > 60 && op.grounded) opts.push('s1');   // 雷鲨：远近都行，对手在天上就咬不到
       if (can('s2') && dist > 110 && dist < 350 && op.grounded) opts.push('s2');
       if (can('s3') && (dist > 220 || me.hp < op.hp)) opts.push('s3', 's3');   // 爆衣变身
       if (can('d1') && dist > 60 && dist < 240 && adv()) opts.push('d1');   // 雷蝎尾
@@ -325,7 +325,7 @@ class AI {
         if (p.i >= p.n && !p.fin) {
           p.fin = true;
           if (Math.random() < this.L.cancel && (me.en < ULT_COST - 30 || me.en >= ULT_COST)) {
-            // 连段收尾：隆帝连拳 / 升龙炎拳，安皇雷电连掌 / 皮带鞭
+            // 连段收尾：隆帝连拳 / 升龙炎拳，安皇雷鲨 / 皮带鞭
             const list = me.id === 'red' ? ['s2', 'd2'] : ['s2', 's1'];   // 暗：千刃 / 隔空斩
             const s = list[(Math.random() * list.length) | 0];
             if (this.can(s)) p.ender = s;

@@ -55,7 +55,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   // 防守特效只是画面：举着防的时候连画几帧，对战状态（存档）一点不变
   const gfx = await ev(() => { const g = __ND.game; const k = () => { const seen = new WeakSet(); return JSON.stringify(__ND.rbSave(), (kk, v) => { if (v && typeof v === 'object') { if (seen.has(v)) return '~'; seen.add(v); } return v; }); }; const before = k(); for (let i = 0; i < 5; i++) __ND.render(); return { same: before === k(), st: g.p1.state }; });
   ok(gfx.st === 'guard' && gfx.same, '防守特效只画画面，不改对战状态 ' + JSON.stringify(gfx));
-  // 平A 六段：隆帝拳击快打（刺拳×2 → 直拳 → 勾拳 → 上勾 → 交叉 X + 炎·重拳），安皇慢而重（重掌 → 反手掌 → 回旋鞭腿 → 跳劈 → 交叉锁抱 → 过肩摔）；
+  // 平A 六段：隆帝拳击快打（刺拳×2 → 直拳 → 勾拳 → 上勾 → 交叉 X + 炎·重拳），安皇快、快、重（正手 → 反手 → 回旋鞭腿 → 下劈腿 → 电绳捆人 → 过肩摔）；
   // 全中最后一下把人打倒（安皇摔到身后）；弧光只画画面
   for (const pc of ['red', 'gold']) {
     if (pc === 'gold') await setup('gold');
@@ -124,7 +124,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
       ok(saw && (s.b.hp < 1000) === want, `平A 第六下隔 ${gap} 远${want ? '也能打中' : '打不到（射程有限）'}（${pc}）` + JSON.stringify({ saw, b: s.b }));
     }
     // 看得到的火 / 雷碰到人就要打中：每一下在火头够得到的距离都有伤害，再远一截就没有；一下只算一次
-    for (const [mv, near, off] of pc === 'red' ? [['n1', 190, 240], ['n2', 190, 240], ['n3', 235, 290], ['n4', 155, 210], ['n5', 120, 170]] : [['n1', 100, 160], ['n3', 125, 190], ['n5', 130, 180]]) for (const [gap, want] of [[near, true], [off, false]]) {
+    for (const [mv, near, off] of pc === 'red' ? [['n1', 190, 240], ['n2', 190, 240], ['n3', 235, 290], ['n4', 155, 210], ['n5', 120, 170]] : [['n1', 165, 230], ['n2', 170, 235], ['n3', 190, 255], ['n4', 165, 230], ['n5', 180, 245]]) for (const [gap, want] of [[near, true], [off, false]]) {
       await place({ ax: 400, bx: 400 + gap }); await ev(([p, m]) => __ND.game.p1.beginAct(p + '_' + m), [pc, mv]);
       let hits = 0, hp = 1000; for (let i = 0; i < 24; i++) { await step(); s = await st(); if (s.b.hp < hp - 5) hits++; hp = s.b.hp; }
       ok(hits === (want ? 1 : 0), `平A ${mv} 隔 ${gap}${want ? '：火头碰到人，打中一下' : '：够不到，没伤害'}（${pc}）` + JSON.stringify({ hits, hp }));
@@ -142,12 +142,12 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => __ND.game.ai2.inp.press('atk')); await step(2); await ev(() => { __ND.KB.down = true; }); await step(8);
   s = await st();
   ok(!s.texts.includes('完美防御!'), '连续乱按防御不触发完美防御');
-  // 反击：对手出招（连掌蓄电）时打中他
+  // 反击：对手出招（雷鲨起手）时打中他
   await place({ ax: 500, bx: 590 });
-  await ev(() => __ND.game.ai2.inp.press('s1')); await step(2); await ev(() => { __ND.game.p2.clT = 0; });   // 对手是安皇：连掌蓄电时打中他（关掉抢招，不然是他抢赢；抢招在 timing.js 里测）
+  await ev(() => __ND.game.ai2.inp.press('s1')); await step(2); await ev(() => { __ND.game.p2.clT = 0; });   // 对手是安皇：雷鲨起手时打中他（关掉抢招，不然是他抢赢；抢招在 timing.js 里测）
   await ev(() => __ND.P1IN.press('atk')); await step(8);
   s = await st();
-  ok(s.b.hp === 1000 - Math.round(20 * 1.01 * 1.2) && s.texts.includes('反击!'), '反击：伤害 ×1.2 ' + s.b.hp);
+  ok(s.b.hp === 1000 - Math.round(20 * 1.12 * 1.2) && s.texts.includes('反击!'), '反击：伤害 ×1.2 ' + s.b.hp);
   // 撞墙：在场边打出平A 六段
   await place({ ax: 1080, bx: 1170 });
   await chain(6);
@@ -199,13 +199,11 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   ok(cx.a === 'red_s2', '连拳没打完（最后一下上勾之前）不能取消 ' + JSON.stringify(cx));
   cx = await cancelTry({ from: 's2', at: 47, to: 's1' });
   ok(cx.a === 'red_s1', '连拳上勾打中后可以取消 ' + JSON.stringify(cx));
-  // 一段连击最多取消 2 次
-  await ev(() => { __ND.game.p1.cancelN = 2; __ND.game.p2.combo = 3; });
-  await ev(() => __ND.P1IN.press('d2'));
+  // 同一招在一套里只能取消出来一次（skUsed）；别的招照样接得上
   await place({ ax: 500, bx: 590 });
-  await ev(() => { __ND.KB.down = true; __ND.P1IN.press('s2'); }); await step(1); await ev(() => { __ND.KB.down = false; __ND.game.p1.cancelN = 2; });
-  await step(7); await ev(() => { __ND.game.p1.cancelN = 2; __ND.P1IN.press('s2'); }); await step(2);
-  s = await st(); ok(s.a.a === 'red_d2', '一段连击最多取消 2 次 ' + s.a.a);
+  await ev(() => { __ND.KB.down = true; __ND.P1IN.press('s2'); }); await step(1); await ev(() => { __ND.KB.down = false; });
+  await step(3); await ev(() => { const a = __ND.game.p1; a.skUsed.add('red_s1'); a.cd.s1 = 0; __ND.P1IN.press('s1'); }); await step(4);
+  s = await st(); ok(s.a.a === 'red_d2', '这一套里用过的招不能再取消出来 ' + s.a.a);
   // 按节奏打出平A第 n 下，最后一下后 d 帧按技能，看技能是不是在对手没缓过来时打中（接上了）
   const linkTry = (o) => ev(o => {
     const g = __ND.game, A = g.p1, B = g.p2, I = __ND.P1IN, T = window.__N_TIMES[A.id]; let c = 0, broke = false, ok = false, act = '';
@@ -321,7 +319,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await setup('gold');
   await place({ ax: 500, bx: 590 });
   { const lk = await linkTry({ n: 6, k: 's1', d: 4 });
-    ok(lk.ok && lk.act === 'gold_s1', '平A接技能：过肩摔砸地后转身接雷电连掌，倒地也打得到 ' + JSON.stringify(lk)); }
+    ok(lk.ok && lk.act === 'gold_s1', '平A接技能：过肩摔砸地后转身接雷鲨，倒地也打得到 ' + JSON.stringify(lk)); }
   // ↓U 雷蝎尾：扎下跳过来的人
   await place({ ax: 500, bx: 660 });
   await ev(() => { const b = __ND.game.p2; b.setState('air'); b.y = 500; b.vy = -6; });
@@ -371,25 +369,25 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   ok(s.b.s === 'stun' && s.b.para > 0 && s.texts.includes('麻痹!!'), '感电叠满被打 → 麻痹 ' + JSON.stringify(s.b));
   ok(s.bolts >= 8, '麻痹有天雷和身上的电流（实时电弧） ' + s.bolts);
   await step(6); await shot('para');
-  // U 雷电连掌：冲上去连拍五掌 + 雷掌震飞，打完叠满 3 层感电；射程和隆帝连拳差不多，不能隔着全场打
+  // U 雷鲨：背鳍贴地冲过去，咬住、甩回面前，叠满 3 层感电；远处也咬得到，但不能隔着全场打
   await place({ ax: 400, bx: 700 });
   await ev(() => __ND.P1IN.press('s1')); await step(2);
-  ok((await st()).a.a === 'gold_s1', '安皇 U 出雷电连掌');
+  ok((await st()).a.a === 'gold_s1', '安皇 U 出雷鲨');
   let hits = 0, last = 1000;
   for (let i = 0; i < 70; i++) { await step(); s = await st(); if (s.b.hp < last) { hits++; last = s.b.hp; } if (s.a.s !== 'action') break; }
-  ok(hits >= 5 && s.b.shock === 3 && 1000 - s.b.hp > 50, '雷电连掌：连拍多掌 + 雷掌，叠满感电 ' + JSON.stringify({ hits, b: s.b }));
+  ok(hits === 2 && s.b.shock === 3 && 1000 - s.b.hp > 50 && s.b.x < 620, '雷鲨：咬一口再甩回面前，叠满感电 ' + JSON.stringify({ hits, b: s.b }));
   await place({ ax: 200, bx: 1000 });
   await ev(() => __ND.P1IN.press('s1'));
-  for (let i = 0; i < 70; i++) { await step(); if ((await st()).a.s !== 'action') break; }
-  ok((await st()).b.hp === 1000, '雷电连掌打不到全场那么远 ' + JSON.stringify((await st()).b));
-  // 被挡住：最后一掌可以防，安皇要吃亏
+  for (let i = 0; i < 80; i++) { await step(); if ((await st()).a.s !== 'action') break; }
+  ok((await st()).b.hp === 1000, '雷鲨咬不到全场那么远 ' + JSON.stringify((await st()).b));
+  // 防得住：两下都挡，掉一点血
   await place({ ax: 400, bx: 600 });
   await ev(() => { __ND.game.ai2.inp.down = true; __ND.P1IN.press('s1'); });
   for (let i = 0; i < 70; i++) { await step(); if ((await st()).a.s !== 'action') break; }
   await ev(() => { __ND.game.ai2.inp.down = false; });
   s = await st();
-  ok(s.b.hp > 960 && s.b.shock === 0, '雷电连掌被防住：只掉一点血、不叠感电 ' + JSON.stringify(s.b));
-  // 皮带鞭拽过来能接普攻：鞭子 → 普攻 → 雷电连掌，叠满感电打出麻痹
+  ok(s.b.hp > 960 && s.b.shock === 0, '雷鲨被防住：只掉一点血、不叠感电 ' + JSON.stringify(s.b));
+  // 皮带鞭拽过来能接普攻：鞭子 → 普攻 → 雷鲨，叠满感电
   await place({ ax: 400, bx: 700 });
   await ev(() => __ND.P1IN.press('s2'));
   for (let i = 0; i < 60; i++) { await step(); s = await st(); if (s.a.s !== 'action' && s.b.hp < 1000) break; }
@@ -397,9 +395,9 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => __ND.P1IN.press('atk')); await step(10); s = await st();
   ok(pulled && s.b.hp < 1000 - 40 && s.b.combo >= 2, '皮带鞭拽过来后普攻能接上 ' + JSON.stringify(s.b));
   await ev(() => __ND.P1IN.press('s1'));
-  for (let i = 0; i < 60; i++) { await step(); if ((await st()).b.para > 0) break; }
+  for (let i = 0; i < 80; i++) { await step(); if ((await st()).b.shock === 3) break; }
   s = await st();
-  ok(s.b.para > 0, '皮带鞭 → 普攻 → 雷电连掌：叠满感电麻痹 ' + JSON.stringify(s.b));
+  ok(s.b.shock === 3 && s.b.combo >= 4, '皮带鞭 → 普攻 → 雷鲨：接得上，感电叠满 ' + JSON.stringify(s.b));
   await shot('specs_para');
   // 进阶技状态栏 / 技能条（按住 S 时换成进阶技）
   await ev(() => { __ND.KB.down = true; }); await step(1); await shot('skillbar_down'); await ev(() => { __ND.KB.down = false; });
@@ -597,7 +595,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => { window.__vlog = []; });
   u = await ultRun('gold');
   ok(await ev(() => window.__vlog[0] === 'goldUlt' && !window.__vlog.includes('goldBox')), '安皇放奥义先喊「妈的你」，奥义里爆衣不再喊 ' + await ev(() => window.__vlog.join()));
-  ok(u.bulk && u.held > 100 && u.flip > 3 && u.top < -1300 && u.view > 180 && Math.abs(u.hp - 500) < 20 && u.st !== 'held' && u.end && u.y1 === 615, '安皇奥义·天雷坠：爆衣 → 倒提 → 跳上月亮前 → 倒栽葱砸地，最后放手、自己站回地上 ' + JSON.stringify(u));
+  ok(u.bulk && u.held > 100 && u.top < -500 && u.view > 300 && Math.abs(u.hp - 500) < 20 && u.st !== 'held' && u.end && u.y1 === 615, '安皇奥义·雷枪贯山：爆衣 → 抛上天 → 拔枪掷出去 → 人从天上摔回来，最后放手、自己一直站在地上 ' + JSON.stringify(u));
   // 奥义中间那几下打不死人，最后一击才 K.O.；靠墙、朝左放也正常收招
   for (const [pc, ax, bx] of [['red', 1180, 1060], ['gold', 90, 160], ['red', 60, 150], ['gold', 1220, 1130]]) {
     await setup(pc); await place({ ax, bx }); await ev(() => { __ND.game.p1.en = 100; __ND.game.p2.hp = 60; __ND.P1IN.press('ult'); });
