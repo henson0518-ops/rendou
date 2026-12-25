@@ -27,7 +27,7 @@ const CHARS = {
     id: 'gold', defName: '惊雷安', tag: '金发眼镜 · 灵活控制型',
     desc: '金发眼镜青年，掌心带电，背后甩得出雷蝎尾，皮带能当鞭子也能当钩子，奶牛纹衬衫暗藏玄机。',
     head: 'headB', hitHead: 'hitHeadB', hitChinX: 0.4, hitSide: true, cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, eyesX: [0.31, 0.7], headH: 112,
-    col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 0.975, ultMul: 1.26, skMul: 0.9, airLink: true,   // airLink：连招里在空中踢中以后，接着按的平A、技能先记着，一落地就出（04_fighter.js）
+    col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 1.0, ultMul: 1.26, skMul: 0.9, airLink: true,   // airLink：连招里在空中踢中以后，接着按的平A、技能先记着，一落地就出（04_fighter.js）
     buckle: '#d5d9de',
     skills: {
       s1: { name: '雷鲨', short: '雷鲨', cost: 20, cd: 300, desc: '背鳍贴着地冲过去，大鲨鱼从对手脚下跳出来咬住，甩回面前接着打；看到背鳍跳起来就躲得掉，咬空了有破绽' },
@@ -54,7 +54,7 @@ const CHARS = {
     id: 'dark', defName: '暗黑汶帝', tag: '短刀暗影 · 重刀压制型',
     desc: '手里只有一把小刀，砍人的是它的影子。',
     head: 'headD', headM: 'headD2', hitHead: 'hitHeadD', hitChinX: 0.52, hitHeadH: 104, noWound: true, cut: 'cutD', pics: { vs: 'vsD', ult: 'ultD', hit: 'hitD', win: 'winD', lose: 'loseD' }, chinX: 0.6, chinXM: 0.46, eyeY: 0.53, headH: 104, headHM: 112,
-    col: '#9a6bff', col2: '#d9c8ff', rgb: '150,100,255', dmgMul: 0.81, skMul: 1.27, cutDur: 126,   // skMul：只加在技能上（用户 12-24「太弱了，加点伤害」；平A 缩短、影抓能被弹开以后 1.2 → 1.25），平A、影痕、奥义、瞬影连斩不吃
+    col: '#9a6bff', col2: '#d9c8ff', rgb: '150,100,255', dmgMul: 0.80, skMul: 1.27, cutDur: 126,   // skMul：只加在技能上（用户 12-24「太弱了，加点伤害」；平A 缩短、影抓能被弹开以后 1.2 → 1.25），平A、影痕、奥义、瞬影连斩不吃
     skills: {
       s1: { name: '隔空斩', short: '隔空斩', cost: 20, cd: 330, desc: '多远都打得到：对手身边裂开一小道虚空，跟着他走，停住后影子巨刀冲出来（看准时机跳起来或防御能躲）；打中后再按一次，从裂口走到他面前接平A' },
       s1w: { name: '踏出裂口', short: '走过去', cost: 0, cd: 1, desc: '隔空斩打中以后再按一次：从裂口走出来，站到对手面前' },

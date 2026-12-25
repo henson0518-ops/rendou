@@ -667,7 +667,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
         <b>进阶技：</b>按住 S（手机按住「防」）再按 U / I / O 出进阶技；跳到空中按 I（手机按第二个技能键）出空中技。按住「防」时技能键会换成进阶技的名字<br>
         <b>完美防御：</b>攻击打到前一瞬间才按下防御 → 不掉血、马上能动、回8气，近身出招的对手会露出「破绽」。一直乱按防御不算。暗黑汶帝的影抓按住防御挡不住，完美防御能弹开<br>
         <b>破防：</b>按住防御会用掉体力（脚下那条细光），大约3秒用完，挡招用得更快；用完就「破防」，愣住1秒任人打。松开一会儿才慢慢回。技能防住也会掉三成多的血<br>
-        <b>躲奥义：</b>三个人的奥义都防不住，完美防御也不行。特写一放完就往后跳，在空中再跳一下；离得远，往后走也能躲开。打空的人，气会掉到只剩10点<br>
+        <b>躲奥义：</b>三个人的奥义都防不住，跳起来也会被抓下来。要离远一点：隔着开局站位那么远，特写一放完马上往后跳，跳出去就打空；正被连打时，按替身能躲开。打空的人，气会掉到只剩10点<br>
         <b>反击：</b>趁对手出招时打中他，伤害和硬直更高 · <b>撞墙：</b>重击把人打到场地边缘会弹回来，可以继续追打<br>
         <b>焚天隆·灼烧：</b>火焰招式叠灼烧（最多3层，持续掉血），叠满后用炎·重拳、升龙炎拳等重击打中 → 「爆燃」追加20伤害<br>
         <b>惊雷安·感电：</b>雷电招式叠感电，叠满3层后在地面被打中 → 「麻痹」1秒左右动不了。皮带看破能化解任何非奥义攻击，皮带飞膝勾到人才会飞过去，雷蝎尾专治跳过来的<br>
@@ -1654,7 +1654,7 @@ const CHARS = {
     id: 'gold', defName: '惊雷安', tag: '金发眼镜 · 灵活控制型',
     desc: '金发眼镜青年，掌心带电，背后甩得出雷蝎尾，皮带能当鞭子也能当钩子，奶牛纹衬衫暗藏玄机。',
     head: 'headB', hitHead: 'hitHeadB', hitChinX: 0.4, hitSide: true, cut: 'cutB', pics: { vs: 'vsB', ult: 'ultB', hit: 'hitB', win: 'winB', lose: 'loseB' }, chinX: 0.509, eyeY: 0.56, eyesX: [0.31, 0.7], headH: 112,
-    col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 0.975, ultMul: 1.26, skMul: 0.9, airLink: true,   // airLink：连招里在空中踢中以后，接着按的平A、技能先记着，一落地就出（04_fighter.js）
+    col: '#ffd23a', col2: '#7fd8ff', rgb: '255,210,60', dmgMul: 1.0, ultMul: 1.26, skMul: 0.9, airLink: true,   // airLink：连招里在空中踢中以后，接着按的平A、技能先记着，一落地就出（04_fighter.js）
     buckle: '#d5d9de',
     skills: {
       s1: { name: '雷鲨', short: '雷鲨', cost: 20, cd: 300, desc: '背鳍贴着地冲过去，大鲨鱼从对手脚下跳出来咬住，甩回面前接着打；看到背鳍跳起来就躲得掉，咬空了有破绽' },
@@ -1681,7 +1681,7 @@ const CHARS = {
     id: 'dark', defName: '暗黑汶帝', tag: '短刀暗影 · 重刀压制型',
     desc: '手里只有一把小刀，砍人的是它的影子。',
     head: 'headD', headM: 'headD2', hitHead: 'hitHeadD', hitChinX: 0.52, hitHeadH: 104, noWound: true, cut: 'cutD', pics: { vs: 'vsD', ult: 'ultD', hit: 'hitD', win: 'winD', lose: 'loseD' }, chinX: 0.6, chinXM: 0.46, eyeY: 0.53, headH: 104, headHM: 112,
-    col: '#9a6bff', col2: '#d9c8ff', rgb: '150,100,255', dmgMul: 0.81, skMul: 1.27, cutDur: 126,   // skMul：只加在技能上（用户 12-24「太弱了，加点伤害」；平A 缩短、影抓能被弹开以后 1.2 → 1.25），平A、影痕、奥义、瞬影连斩不吃
+    col: '#9a6bff', col2: '#d9c8ff', rgb: '150,100,255', dmgMul: 0.80, skMul: 1.27, cutDur: 126,   // skMul：只加在技能上（用户 12-24「太弱了，加点伤害」；平A 缩短、影抓能被弹开以后 1.2 → 1.25），平A、影痕、奥义、瞬影连斩不吃
     skills: {
       s1: { name: '隔空斩', short: '隔空斩', cost: 20, cd: 330, desc: '多远都打得到：对手身边裂开一小道虚空，跟着他走，停住后影子巨刀冲出来（看准时机跳起来或防御能躲）；打中后再按一次，从裂口走到他面前接平A' },
       s1w: { name: '踏出裂口', short: '走过去', cost: 0, cd: 1, desc: '隔空斩打中以后再按一次：从裂口走出来，站到对手面前' },
@@ -5297,8 +5297,37 @@ function ultLayer(ctx, F, name, base) {
 }
 function ultHideHud(F) { const k = ultK(F), V = F.act.view; return k >= 0 && k < (V.hudBack || 9999); }
 
-// 三个奥义都防不住，只能躲。冲上去抓人的那两个：对手自己跳起来了，就只抓得到这么高；被打飞在半空的照样抓得到
-const ULT_TOP = 120, ultTop = o => (o.grounded || COMBO_ST.has(o.state) || DOWN_ST.has(o.state) ? -210 : -ULT_TOP);
+// ================= 奥义怎么碰到人（三个人共用一套） =================
+// 三个奥义都防不住，跳起来也躲不掉：只要在够得着的距离里，对手跳多高、跳到身后都抓得到。躲法只有离远一点（特写一放完就往外走、往外跳），或者正好无敌（替身、升龙起手那几帧……）。
+// 看得见的和打得到的一样：冲上去抓人的，自己会跟着跳上去抓（ultRush）；推出去的那圈波，圈碰到人才算（ultRing）。
+// 还没碰到人之前 F.ultLock = -1；抓到以后各自的演出接着放，在空中抓到的用 ultLift 算还差多高落地。
+const ULT_GRAB = { rise: 46, soon: 9, hand: 40, fall: 9 };   // rise：一帧最多往上跟多少；soon：离碰到人还有几帧就开始往上跟；hand：抓人时自己的脚比对手低多少；fall：抓到以后几帧落回地面
+const ultAim = F => { const dx = F.opp.x - F.x; if (F.ultLock < 0 && !F.ultMiss && Math.abs(dx) > 10) F.face = sgn(dx); };   // 出手前一直看着对手：从头顶跳过去也没用
+// 冲上去抓人：每帧叫一次。R = { v 冲多快, near 冲到多近就停, creep 停下后还往前挪多少, x1 手伸多长 }；返回 strike 的结果（'hit' 就是抓到了）
+function ultRush(F, id, R, p) {
+  const o = F.opp; ultAim(F);
+  const rel = Math.abs(o.x - F.x), loose = COMBO_ST.has(o.state) || DOWN_ST.has(o.state), up = GROUND - o.y;
+  F.vx = rel > R.near ? F.face * R.v : F.face * (R.creep || 0);
+  // 对手在空中：快碰到时脚一蹬跟着上去；还远就贴着地冲
+  const n = Math.ceil(Math.max(0, rel - R.x1 - 30) / R.v) + 1, to = up > 50 && n <= ULT_GRAB.soon ? Math.min(GROUND, o.y + ULT_GRAB.hand) : GROUND;
+  F.y += clamp((to - F.y) / Math.max(1, Math.min(n, 3)), -ULT_GRAB.rise, ULT_GRAB.rise);
+  const uoh = GROUND - o.y, rot = o.pose.rot, r = F.strike(id, { x0: 0, x1: R.x1, y0: loose || up <= 50 ? -210 : -150, y1: R.y1 || -30 }, Object.assign({ type: 'stun', unblock: true, noScale: true, otg: true, keep: 1, clean: 1, mute: 1 }, p));
+  if (r === 'hit') { F.uh = GROUND - F.y; F.uoh = uoh; F.uor = Math.atan2(Math.sin(rot), Math.cos(rot)) * (o.face === -F.face ? 1 : -1); F.uox = (o.x - F.x) * F.face; }   // 抓到那一刻：自己多高、对手多高、翻到一半转了多少、离多远
+  return r;
+}
+// 一圈往外推的波：圆心 (x, y)、现在多大 r，碰到人身上任何一处就算
+function ultRing(F, id, x, y, r, p) {
+  const h = F.opp.hurt(), dx = x - clamp(x, h.x, h.x + h.w), dy = y - clamp(y, h.y, h.y + h.h);
+  if (dx * dx + dy * dy > r * r) return false;
+  ultAim(F); return F.strike(id, { x0: -2000, x1: 2000, y0: -2000, y1: 400 }, Object.assign({ type: 'stun', unblock: true, noScale: true, otg: true, keep: 1, clean: 1, mute: 1 }, p));
+}
+// 没抓到：人还在半空就落回来
+const ultDrop = F => { if (F.y < GROUND) F.y = Math.min(GROUND, F.y + 16); };
+// 对手空翻到一半被抓：还没转正的那一点，几帧里转回来（不是一下翻正）
+const ultTurn = (F, k, n = ULT_GRAB.fall) => F.uor * (1 - uEase(k / n));
+// 抓到时离地多高（h0），第 k 帧还剩多高：越落越快，fall 帧落地
+const ultLift = (h0, k, n = ULT_GRAB.fall) => h0 * (1 - Math.pow(clamp(k / n, 0, 1), 2));
+
 // 奥义通用：贴身命中（中间几下不打死人、不出普通火花），打完对手仍处在 held
 function ultHit(F, o, p) {
   const vb = p.vib; if (vb) FXQ.on ? FXQ.fx.push(() => vibrateHit(vb)) : vibrateHit(vb);   // 手机震动
@@ -5320,25 +5349,26 @@ ACT.red_ult = {
   run(F, f) {
     const o = F.opp;
     if (F.ultLock < 0 && F.y < GROUND) F.y = Math.min(GROUND, F.y + 9);   // 刚离地一点点就放奥义：先落回地面
+    if (f < 14) ultAim(F);
     if (f === 6) { F.boxT = Math.max(F.boxT, 300); sfx('ting'); }
     if (f === 14) { sfx('dash'); sfx('fire'); }
     if (f >= 14 && f < 34 && F.ultLock < 0 && !F.ultMiss) {
-      const rel = (o.x - F.x) * F.face; F.vx = rel > 80 ? F.face * 26 : 0; if (f % 2 === 0) F.addGhost();
-      const r = F.strike('urush', { x0: 0, x1: 110, y0: ultTop(o), y1: -30 }, { src: 'fist', dmg: 30, type: 'stun', stunT: 80, unblock: true, noScale: true, otg: true, keep: 1, clean: 1, mute: 1, hitstop: 6 });
-      if (r === 'hit') { F.ultLock = f; ultGrab(F, o, 'jolt'); F.ux = clamp(F.x, 170, W - 170); ultStop(RA_STOP[0]); AU.play('ult_rp', { v: 0.95 }); }
+      if (f % 2 === 0) F.addGhost();
+      const r = ultRush(F, 'urush', { v: 26, near: 80, x1: 110 }, { src: 'fist', dmg: 30, stunT: 80, hitstop: 6 });
+      if (r === 'hit') { F.ultLock = f; ultGrab(F, o, 'jolt'); o.heldRot = F.uor; F.ux = clamp(F.x, 170, W - 170); ultStop(RA_STOP[0]); AU.play('ult_rp', { v: 0.95 }); }
       else if (r) ultWhiff(F);
     }
     if (f === 34 && F.ultLock < 0) { ultWhiff(F); F.vx *= 0.3; }
-    if (F.ultMiss) { F.vx *= 0.8; if (f >= 44) F.endAct(); return; }
+    if (F.ultMiss) { F.vx *= 0.8; ultDrop(F); if (f >= 44) F.endAct(); return; }
     if (F.ultLock < 0) return;
     F.inv = Math.max(F.inv, 2);
     const k = f - F.ultLock, d = F.face; F.vx = 0; F.vy = 0;
     if (k < RA_UP) {
-      F.x += (F.ux - F.x) * 0.2; F.y = GROUND;
+      F.x += (F.ux - F.x) * 0.2; F.y = GROUND - ultLift(F.uh, k); if (F.uh > 60 && k === ULT_GRAB.fall) { sfx('land'); dust(F.x, GROUND, 12); }   // 半空抓到的：揪着他一起落地，接着打
       const i = RA_HIT.indexOf(k), n = raN(k), since = k - RA_HIT[n - 1];
       if (i > 0) { ultHit(F, o, { src: 'fist', dmg: 12, vib: i === 9 ? 60 : 18 }); ultStop(RA_STOP[i]); i === 9 ? AU.play('ult_rx', { duck: 0.3, solo: 1 }) : AU.play('ult_rp', { v: 0.72 + i * 0.03, r: 0.94 + i * 0.022 + (i % 2) * 0.05 }); }
       o.heldPose = k > 60 ? 'slump' : n % 2 ? 'jolt' : 'fold';
-      o.x = F.x + d * (84 + 16 * Math.exp(-since * 0.3)); o.y = GROUND;
+      const rx = 84 + 16 * Math.exp(-since * 0.3); o.x = F.x + d * (F.uoh > 50 ? lerp(F.uox, rx, uEase(k / ULT_GRAB.fall)) : rx); o.y = GROUND - ultLift(F.uoh, k); o.heldRot = ultTurn(F, k);
     }
     if (k === RA_UP - 19) AU.play('ult_rc');
     if (k === RA_UP) { ultHit(F, o, { src: 'fist', dmg: 45, up: 1.91, vib: [70, 40, 120] }); ultStop(RA_USTOP); ultPunch(W / 2, H / 2, 0.8, d); AU.play('ult_r1', { duck: 1.2, solo: 1 }); o.heldPose = 'limp'; }
@@ -5383,7 +5413,7 @@ ACT.red_ult = {
     rumble: k => k < RA_UP ? 3.5 * uSpan(k, 60, 76) : k < RA_LAND ? 5 * uSpan(k, 122, RA_DOWN) + 14 * uSpan(k, RA_DOWN, RA_LAND) : 14 * (1 - uSpan(k, RA_LAND + 10, RA_LAND + 60)),
     cam(F, k) {
       const o = F.opp, mid = F.ux + F.face * 44;
-      if (k < RA_UP + 3) { const n = raN(k), pun = Math.exp(-(k - RA_HIT[Math.max(0, n - 1)]) * 0.35) * 0.05; return { x: mid + F.face * uKey(k, [[0, 0], [57, 26], [74, -14]]), y: uKey(k, [[0, 480], [57, 478], [74, 505]]), z: uKey(k, [[0, 1.1], [8, 1.7, uOut], [57, 1.95], [74, 2.25]]) + pun, r: F.face * uKey(k, [[0, 0], [57, -0.03], [74, 0.045]]) }; }
+      if (k < RA_UP + 3) { const n = raN(k), pun = Math.exp(-(k - RA_HIT[Math.max(0, n - 1)]) * 0.35) * 0.05; return { x: mid + F.face * uKey(k, [[0, 0], [57, 26], [74, -14]]), y: uKey(k, [[0, 480], [57, 478], [74, 505]]) - ultLift(F.uh, k) * 0.6, z: uKey(k, [[0, 1.1], [8, 1.7, F.uh > 60 ? uIn : uOut], [57, 1.95], [74, 2.25]]) + pun, r: F.face * uKey(k, [[0, 0], [57, -0.03], [74, 0.045]]) }; }
       if (k < RA_DOWN) { const a = uSpan(k, RA_UP + 3, RA_SKY + 4); const ty = uKey(k, [[RA_UP + 3, 505], [RA_UP + 8, 430], [RA_SKY, RA_TOP + 20, uOut], [146, RA_TOP - 232], [RA_DOWN, RA_TOP - 250]]); return { sky: 1, x: lerp(mid, clamp(F.ux + F.face * 90, 300, W - 300), uEase(a)), y: ty, z: uKey(k, [[RA_UP + 3, 2.2], [RA_UP + 12, 1.25], [RA_SKY, 1.3], [146, 0.98], [RA_DOWN, 1.04]]), r: F.face * uKey(k, [[RA_UP, 0.04], [RA_UP + 20, -0.05], [RA_DOWN, 0.03]]) }; }
       if (k < RA_LAND) { const q = uIn((k - RA_DOWN - 1) / (RA_LAND - RA_DOWN - 1)); return { sky: 1, x: F.x + F.face * 20, y: lerp(RA_TOP - 250, H / 2, q), z: lerp(1.04, 1, q), r: F.face * lerp(0.03, -0.04, q) }; }
       return { x: F.x, y: uKey(k, [[RA_LAND, 640], [RA_LAND + 24, 420], [240, 430]]), z: uKey(k, [[RA_LAND, 1.02], [RA_LAND + 24, 1.12], [236, 1.5]]) - uSpan(k, 242, RA_END) * 0.45, r: 0 };
@@ -5519,15 +5549,16 @@ function raDrawSun(ctx, F, k) {
 function goldRush(F, f) {
   const o = F.opp;
   if (F.ultLock < 0 && F.y < GROUND) F.y = Math.min(GROUND, F.y + 9);
+  if (f < 12) ultAim(F);
   if (f === 6) { if (F.bulkT <= 0) sfx('crack'); F.bulkT = Math.max(F.bulkT, 600); sfx('heavy'); game.shake = Math.max(game.shake, 8); }
   if (f === 12) { sfx('dash'); sfx('swing'); }
   if (f >= 12 && f < 36 && F.ultLock < 0 && !F.ultMiss) {
-    const rel = (o.x - F.x) * F.face; F.vx = rel > 70 ? F.face * 21 : F.face * 2; if (f % 2 === 0) F.addGhost();
-    const r = F.strike('ugrab', { x0: 0, x1: 100, y0: ultTop(o), y1: -25 }, { src: 'bulk', dmg: 15, type: 'stun', stunT: 200, unblock: true, noScale: true, otg: true, keep: 1, clean: 1, mute: 1, hitstop: 8 });
-    if (r === 'hit') { F.ultLock = f; ultGrab(F, o, ''); F.uf = F.face; F.ux = F.x; ultStop(18); AU.play('ult_gp', { duck: 0.2 }); }
+    if (f % 2 === 0) F.addGhost();
+    const r = ultRush(F, 'ugrab', { v: 21, near: 70, creep: 2, x1: 100, y1: -25 }, { src: 'bulk', dmg: 15, stunT: 200, hitstop: 8 });
+    if (r === 'hit') { F.ultLock = f; ultGrab(F, o, ''); o.heldRot = F.uor; F.uf = F.face; F.ux = F.x; ultStop(18); AU.play('ult_gp', { duck: 0.2 }); }
   }
-  if (f === 36 && F.ultLock < 0) ultWhiff(F);
-  if (F.ultMiss) { F.vx *= 0.8; if (f >= 50) F.endAct(); return -1; }
+  if (f === 36 && F.ultLock < 0) { ultWhiff(F); F.vx *= 0.3; }   // 没抓到就刹住，不从人身边滑过去
+  if (F.ultMiss) { F.vx *= 0.8; ultDrop(F); if (f >= 50) F.endAct(); return -1; }
   if (F.ultLock < 0) return -1;
   F.inv = Math.max(F.inv, 2); F.vx = 0; F.vy = 0;   // 演出中不会被地雷之类打断
   return f - F.ultLock;
@@ -5611,7 +5642,7 @@ ACT.gold_ult = {
     const o = F.opp, k = goldRush(F, f); if (k < 0) return; const d = F.uf;
     if (k === 0) { F.uc = clamp(F.x, 330, W - 330); F.ugx = o.x; F.ugy = o.y; AU.play('ult_lw', { bed: 1 }); }   // 风和闷雷从抓住一直响到摔完，一条声音，中间每一下都叠在它上面
     F.y = GROUND; F.x = lerp(F.x, F.uc, 0.1); if (k > 60) F.x = F.uc; F.face = d;
-    if (k < GL_TOSS) { holdSwing(F, glSwing(k), 150); const e = uEase(k / 9); o.x = lerp(F.ugx, o.x, e); o.y = lerp(F.ugy, o.y, e); o.heldRot *= e; o.heldPose = 'limp'; }   // 从站着被抓的样子，几帧里被抱起来放倒，不是一下翻过去
+    if (k < GL_TOSS) { holdSwing(F, glSwing(k), 150); const e = uEase(k / 9); o.x = lerp(F.ugx, o.x, e); o.y = lerp(F.ugy, o.y, e); o.heldRot = lerp(F.uor, o.heldRot, e); o.heldPose = 'limp'; }   // 从站着被抓的样子，几帧里被抱起来放倒，不是一下翻过去
     if (k >= GL_TOSS && k < GL_WIND) { const p = glFoeA(Math.min(glGT(k), 140)); o.x = clamp(F.uc + d * p[0], ARENA_L, ARENA_R); o.y = p[1] + 130; o.face = -d; o.heldPose = k < GL_THROW ? 'limp' : 'fold'; o.heldRot = -p[2]; }
     if (k === GL_TOSS) { ultHit(F, o, { src: 'bulk', dmg: 16, vib: 40 }); ultStop(5); AU.play('ult_l1', { duck: 0.4, solo: 1, cut: 0.22 }); }
     if (k === GL_GRIP) AU.play('ult_l2', { duck: 0.5 });
@@ -5887,8 +5918,9 @@ function glHeld(ctx, F, t, C) {   // 枪还在手里
 }
 // 惊雷安自己：姿势是时间表上算出来的；画的是另存的一份，不碰对战状态
 const glOff = (F, t) => (F.ux - F.uc) * F.uf * (1 - uEase(t / 40));   // 靠墙抓到人时，几步挪回站位
+const glLift = (F, t) => ultLift(F.uh, t, 13);   // 半空抓到人：抱着他落回地面（t 是片子的格数，顿帧时也在落）
 function glSelf(ctx, F, t, C) {
-  const one = (T, al) => { const v = glThrower(T), q = Object.create(F), p = new Array(14).fill(0); p[11] = v.tw; p[13] = v.bd; q.update = null; q.pose = T < 12 ? Object.assign(glMix(F.pose, v.pose, uEase(T / 12)), {}) : v.pose; q.hk = [0, 0]; for (const h of glGrips(T)) q.hk[h.n === 'F' ? 0 : 1] = 'none'; q.sk = {}; q.face = 1; q.x = 0; q.y = GROUND; q.state = 'action'; q.mo = Object.assign({}, F.mo, { p, wF: 0, wB: 0 }); computeSkel(q); const a = glPj(C, v.x + glOff(F, T), GROUND, 0); ctx.save(); ctx.globalAlpha *= al; ctx.translate(a[0], a[1]); ctx.scale(a[2], a[2]); if (al === 1) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(0, 4, 66, 11, 0, 0, TAU); ctx.fill(); } ctx.translate(0, -GROUND); if (al === 1 && t > 40) uRim(ctx, q, '#a9ccff', 2, -2, 0.7 * uSpan(t, 40, 70)); drawFighter(ctx, q); ctx.restore(); };
+  const one = (T, al) => { const v = glThrower(T), q = Object.create(F), p = new Array(14).fill(0); p[11] = v.tw; p[13] = v.bd; q.update = null; q.pose = T < 12 ? Object.assign(glMix(F.pose, v.pose, uEase(T / 12)), {}) : v.pose; q.hk = [0, 0]; for (const h of glGrips(T)) q.hk[h.n === 'F' ? 0 : 1] = 'none'; q.sk = {}; q.face = 1; q.x = 0; q.y = GROUND; q.state = 'action'; q.mo = Object.assign({}, F.mo, { p, wF: 0, wB: 0 }); computeSkel(q); const a = glPj(C, v.x + glOff(F, T), GROUND, 0); ctx.save(); ctx.globalAlpha *= al; ctx.translate(a[0], a[1]); ctx.scale(a[2], a[2]); if (al === 1) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(0, 4, 66, 11, 0, 0, TAU); ctx.fill(); } ctx.translate(0, -GROUND - glLift(F, T)); if (al === 1 && t > 40) uRim(ctx, q, '#a9ccff', 2, -2, 0.7 * uSpan(t, 40, 70)); drawFighter(ctx, q); ctx.restore(); };
   if (t > 183 && t < 204) for (const [b, al] of [[2.4, 0.16], [1.2, 0.26]]) one(t - b, al); one(t, 1); glHands(ctx, F, t, C);
 }
 // 手扣在枪上：手掌后面那只拳头已经画了，这里把枪杆压回手掌上，再盖上手指；电从握住的地方顺着手臂往上爬
@@ -5961,7 +5993,7 @@ const GL_FELL = { held: 1, launched: 1, down: 1, ko: 1 };   // 对手还倒着�
 const glLimp = { lean: -0.3, bob: 0, hd: -0.45, aF: [2.3, 0.35], aB: [-1.0, -0.2], lF: [0.55, -0.8], lB: [-0.35, -0.5] };
 function glRide(ctx, F, k, C) {
   const t = C.t, o = F.opp, cs = Math.max(0, C.s); let X, Y, sz, r, ps;
-  if (t < GT.tip) { const p = glFoeA(t), off = glOff(F, t), e = uEase(t / 14), c0 = [(F.ugx - F.uc) * F.uf, F.ugy - 90]; X = lerp(c0[0], p[0] + off, e); Y = lerp(c0[1], p[1], e); r = p[2]; sz = lerp(1, 1.35, uEase(uSpan(t, 150, 205))); ps = e < 1 ? glMix(o.pose, glLimp, e) : glLimp; }
+  if (t < GT.tip) { const p = glFoeA(t), off = glOff(F, t), e = uEase(t / 14), c0 = [(F.ugx - F.uc) * F.uf, F.ugy - 90]; X = lerp(c0[0], p[0] + off, e); Y = lerp(c0[1], p[1], e); r = p[2] - ultTurn(F, t, 14); sz = lerp(1, 1.35, uEase(uSpan(t, 150, 205))); ps = e < 1 ? glMix(o.pose, glLimp, e) : glLimp; }
   else { const T = glTip(t), g = lerp(40, 52, uSpan(t, GT.tip, GT.tip + 20)) * 1.2; X = T[0] + Math.cos(T[2]) * g; Y = T[1] - Math.sin(T[2]) * g; sz = lerp(1.35, 1.2, uSpan(t, GT.tip, 260)); const a = lerp(-T[2], -0.3, uSpan(cs, 0, 0.88)), w = uOut((t - GT.tip) / 7); r = lerp(glFoeA(t)[2], a, w); ps = glMix(glLimp, glFold(t), w); if (t >= GT.mt) ps = glMix(ps, { ...glFold(t), hd: -0.35, lean: 0.7 }, uSpan(t, GT.mt, GT.mt + 6)); }
   const q = glPj(C, X, Y, 0), s = q[2], T = t >= GT.throw ? glTip(t) : null, inn = X - glPath().H[0]; if (inn > 130) return; if (q[3] < 60 || (t < GT.tip && q[0] > W + VX + 900)) return;
   if (t < GT.tip) {   // 几道雷从云里拖着他
@@ -7882,7 +7914,7 @@ const DU_AT = q => { let t = q; for (const [p, s] of DU_STOPS) if (p < q) t += s
 const DU_TR = DU_AT(DU_RIP), DU_TB = DU_AT(DU_BLADE), DU_TS = DU_AT(DU_SHUT);
 const DU_EYE0 = 3, DU_FROM = -236, DU_NEAR = -152, DU_TO = 158, DU_STEP = 74;   // 从对手哪一侧多远走到另一侧多远；一步多长
 const DU_SN = 13, DU_SNSTOP = 14;   // 起手第几帧打响指、打响那一下停几帧（两个人一起停，看得清手）
-const duReach = f => 60 + Math.max(0, f - 13) * 24;   // 停住的波推到多远
+const duReach = f => 44 + Math.max(0, f - 13) * 24;   // 停住的波推到多远
 const duX = k => uKey(k, [[DU_WALK, DU_FROM], [DU_STARE + DU_HOLD, DU_NEAR, t => t], [DU_BACK - 16, DU_TO - 24, t => t * (0.62 + 0.38 * t)], [DU_BACK, DU_TO, uOut]]);   // 走到哪了（相对对手，朝前为正）：眼睛瞪着的时候只是很慢地逼近，不挡住对手；眼睛一收，才从他身边走过去
 // 他每一步落地在第几帧；走过对手身边时，第 j 刀其实是在第几帧砍的；心跳在第几帧
 const DU_STEPS = [], DU_PASS = [-64, -36, -8, 20, 48, 76].map(v => { let k = DU_WALK; while (duX(k) < v) k++; return k; }), DU_BEAT = [12, 40, DU_STARE + 24, DU_STARE + 48, DU_BACK - 22, DU_DING - 13];   // 猛地一瞪的那一下心跳停一拍，瞪着的那一秒里再重重跳两下
@@ -7907,12 +7939,12 @@ ACT.dark_ult = {
   run(F, f) {
     const o = F.opp; F.vx = 0;
     if (F.ultLock < 0 && F.y < GROUND) F.y = Math.min(GROUND, F.y + 9);
-    if (f === 3) sfx('charge'); if (f === DU_SN) { ultStop(DU_SNSTOP); AU.play('ult_dn', { v: 1.1, duck: 1 }); duHush(0.3, 0.08); }
+    if (f <= DU_SN) ultAim(F); if (f === 3) sfx('charge'); if (f === DU_SN) { ultStop(DU_SNSTOP); AU.play('ult_dn', { v: 1.1, duck: 1 }); duHush(0.3, 0.08); }
     if (F.maskT <= 0 && (F.ultMiss ? f === 44 : F.ultLock >= 0 && f - F.ultLock === DU_MOFF)) fxq(() => dkUnmask(F));   // 影子散开，口罩从脸上掉下来（只是样子，不是真的变身）
     if (f >= 14 && f < 36 && F.ultLock < 0 && !F.ultMiss) {
-      const x = duReach(f), rot = o.pose.rot, lie = o.pose.ly > 0.3, y = o.y, r = F.strike('ushade', { x0: x - 70, x1: x + 40, y0: -150, y1: 0 }, { src: 'shade', dmg: 26, type: 'stun', stunT: 80, unblock: true, noScale: true, otg: true, keep: 1, clean: 1, mute: 1, hitstop: 8 });
+      const rot = o.pose.rot, lie = o.pose.ly > 0.3, y = o.y, r = ultRing(F, 'ushade', F.x + F.face * DU_SX, GROUND - DU_SY, duReach(f), { src: 'shade', dmg: 26, stunT: 80, hitstop: 8 });   // 画出来的圈多大，就多大
       if (r === 'hit') {   // 时间停住：他当时是什么姿势就定在什么姿势（跳到一半就停在半空）
-        F.ultLock = f; HELD_POSE.still = lie ? HELD_POSE.slump : clonePose(o.pose); ultGrab(F, o, 'still'); o.heldRot = lie ? 0 : rot; o.y = lie ? GROUND : clamp(y, GROUND - 130, GROUND);
+        F.ultLock = f; HELD_POSE.still = lie ? HELD_POSE.slump : clonePose(o.pose); ultGrab(F, o, 'still'); o.heldRot = lie ? 0 : rot; o.y = lie ? GROUND : Math.min(y, GROUND);
         F.uf = F.face; F.ux = clamp(o.x, W / 2 + F.uf * 90 - 190, W / 2 + F.uf * 90 + 190); F.px = F.x; F.uy = o.y; F.ur = o.heldRot; ultStop(DU_LSTOP); AU.play('ult_dg', { v: 0.95, duck: 1.4, dr: 0.16 }); duHush(0.03, 0.5); AU.play('du_stop', { d: 0.06, y: [0.05, 0.03] }); AU.play('du_open', { d: 8 / 60 + 0.02 });   // 口子要在画面中间撕开，太靠墙就往里带一点（换镜头的时候）
       } else if (r) { ultWhiff(F); duHush(1, 0.8); }
     }
@@ -7925,6 +7957,7 @@ ACT.dark_ult = {
     if (k === DU_STARE) { AU.play('ult_dh', { v: 0.95, r: 0.52 }); AU.play('du_wide'); AU.play('du_press', { d: 0.06 }); }
     if (k === DU_STARE + DU_HOLD) AU.play('du_shut');   // 开始合眼；23 格后眼皮碰上，那一声闷响录在里面
     if (k === DU_CUTS[0][0]) duHush(0.4, 0.3);
+    if (k === DU_WALK) o.y = F.uy = Math.max(F.uy, GROUND - 130);   // 停得太高的，换镜头时放低一点，后面的走位才对得上
     if (k >= DU_WALK && k < DU_SHUT) {   // 换镜头的那一帧两个人就位，之后他一步一步走过去
       const a = duX(k - 1), b = duX(k); F.x = F.ux + d * b; if (k < DU_CUTS[0][0]) o.x = F.ux;
       const st = DU_STEPS.indexOf(k); if (st >= 0) AU.play('ult_de', { v: 0.42 + 0.07 * st, r: st % 2 ? 0.94 : 1 });
@@ -7969,7 +8002,7 @@ ACT.dark_ult = {
     rumble: k => k < DU_LINE ? 0 : k < DU_RIP ? 1.5 : k < DU_HUSH ? 3.2 : k < DU_BLADE ? 3 * (1 - uSpan(k, DU_HUSH, DU_HUSH + 8)) : k < DU_SHUT ? 6 * (1 - uSpan(k, DU_BLADE, DU_BLADE + 14)) + 13 * uSpan(k, DU_BLADE + 20, DU_SHUT) : 14 * (1 - uSpan(k, DU_SHUT + 8, DU_SHUT + 46)),
     cam(F, k) {
       const o = F.opp, d = F.uf, X = F.ux;
-      if (k < DU_WALK) { const u = uSpan(k, 4, DU_WALK); return { x: lerp((F.px + o.x) / 2, o.x - d * 70, uEase(u)), y: lerp(390, 424, u), z: lerp(1.02, 1.3, uEase(u)), r: d * 0.022 * uEase(u) }; }
+      if (k < DU_WALK) { const u = uSpan(k, 4, DU_WALK); return { x: lerp((F.px + o.x) / 2, o.x - d * 70, uEase(u)), y: lerp(390, 424, u) - Math.max(0, GROUND - 130 - F.uy) * 0.7 * uEase(u), z: lerp(1.02, 1.3, uEase(u)), r: d * 0.022 * uEase(u) }; }
       if (k < DU_RIP) return { x: X + d * uKey(k, [[DU_WALK, -118], [DU_STARE + DU_HOLD, -78], [DU_BACK, 84], [DU_DING + 4, 80], [DU_CUTS[1][0], 34], [DU_LINE, 20], [DU_RIP, 0]]), y: uKey(k, [[DU_WALK, 440], [DU_STARE + DU_HOLD, 446], [DU_BACK, 462], [DU_DING, 474], [DU_CUTS[0][0], 480], [DU_LINE, 462], [DU_RIP, 440]]), z: uKey(k, [[DU_WALK, 1.38], [DU_STARE, 1.42], [DU_STARE + DU_HOLD, 1.58], [DU_BACK, 1.74], [DU_DING, 1.84], [DU_CUTS[0][0], 1.84], [DU_CUTS[4][0], 2.0], [DU_LINE, 1.9], [DU_RIP, 1.62]]), r: d * uKey(k, [[DU_WALK, -0.018], [DU_STARE + DU_HOLD, 0.012], [DU_BACK, 0.012], [DU_CUTS[0][0], 0], [DU_CUTS[2][0], -0.025], [DU_CUTS[4][0], 0.03], [DU_RIP, 0]]) };
       if (k < DU_BLADE) return { x: X + d * uKey(k, [[DU_RIP, -52], [DU_RIP + 40, -86], [DU_HUSH, -104], [DU_BLADE, -112]]), y: uKey(k, [[DU_RIP, 400], [DU_RIP + 16, 358, uOut], [DU_HUSH, 356], [DU_BLADE, 348]]), z: uKey(k, [[DU_RIP, 1.34], [DU_RIP + 12, 1.02, uOut], [DU_RIP + 40, 1.05], [DU_HUSH, 1.24], [DU_BLADE - 3, 1.36], [DU_BLADE, 1.3]]), r: d * uKey(k, [[DU_RIP, -0.03], [DU_RIP + 16, -0.008], [DU_SHADE[3][0], 0.012], [DU_HUSH, -0.012], [DU_BLADE, 0]]) };
       if (k < DU_SHUT) return { x: X + d * uKey(k, [[DU_BLADE, -112], [DU_BLADE + 14, -196, uOut], [DU_BLADE + 22, -190], [DU_SHUT, -110]]), y: uKey(k, [[DU_BLADE, 352], [DU_BLADE + 16, 330], [DU_SHUT, 430]]), z: uKey(k, [[DU_BLADE, 1.34], [DU_BLADE + 14, 1.12, uOut], [DU_BLADE + 24, 1.14], [DU_SHUT, 1.04]]), r: d * uKey(k, [[DU_BLADE, 0.04], [DU_BLADE + 20, -0.05], [DU_SHUT, 0]]) };
@@ -8792,7 +8825,7 @@ function duScars(c, F, e) {
 FXM.dark_ult = { cues: [[1, F => { if (F.maskT > 0) return; const ser = F.actSerial; dkPool(() => [F.x], 120, 26, { grow: 5 }); for (const z of [-1, 1]) fxAdd({ z, life: 20, draw(c, t) { if (F.actSerial === ser) duWrap(c, F, t, z); } }); }], [3, F => fxGather(() => fxPt(F, 'hdF'), 110, 16, 10, DKL)], [DU_SN, F => {
   const ser = F.actSerial, d = F.face, x0 = F.x + d * DU_SX, y0 = GROUND - DU_SY; duWarm();
   const q = { p: DU_SN, off: 0, e: 0 }, R = () => { const r = q.off ? duReach(q.p) * (1 - uIn(q.off / 14)) : duReach(q.p) * (q.e < DU_SNSTOP ? uOut(q.e / DU_SNSTOP) : 1); return Math.max(1, r); }, clk = () => { if (F.actSerial === ser && F.state === 'action') q.e = Math.max(q.e, duSnapE(F)); };
-  fxAdd({ z: 1, life: 80, step(_, dt) { clk(); if (F.actSerial === ser && F.state === 'action') { q.p = Math.min(36, Math.max(q.p, F.actF)); q.hit = F.ultLock >= 0; if (F.actF > 36 || F.ultMiss) q.off += dt; } else q.off += dt; if (q.off > 13 || q.hit) _.dead = true; }, draw(c) { clk(); if (duSnapE(F) < 0 && q.e <= 0) return; const al = 1 - q.off / 14, e = q.e; duWave(c, x0, y0, R(), al);
+  fxAdd({ z: 1, life: 80, step(_, dt) { clk(); if (F.actSerial === ser && F.state === 'action') { q.p = Math.min(35, Math.max(q.p, F.actF - 1)); q.hit = F.ultLock >= 0; if (F.actF > 36 || F.ultMiss) q.off += dt; } else q.off += dt; if (q.off > 13 || q.hit) _.dead = true; }, draw(c) { clk(); if (duSnapE(F) < 0 && q.e <= 0) return; const al = 1 - q.off / 14, e = q.e; duWave(c, x0, y0, R(), al);
     c.save(); c.globalCompositeOperation = 'lighter'; for (const g of [5, 10]) if (e > g && e < 34) { const r = R() * (1 - g * 0.05) - g * 1.5; if (r > 4) { c.strokeStyle = '#b594ff'; c.globalAlpha = 0.5 * al * (1 - e / 34); c.lineWidth = 1.3; c.beginPath(); c.arc(x0, y0, r, 0, TAU); c.stroke(); } }
     const k = Math.max(0, 1 - e / 15); if (k > 0) { uGlow(c, x0, y0, 70 * k + 14, '214,190,255', 0.95 * k); dkSlit(c, x0, y0, 0.3, 74 * k, 2.2 * k, k); dkSlit(c, x0, y0, 0.3 + Math.PI / 2, 40 * k, 2 * k, k); c.fillStyle = '#f6f0ff'; c.globalAlpha = 0.95 * k; c.beginPath(); for (let i = 0; i < 16; i++) { const h = j => uHash(i * 4.3 + j + 7), b = h(1) * TAU, r = (10 + 74 * h(2)) * uOut(e / 11), l = (5 + 20 * h(3)) * k; duLeaf(c, x0 + Math.cos(b) * r, y0 + Math.sin(b) * r, x0 + Math.cos(b) * (r + l * 0.5), y0 + Math.sin(b) * (r + l * 0.5), x0 + Math.cos(b) * (r + l), y0 + Math.sin(b) * (r + l), 0.6 + 1.4 * h(4)); } c.fill(); } c.restore(); } });
   fxAdd({ z: -1, life: 80, step(_) { if (q.off > 13 || q.hit) _.dead = true; }, draw(c) { clk(); if (lite() || q.e <= 0) return; c.save(); c.beginPath(); c.arc(x0, y0, R(), 0, TAU); c.clip(); duPic(c); c.restore(); } });
@@ -9740,10 +9773,8 @@ const LINK_T = 36;
 const CHAIN = { cost: 0.5, down: 16, gap: 92, gapS: 124, step: 32, air: 64, slip: 5, hold: 30 };
 const comboOn = F => { const o = F.opp; return o.combo > 0 && o.hp > 0 && FRAME - o.cbF <= COMBO_LONG && (COMBO_ST.has(o.state) || (o.state === 'down' && o.st <= CHAIN.down)); };
 // 跳跃：squat 起跳前先蹲几帧（还在地上，会被打到）；again / soon：落地 soon 帧以内又跳，要蹲 again 帧；land 落地站稳几帧；fall 往下掉时多加的重力
-//   对手正在放奥义时不蹲、不加重力，躲奥义的时机和以前一样
 const JUMP = { squat: 4, again: 10, soon: 30, land: 7, fall: 0.3 };
 const isAtk = A => !!A && !A.parry && !!(A.threat || A.hitF);   // 会打人的技能（变身、埋雷、看破这些不算）
-const ultOn = o => o.state === 'ultwait' || !!(o.state === 'action' && o.act && o.act.ult);
 // ---------- 看时机的规矩（三个人共用一套，数字都在这里） ----------
 // 抢招：站着按下技能后的前 win 帧里，对方平A（第六下除外）正好打到 → 吃得住，技能照出，对方被弹开。按完一次，lock 帧内不再给（抢中了只等 again 帧），乱按蒙不中几次
 //   take：抢中时扣原来伤害的几成；stag：对方最少愣几帧（愣到这招打中为止，最多 LINK_T 帧）；tie：两个人隔几帧以内一起出技能，就都弹开
@@ -9971,8 +10002,8 @@ class Fighter {
     if (this.blockstun > 0) { this.blockstun--; this.state = 'guard'; this.vx *= 0.82; this.physics(); return; }
     if (this.state !== 'guard' && Math.abs(o.x - this.x) > 4) this.face = sgn(o.x - this.x);
     if (this.kK && inp.down && FRAME - this.kF <= CHAIN.slip && comboOn(this)) { const d = 'd' + this.kK[1]; this.kK = ''; if (this.trySkill(d)) return; }
-    if (this.jq > 0) { this.vx *= 0.6; if (ultOn(o)) this.jq = 1; if (--this.jq > 0) this.physics(); else this.leap(inp); return; }   // 起跳前的一蹲
-    if (this.state === 'land' && this.st < (comboOn(this) ? 1 : ultOn(o) ? 4 : JUMP.land)) { this.vx *= 0.6; this.physics(); return; }
+    if (this.jq > 0) { this.vx *= 0.6; if (--this.jq > 0) this.physics(); else this.leap(inp); return; }   // 起跳前的一蹲
+    if (this.state === 'land' && this.st < (comboOn(this) ? 1 : JUMP.land)) { this.vx *= 0.6; this.physics(); return; }
     if (game.phase === 'fight' && this.tryActs(inp)) return;
     if (inp.down) {
       // 刚按下防御的几帧内挡住攻击 = 完美防御；连续乱按防御不算
@@ -10046,7 +10077,6 @@ class Fighter {
     this.denyT = 20; sfx('deny'); popText(this.x, this.y - 262, msg, '#c8c8c8', 20, 30);
   }
   doJump(inp) {
-    if (ultOn(this.opp)) { this.leap(inp); return; }
     this.setState('land'); this.jq = this.jqN = FRAME - this.landAt < JUMP.soon ? JUMP.again : JUMP.squat; this.vx *= 0.6; this.physics();
   }
   leap(inp) {
@@ -10181,7 +10211,7 @@ class Fighter {
     poofAt(this.x, this.y - 60, 12); popText(this.x, this.y - 150, '替身术!', '#9fe6ff', 26, 45);
   }
   physics(noGrav) {
-    if (!noGrav && (this.y < GROUND || this.vy < 0)) this.vy += GRAV + (this.state === 'air' && this.vy > 0 && !ultOn(this.opp) ? JUMP.fall : 0);
+    if (!noGrav && (this.y < GROUND || this.vy < 0)) this.vy += GRAV + (this.state === 'air' && this.vy > 0 ? JUMP.fall : 0);
     this.x += this.vx; this.y += this.vy;
     if (this.y >= GROUND) { this.y = GROUND; if (this.vy > 0) { this.vy = 0; this.onLand(); } }
     if (this.x < ARENA_L) { this.x = ARENA_L; this.wallHit(-1); }
@@ -10331,7 +10361,7 @@ const LEVELS = {
 class AI {
   constructor(me, lv) {
     this.me = me; this.L = LEVELS[lv] || LEVELS.normal; this.inp = new Input(); this.plan = null; this.wait = 30; this.threat = null; this.subDone = false;
-    this.aaRoll = null; this.trapSeen = {}; this.stanceSeen = -1; this.uj = 0; this.tur = 0; me.isAI = true;
+    this.aaRoll = null; this.trapSeen = {}; this.stanceSeen = -1; this.ur = -1; this.us = -1; this.tur = 0; me.isAI = true;
     this.near = me.id === 'dark' ? 152 : 92; this.keep = me.id === 'dark' ? 133 : 80;   // 多近开始平A、离多远要跟上去：拿巨刀的人不用贴那么近
   }
   can(k) { const me = this.me, [, sk] = me.skillOf(k); if (me.cd[sk.cdKey || k] > 0) return false; return me.en >= me.costOf(sk, me.id + '_' + me.skillOf(k)[0]); }
@@ -10340,17 +10370,17 @@ class AI {
     inp.left = inp.right = inp.down = false;
     if (game.phase !== 'fight') { this.plan = null; return; }
     const dx = op.x - me.x, dist = Math.abs(dx), toward = dx > 0 ? 'right' : 'left', away = dx > 0 ? 'left' : 'right';
+    const ulting = op.state === 'action' && op.act && op.act.ult && op.ultLock < 0 && !op.ultMiss;   // 对手的奥义已经出手、还没抓到人
     if (me.state === 'hit' || me.state === 'launched') {
       this.plan = null;
+      if (ulting && this.us !== op.ultN) { this.us = op.ultN; if (me.en >= 25 && me.hp > 0 && Math.random() < L.sub * 0.5) inp.press('dash'); return; }   // 正挨着打，对手接奥义：用替身逃
       if (!this.subDone && me.en >= 25 && me.combo >= 2 && me.hp > 0) { this.subDone = true; if (Math.random() < L.sub) inp.press('dash'); }
       return;
     }
     if (NEUTRAL.has(me.state) || me.state === 'air') this.subDone = false;
     const neutral = NEUTRAL.has(me.state);
     this.tur = op.state === 'guard' ? this.tur + 1 : Math.max(0, this.tur - 3);   // 对手已经按住防御多久了
-    if (this.uj) {   // 躲奥义：跳起来以后按住后退，过一会儿在空中再跳一下
-      if (me.state !== 'air') { if (FRAME > this.uj) this.uj = 0; } else { inp[away] = true; if (FRAME >= this.uj) { this.uj = 0; inp.press('jump'); } return; }
-    }
+    if (this.ur === op.ultN && ulting && (neutral || me.state === 'air')) { inp[away] = true; this.plan = null; return; }   // 躲奥义：跳起来也会被抓，只能往外走，走出去就抓不到
     if (this.skillCancel(dist)) return;
     // 对空：对手每跳一次只掷一次骰子
     if (op.grounded) this.aaRoll = null;
@@ -10382,7 +10412,7 @@ class AI {
         const A = op.act;
         if (op.state === 'action' && A && op.actName === this.threat.act && op.actF > (A.hitF || 4) - 3) { this.threat.resp = 'guard'; inp.down = true; this.plan = null; return; }
         inp.down = true; inp.press('s2'); this.threat.resp = 'done'; this.plan = null; return; }
-      if (r === 'ultjump') { inp[away] = true; inp.press('jump'); this.uj = FRAME + 9 + (rnd(0, 5) | 0); this.threat.resp = 'done'; this.plan = null; return; }
+      if (r === 'ultrun') { this.ur = op.ultN; inp[away] = true; if (dist > 440 && dist < 520) inp.press('jump'); this.threat.resp = 'done'; this.plan = null; return; }   // 差一点点就在外面：往后跳比走快
       if (r === 'jump') { inp[away] = true; inp.press('jump'); this.threat.resp = 'done'; this.plan = null; return; }
       if (r === 'back') { inp[away] = true; inp.press('dash'); this.threat.resp = 'done'; this.plan = null; return; }
     }
@@ -10444,7 +10474,7 @@ class AI {
   }
   chooseResp(th, dist) {
     const L = this.L, r = Math.random(), me = this.me, op = me.opp;
-    if (th.kind === 'ult') return r < L.dodge ? 'ultjump' : 'none';   // 奥义防不住：特写一放完就往后跳
+    if (th.kind === 'ult') return r < L.dodge ? 'ultrun' : 'none';   // 奥义防不住、跳也躲不掉：特写一放完就往外走
     const g = this.resp0(th, dist, r); return g === 'guard' && me.gst < GRD.low && Math.random() < L.dodge ? 'jump' : g;   // 防守体力快没了：改成跳开，不硬撑到破防
   }
   resp0(th, dist, r) {
@@ -13693,7 +13723,7 @@ function doorOpen(c, t) {
 // 同步方式是“帧锁定”：双方各自跑同一套模拟，只交换每一帧的按键；某一帧双方的按键都到了才往前算，
 // 所以两边结果完全一致。为了手感，对手按键没到时先猜着往前算，猜错了读档重算（“回滚”，见下面 rbRedo），
 // 自己的按键只延后 D 帧（通常 2 帧，网络特别慢时才加大）。
-const PROTO = 12;   // 2：回滚联机；3：按键码里带表情（发表情的那帧多一个字，和旧版本不互通）；4：第三个角色，进房后才选角色（见 08b_pick.js）；5：暗黑汶帝平A 不叠影痕；6：他的平A 缩短，影抓能用完美防御弹开；7：防守削弱（奥义防不住、防住技能多掉血、防守体力和破防），左右公平；8：三个新招（雷蝎尾、皮带飞膝、风火轮），焚天隆和惊雷安也能提前按下一招，火雷碰到就炸；9：惊雷安平A 和背摔重做（节奏、距离、停顿、伤害），接招和跳跃改了规矩；10：惊雷安 U 换成雷鲨；11：惊雷安奥义换成雷枪贯山；12：奥义打空，剩下的气最多留 10 点
+const PROTO = 13;   // 2：回滚联机；3：按键码里带表情（发表情的那帧多一个字，和旧版本不互通）；4：第三个角色，进房后才选角色（见 08b_pick.js）；5：暗黑汶帝平A 不叠影痕；6：他的平A 缩短，影抓能用完美防御弹开；7：防守削弱（奥义防不住、防住技能多掉血、防守体力和破防），左右公平；8：三个新招（雷蝎尾、皮带飞膝、风火轮），焚天隆和惊雷安也能提前按下一招，火雷碰到就炸；9：惊雷安平A 和背摔重做（节奏、距离、停顿、伤害），接招和跳跃改了规矩；10：惊雷安 U 换成雷鲨；11：惊雷安奥义换成雷枪贯山；12：奥义打空，剩下的气最多留 10 点；13：跳起来躲不掉奥义
 const NET = {
   room: null, status: 'init', conn: false, err: null, me: null, peers: [], pres: {},
   role: null, phase: 'idle', code: null, opp: null, mt: null, mid: null, note: '', pk: null,
