@@ -100,12 +100,12 @@ function uBolt(ctx, x1, y1, x2, y2, seed, o = {}) {
     const an = Math.atan2(q[1] - p[1], q[0] - p[0]) + (uHash(seed + j * 7.1) - 0.5) * 1.9, r = len * (0.1 + 0.2 * uHash(seed + j * 5.7));
     L.push([uBoltPts(p[0], p[1], p[0] + Math.cos(an) * r, p[1] + Math.sin(an) * r, seed + j * 11, 0.5, 4), 0.45]);
   }
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.save(); ctx.globalCompositeOperation = o.op || 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const [pts, m] of L) {
     ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
     ctx.globalAlpha = a * 0.13; ctx.strokeStyle = `rgb(${rgb})`; ctx.lineWidth = w * 6 * m; ctx.stroke();
     ctx.globalAlpha = a * 0.4; ctx.lineWidth = w * 2.2 * m; ctx.stroke();
-    ctx.globalAlpha = a; ctx.strokeStyle = m === 1 ? '#f6fbff' : '#cfe6ff'; ctx.lineWidth = Math.max(1, w * 0.7 * m); ctx.stroke();
+    ctx.globalAlpha = a; ctx.strokeStyle = o.core || (m === 1 ? '#f6fbff' : '#cfe6ff'); ctx.lineWidth = Math.max(1, w * 0.7 * m); ctx.stroke();
   }
   ctx.restore();
 }
@@ -307,7 +307,7 @@ function ultWarm(id) {
   if (id === 'dark' && duWarm()) return;   // 一刀要用的黑白场景和碎玻璃（换场地、换画质要重做，所以每次都问）
   if (ULT_WARM[id]) return; const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d');
   const L = id === 'dark' ? [() => IMG.fx_flame, () => tintCell && fbCell('flame', 'dark', 0), () => dkBladeImg(1), () => dkBladeImg(0)] : id === 'red' ? [() => IMG.fx_flame, () => IMG.fx_boom, () => IMG.fx_ground, () => IMG.fx_sun, () => uCloudImg('#1a0509', '#6b2320'), () => uCloudImg('#12040a', '#8a2c22'), () => uCloudImg('#000000', '#a03410'), () => uCloudImg('#000000', '#c24412')]
-    : [() => IMG.fx_moon, ...GB_CLOUDS.map(c => () => uCloudImg(c[4], c[5])), () => uCloudImg('#04060e', '#2a3a66'), () => uCloudImg('#03040a', '#33477c'), () => uCloudImg('#000000', '#5f8fe0')];
+    : [...['vtx', 'city', 'floor', 'lm', 'lt', 'lh', 'lr', 'ring', 'cone', 'shk', 'roof', 'lan', 'pk1', 'pk0', 'hole', 'met', 'puff'].map(n => () => IMG['fx_gl_' + n]), ...['night', 'deep', 'lit', 'near'].map(n => () => glClW(n)), ...GPK_TINT.map(c => () => gpkPuffT(c)), () => { gpkSim(); gpkVeins(); return null; }, ...['#ffd98a', '#07040c'].flatMap(c => ['lm', 'lt', 'lh'].map(n => [c, n])).concat([['#030208', 'pk0'], ['#030208', 'pk1']]).map(([c, n]) => () => { GL_SIL = c; const im = glIm(n); GL_SIL = null; return im; })];
   const i = ULT_WARM[id + 'n'] || 0; if (i >= L.length) { ULT_WARM[id] = true; return; }   // 一帧做一张
   const im = L[i](); if (im) x.drawImage(im, 0, 0, 8, 8); ULT_WARM[id + 'n'] = i + 1;
 }
@@ -322,7 +322,7 @@ const ultK = F => Math.max(0, F.actF - 1 - F.ultLock);   // actF 在这一帧算
 let ULT_C = null;   // 这一帧的镜头（只给画面用）
 function ultCam(ctx, F) {
   const k = ultK(F), C = F.act.view.cam(F, k), S = ultShake(F, k), r = (C.r || 0) + S.r;
-  const z = (C.z || 1) * (1 + S.z) * (C.sky ? 1 : 1 + (Math.max(Math.abs(S.x), Math.abs(S.y) * W / H) + Math.abs(S.r) * 700) / (W / 2));   // 震得越大推得越近，边上不会露出黑边
+  const z = (C.z || 1) * (1 + S.z) * (C.sky && !C.cov ? 1 : 1 + (Math.max(Math.abs(S.x), Math.abs(S.y) * W / H) + Math.abs(S.r) * 700) / (W / 2));   // 震得越大推得越近，边上不会露出黑边
   const cx = C.sky ? C.x : clamp(C.x, W / 2 / z + (VX / z - VX), W - W / 2 / z - (VX / z - VX)), cy = C.sky ? C.y : clamp(C.y, H / 2 / z, H - H / 2 / z);
   ctx.translate(W / 2 + S.x, H / 2 + S.y); ctx.scale(z, z); if (r) ctx.rotate(r); ctx.translate(-cx, -cy);
   ULT_C = { x: cx, y: cy, z };

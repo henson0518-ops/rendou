@@ -94,7 +94,8 @@ function drawPartX(ctx, p, k) {
 // 隆帝附身的火在 03e_fx.js 的 fxBodyBack；安皇：背后一层暖光 + 身上偶尔窜过一道金色电弧
 function drawAura(ctx, F) {
   if (F.hp <= 0 || F.state === 'ko' || F.bulkT <= 0) return;
-  uGlow(ctx, F.x, F.y - 115, 140, '255,205,120', 0.26 + 0.08 * Math.sin(FRAME * 0.12)); uGlow(ctx, F.x, F.y + 2, 110, '255,205,120', 0.45, 0.17);
+  const act = F.state === 'action' && (F.actName || '').startsWith('gold_m') ? 0.25 : 1;   // 出招时背后有大家伙，暖光收小，不把它洗白
+  uGlow(ctx, F.x, F.y - 115, 140, '255,205,120', (0.26 + 0.08 * Math.sin(FRAME * 0.12)) * act); uGlow(ctx, F.x, F.y + 2, 110, '255,205,120', 0.45, 0.17);
   const q = Math.floor(FRAME / 3) + F.side * 50, N = ['neck', 'hdF', 'hdB', 'knF', 'knB', 'elF', 'elB'];
   if (uHash(q) < 0.45) { const a = fxPt(F, N[uHash(q + 1) * 7 | 0]), b = fxPt(F, N[uHash(q + 2) * 7 | 0]); ctx.save(); fxBolt(ctx, a[0], a[1], b[0], b[1], q, { w: 1.3, a: 0.75, gold: true, br: 1 }); ctx.restore(); }
 }

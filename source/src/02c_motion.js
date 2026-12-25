@@ -71,7 +71,9 @@ const BUMP = [[0, { ...GRD, lean: 0.72, bob: 12, hd: 0.25, aF: [0.9, 2.1], aB: [
 const RUSH0 = [[0, GRD], [5, { lean: 0.3, bob: 17, hd: 0.05, aF: [0.3, 2.0], aB: [0.1, 2.0], lF: [0.7, -1.1], lB: [-0.65, -0.7], tw: -0.4, hx: -6 }]];
 const S2END = [[36, { lean: 0.36, bob: 16, hd: 0.05, aF: [0.2, 2.0], aB: [0.5, 1.9], lF: [0.85, -1.1], lB: [-0.55, -0.8], tw: -0.7, hx: 1 }], [40, { lean: 0.42, bob: 23, aF: [-0.05, 1.8], lF: [0.95, -1.4], lB: [-0.5, -1.0], tw: -1.0 }], [43, { lean: -0.12, bob: -4, hd: -0.12, aF: [2.6, 0.5], aB: [0.3, 1.2], lF: [0.5, -0.4], lB: [-0.25, -0.4], tw: 1.05, hx: 8 }], [46, { lean: -0.24, hd: -0.24, aF: [3.05, 0.05], aB: [0.0, 0.9], lF: [0.95, -1.2], lB: [-0.12, -0.35], tw: 1.2 }], [52, { lean: -0.02, bob: 2, hd: -0.05, aF: [2.2, 0.9], aB: [0.4, 1.4], lF: [0.5, -0.5], lB: [-0.3, -0.3], tw: 0.4, hx: 2 }], [58, GRD]];
 const B2END = [[35, { ...BOXG, lean: 0.16, bob: 10, aF: [0.3, 2.2] }], [37.5, { lean: 0.0, bob: 12, aF: [-0.25, 2.1], aB: [0.7, 2.2], lF: [0.55, -0.7], lB: [-0.7, -0.5], tw: -1.2, hx: -6 }], [39.5, { lean: 0.5, bob: 8, aF: [1.6, 0], aB: [0.35, 2.4], lF: [0.98, -0.6], lB: [-0.9, 0], tw: 1.12, hx: 10 }], [43, { lean: 0.6, bob: 12, aF: [1.62, 0], tw: 1.25, hx: 11 }], [50, { lean: 0.28, bob: 8, aF: [1.0, 1.7], lF: [0.62, -0.5], lB: [-0.5, -0.15], tw: 0.4, hx: 3 }], [58, BOXG]];
-const S1END = [[21, { ...GRD, lean: 0.2, bob: 9, aF: [0.4, 1.7] }], [24.5, { lean: -0.16, bob: 12, aF: [-0.6, 1.5], aB: [0.9, 1.2], lF: [0.5, -0.7], lB: [-0.68, -0.5], tw: -1.2, hx: -7 }], [26.5, { lean: 0.46, bob: 9, aF: [1.52, 0], aB: [-0.5, 0.9], lF: [0.92, -0.6], lB: [-0.8, 0], tw: 1.12, hx: 9 }], [30, { lean: 0.6, bob: 14, aF: [1.56, 0], aB: [-0.75, 0.8], tw: 1.25, hx: 11 }], [36, { lean: 0.32, bob: 9, aF: [1.05, 0.9], aB: [0.2, 1.4], lF: [0.62, -0.55], lB: [-0.52, -0.15], tw: 0.5, hx: 3 }], [44, GRD]];
+// 雷鲨：手高高举起，一掌按进地里（鲨鱼从手底下出去），咬到以后往回一扯把人甩过来
+const SHK = [[0, GRD], [5, { lean: -0.22, bob: 9, hd: -0.1, aF: [2.6, 0.45], aB: [0.6, 1.6], lF: [0.7, -0.7], lB: [-0.6, -0.4], tw: -0.8, hx: -7 }], [7.5, { lean: -0.26, bob: 6, aF: [2.8, 0.3], tw: -1.0, hx: -8 }], [10, { lean: 0.64, bob: 22, hd: -0.28, aF: [0.95, 0.05], aB: [-1.0, 0.5], lF: [1.0, -1.05], lB: [-0.9, -0.3], tw: 1.1, hx: 9 }], [46, { lean: 0.6, bob: 20 }], [62, GRD]];
+const SHKB = [[0, { lean: 0.64, bob: 22, hd: -0.28, aF: [0.95, 0.05], aB: [-1.0, 0.5], lF: [1.0, -1.05], lB: [-0.9, -0.3], tw: 1.1, hx: 9 }], [6, { lean: 0.7, bob: 25, hd: -0.32, aF: [1.15, 0.3], tw: 1.2, hx: 11 }], [9, { lean: -0.2, bob: 7, hd: -0.12, aF: [-0.45, 1.5], aB: [1.0, 1.1], lF: [0.72, -0.5], lB: [-0.62, -0.25], tw: -0.9, hx: -7 }], [15, { lean: -0.3, bob: 4, aF: [-0.7, 1.4], tw: -1.1, hx: -9 }], [25, GRD]];
 // 连打：两手轮流，u = 离这一拳打到还有几帧，一手出一手收，肩膀跟着换
 function flurry(o, t, per, g, reachA, lean) {
   const i = Math.round(t / per), u = (t - i * per) / (per / 2), e = Math.pow(Math.max(0, Math.cos(u * Math.PI / 2)), 0.7), near = ((i % 2) + 2) % 2 === 0, mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
@@ -89,11 +91,10 @@ function track(F, name, f) {
     case 'gold_m1': if (F.rushHit && F.hitSer === F.actSerial && f > F.hitAt) return [BUMP, f - F.hitAt]; break;
     case 'red_s2': return f < 6 ? [RUSH0, f] : f < 37 ? [flurry(null, f - 10, 6, [0.45, 2.0], [1.6, 0], 0.4), -1] : [S2END, f];
     case 'red_b2': return f < 6 ? [RUSH0, f] : f < 36 ? [flurry(null, f - 8, 4, [0.6, 2.25], [1.6, 0], 0.36), -1] : [B2END, f];
-    case 'gold_s1': if (f < 6) return [RUSH0, f]; if (F.palmS < 0) return [RUSHD, -1]; { const k = f - F.palmS; return k < 22 ? [flurry(null, k - 1, 5, [0.5, 1.7], [1.5, 0], 0.4), -1] : [S1END, k]; }
+    case 'gold_s1': return F.shF >= 0 && F.shG ? [SHKB, f - F.shF] : [SHK, f];
   }
   return KEYS[name] ? [KEYS[name], f] : null;
 }
-const RUSHD = { lean: 0.56, bob: 8, hd: 0.08, aF: [0.45, 1.7], aB: [-1.1, 0.4], lF: [0.4, -0.7], lB: [-0.4, -0.7], tw: -0.6, hx: 5 };
 const FULL = new Map();   // 沿用上一格：第一次用时补全
 function full(K) { let L = FULL.get(K); if (!L) { let c = {}; L = K.map(([f, o]) => { c = { ...c, ...o }; return [f, put(c, new Float64Array(N))]; }); FULL.set(K, L); } return L; }
 function sample(K, f, o) {

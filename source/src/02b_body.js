@@ -127,7 +127,8 @@ function bHand(c, el, hd, m, near, kind, wr = 0, S = 1) {   // wr：手腕慢半
   c.save(); c.translate(hd[0], hd[1]); c.rotate(Math.atan2(hd[1] - el[1], hd[0] - el[0]) + wr); c.scale(S, S); c.lineJoin = 'round'; c.lineCap = 'round';
   const fillS = (g) => { c.fillStyle = g; c.fill(); }, o = (w = 1.6) => { c.strokeStyle = m.d; c.lineWidth = w * 2 * BO; c.stroke(); };
   const skin = () => { const g = c.createLinearGradient(0, -11, 0, 11); g.addColorStop(0, m.l); g.addColorStop(0.45, m.b); g.addColorStop(1, m.s); return g; };
-  if (kind === 'snap0' || kind === 'snap1') bSnap(c, m, kind);
+  if (kind === 'none') ;   // 手另外画（握着枪）
+  else if (kind === 'snap0' || kind === 'snap1') bSnap(c, m, kind);
   else if (kind === 'fist') {
     const P = near ? [[-10, -6], [-3, -8.5], [4, -10], [10, -9.8], [13.4, -8], [13.2, -5], [14.6, -3], [14, -0.2], [14.6, 2], [13.4, 4.4], [13, 7], [10, 9.6], [4, 9.6], [-3, 8], [-10, 6]]
       : [[-10, -6], [-3, -8.6], [3, -10.4], [9, -10], [13, -8], [14.4, -4], [14.4, 1], [13.4, 6], [10, 9.6], [4, 10], [-3, 8], [-10, 6]];
@@ -289,7 +290,7 @@ function bareTorso(c, k, m) {
   bFold(c, k.Q(1.04, -0.36), k.Q(0.94, -0.03), 1, 0.9, s); bFold(c, k.Q(1.04, 0.34), k.Q(0.94, 0.05), -1, 0.9, s); chin(c, k, s, 0.65);
 }
 // ---------- 哪种手：拳 / 立掌 / 张开 ----------
-const handKind = (F, far, G) => { const st = F.state; if (st === 'launched' || st === 'down' || st === 'ko' || st === 'stun') return 'open'; const a = far ? F.pose.aB : F.pose.aF; if (G && (F.pose.prop || /_md/.test(F.actName || ''))) return 'fist'; if (G && st === 'action') { const e = a[1] < 0.75 && a[0] > 0.6; if (e) return /grab|s1|n1|n2/.test(F.actName || '') ? 'palm' : 'open'; } if (G && a[1] < 0.3 && a[0] > 1) return 'open'; return 'fist'; };
+const handKind = (F, far, G) => { const st = F.state; if (F.hk && F.hk[far ? 1 : 0]) return F.hk[far ? 1 : 0]; if (st === 'launched' || st === 'down' || st === 'ko' || st === 'stun') return 'open'; const a = far ? F.pose.aB : F.pose.aF; if (G && (F.pose.prop || /_md/.test(F.actName || ''))) return 'fist'; if (G && st === 'action') { const e = a[1] < 0.75 && a[0] > 0.6; if (e) return /grab|s1|n1|n2/.test(F.actName || '') ? 'palm' : 'open'; } if (G && a[1] < 0.3 && a[0] > 1) return 'open'; return 'fist'; };
 const D = {};
 function mixHex(a, b, t) { const f = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16); return '#' + [0, 1, 2].map(i => Math.round(bLerp(f(a, i), f(b, i), t)).toString(16).padStart(2, '0')).join(''); }
 const SKB = {}; for (const q in SK) { const m = SK[q]; SKB[q] = M(mixHex(m.b, m.s, 0.45), m.b, mixHex(m.s, m.d, 0.25), m.d, null, { h: m.l }); }
@@ -472,7 +473,7 @@ function sil(c, F, k, X, col) {
   for (const s of ['B', 'F']) {
     const h = k['hd' + s], e = k['el' + s], a = k['ft' + s], q = k['kn' + s], g = F.boxT > 0, hk = g ? '' : handKind(F, s === 'B', F.ch.id === 'gold');
     const sh = k['sh' + s]; if (SL) { bone(sh, [sh[0] + (e[0] - sh[0]) * 0.8, sh[1] + (e[1] - sh[1]) * 0.8], sleeve); bone(sh, e, L.u); } else bone(sh, e, sleeve); bone(e, h, L.f); bone(k['hp' + s], q, thigh); bone(q, a, shin); at(a, shoeAng(q, a, k.gy), SHOE_SIL);
-    at(h, Math.atan2(h[1] - e[1], h[0] - e[0]) + (s === 'B' ? k.wB : k.wF) * (g ? 0.6 : 1), g ? GLOVE_SIL : hk === 'open' ? OPEN_SIL : hk === 'palm' ? PALM_SIL : FIST_SIL);
+    if (hk !== 'none') at(h, Math.atan2(h[1] - e[1], h[0] - e[0]) + (s === 'B' ? k.wB : k.wF) * (g ? 0.6 : 1), g ? GLOVE_SIL : hk === 'open' ? OPEN_SIL : hk === 'palm' ? PALM_SIL : FIST_SIL);
   }
   if (F.ch.id === 'red') at(k.T(0.17, -1.04), k.lean + k.sway.a * 0.6, [[-12, -12], [8, -12], [8, 14], [-12, 14]].flatMap((q, i, A) => [q, [(q[0] + A[(i + 1) % 4][0]) / 2, (q[1] + A[(i + 1) % 4][1]) / 2]]));
   add(tOut(k, -0.1)); c.fillStyle = col; c.fill();

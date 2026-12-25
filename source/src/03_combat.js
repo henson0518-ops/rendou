@@ -386,8 +386,8 @@ const ELEM_SFX = {
   red_s1: { swing: 'rb' }, red_s2: { fire: 'rr', swing: 'rj' }, red_d1: { throw: 'rm' }, red_d2: { swing: 'ru' }, red_d3: { fire: 'rr', dash: 'rd', swing: 'ru' }, red_a2: { dash: 'rd' },
   red_b1: { swing: 'rj' }, red_b2: { swing: 'rj' }, red_b3: { swing: 'rh', fire: 'rb' }, red_bd1: { swing: 'rh' }, red_ba2: { dash: 'rd' },
   gold_n1: { swing: 'gj' }, gold_n2: { swing: 'gj' }, gold_n3: { swing: 'gk' }, gold_n4: { swing: 'gk' }, gold_n5: { swing: 'gj', zap: 'gg' }, gold_n6: { swing: 'gg' }, gold_airk: { swing: 'gj' },
-  gold_s1: { charge: 'gs', zap: 'gj' }, gold_s2: { whip: 'gw' }, gold_d2c: { whip: 'gw' }, gold_d1: { swing: 'gk', zap: 'gg' }, gold_d3: { whip: 'gw', dash: 'gb' }, gold_a2: { thunder: 'gl' },
-  gold_m1: { swing: 'gb' }, gold_m2: { swing: 'gg' }, gold_m3: { thunder: 'gb' }, gold_md1: { swing: 'gb' }, gold_md2c: { swing: 'gb' }, gold_ma2: { land: 'gg' }
+  gold_s2: { whip: 'wd' }, gold_d2: { charge: 'wu' }, gold_d2c: { whip: 'wd' }, gold_d1: { charge: 'wq', swing: 'gk', zap: 'ws' }, gold_d3: { whip: 'gw', dash: 'wt' }, gold_a2: { thunder: 'wl' }, gold_s3: { charge: 'wo', crack: 'wo' },
+  gold_m1: { swing: 'wb' }, gold_m2: { swing: 'wr' }, gold_m3: { thunder: 'wk' }, gold_md1: { swing: 'wf' }, gold_md2: { charge: 'wc' }, gold_md2c: { swing: 'gb' }, gold_ma2: { charge: 'wm', land: 'wy' }
 };
 
 // ---------- 隆帝：拳击连打 ----------
@@ -618,38 +618,42 @@ ACT.red_s3 = {   // 拳王附身：先喊「真是的」，喊到「的」字拳
   }
 };
 // ---------- 安皇（gold） ----------
-ACT.gold_s1 = {   // 雷电连掌：带电冲到面前（冲刺距离和隆帝连拳差不多），贴身连拍五掌（第 1、3 掌叠感电），最后一记雷掌把人震飞（也叠感电）
-  dur: 72, hitF: 12, cancelF: F => F.palmS < 0 ? 99 : F.palmS + 32, threat: { range: 420, kind: 'melee' },
-  start(F) { F.palmS = -1; if (F.link && F.link.go) { F.actF = 4; sfx('charge'); sfx('zap'); } },   // 连招里接的：省掉蓄力，直接冲上去拍
+// 雷鲨：手按到地上，背鳍贴着地冲出去；碰到人，大鲨鱼从他脚下跳出来咬住，再甩回自己面前
+//   out 第几帧放出去；run / v 游多少帧、一帧多远；box 背鳍前后多宽；h 离地多高以内碰得到（跳起来就躲开）；hold 咬住几帧以后甩；lift 叼到多高；to 甩到离自己多远；bite / toss 两下的伤害
+//   冲出去的路上碰到迎面飞来的火焰拳风，会跳起来咬散
+const SHARK = { out: 10, run: 34, v: 16, box: [56, 40], h: 72, hold: 9, lift: 112, to: 100, bite: 38, toss: 68 };
+ACT.gold_s1 = {   // shX 背鳍在哪；shF 第几帧碰到人；shG：1 咬住了、2 被防住（照样撞第二下）、0 没有
+  dur: 64, hitF: 11, gap: 200, cancelF: F => F.hitIds.has('fin') ? F.shF + SHARK.hold + CANCEL_GAP : 99, threat: { range: 560, kind: 'melee', far: true },
+  start(F) { F.vx = 0; F.shX = F.x + F.face * 40; F.shF = -1; F.shG = 0; sfx('charge'); },
   run(F, f) {
-    const o = F.opp, rel = (o.x - F.x) * F.face;
-    if (f === 0) { sfx('charge'); sfx('zap'); }
-    if (f < 6) { F.vx = 0; return; }
-    if (F.palmS < 0) {   // 冲刺：贴上去或冲满 18 帧就开拍
-      F.vx = F.face * 12;
-      if ((rel > 0 && rel <= 90) || f >= 24) F.palmS = f; else return;
+    const o = F.opp, d = F.face, S = SHARK; F.vx *= 0.6;
+    if (f === S.out - 1) sfx('sdive');
+    if (F.shF < 0) {
+      if (f < S.out || f >= S.out + S.run) return;
+      if (f === S.out + 1) sfx('sfin');
+      const x0 = F.shX; F.shX = clamp(F.shX + d * S.v, ARENA_L, ARENA_R);
+      for (const en of game.ents) if (en instanceof FlameWave && en.owner !== F && !en.dead && (en.x - x0) * d > -40 && (en.x - F.shX) * d < 60) { en.dead = true; hitFx(en.x, en.y, 'ember', false); sfx('zap'); }
+      const rel = (F.shX - F.x) * d, r = F.strike('bite', { x0: rel - S.box[0], x1: rel + S.box[1], y0: -S.h, y1: 0 }, { dmg: S.bite, stun: 20, kb: 0, kbY: -6, type: 'launch', fx: 'gold', late: 4, shock: 1, hitstop: 11, shake: 14, sfx: 'sbite' });
+      if (!r) return;
+      F.shF = f; F.shG = r === 'hit' ? (o.hp > 0 && o.inv <= 0 ? 1 : 0) : r === 'block' && o.state === 'guard' && o.jgWin <= 0 ? 2 : 0; F.shX = o.x;   // 完美防御：鲨鱼直接被弹回地里，没有第二下
+      return;
     }
-    // 带电的手掌能拍散迎面飞来的火焰拳风
-    if (f < (F.palmS < 0 ? 99 : F.palmS + 24)) { const bx = F.boxW({ x0: 0, x1: 120, y0: -200, y1: -60 }); for (const en of game.ents) if (en instanceof FlameWave && en.owner !== F && !en.dead && overlap(bx, { x: en.x - 22, y: en.y - 22, w: 44, h: 44 })) { en.dead = true; hitFx(en.x, en.y, 'ember', false); sfx('zap'); } }
-    const k = f - F.palmS;
-    if (k < 24) {
-      F.vx = (rel > 76 || rel < 0) ? F.face * 4 : F.face * 0.5;
-      if (k % 5 === 0) sfx('zap');
-      if (k % 5 < 2) { const i = Math.floor(k / 5); F.strike('p' + i, { x0: 15, x1: 105, y0: -180, y1: -70 }, { dmg: 8, stun: 18, kb: 1.2, fx: 'gold', hitstop: 4, shake: 5, shock: i === 0 || i === 2 ? 1 : 0 }); }
-    } else {
-      F.vx *= 0.7;
-      if (k === 26) sfx('thunder');
-      if (k >= 26 && k <= 29) F.strike('fin', { x0: 10, x1: 135, y0: -200, y1: -60 }, { dmg: 44, stun: 40, kb: 2.4, kbY: -12, type: 'knock', fx: 'gold', heavy: true, shock: 1, hitstop: 12, shake: 15, sfx: 'thunder' });
-      if (k >= 42) F.endAct();
+    const u = f - F.shF;
+    if (F.shG === 1 && u <= S.hold) {   // 叼着往上跳
+      if (o.state !== 'launched') { F.shG = 0; return; }   // 替身跑掉了
+      o.x = F.shX; o.y = GROUND - 1 - (S.lift - 1) * Math.sin(Math.min(1, u / 7) * Math.PI / 2); o.vx = 0; o.vy = -GRAV;
     }
+    if (F.shG && u === S.hold) {
+      const rel = (o.x - F.x) * d;
+      if (F.strike('fin', { x0: rel - 60, x1: rel + 60, y0: -300, y1: 0 }, { dmg: S.toss, stun: 20, kb: 2, kbY: -8.5, pop: 1, type: 'launch', fx: 'gold', late: 4, shock: 1, heavy: true, hitstop: 13, shake: 16, sfx: 'stoss' }) === 'hit' && o.inv <= 0) { F.shG = 3; if (o.hp > 0) addShock(o); }   // 咬着人放电，一口就把感电叠满
+      else F.shG = 0;
+    }
+    if (F.shG === 3 && o.state === 'launched' && o.hp > 0) o.vx = clamp((F.x + d * S.to - o.x) / 13, -26, 26);   // 甩回来，落在自己面前
+    if (u >= 26) F.endAct();
   },
   pose(F, f) {
-    const k = F.palmS < 0 ? -1 : f - F.palmS;
-    if (f < 6) return P({ lean: -0.12, aF: [0.4, 1.8], aB: [0.2, 1.6], lF: [0.6, -0.3], lB: [-0.5, 0], hd: 0.05 });
-    if (k < 0) return P({ lean: 0.55, bob: 6, lF: [1.0, -1.1], lB: [-0.9, -0.7], aF: [0.6, 1.6], aB: [-1.1, 0.3] });
-    if (k < 24) return Math.floor(k / 3) % 2 ? JAB2 : JAB;
-    if (k < 36) return P({ lean: 0.45, aF: [1.5, 0.0], aB: [-0.6, 0.9], lF: [0.85, -0.6], lB: [-0.7, 0] });
-    return P({});
+    if (F.shF >= 0 && f >= F.shF + SHARK.hold - 1) return f < F.shF + SHARK.hold + 11 ? P({ lean: -0.26, bob: 5, aF: [-0.5, 1.5], aB: [1.0, 1.1], lF: [0.6, -0.45], lB: [-0.6, -0.2], hd: -0.12 }) : P({});
+    return f < 8 ? P({ lean: -0.2, bob: 10, aF: [2.6, 0.4], aB: [0.6, 1.6], lF: [0.7, -0.7], lB: [-0.6, -0.4], hd: -0.1 }) : f < 50 ? P({ lean: 0.6, bob: 20, aF: [0.95, 0.05], aB: [-1.0, 0.5], lF: [1.0, -1.05], lB: [-0.9, -0.3], hd: -0.3 }) : P({ lean: 0.2, bob: 9 });
   }
 };
 ACT.gold_s2 = {
@@ -661,7 +665,7 @@ ACT.gold_s2 = {
     if (f >= 10 && f <= 16) {
       F.beltLen = Math.min(360, (f - 9) * 58); F.beltAmp = 10;
       if (f === 10) sfx('whip'); if (f === 15) sfx('crack');
-      F.strike('wh', { x0: 20, x1: 55 + F.beltLen, y0: -145, y1: -60 }, { dmg: 40, stun: 46, kb: 0, unblock: true, pull: true, fx: 'gold', sfx: 'crack', hitstop: 9, shake: 9, shock: 1 });
+      F.strike('wh', { x0: 20, x1: 55 + F.beltLen, y0: -145, y1: -60 }, { dmg: 40, stun: 46, kb: 0, unblock: true, pull: true, fx: 'gold', late: 4, sfx: 'crack', hitstop: 9, shake: 9, shock: 1 });
     } else if (f > 16 && f <= 30) { F.beltLen = Math.max(0, F.beltLen - 26); F.beltAmp = 22; }
     else if (f > 30) F.beltLen = 0;
   },
@@ -810,7 +814,7 @@ ACT.gold_d1 = {   // 雷蝎尾：蝎尾从背后翻过头顶扎下来，跳过�
     F.vx *= 0.7;
     if (f === 9) sfx('swing');
     if (f === 12) sfx('zap');
-    if (f >= 13 && f <= 17 && F.strike('sc', { x0: 24, x1: 270, y0: -345, y1: -30 }, { dmg: STING.dmg, pop: 1, kb: 0.6, kbY: -12.5, type: 'launch', fx: 'gold', shock: 1, heavy: true, hitstop: 12, shake: 14, sfx: 'thunder' }) === 'hit' && F.opp.hp > 0) F.opp.vx = clamp((F.x + F.face * 92 - F.opp.x) / 26, -7, 7);   // 尾巴往回一带：人落在面前，平A够得着
+    if (f >= 13 && f <= 17 && F.strike('sc', { x0: 24, x1: 270, y0: -345, y1: -30 }, { dmg: STING.dmg, pop: 1, kb: 0.6, kbY: -12.5, type: 'launch', fx: 'gold', late: 4, shock: 1, heavy: true, hitstop: 12, shake: 14, sfx: 'thunder' }) === 'hit' && F.opp.hp > 0) F.opp.vx = clamp((F.x + F.face * 92 - F.opp.x) / 26, -7, 7);   // 尾巴往回一带：人落在面前，平A够得着
   },
   pose(F, f) { return f < 12 ? P({ lean: -0.1, bob: 16, aF: [0.9, 1.7], aB: [-0.7, 1.0], lF: [0.9, -1.2], lB: [-0.8, -0.6], hd: 0.1 }) : f < 36 ? P({ lean: 0.62, bob: 20, aF: [1.35, 0.1], aB: [-1.2, 0.3], lF: [1.05, -1.0], lB: [-0.95, -0.2], hd: -0.12 }) : P({}); }
 };
@@ -821,7 +825,7 @@ ACT.gold_d2 = {   // 皮带看破：架势中被打会化解并反击
   onParry(F, att, p) {
     game.hitstop = Math.max(game.hitstop, 14); game.flash = Math.max(game.flash, 0.22);
     F.inv = Math.max(F.inv, 24); F.en = Math.min(100, F.en + 10);
-    popText(F.x, F.y - 290, '看破!', '#ffe14d', 36, 52); sfx('parry');
+    popText(F.x, F.y - 290, '看破!', '#ffe14d', 36, 52); sfx('parry'); sfx('drumB');
     F.beginAct('gold_d2c');
   },
   pose(F, f) { return f < 30 ? P({ lean: -0.05, bob: 8, aF: [1.5, 0.3], aB: [1.15, 0.85], lF: [0.6, -0.8], lB: [-0.5, -0.35], prop: 'taut', hd: 0.05 }) : P({ prop: 'coil' }); }
@@ -835,7 +839,7 @@ ACT.gold_d2c = {   // 看破后的反击鞭
     if (f >= 2 && f <= 8) {
       F.beltLen = Math.min(380, (f - 1) * 70); F.beltAmp = 8;
       if (f === 4) sfx('crack');
-      F.strike('ctr', { x0: 20, x1: 55 + F.beltLen, y0: -180, y1: -40 }, { dmg: 70, kb: 2.6, kbY: -12.5, type: 'knock', unblock: true, fx: 'gold', shock: 1, heavy: true, hitstop: 13, shake: 16, sfx: 'thunder' });
+      F.strike('ctr', { x0: 20, x1: 55 + F.beltLen, y0: -180, y1: -40 }, { dmg: 70, kb: 2.6, kbY: -12.5, type: 'knock', unblock: true, fx: 'gold', late: 4, shock: 1, heavy: true, hitstop: 13, shake: 16, sfx: 'thunder' });
     } else if (f > 8 && f <= 22) { F.beltLen = Math.max(0, F.beltLen - 30); F.beltAmp = 20; } else F.beltLen = 0;
   },
   pose(F, f) { return f < 23 ? P({ lean: 0.3, aF: [1.55, 0.05], aB: [-0.3, 0.9], lF: [0.75, -0.5], lB: [-0.6, 0], prop: 'belt' }) : P({ prop: 'coil' }); }
@@ -852,7 +856,7 @@ ACT.gold_d3 = {   // 皮带飞膝：皮带笔直甩出去勾住人，把自己�
       if (f === 2) sfx('swing');
       if (f >= 9 && f <= 14) {
         F.beltLen = Math.min(330, (f - 8) * 62); F.beltAmp = 2; if (f === 9) sfx('whip');
-        if (F.strike('hk', { x0: 16, x1: 50 + F.beltLen, y0: -205, y1: -30 }, { dmg: KNEE.hook, stun: 34, kb: 0, kbY: -5, fx: 'gold', sfx: 'crack', hitstop: 6, shake: 6 }) === 'hit') F.hkF = f;
+        if (F.strike('hk', { x0: 16, x1: 50 + F.beltLen, y0: -205, y1: -30 }, { dmg: KNEE.hook, stun: 34, kb: 0, kbY: -5, fx: 'gold', late: 4, sfx: 'crack', hitstop: 6, shake: 6 }) === 'hit') F.hkF = f;
       } else if (f > 14) F.beltLen = Math.max(0, F.beltLen - 34);
       if (f >= 42) F.endAct();
       return;
@@ -863,7 +867,7 @@ ACT.gold_d3 = {   // 皮带飞膝：皮带笔直甩出去勾住人，把自己�
       F.vy = 0; F.beltLen = Math.max(0, rel - 30); F.beltAmp = 1;
       if (u >= 2) {
         F.vx = rel > 84 ? d * Math.min(24, rel - 70) : 0; F.y = GROUND - 58 * Math.sin(Math.min(1, (u - 1) / 7) * Math.PI / 2);
-        if (u >= 4 && F.strike('kn', { x0: -12, x1: 104, y0: -215, y1: -6 }, { dmg: KNEE.dmg, pop: 1, kb: 1.6, kbY: -13.5, type: 'launch', fx: 'gold', shock: 1, heavy: true, hitstop: 13, shake: 15, sfx: 'heavy' }) === 'hit') { F.knF = f; F.vx = d * 2; }
+        if (u >= 4 && F.strike('kn', { x0: -12, x1: 104, y0: -215, y1: -6 }, { dmg: KNEE.dmg, pop: 1, kb: 1.6, kbY: -13.5, type: 'launch', fx: 'gold', late: 4, shock: 1, heavy: true, hitstop: 13, shake: 15, sfx: 'heavy' }) === 'hit') { F.knF = f; F.vx = d * 2; }
       } else F.vx = 0;
       return;
     }
@@ -889,7 +893,7 @@ ACT.gold_a2 = {   // 雷霆落：垂直砸地 + 冲击波
     }
     if (f > 7 && F.grounded && F.landF < 0) {
       F.landF = f; F.vx = 0; sfx('thunder'); game.shake = Math.max(game.shake, 12); game.flash = Math.max(game.flash, 0.16);
-      F.strike('sw', { x0: -175, x1: 175, y0: -90, y1: 10 }, { dmg: 48, kb: 2.4, kbY: -12, type: 'launch', fx: 'gold', shock: 1, heavy: true, hitstop: 12, shake: 15, sfx: 'heavy', hy: GROUND - 50 });
+      F.strike('sw', { x0: -175, x1: 175, y0: -90, y1: 10 }, { dmg: 48, kb: 2.4, kbY: -12, type: 'launch', fx: 'gold', late: 4, shock: 1, heavy: true, hitstop: 12, shake: 15, sfx: 'heavy', hy: GROUND - 50 });
       for (const e of game.ents) if (e instanceof FireMine && !e.dead && Math.abs(e.x - F.x) < 200) { e.dead = true; hitFx(e.x, GROUND - 10, 'ember', false); }
     }
     if (F.landF >= 0 && f >= F.landF + 16) F.endAct();
@@ -1061,7 +1065,7 @@ ACT.gold_md2 = {  // 金刚硬气功：绷紧肌肉硬吃一下（只掉三成�
     const d = Math.max(1, Math.round(p.dmg * 0.3));
     F.hp = Math.max(1, F.hp - d); noteDmg(att, F, d, 'parry');
     game.hitstop = Math.max(game.hitstop, 12); F.inv = Math.max(F.inv, 22); F.flash = 5;
-    popText(F.x, F.y - 290, '硬气功!', '#ffb36b', 34, 50); popText(F.x + 30, F.y - 250, '-' + d, '#fff', 22, 34); sfx('block'); sfx('heavy');
+    popText(F.x, F.y - 290, '硬气功!', '#ffb36b', 34, 50); popText(F.x + 30, F.y - 250, '-' + d, '#fff', 22, 34); sfx('block'); sfx('heavy'); sfx('bellB');
     F.beginAct('gold_md2c');
   },
   pose(F, f) { return f < 30 ? P({ lean: -0.05, bob: 6, aF: [2.0, 1.5], aB: [2.3, 1.35], lF: [0.5, -0.5], lB: [-0.45, -0.25], hd: -0.05 }) : P({}); }

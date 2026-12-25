@@ -45,6 +45,14 @@ load().then(N => {
     const g0 = W(id, k, ds[1], { guard: true }), h = W(id, k, ds[1]), miss = W(id, k, 560); ok(g0.st === 'block' && g0.dmg > 0 && g0.dmg < h.dmg * 0.4 + 1, `${nm} 防得住，掉一点血 ${g0.dmg}（打中 ${h.dmg}）`);
     ok(miss.dmg === 0 && miss.free >= 45, `${nm} 打空要站着收招 ${miss.free} 帧`); if (nm === '皮带飞膝') ok(miss.lunge < 30 && g0.lunge < 30, '没勾到、被防住都不会飞过去 ' + [miss.lunge | 0, g0.lunge | 0]);
   }
+  // ---------- 雷鲨（惊雷安 U，换掉雷电连掌） ----------
+  { const nm = '雷鲨', ds = [80, 200, 400, 560], r = ds.map(d => W('gold', 's1', d)); ok(r.every(q => q.st === 'launch' && q.dmg > 60), `${nm} 贴身到远处都咬得到 ` + r.map(q => q.dmg).join('/'));
+    const g0 = W('gold', 's1', 300, { guard: true }), miss = W('gold', 's1', 760); ok(g0.st === 'block' && g0.dmg > 8 && g0.dmg < r[2].dmg * 0.45, `${nm} 防得住，掉一点血 ${g0.dmg}（咬中 ${r[2].dmg}）`); ok(miss.dmg === 0 && miss.free >= 60, `${nm} 太远咬不到，站着收招 ${miss.free} 帧`);
+    for (const foe of ['red', 'gold', 'dark']) for (const [d, late] of [[330, 10], [500, 22]]) { const [a, b, I] = start('gold', foe); a.x = 300; b.x = 300 + d; a.trySkill('s1'); let j = 0; run(80, i => { if (!j && a.actF >= late) { I.press('jump'); j = 1; } }); ok(b.hp === 9000, `${nm} ${foe} 离 ${d}，他出手后第 ${late} 帧跳，躲得开`); }
+    for (const side of [1, -1]) { const [a, b] = start('gold', 'red'); a.x = side > 0 ? 300 : 980; b.x = a.x + side * 420; a.face = side; b.face = -side; a.trySkill('s1'); let top = 0, back = 1e9; run(110, () => { top = Math.max(top, G0 - b.y); if (a.shG === 3) back = Math.min(back, Math.abs(b.x - a.x)); }); ok(top > 100 && back < 150, `${nm} 叼起来 ${top | 0} 高，甩回面前 ${back | 0}`); }
+    { const [a, b, I] = start('gold', 'red'); a.x = 200; b.x = 800; b.en = 100; b.trySkill('s1'); run(8); a.trySkill('s1'); const hp = a.hp; run(70); ok(a.hp === hp, `${nm} 路上碰到烈焰拳风，咬散`); }
+    { const [a, b, I] = start('gold', 'red'); a.x = 400; b.x = 600; b.en = 100; a.trySkill('s1'); run(60, () => { if (a.shG === 1 && a.actF > a.shF + 3) { I.press('dash'); return false; } }); run(2); const hp = b.hp; run(40); ok(b.hp === hp && b.state !== 'launched', `${nm} 咬着时用替身脱得了身`); }
+    { const [a, b, I] = start('gold', 'dark'); a.x = 400; b.x = 650; run(3); a.trySkill('s1'); run(70, () => { if (Math.abs(a.shX - b.x) < 100 && a.actF > 10) I.down = true; }); I.down = false; ok(b.hp === 9000, `${nm} 看准了按防御（完美防御）不掉血`); } }
   // 长连段：一路连到底，中间对手没有落地。lag：看到打中以后隔几帧才按下一个键；mash：一直连点
   const combo = (id, seq, lag) => {
     const [a, b] = start(id, id === 'gold' ? 'red' : 'gold'); a.x = 500; b.x = 595; let i = 0, wait = 0, seen = 0;
@@ -54,7 +62,7 @@ load().then(N => {
       if (!is && (f % 3 === 0)) { a.en = 100; for (const k in a.cd) a.cd[k] = 0; if (n) IN.press('atk'); else { KB.down = IN.down = q[0] === 'd'; IN.press('s' + q[1]); } } N.tick(); KB.down = false; }
     return i;
   };
-  for (const [id, seq, nm] of [['gold', ['n3', 'd1', 'n3', 'd3', 'n3', 's1'], '平A → 雷蝎尾 → 平A → 皮带飞膝 → 平A → 连掌'], ['gold', ['n3', 'd3', 'n3', 'd1', 'n3'], '平A → 皮带飞膝 → 平A → 雷蝎尾 → 平A'], ['red', ['n3', 'd3', 'n4', 's2', 'n3', 'd2'], '平A → 风火轮 → 平A → 连拳 → 平A → 升龙']]) {
+  for (const [id, seq, nm] of [['gold', ['n3', 'd1', 'n3', 'd3', 'n3', 's1'], '平A → 雷蝎尾 → 平A → 皮带飞膝 → 平A → 雷鲨'], ['gold', ['n3', 'd3', 'n3', 'd1', 'n3'], '平A → 皮带飞膝 → 平A → 雷蝎尾 → 平A'], ['red', ['n3', 'd3', 'n4', 's2', 'n3', 'd2'], '平A → 风火轮 → 平A → 连拳 → 平A → 升龙']]) {
     const r = [0, 2, 4, 6, 8].map(l => combo(id, seq, l)); ok(r.slice(0, 4).every(x => x === seq.length), `${nm}，隔 0/2/4/6/8 帧按：接到 ${r.join('、')} / ${seq.length}`);
   }
   // 打中的停顿里很快点一下「防御＋技能」就松手：照样出防御＋的那招，不会变成别的招
@@ -96,5 +104,13 @@ load().then(N => {
   { const [a, b, I] = start('gold', 'red'); a.x = 500; b.x = 590; a.en = 60; a.bulkT = 900; a.beginAct('gold_md1'); let pk = 0, pn = 0, ok2 = false; run(160, i => { if (a.hitSer === a.actSerial && a.actName === 'gold_md1' && a.actF > 14 && !pk) { pk = 1; IN.press('atk'); } if (a.actName === 'airk' && a.hitSer === a.actSerial && !pn) { pn = 1; IN.press('atk'); } if (a.actName === 'gold_n1' && a.hitSer === a.actSerial && b.combo >= 3) ok2 = true; return !ok2; }); ok(ok2, '惊雷安变身：上勾 → 空中踢 → 落地平A，只按一次也接得上'); }
   for (const id of ['gold', 'red', 'dark']) { const [a, b, I] = start('red', id); a.x = 200; b.x = 900; I.press('jump'); let up = -1, land = -1; run(90, i => { if (up < 0 && b.y < G0) up = i; if (up >= 0 && land < 0 && b.grounded) land = i; }); ok(up >= 3 && up <= 6 && land - up >= 30 && land - up <= 40, `${id} 起跳先蹲 ${up} 帧，单跳在空中 ${land - up} 帧`); }
   { const [a, b, I] = start('red', 'gold'); a.x = 200; b.x = 900; I.press('jump'); run(44, () => true); let k = -1; for (let i = 0; i < 40; i++) { if (b.grounded && b.state !== 'land' && k < 0) { k = i; I.press('jump'); } N.tick(); if (k >= 0 && b.y < G0) { ok(i - k >= 8, `刚落地又跳要多蹲：${i - k} 帧`); break; } } }
+  // ---------- 奥义打空，气最多剩 10（ULT_RULE.keep） ----------
+  for (const id of ['red', 'gold', 'dark']) {
+    const cast = (en, how) => { const [a, b] = start(id, id === 'gold' ? 'red' : 'gold'); a.x = 400; b.x = how === 'far' ? 1200 : 600; a.en = en; IN.press('ult'); let miss = null, hit = 0;
+      run(1100, () => { if (how === 'inv' && a.act && a.act.ult && a.ultLock < 0) b.inv = 5; if (a.ultLock >= 0 && a.act && a.act.ult) hit = 1; if (a.ultMiss && miss === null) { miss = a.en; return false; } }); return { a, miss, hit }; };
+    const far = cast(100, 'far'), inv = cast(95, 'inv'), low = cast(78, 'far'), hit = cast(100);
+    ok(!far.hit && !inv.hit && Math.abs(far.miss - 10) < 0.2 && Math.abs(inv.miss - 10) < 0.2, `${id} 奥义打空（离太远 / 对手无敌），气降到 10：${far.miss} / ${inv.miss}`);
+    ok(low.miss > 3 && low.miss < 8, `${id} 打空时本来就不到 10 的不补：${low.miss.toFixed(1)}`); ok(hit.hit && hit.miss === null && hit.a.en > 25, `${id} 打中了不降：演完还有 ${hit.a.en.toFixed(0)}`);
+  }
   console.log(bad ? `没通过 ${bad} 项` : '全部通过'); process.exit(bad ? 1 : 0);
 }).catch(e => { console.log('测试中断 ' + e.stack); process.exit(3); });

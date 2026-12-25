@@ -1,7 +1,7 @@
 // ================= 战斗角色 =================
 const NEUTRAL = new Set(['idle', 'walk', 'guard', 'land']);
 // 技能取消：技能打中后最早第几帧能取消、每段连击最多取消几次、对手处在哪些状态才算连上
-// 招式最早能取消的帧：cancelF 可以是数字，也可以按角色当前状态算（比如雷电连掌要等最后一掌）
+// 招式最早能取消的帧：cancelF 可以是数字，也可以按角色当前状态算（比如雷鲨要等它把人甩回来）
 const cancelAt = (A, F) => typeof A.cancelF === 'function' ? A.cancelF(F) : (A.cancelF || 0);
 // 平A 时按住前进的走速（普通走路 4.8 的六成，和以前平A自己往前冲的距离差不多）；不按就原地打；按住后退也能平A，边打边往后退（NORM_BACK 倍）
 const NORM_WALK = 2.9, NORM_BACK = 0.8;
@@ -42,6 +42,11 @@ const BULK_SKILL = { s1: 'm1', s2: 'm2', s3: 'm3', d1: 'md1', d2: 'md2', a2: 'ma
 // 隆帝拳王附身：持续帧数、攻速（出招动作每帧多走 0.2 帧）、速度、跳跃高度倍率、拳击招式
 const BOX_DUR = 900, BOX_ATK = 0.2, BOX_SPD = 1.1, BOX_JUMP = Math.sqrt(1.1);
 const BOX_SKILL = { s1: 'b1', s2: 'b2', s3: 'b3', d1: 'bd1', a2: 'ba2' };
+// 奥义确定打空的那一刻（三个人的奥义都从这里走）
+function ultWhiff(F) {
+  F.ultMiss = true;
+  if (F.en > ULT_RULE.keep) { F.enG = F.en; F.enGT = 50; F.en = ULT_RULE.keep; }
+}
 class Fighter {
   constructor(id, side, name) {
     this.id = id; this.ch = CHARS[id]; this.side = side; this.name = name;
@@ -51,11 +56,11 @@ class Fighter {
   }
   reset() {
     this.x = this.side === 0 ? 390 : 890; this.y = GROUND; this.vx = 0; this.vy = 0; this.face = this.side === 0 ? 1 : -1;
-    this.hp = this.maxHp = 1500; this.hpGhost = 1500; this.en = 20;   // 生命值上调 50%（原 1000）
+    this.hp = this.maxHp = 1500; this.hpGhost = 1500; this.en = 20; this.enG = 0; this.enGT = 0;   // 生命值上调 50%（原 1000）；enG / enGT：奥义打空前的气、气条上还亮几帧（见 ultWhiff）
     this.state = 'intro'; this.st = 0; this.act = null; this.actName = null; this.actF = 0; this.actSerial = 0;
     this.hitstun = 0; this.inv = 0; this.blockstun = 0; this.stunT = 0; this.slow = 0; this.downT = 0;
     this.cd = { s1: 0, s2: 0, s3: 0, d1: 0, d2: 0, d3: 0, a2: 0, tf: 0, s1w: 0 };   // tf：变身单独冷却，变身期间 O 键的招式不受影响 this.dashCd = 0; this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
-    this.combo = 0; this.comboDmg = 0; this.cbF = 0; this.cancelN = 0; this.skUsed = new Set(); this.n6Hit = false; this.kK = ''; this.kF = -99; this.jqN = 0; this.kP = 0; this.kA = -1; this.hov = 0; this.qN = false; this.qLd = ''; this.jq = 0; this.landAt = -99; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.n6Pop = false; this.n6Snd = 0; this.oiP = 0; this.palmS = -1; this.heldRot = 0; this.heldPose = ''; this.holdTh = -Math.PI / 2; this.ultLock = -1; this.ultLand = -1; this.ultMiss = false; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0; this.vCd = 0;
+    this.combo = 0; this.comboDmg = 0; this.cbF = 0; this.cancelN = 0; this.skUsed = new Set(); this.n6Hit = false; this.kK = ''; this.kF = -99; this.jqN = 0; this.kP = 0; this.kA = -1; this.hov = 0; this.qN = false; this.qLd = ''; this.jq = 0; this.landAt = -99; this.hitSer = -1; this.hitAt = 0; this.juggle = 0; this.pullX = null; this.n6Pop = false; this.n6Snd = 0; this.oiP = 0; this.shX = 0; this.shF = -1; this.shG = 0; this.heldRot = 0; this.heldPose = ''; this.holdTh = -Math.PI / 2; this.ultLock = -1; this.ultLand = -1; this.ultMiss = false; this.flash = 0; this.squash = 0; this.hidden = 0; this.hurtT = 0; this.vCd = 0;
     this.ghosts = []; this.hitIds = new Set(); this.hitConfirm = false; this.qSk = null; this.link = null;
     this.noBelt = false; this.beltLen = 0; this.beltAmp = 0; this.flipT = -1; this.dashBack = false; this.walkDir = 1;
     this.denyT = 0;
@@ -184,7 +189,7 @@ class Fighter {
     if (this.boxT > 0 && --this.boxT === 0) { poofAt(this.x, this.y - 120, 12); sfx('poof'); popText(this.x, this.y - 290, '拳王离体', '#ffd2a0', 22, 40); }
     if (this.maskT > 0 && --this.maskT === 0) { sfx('poof'); fxq(() => dkUnmask(this)); popText(this.x, this.y - 290, '影子散了', '#c9b4ff', 22, 40); }
     if (this.mark > 0 && --this.markT <= 0) this.mark = 0; if (this.markCd > 0) this.markCd--;
-    if (game.phase === 'fight' && this.hp > 0) this.en = Math.min(100, this.en + 0.05);
+    if (this.enGT > 0) this.enGT--; if (game.phase === 'fight' && this.hp > 0) this.en = Math.min(100, this.en + 0.05);
     if (this.en >= ULT_COST && this.hp > 0 && FRAME % 5 === 0) { if (this.id === 'red') fireAt(this.x + rnd(-35, 35), this.y - rnd(0, 40), 1, 0.8); else if (this.id === 'dark') part({ x: this.x + rnd(-44, 44), y: this.y - rnd(0, 170), vy: rnd(-2.6, -1.2), life: 28, size: rnd(1.6, 3.2), type: 'dot', col: '#a884ff', glow: true }); else sparkAt(this.x + rnd(-40, 40), this.y - rnd(20, 200), 1); }
     if (this.slow > 0 && this.st % 7 === 0) part({ x: this.x + rnd(-20, 20), y: this.y - rnd(60, 200), vy: 1, grav: 0.25, life: 24, size: 4, col: '#ffc21a', type: 'dot' });
     if (this.qSk && this.state !== 'action' && this.state !== 'whiff' && this.state !== 'air' && !NEUTRAL.has(this.state)) this.qSk = null;
