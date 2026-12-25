@@ -307,7 +307,6 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 .tb-ult.ready{opacity:1;background:radial-gradient(circle at 50% 40%,rgba(255,226,170,.6),rgba(170,100,30,.75) 50%,rgba(40,18,6,.92))}
 .tb-ult.ready .ring{opacity:1;animation:spin 1.6s linear infinite}
 .tb-ult.ready b{color:#fff8e6;text-shadow:0 0 calc(var(--u)*.6) rgba(255,200,120,.9),0 1px 2px rgba(40,14,0,.9)}
-.tb-ult.cool .lb{filter:none}.tb-ult.cool b{opacity:.55}.tb-ult.cool i{opacity:1;color:var(--paper);font-size:calc(var(--u)*1.15*var(--s,1))}   /* 冷却中：只有剩几秒看得清 */
 @keyframes spin{to{transform:rotate(360deg)}}
 /* 奥义就绪的呼吸光：单独一层只变透明度（交给显卡合成），不再每帧重画阴影 */
 .tglow{position:absolute;border-radius:50%;pointer-events:none;z-index:0;opacity:0;box-shadow:0 0 calc(var(--u)*2) rgba(226,184,102,.9),0 0 calc(var(--u)*.5) rgba(255,244,214,.9);will-change:opacity}
@@ -668,8 +667,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
         <b>进阶技：</b>按住 S（手机按住「防」）再按 U / I / O 出进阶技；跳到空中按 I（手机按第二个技能键）出空中技。按住「防」时技能键会换成进阶技的名字<br>
         <b>完美防御：</b>攻击打到前一瞬间才按下防御 → 不掉血、马上能动、回8气，近身出招的对手会露出「破绽」。一直乱按防御不算。暗黑汶帝的影抓按住防御挡不住，完美防御能弹开<br>
         <b>破防：</b>按住防御会用掉体力（脚下那条细光），大约3秒用完，挡招用得更快；用完就「破防」，愣住1秒任人打。松开一会儿才慢慢回。技能防住也会掉三成多的血<br>
-        <b>躲奥义：</b>三个人的奥义都防不住，完美防御也不行。特写一放完就往后跳，在空中再跳一下；离得远，往后走也能躲开<br>
-        <b>奥义冷却：</b>放完要等<span id="hUcd">30</span>秒才能再放，血条下面看得到双方还剩几秒。奥义打空，气会掉到只剩10点<br>
+        <b>躲奥义：</b>三个人的奥义都防不住，完美防御也不行。特写一放完就往后跳，在空中再跳一下；离得远，往后走也能躲开。打空的人，气会掉到只剩10点<br>
         <b>反击：</b>趁对手出招时打中他，伤害和硬直更高 · <b>撞墙：</b>重击把人打到场地边缘会弹回来，可以继续追打<br>
         <b>焚天隆·灼烧：</b>火焰招式叠灼烧（最多3层，持续掉血），叠满后用炎·重拳、升龙炎拳等重击打中 → 「爆燃」追加20伤害<br>
         <b>惊雷安·感电：</b>雷电招式叠感电，叠满3层后在地面被打中 → 「麻痹」1秒左右动不了。皮带看破能化解任何非奥义攻击，皮带飞膝勾到人才会飞过去，雷蝎尾专治跳过来的<br>
@@ -1515,10 +1513,8 @@ const NOIN = new Input();
 // 联机：每帧输入压成一个数字（按住的方向 + 这一帧新按下的键）
 const NIN = [new Input(), new Input()];
 const ULT_COST = 75;   // 放奥义要多少气（气条上限还是 100，多出来的气放完奥义后保留）
-// 奥义的两条规矩，三个人一样：
-//   keep：打空（整招没碰到人：被跳开、对手无敌、用替身逃掉都算），剩下的气最多留这么多，本来就更少的不补
-//   cd：放完要隔多少帧才能再放（60 帧 = 1 秒，跟着对战的计时走；特写和停顿不算）。奥义演完、两个人都能动了才开始数，打中打空都一样；每回合开始归零
-const ULT_RULE = { keep: 10, cd: 1800 };
+// 奥义打空（整招没碰到人：被跳开、对手无敌、用替身逃掉都算），剩下的气最多留 keep 点，本来就更少的不补。三个人一样
+const ULT_RULE = { keep: 10 };
 const ULT_DMG = 0.92;   // 奥义伤害倍率（原来八折，用户要求再提高 15%：0.8 × 1.15）
 const ULT_EN_DEF = 0.5;   // 被奥义打中时，挨打方涨的气 ×0.5（防止对面接着放奥义）
 const IBITS = { left: 1, right: 2, down: 4, jump: 8, atk: 16, dash: 32, s1: 64, s2: 128, s3: 256, ult: 512 };
@@ -9117,7 +9113,6 @@ const comboOn = F => { const o = F.opp; return o.combo > 0 && o.hp > 0 && FRAME 
 //   对手正在放奥义时不蹲、不加重力，躲奥义的时机和以前一样
 const JUMP = { squat: 4, again: 10, soon: 30, land: 7, fall: 0.3 };
 const isAtk = A => !!A && !A.parry && !!(A.threat || A.hitF);   // 会打人的技能（变身、埋雷、看破这些不算）
-const enBusy = F => ultOn(F) || COMBO_ST.has(F.state) || DOWN_ST.has(F.state) || F.state === 'held';   // 奥义还没完：在放、在挨打、倒在地上
 const ultOn = o => o.state === 'ultwait' || !!(o.state === 'action' && o.act && o.act.ult);
 // ---------- 看时机的规矩（三个人共用一套，数字都在这里） ----------
 // 抢招：站着按下技能后的前 win 帧里，对方平A（第六下除外）正好打到 → 吃得住，技能照出，对方被弹开。按完一次，lock 帧内不再给（抢中了只等 again 帧），乱按蒙不中几次
@@ -9153,7 +9148,7 @@ class Fighter {
   }
   reset() {
     this.x = this.side === 0 ? 390 : 890; this.y = GROUND; this.vx = 0; this.vy = 0; this.face = this.side === 0 ? 1 : -1;
-    this.hp = this.maxHp = 1500; this.hpGhost = 1500; this.en = 20; this.ucd = 0; this.enG = 0; this.enGT = 0;   // 生命值上调 50%（原 1000）；ucd：奥义冷却还剩几帧（-1 = 奥义还没演完，0 = 能放）；enG / enGT：奥义打空前的气、气条上还亮几帧（见 ultWhiff）
+    this.hp = this.maxHp = 1500; this.hpGhost = 1500; this.en = 20; this.enG = 0; this.enGT = 0;   // 生命值上调 50%（原 1000）；enG / enGT：奥义打空前的气、气条上还亮几帧（见 ultWhiff）
     this.state = 'intro'; this.st = 0; this.act = null; this.actName = null; this.actF = 0; this.actSerial = 0;
     this.hitstun = 0; this.inv = 0; this.blockstun = 0; this.stunT = 0; this.slow = 0; this.downT = 0;
     this.cd = { s1: 0, s2: 0, s3: 0, d1: 0, d2: 0, d3: 0, a2: 0, tf: 0, s1w: 0 };   // tf：变身单独冷却，变身期间 O 键的招式不受影响 this.dashCd = 0; this.airJumps = 1; this.airDash = 1; this.airAtk = 1;
@@ -9242,7 +9237,7 @@ class Fighter {
     const q = this.whQ, nx = this.whNx; this.whQ = null; this.whNx = null; this.setState('idle'); if (Math.abs(this.opp.x - this.x) > 20) this.face = sgn(this.opp.x - this.x);
     if (game.phase !== 'fight' || !q) return;
     if (q === 'atk') { this.beginAct(nx || this.id + '_n1'); this.normWalk(inp); }
-    else if (q === 'ult') { if (this.ultOk) this.startUlt(); else this.ultNo(); }
+    else if (q === 'ult') { if (this.en >= ULT_COST) this.startUlt(); else this.deny(`奥义需${ULT_COST}气`); }
     else this.trySkill(q);
   }
   boxW(b) { const x0 = this.face > 0 ? this.x + b.x0 : this.x - b.x1; return { x: x0, y: this.y + b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 }; }
@@ -9286,8 +9281,8 @@ class Fighter {
     if (this.boxT > 0 && --this.boxT === 0) { poofAt(this.x, this.y - 120, 12); sfx('poof'); popText(this.x, this.y - 290, '拳王离体', '#ffd2a0', 22, 40); }
     if (this.maskT > 0 && --this.maskT === 0) { sfx('poof'); fxq(() => dkUnmask(this)); popText(this.x, this.y - 290, '影子散了', '#c9b4ff', 22, 40); }
     if (this.mark > 0 && --this.markT <= 0) this.mark = 0; if (this.markCd > 0) this.markCd--;
-    if (this.enGT > 0) this.enGT--; if (this.ucd) this.ultCool(); if (game.phase === 'fight' && this.hp > 0) this.en = Math.min(100, this.en + 0.05);
-    if (this.ultOk && this.hp > 0 && FRAME % 5 === 0) { if (this.id === 'red') fireAt(this.x + rnd(-35, 35), this.y - rnd(0, 40), 1, 0.8); else if (this.id === 'dark') part({ x: this.x + rnd(-44, 44), y: this.y - rnd(0, 170), vy: rnd(-2.6, -1.2), life: 28, size: rnd(1.6, 3.2), type: 'dot', col: '#a884ff', glow: true }); else sparkAt(this.x + rnd(-40, 40), this.y - rnd(20, 200), 1); }
+    if (this.enGT > 0) this.enGT--; if (game.phase === 'fight' && this.hp > 0) this.en = Math.min(100, this.en + 0.05);
+    if (this.en >= ULT_COST && this.hp > 0 && FRAME % 5 === 0) { if (this.id === 'red') fireAt(this.x + rnd(-35, 35), this.y - rnd(0, 40), 1, 0.8); else if (this.id === 'dark') part({ x: this.x + rnd(-44, 44), y: this.y - rnd(0, 170), vy: rnd(-2.6, -1.2), life: 28, size: rnd(1.6, 3.2), type: 'dot', col: '#a884ff', glow: true }); else sparkAt(this.x + rnd(-40, 40), this.y - rnd(20, 200), 1); }
     if (this.slow > 0 && this.st % 7 === 0) part({ x: this.x + rnd(-20, 20), y: this.y - rnd(60, 200), vy: 1, grav: 0.25, life: 24, size: 4, col: '#ffc21a', type: 'dot' });
     if (this.qSk && this.state !== 'action' && this.state !== 'whiff' && this.state !== 'air' && !NEUTRAL.has(this.state)) this.qSk = null;
     this.chase();
@@ -9320,11 +9315,6 @@ class Fighter {
     this.ghosts = this.ghosts.filter(g => g.life > 0);
     this.updatePose();
   }
-  // 奥义冷却：气够了、冷却也好了才能放
-  get ultOk() { return this.en >= ULT_COST && this.ucd === 0; }
-  get ultSec() { return Math.ceil((this.ucd < 0 ? ULT_RULE.cd : this.ucd) / 60); }
-  ultCool() { if (this.ucd > 0) this.ucd--; else if (!enBusy(this) && !enBusy(this.opp)) this.ucd = ULT_RULE.cd; }
-  ultNo() { this.deny(this.ucd ? `奥义还要等${this.ultSec}秒` : `奥义需${ULT_COST}气`); }
   // 爆衣变身：力量 +20%（在 applyHit 里乘）、速度 +10%（spd）；时间到了穿回衣服
   get spd() { return this.bulkT > 0 ? BULK_SPD : this.boxT > 0 ? BOX_SPD : this.maskT > 0 ? MASK_SPD : 1; }
   get jmp() { return this.boxT > 0 ? BOX_JUMP : 1; }
@@ -9376,11 +9366,11 @@ class Fighter {
   tryActs(inp) {
     if (this.qSk) {   // 上一招途中先按好的
       const k = this.qSk, ok = !(FRAME - this.qT > FLOW_KEEP) || this.hitSer === this.actSerial, air = this.qAir && this.hitSer === this.actSerial && this.opp.combo > 0 && (this.opp.state === 'launched' || this.opp.state === 'down'); this.qSk = null; this.qAir = false;
-      if (ok && k === 'ult' && this.ultOk) { this.startUlt(); return true; }
+      if (ok && k === 'ult' && this.en >= ULT_COST) { this.startUlt(); return true; }
       if (ok && k === 'atk') { this.beginAct(this.id + '_n1'); this.normWalk(inp); this.physics(); return true; }
       if (ok && k !== 'ult' && k !== 'atk' && k !== 'a2' && this.trySkill(k)) { if (air && !this.link) this.link = { ser: this.actSerial, t: LINK_T }; return true; }
     }
-    if (inp.take('ult')) { if (this.ultOk) { this.startUlt(); return true; } this.ultNo(); }
+    if (inp.take('ult')) { if (this.en >= ULT_COST) { this.startUlt(); return true; } this.deny(`奥义需${ULT_COST}气`); }
     for (const k of ['s1', 's2', 's3']) if (inp.take(k)) { this.key(k, inp.dn); if (this.trySkill(inp.dn ? 'd' + k[1] : k)) return true; }
     if (inp.take('atk')) { this.beginAct(this.id + '_n1'); this.normWalk(inp); this.physics(); return true; }
     if (inp.take('dash') && this.dashCd <= 0) { const d = (inp.right ? 1 : 0) - (inp.left ? 1 : 0); this.beginAct('dash', { back: d === -this.face }); this.physics(true); return true; }
@@ -9438,7 +9428,7 @@ class Fighter {
   }
   startUlt() {
     if (game.cutin) return;   // 同一刻两个人一起按奥义：只放先算的那一个，另一个不扣气
-    this.en -= ULT_COST; if (ULT_RULE.cd) this.ucd = -1; this.vx = 0; this.setState('ultwait'); this.ultN = (this.ultN || 0) + 1;
+    this.en -= ULT_COST; this.vx = 0; this.setState('ultwait'); this.ultN = (this.ultN || 0) + 1;
     // 放奥义先喊台词，说完再出招（隆帝「做么一直拍我的脸」约 1.9 秒，演出拉长到说完；安皇「妈的你」1 秒，原长就够）；按帧数算，联机两边一致
     game.cutin = { f: this, t: 0, dur: this.ch.cutDur || CUT_DUR }; sfx('cutin');
     AU.voice(this.id + 'Ult');
@@ -9463,7 +9453,7 @@ class Fighter {
   dkFlow(A, f, inp) {
     const low = GROUND - this.y < 60, no = (k, sk) => { const c = this.cd[sk.cdKey || k]; if (c > FLOW_KEEP) { this.deny('冷却中'); return true; } if (this.en < (this.hitSer === this.actSerial ? this.costOf(sk, this.id + '_' + this.skillOf(k)[0]) : sk.cost * CHAIN.cost)) { this.deny('气不足'); return true; } return false; };
     for (const k of ['s1', 's2', 's3']) if (inp.take(k)) { this.key(k, inp.dn); const key = !low && !A.air && k === 's2' ? 'a2' : inp.dn ? 'd' + k[1] : k; if (!no(key, this.skillOf(key)[1])) { this.qSk = key; this.qT = FRAME; this.qAir = A.air ? !A.freeF : !low; } }
-    if (inp.take('ult')) { if (this.ultOk) { this.qSk = 'ult'; this.qT = FRAME; } else this.ultNo(); }
+    if (inp.take('ult')) { if (this.en >= ULT_COST) { this.qSk = 'ult'; this.qT = FRAME; } else this.deny(`奥义需${ULT_COST}气`); }
     if (inp.take('atk')) { this.qSk = 'atk'; this.qT = FRAME; }
     const q = this.qSk, turn = () => { if (Math.abs(this.opp.x - this.x) > 20) this.face = sgn(this.opp.x - this.x); };
     if (q && q !== 'atk' && low && this.hitSer === this.actSerial && COMBO_ST.has(this.opp.state) && f >= Math.max(this.hitAt + CANCEL_GAP, cancelAt(A, this))) {
@@ -9505,7 +9495,7 @@ class Fighter {
               this.x = clamp(this.opp.x - this.face * 80, ARENA_L, ARENA_R); dust(this.x, this.y, 6, this.face); sfx('dash');
             }
             // 打中后接的技能（hit）：技能出手前对手的硬直不会先结束，被摔倒在地也能打到（见 LINK_T），保证接得上
-            if (key === 'ult') { if (this.ultOk) { this.startUlt(); if (hit) this.link = { ser: this.actSerial + 1, t: LINK_T }; return; } this.ultNo(); }
+            if (key === 'ult') { if (this.en >= ULT_COST) { this.startUlt(); if (hit) this.link = { ser: this.actSerial + 1, t: LINK_T }; return; } this.deny(`奥义需${ULT_COST}气`); }
             else if ((key !== 'a2' || !this.grounded) && this.trySkill(key)) { if (hit && !this.link) this.link = { ser: this.actSerial, t: LINK_T }; this.physics(A.air); return; }
           }
         }
@@ -9522,7 +9512,7 @@ class Fighter {
           if (!key || this.skUsed.has(this.id + '_' + this.skillOf(key)[0])) continue;
           if (inp.take(k) && this.trySkill(key)) { this.cancelN++; cancelFx(this, this.cancelN); this.physics(!low); return; }
         }
-        if (low && inp.take('ult') && this.ultOk) { cancelFx(this, 9); this.startUlt(); return; }
+        if (low && inp.take('ult') && this.en >= ULT_COST) { cancelFx(this, 9); this.startUlt(); return; }
       }
     }
     this.actF++;
@@ -9664,7 +9654,7 @@ function renderFighter(ctx, F) {
   if (F.hidden > 0) return;
   const UV = ultView();   // 奥义演出里不画平时的气场光
   if (!UV) drawAura(ctx, F);
-  if (!UV && F.ultOk && F.hp > 0 && F.state !== 'ko') {
+  if (!UV && F.en >= ULT_COST && F.hp > 0 && F.state !== 'ko') {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     const a = 0.22 + 0.1 * Math.sin(FRAME * 0.15);
 ctx.globalAlpha = a; ctx.drawImage(ultHalo(F.ch.rgb), F.x - 150, F.y - 260, 300, 300); ctx.restore();
@@ -9708,7 +9698,6 @@ const LEVELS = {
   // 噩梦：反应更快，而且会动脑子（smart）：看打中没有再决定连不连、第六下打中再接一轮、对手出招落空或被防住就马上反打、奥义只在打中后接
   nightmare: { think: [2, 6], react: 3, block: 0.94, sub: 0.9, skill: 0.75, combo: 1, aggr: 0.86, ult: 1, dodge: 0.92, cancel: 1, dk: -2, anti: 1, parry: 0.55, jg: 0.3, cl: 0.26, adv: 0.8, smart: true }
 };
-const AI_RICH = 0.2;   // 奥义在冷却、气又多：放技能的概率多加这么多（气留着也没用）
 class AI {
   constructor(me, lv) {
     this.me = me; this.L = LEVELS[lv] || LEVELS.normal; this.inp = new Input(); this.plan = null; this.wait = 30; this.threat = null; this.subDone = false;
@@ -9716,8 +9705,6 @@ class AI {
     this.near = me.id === 'dark' ? 152 : 92; this.keep = me.id === 'dark' ? 133 : 80;   // 多近开始平A、离多远要跟上去：拿巨刀的人不用贴那么近
   }
   can(k) { const me = this.me, [, sk] = me.skillOf(k); if (me.cd[sk.cdKey || k] > 0) return false; return me.en >= me.costOf(sk, me.id + '_' + me.skillOf(k)[0]); }
-  // 快攒够奥义了，先省着气；奥义还在冷却、等它好了气也早够了，就照常放技能
-  save() { const me = this.me; return me.en >= ULT_COST - 30 && me.en < ULT_COST && me.ucd >= 0 && me.ucd < 300; }
   tick() {
     const me = this.me, op = me.opp, L = this.L, inp = this.inp;
     inp.left = inp.right = inp.down = false;
@@ -9786,7 +9773,7 @@ class AI {
       this.cxSer = me.actSerial; this.cx = null;
       if (Math.random() < this.L.cancel * 0.6) {
         const low = GROUND - me.y < 60;
-        if (low && me.ultOk && dist < 330 && Math.random() < this.L.ult * 0.5) this.cx = 'ult';
+        if (low && me.en >= ULT_COST && dist < 330 && Math.random() < this.L.ult * 0.5) this.cx = 'ult';
         else {
           const list = (low ? (me.id === 'red' ? ['s2', 'd2', 'd3', 's1'] : me.id === 'dark' ? ['s2', 'd1', 's1', 'd3'] : ['s2', 's1', 'd1', 'd3']) : ['a2']).filter(k => this.can(k) && !me.skUsed.has(me.id + '_' + me.skillOf(k)[0]));
           if (list.length) this.cx = list[(Math.random() * list.length) | 0];
@@ -9873,13 +9860,13 @@ class AI {
     if (op.stagT > 6 && op.state === 'hit' && R() < L.combo) { const k = this.clashKey(dist); if (k) { this.plan = { k: 'press', a: 's' + k[1] }; return; } }   // 对手被弹开愣着：放技能一定接得上
     if (op.state === 'whiff' && dist < 210 && R() < L.combo) { this.plan = { k: 'combo', n: 6 }; return; }   // 对手打空了站着收招：上去打
     if (op.state === 'stun' || (op.state === 'hit' && op.hitstun > 14)) {
-      if (me.ultOk && R() < L.ult) { this.plan = { k: 'press', a: 'ult' }; return; }
+      if (me.en >= ULT_COST && R() < L.ult) { this.plan = { k: 'press', a: 'ult' }; return; }
       this.plan = { k: 'combo', n: R() < L.combo ? (R() < 0.6 ? 6 : 3) : 2 }; return;
     }
-    if (me.ultOk && !L.smart && R() < L.ult * 0.3) { this.plan = { k: 'press', a: 'ult' }; return; }
+    if (me.en >= ULT_COST && !L.smart && R() < L.ult * 0.3) { this.plan = { k: 'press', a: 'ult' }; return; }
     if (this.tur > 45 && R() < L.aggr) { this.plan = this.crack(dist, toward); return; }   // 对手一直按着防御：专门去破他
-    const saving = this.save() && R() < 0.7;
-    if (!saving && R() < L.skill + (me.ucd > 300 && me.en > 40 ? AI_RICH : 0)) { const s = this.pickSkill(dist); if (s) { this.plan = { k: 'press', a: 's' + s[1], down: s[0] === 'd' }; return; } }
+    const saving = me.en >= ULT_COST - 30 && me.en < ULT_COST && R() < 0.7;
+    if (!saving && R() < L.skill) { const s = this.pickSkill(dist); if (s) { this.plan = { k: 'press', a: 's' + s[1], down: s[0] === 'd' }; return; } }
     const r = R();
     if (dist > 260) {
       if (r < L.aggr * 0.6) this.plan = { k: 'walk', dir: toward, t: (rnd(18, 40) | 0) };
@@ -9902,7 +9889,7 @@ class AI {
   // 对付一直按着防御的人：有气就放奥义，不然用防不住的招，再不然贴上去打满六下，把他的体力打光
   crack(dist, toward) {
     const me = this.me, L = this.L, R = Math.random, K = { red: me.boxT > 0 ? [['s3', 0, 150]] : [], gold: me.bulkT > 0 ? [['s2', 0, 95]] : [['s2', 60, 350]], dark: [['d3', 100, me.maskT > 0 ? 480 : 380]] }[me.id];
-    if (me.ultOk && dist < 420 && R() < L.ult) return { k: 'press', a: 'ult' };
+    if (me.en >= ULT_COST && dist < 420 && R() < L.ult) return { k: 'press', a: 'ult' };
     for (const [k, a, b] of K) if (dist > a && dist < b && this.can(k) && R() < 0.6) return { k: 'press', a: 's' + k[1], down: k[0] === 'd' };
     return dist > 260 ? { k: 'walk', dir: toward, t: 16 } : { k: 'combo', n: 6 };
   }
@@ -9920,7 +9907,7 @@ class AI {
     if (!open) return false;
     if (this.punSer === op.actSerial + op.state) return false;
     this.punSer = op.actSerial + op.state;
-    if (me.ultOk && dist < 260 && (op.state === 'stun' || op.state === 'action')) { this.plan = null; this.inp.press('ult'); this.wait = 6; return true; }
+    if (me.en >= ULT_COST && dist < 260 && (op.state === 'stun' || op.state === 'action')) { this.plan = null; this.inp.press('ult'); this.wait = 6; return true; }
     this.plan = { k: 'combo', n: 6 }; this.threat = null;
     return false;
   }
@@ -9953,7 +9940,7 @@ class AI {
   }
   finisher() {
     const me = this.me;
-    if (me.ultOk) return 'ult';
+    if (me.en >= ULT_COST) return 'ult';
     const list = (me.id === 'red' ? (me.boxT > 0 ? ['s2', 's3', 's1', 'd3'] : ['s2', 'd2', 's1', 'd3']) : me.id === 'dark' ? ['s2', 's1', 'd1'] : (me.bulkT > 0 ? ['s2', 's1', 's3', 'd3'] : ['s1', 's2', 'd3', 'd1'])).filter(k => this.can(k));
     return list[0] || null;
   }
@@ -10027,7 +10014,7 @@ class AI {
         if (p.i < p.n && el >= times[p.i]) { inp.press('atk'); p.i++; }
         if (p.i >= p.n && !p.fin) {
           p.fin = true;
-          if (Math.random() < this.L.cancel + (me.ucd > 300 ? AI_RICH : 0) && !this.save()) {
+          if (Math.random() < this.L.cancel && (me.en < ULT_COST - 30 || me.en >= ULT_COST)) {
             // 连段收尾：隆帝连拳 / 升龙炎拳，安皇雷鲨 / 皮带鞭
             const list = me.id === 'red' ? ['s2', 'd2'] : ['s2', 's1'];   // 暗：千刃 / 隔空斩
             const s = list[(Math.random() * list.length) | 0];
@@ -10561,7 +10548,6 @@ function trainTick() {
   const g = game, t = g.train, me = g.p1, d = g.p2;
   if (d.combo > 0) { t.hits = d.combo; t.dmg = d.comboDmg; if (t.dmg > t.best) t.best = t.dmg; }
   if (t.meter === 'inf') me.en = 100;
-  if (t.meter === 'inf' || t.cd === 'off') me.ucd = 0;   // 训练场选了无限气或无冷却：奥义随时能练
   if (t.cd === 'off') for (const k in me.cd) me.cd[k] = 0;
   const calm = d.combo === 0 && me.combo === 0 && (NEUTRAL.has(d.state) || d.state === 'air') && (NEUTRAL.has(me.state) || me.state === 'air' || me.state === 'action');
   t.calm = calm ? t.calm + 1 : 0;
@@ -10819,7 +10805,6 @@ function drawHUD(ctx) {
 // 血条下的状态：灼烧 / 感电 / 变身
 function statusChips(F) {
   const out = [];
-  if (F.ucd > 0) out.push(['奥义 ' + F.ultSec + 's', '#c9a566']);   // 奥义冷却：两边都看得到
   if (F.burn > 0) out.push(['灼烧 ×' + F.burn, '#ff7a2a']);
   if (F.shock > 0) out.push(['感电 ×' + F.shock, '#ffd23a']);
   if (F.paraT > 0) out.push(['麻痹', '#9fe6ff']);
@@ -10933,7 +10918,7 @@ function hudSide(ctx, F, right) {
   const ey = 66, ew = 220, eh = 10, ex = x + nwid + 6;
   const ep = (x0, ww, yy, hh) => { ctx.beginPath(); ctx.moveTo(x0 + 4, yy); ctx.lineTo(x0 + ww + 4, yy); ctx.lineTo(x0 + ww, yy + hh); ctx.lineTo(x0, yy + hh); ctx.closePath(); };
   ep(ex - 3, ew + 6, ey - 3, eh + 6); ctx.fillStyle = 'rgba(8,6,10,0.84)'; ctx.fill(); ctx.strokeStyle = 'rgba(243,236,223,0.16)'; ctx.lineWidth = 1; ctx.stroke();
-  const full = F.ultOk;
+  const full = F.en >= ULT_COST;
   const eg = ctx.createLinearGradient(ex, 0, ex + ew, 0); eg.addColorStop(0, `rgba(${ch.rgb},0.7)`); eg.addColorStop(1, full ? '#fff1d0' : ch.col);
   ctx.save(); ep(ex, ew, ey, eh); ctx.clip();
   ctx.globalAlpha = full ? 0.85 + 0.15 * Math.sin(FRAME * 0.2) : 1;
@@ -10995,7 +10980,7 @@ function drawSkillBar(ctx, F) {
   keys.forEach(([k, key], i) => {
     const x = x0 + i * (bw + gap), sk2 = slotSkill(F, k);
     if (!sk2) { plate(x); ctx.fillStyle = 'rgba(8,6,10,0.4)'; ctx.fill(); ctx.fillStyle = 'rgba(243,236,223,0.25)'; ctx.font = '500 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('空中不可用', x + bw / 2, y + bh / 2); return; }
-    const uc = k === 'ult' && F.ucd ? F.ultSec : 0, cd = k === 'ult' ? uc * 60 / ULT_RULE.cd || 0 : F.cd[sk2.cdKey || k] / sk2.cd, ok = F.en >= sk2.cost && cd <= 0;
+    const cd = k === 'ult' ? 0 : F.cd[sk2.cdKey || k] / sk2.cd, ok = F.en >= sk2.cost && cd <= 0;
     plate(x); ctx.fillStyle = k[0] === 'd' || k === 'a2' ? 'rgba(34,16,22,0.82)' : 'rgba(10,8,13,0.76)'; ctx.fill();
     ctx.strokeStyle = ok ? 'rgba(234,210,160,0.7)' : 'rgba(243,236,223,0.14)'; ctx.lineWidth = 1; ctx.stroke();
     if (ok) { ctx.fillStyle = F.ch.col; ctx.fillRect(x + sk * 0.5, y + bh - 2, bw - sk * 1.5, 2); }
@@ -11005,7 +10990,7 @@ function drawSkillBar(ctx, F) {
     if (/[^\x00-\x7f]/.test(key)) ctx.font = `900 12px ${FD}`;
     ctx.fillText(key, x + 14, y + bh / 2 + 1);
     ctx.font = `900 15px ${FD}`; ctx.textAlign = 'right'; ctx.fillStyle = ok ? '#f6efe2' : 'rgba(243,236,223,0.4)'; ctx.fillText(sk2.short, x + bw - 14, y + 14);
-    ctx.font = `600 11px ${FN}`; ctx.fillStyle = ok ? 'rgba(234,210,160,0.9)' : 'rgba(234,210,160,0.35)'; ctx.fillText(uc ? uc + ' 秒' : sk2.cost + ' 气', x + bw - 16, y + 30);
+    ctx.font = `600 11px ${FN}`; ctx.fillStyle = ok ? 'rgba(234,210,160,0.9)' : 'rgba(234,210,160,0.35)'; ctx.fillText(sk2.cost + ' 气', x + bw - 16, y + 30);
   });
   ctx.font = '500 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(243,236,223,0.45)';
   ctx.fillText('A/D 移动 · W/K 跳 · S 防御(刚好挡住=完美防御) · J 普攻 · L 冲刺/替身术 · 按住S+U/I/O 进阶技 · 空中 I 空中技 · P ' + (game.online ? '菜单' : '暂停'), W / 2, H - 10);
@@ -11252,13 +11237,13 @@ function updateTouchCd() {
   const F = game.me, slots = skillSlots(F, TOUCH.down || KB.down);
   ['s1', 's2', 's3', 'ult'].forEach((b, i) => {
     const k = b === 'ult' ? 'ult' : slots[i], sk = slotSkill(F, k);
-    const uc = k === 'ult' && F.ucd ? F.ultSec : 0, cd = !sk ? 0 : k === 'ult' ? uc * 60 / ULT_RULE.cd || 0 : F.cd[sk.cdKey || k] / sk.cd, lo = !sk || F.en < sk.cost || uc > 0;
-    const key = F.id + (sk ? sk.short : '-') + Math.round(cd * 100) + (lo ? 'l' : 'h') + uc;
+    const cd = !sk || k === 'ult' ? 0 : F.cd[sk.cdKey || k] / sk.cd, lo = !sk || F.en < sk.cost;
+    const key = F.id + (sk ? sk.short : '-') + Math.round(cd * 100) + (lo ? 'l' : 'h');
     if (lastCd[b] === key) return; lastCd[b] = key;
     const el = TBEL[b];
     const ic = b === 'ult' ? 'ult' + F.id : sk ? F.id + '_' + F.skillOf(k)[0] : '';
     el.querySelector('.ic').innerHTML = icoSvg(ic);
-    if (b !== 'ult') { el.querySelector('b').textContent = sk ? sk.short : '—'; el.querySelector('i').textContent = sk ? sk.cost : ''; el.classList.toggle('adv', !!k && k !== b); } else { el.querySelector('i').textContent = uc ? uc + 's' : String(ULT_COST); el.classList.toggle('cool', uc > 0); }
+    if (b !== 'ult') { el.querySelector('b').textContent = sk ? sk.short : '—'; el.querySelector('i').textContent = sk ? sk.cost : ''; el.classList.toggle('adv', !!k && k !== b); }
     el.style.setProperty('--p', (cd * 100).toFixed(0));
     el.classList.toggle('lo', lo);
     el.classList.toggle('ready', (b === 'ult' || k === 's1' && F.skillOf(k)[0] === 's1w') && !lo);   // 隔空斩打中后：U 键亮起来，可以再按一次走过去
@@ -11430,7 +11415,6 @@ function loadFonts() {
 Promise.all([loadImages(ASSETS), loadFonts()]).then(() => {
   const ld = $('loading'); if (ld) ld.remove();
   buildTouch(); buildSelect(); bindUI(); fit(); syncToggles(); refreshSelect();
-  $('hUcd').textContent = ULT_RULE.cd / 60;   // 操作说明里的冷却秒数跟着规则走
   for (const e of document.querySelectorAll('[data-nm]')) e.textContent = CHARS[e.dataset.nm].defName;
   startDemo();
   show('scrTitle'); doorShow();
@@ -13075,7 +13059,7 @@ function doorOpen(c, t) {
 // 同步方式是“帧锁定”：双方各自跑同一套模拟，只交换每一帧的按键；某一帧双方的按键都到了才往前算，
 // 所以两边结果完全一致。为了手感，对手按键没到时先猜着往前算，猜错了读档重算（“回滚”，见下面 rbRedo），
 // 自己的按键只延后 D 帧（通常 2 帧，网络特别慢时才加大）。
-const PROTO = 12;   // 2：回滚联机；3：按键码里带表情（发表情的那帧多一个字，和旧版本不互通）；4：第三个角色，进房后才选角色（见 08b_pick.js）；5：暗黑汶帝平A 不叠影痕；6：他的平A 缩短，影抓能用完美防御弹开；7：防守削弱（奥义防不住、防住技能多掉血、防守体力和破防），左右公平；8：三个新招（雷蝎尾、皮带飞膝、风火轮），焚天隆和惊雷安也能提前按下一招，火雷碰到就炸；9：惊雷安平A 和背摔重做（节奏、距离、停顿、伤害），接招和跳跃改了规矩；10：惊雷安 U 换成雷鲨；12：奥义打空，剩下的气最多留 10 点；奥义放完有冷却
+const PROTO = 12;   // 2：回滚联机；3：按键码里带表情（发表情的那帧多一个字，和旧版本不互通）；4：第三个角色，进房后才选角色（见 08b_pick.js）；5：暗黑汶帝平A 不叠影痕；6：他的平A 缩短，影抓能用完美防御弹开；7：防守削弱（奥义防不住、防住技能多掉血、防守体力和破防），左右公平；8：三个新招（雷蝎尾、皮带飞膝、风火轮），焚天隆和惊雷安也能提前按下一招，火雷碰到就炸；9：惊雷安平A 和背摔重做（节奏、距离、停顿、伤害），接招和跳跃改了规矩；10：惊雷安 U 换成雷鲨；12：奥义打空，剩下的气最多留 10 点
 const NET = {
   room: null, status: 'init', conn: false, err: null, me: null, peers: [], pres: {},
   role: null, phase: 'idle', code: null, opp: null, mt: null, mid: null, note: '', pk: null,
@@ -13421,7 +13405,7 @@ function netConfirm() {
 function netHash(F, g, frame) {
   let h = 0;
   const mix = v => { h = (Math.imul(h ^ (v | 0), 0x9E3779B1) + 0x7F4A7C15) | 0; };
-  for (const P of [g.p1, g.p2]) { mix(P.hp * 100); mix(P.x * 100); mix(P.y * 100); mix(P.vx * 100); mix(P.en * 100); mix(P.ucd); mix(P.wins); mix(P.actSerial); mix(P.maskT); mix(P.mark); mix(P.state.charCodeAt(0) * 31 + P.state.length); mix(P.burn * 7 + P.shock * 3 + P.paraT); mix((P.hkF + 1) * 80 + P.knF + 1); mix((P.wlH + 1) * 80 + P.wlB + 1); mix(P.gst * 100); mix(P.gImm); mix(P.bulkT); mix(P.boxT * 16 + Math.round(P.atkAcc * 10)); mix(P.emo * 1000 + P.emoT); }
+  for (const P of [g.p1, g.p2]) { mix(P.hp * 100); mix(P.x * 100); mix(P.y * 100); mix(P.vx * 100); mix(P.en * 100); mix(P.wins); mix(P.actSerial); mix(P.maskT); mix(P.mark); mix(P.state.charCodeAt(0) * 31 + P.state.length); mix(P.burn * 7 + P.shock * 3 + P.paraT); mix((P.hkF + 1) * 80 + P.knF + 1); mix((P.wlH + 1) * 80 + P.wlB + 1); mix(P.gst * 100); mix(P.gImm); mix(P.bulkT); mix(P.boxT * 16 + Math.round(P.atkAcc * 10)); mix(P.emo * 1000 + P.emoT); }
   mix(g.round); mix(g.timer); mix(g.ents.length); mix(frame); mix(g.hitstop);
   mix(g.cutin ? g.cutin.t + 1 : 0); mix(g.react ? g.react.t + 1000 : 0); mix(g.vs ? g.vs.t + 1 : 0);
   NET.hashes.set(F, h); NET.lastHash = [F, h];

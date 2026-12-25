@@ -307,7 +307,6 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 .tb-ult.ready{opacity:1;background:radial-gradient(circle at 50% 40%,rgba(255,226,170,.6),rgba(170,100,30,.75) 50%,rgba(40,18,6,.92))}
 .tb-ult.ready .ring{opacity:1;animation:spin 1.6s linear infinite}
 .tb-ult.ready b{color:#fff8e6;text-shadow:0 0 calc(var(--u)*.6) rgba(255,200,120,.9),0 1px 2px rgba(40,14,0,.9)}
-.tb-ult.cool .lb{filter:none}.tb-ult.cool b{opacity:.55}.tb-ult.cool i{opacity:1;color:var(--paper);font-size:calc(var(--u)*1.15*var(--s,1))}   /* 冷却中：只有剩几秒看得清 */
 @keyframes spin{to{transform:rotate(360deg)}}
 /* 奥义就绪的呼吸光：单独一层只变透明度（交给显卡合成），不再每帧重画阴影 */
 .tglow{position:absolute;border-radius:50%;pointer-events:none;z-index:0;opacity:0;box-shadow:0 0 calc(var(--u)*2) rgba(226,184,102,.9),0 0 calc(var(--u)*.5) rgba(255,244,214,.9);will-change:opacity}
@@ -668,8 +667,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
         <b>进阶技：</b>按住 S（手机按住「防」）再按 U / I / O 出进阶技；跳到空中按 I（手机按第二个技能键）出空中技。按住「防」时技能键会换成进阶技的名字<br>
         <b>完美防御：</b>攻击打到前一瞬间才按下防御 → 不掉血、马上能动、回8气，近身出招的对手会露出「破绽」。一直乱按防御不算。暗黑汶帝的影抓按住防御挡不住，完美防御能弹开<br>
         <b>破防：</b>按住防御会用掉体力（脚下那条细光），大约3秒用完，挡招用得更快；用完就「破防」，愣住1秒任人打。松开一会儿才慢慢回。技能防住也会掉三成多的血<br>
-        <b>躲奥义：</b>三个人的奥义都防不住，完美防御也不行。特写一放完就往后跳，在空中再跳一下；离得远，往后走也能躲开<br>
-        <b>奥义冷却：</b>放完要等<span id="hUcd">30</span>秒才能再放，血条下面看得到双方还剩几秒。奥义打空，气会掉到只剩10点<br>
+        <b>躲奥义：</b>三个人的奥义都防不住，完美防御也不行。特写一放完就往后跳，在空中再跳一下；离得远，往后走也能躲开。打空的人，气会掉到只剩10点<br>
         <b>反击：</b>趁对手出招时打中他，伤害和硬直更高 · <b>撞墙：</b>重击把人打到场地边缘会弹回来，可以继续追打<br>
         <b>焚天隆·灼烧：</b>火焰招式叠灼烧（最多3层，持续掉血），叠满后用炎·重拳、升龙炎拳等重击打中 → 「爆燃」追加20伤害<br>
         <b>惊雷安·感电：</b>雷电招式叠感电，叠满3层后在地面被打中 → 「麻痹」1秒左右动不了。皮带看破能化解任何非奥义攻击，皮带飞膝勾到人才会飞过去，雷蝎尾专治跳过来的<br>

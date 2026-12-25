@@ -71,7 +71,6 @@ function trainTick() {
   const g = game, t = g.train, me = g.p1, d = g.p2;
   if (d.combo > 0) { t.hits = d.combo; t.dmg = d.comboDmg; if (t.dmg > t.best) t.best = t.dmg; }
   if (t.meter === 'inf') me.en = 100;
-  if (t.meter === 'inf' || t.cd === 'off') me.ucd = 0;   // 训练场选了无限气或无冷却：奥义随时能练
   if (t.cd === 'off') for (const k in me.cd) me.cd[k] = 0;
   const calm = d.combo === 0 && me.combo === 0 && (NEUTRAL.has(d.state) || d.state === 'air') && (NEUTRAL.has(me.state) || me.state === 'air' || me.state === 'action');
   t.calm = calm ? t.calm + 1 : 0;
@@ -329,7 +328,6 @@ function drawHUD(ctx) {
 // 血条下的状态：灼烧 / 感电 / 变身
 function statusChips(F) {
   const out = [];
-  if (F.ucd > 0) out.push(['奥义 ' + F.ultSec + 's', '#c9a566']);   // 奥义冷却：两边都看得到
   if (F.burn > 0) out.push(['灼烧 ×' + F.burn, '#ff7a2a']);
   if (F.shock > 0) out.push(['感电 ×' + F.shock, '#ffd23a']);
   if (F.paraT > 0) out.push(['麻痹', '#9fe6ff']);
@@ -443,7 +441,7 @@ function hudSide(ctx, F, right) {
   const ey = 66, ew = 220, eh = 10, ex = x + nwid + 6;
   const ep = (x0, ww, yy, hh) => { ctx.beginPath(); ctx.moveTo(x0 + 4, yy); ctx.lineTo(x0 + ww + 4, yy); ctx.lineTo(x0 + ww, yy + hh); ctx.lineTo(x0, yy + hh); ctx.closePath(); };
   ep(ex - 3, ew + 6, ey - 3, eh + 6); ctx.fillStyle = 'rgba(8,6,10,0.84)'; ctx.fill(); ctx.strokeStyle = 'rgba(243,236,223,0.16)'; ctx.lineWidth = 1; ctx.stroke();
-  const full = F.ultOk;
+  const full = F.en >= ULT_COST;
   const eg = ctx.createLinearGradient(ex, 0, ex + ew, 0); eg.addColorStop(0, `rgba(${ch.rgb},0.7)`); eg.addColorStop(1, full ? '#fff1d0' : ch.col);
   ctx.save(); ep(ex, ew, ey, eh); ctx.clip();
   ctx.globalAlpha = full ? 0.85 + 0.15 * Math.sin(FRAME * 0.2) : 1;
@@ -505,7 +503,7 @@ function drawSkillBar(ctx, F) {
   keys.forEach(([k, key], i) => {
     const x = x0 + i * (bw + gap), sk2 = slotSkill(F, k);
     if (!sk2) { plate(x); ctx.fillStyle = 'rgba(8,6,10,0.4)'; ctx.fill(); ctx.fillStyle = 'rgba(243,236,223,0.25)'; ctx.font = '500 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('空中不可用', x + bw / 2, y + bh / 2); return; }
-    const uc = k === 'ult' && F.ucd ? F.ultSec : 0, cd = k === 'ult' ? uc * 60 / ULT_RULE.cd || 0 : F.cd[sk2.cdKey || k] / sk2.cd, ok = F.en >= sk2.cost && cd <= 0;
+    const cd = k === 'ult' ? 0 : F.cd[sk2.cdKey || k] / sk2.cd, ok = F.en >= sk2.cost && cd <= 0;
     plate(x); ctx.fillStyle = k[0] === 'd' || k === 'a2' ? 'rgba(34,16,22,0.82)' : 'rgba(10,8,13,0.76)'; ctx.fill();
     ctx.strokeStyle = ok ? 'rgba(234,210,160,0.7)' : 'rgba(243,236,223,0.14)'; ctx.lineWidth = 1; ctx.stroke();
     if (ok) { ctx.fillStyle = F.ch.col; ctx.fillRect(x + sk * 0.5, y + bh - 2, bw - sk * 1.5, 2); }
@@ -515,7 +513,7 @@ function drawSkillBar(ctx, F) {
     if (/[^\x00-\x7f]/.test(key)) ctx.font = `900 12px ${FD}`;
     ctx.fillText(key, x + 14, y + bh / 2 + 1);
     ctx.font = `900 15px ${FD}`; ctx.textAlign = 'right'; ctx.fillStyle = ok ? '#f6efe2' : 'rgba(243,236,223,0.4)'; ctx.fillText(sk2.short, x + bw - 14, y + 14);
-    ctx.font = `600 11px ${FN}`; ctx.fillStyle = ok ? 'rgba(234,210,160,0.9)' : 'rgba(234,210,160,0.35)'; ctx.fillText(uc ? uc + ' 秒' : sk2.cost + ' 气', x + bw - 16, y + 30);
+    ctx.font = `600 11px ${FN}`; ctx.fillStyle = ok ? 'rgba(234,210,160,0.9)' : 'rgba(234,210,160,0.35)'; ctx.fillText(sk2.cost + ' 气', x + bw - 16, y + 30);
   });
   ctx.font = '500 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(243,236,223,0.45)';
   ctx.fillText('A/D 移动 · W/K 跳 · S 防御(刚好挡住=完美防御) · J 普攻 · L 冲刺/替身术 · 按住S+U/I/O 进阶技 · 空中 I 空中技 · P ' + (game.online ? '菜单' : '暂停'), W / 2, H - 10);
@@ -762,13 +760,13 @@ function updateTouchCd() {
   const F = game.me, slots = skillSlots(F, TOUCH.down || KB.down);
   ['s1', 's2', 's3', 'ult'].forEach((b, i) => {
     const k = b === 'ult' ? 'ult' : slots[i], sk = slotSkill(F, k);
-    const uc = k === 'ult' && F.ucd ? F.ultSec : 0, cd = !sk ? 0 : k === 'ult' ? uc * 60 / ULT_RULE.cd || 0 : F.cd[sk.cdKey || k] / sk.cd, lo = !sk || F.en < sk.cost || uc > 0;
-    const key = F.id + (sk ? sk.short : '-') + Math.round(cd * 100) + (lo ? 'l' : 'h') + uc;
+    const cd = !sk || k === 'ult' ? 0 : F.cd[sk.cdKey || k] / sk.cd, lo = !sk || F.en < sk.cost;
+    const key = F.id + (sk ? sk.short : '-') + Math.round(cd * 100) + (lo ? 'l' : 'h');
     if (lastCd[b] === key) return; lastCd[b] = key;
     const el = TBEL[b];
     const ic = b === 'ult' ? 'ult' + F.id : sk ? F.id + '_' + F.skillOf(k)[0] : '';
     el.querySelector('.ic').innerHTML = icoSvg(ic);
-    if (b !== 'ult') { el.querySelector('b').textContent = sk ? sk.short : '—'; el.querySelector('i').textContent = sk ? sk.cost : ''; el.classList.toggle('adv', !!k && k !== b); } else { el.querySelector('i').textContent = uc ? uc + 's' : String(ULT_COST); el.classList.toggle('cool', uc > 0); }
+    if (b !== 'ult') { el.querySelector('b').textContent = sk ? sk.short : '—'; el.querySelector('i').textContent = sk ? sk.cost : ''; el.classList.toggle('adv', !!k && k !== b); }
     el.style.setProperty('--p', (cd * 100).toFixed(0));
     el.classList.toggle('lo', lo);
     el.classList.toggle('ready', (b === 'ult' || k === 's1' && F.skillOf(k)[0] === 's1w') && !lo);   // 隔空斩打中后：U 键亮起来，可以再按一次走过去
@@ -940,7 +938,6 @@ function loadFonts() {
 Promise.all([loadImages(ASSETS), loadFonts()]).then(() => {
   const ld = $('loading'); if (ld) ld.remove();
   buildTouch(); buildSelect(); bindUI(); fit(); syncToggles(); refreshSelect();
-  $('hUcd').textContent = ULT_RULE.cd / 60;   // 操作说明里的冷却秒数跟着规则走
   for (const e of document.querySelectorAll('[data-nm]')) e.textContent = CHARS[e.dataset.nm].defName;
   startDemo();
   show('scrTitle'); doorShow();
