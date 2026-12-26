@@ -3,14 +3,14 @@
 # 用法：bash .claude/scripts/check.sh [quick|all]
 #   不带参数：smoke、dark、moves、scenes、net_room 五个测试
 #   quick：只跑 smoke 和 dark（dark 不用浏览器，几秒钟）
-#   all：再加 net_p2p 和 net_lobby（需要先在 source/tests 里 npm install）
+#   all：再加 net_p2p、net_lobby 和 net_direct（需要先在 source/tests 里 npm install）
 # 有任何一项不通过，最后会列出来，退出码为 1。
 set -u
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 2
 mode="${1:-default}"
 case "$mode" in
   quick) tests="smoke dark" ;;
-  all) tests="smoke door dark solo_pick net_pick moves scenes net_room net_p2p net_lobby" ;;
+  all) tests="smoke door dark solo_pick net_pick moves scenes net_room net_p2p net_lobby net_direct" ;;
   default|"") tests="smoke door dark solo_pick net_pick moves scenes net_room" ;;
   *) echo "不认识的参数：$mode（可用：quick、all）"; exit 2 ;;
 esac
