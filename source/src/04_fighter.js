@@ -187,7 +187,7 @@ class Fighter {
     if (this.boxT > 0 && --this.boxT === 0) { poofAt(this.x, this.y - 120, 12); sfx('poof'); popText(this.x, this.y - 290, '拳王离体', '#ffd2a0', 22, 40); }
     if (this.maskT > 0 && --this.maskT === 0) { sfx('poof'); fxq(() => dkUnmask(this)); popText(this.x, this.y - 290, '影子散了', '#c9b4ff', 22, 40); }
     if (this.mark > 0 && --this.markT <= 0) this.mark = 0; if (this.markCd > 0) this.markCd--;
-    if (this.enGT > 0) this.enGT--; if (game.phase === 'fight' && this.hp > 0) this.en = Math.min(100, this.en + 0.05);
+    if (this.enGT > 0) this.enGT--; if (game.phase === 'fight' && this.hp > 0 && !rsRest5(this)) this.en = Math.min(100, this.en + 0.05);
     if (this.en >= ULT_COST && this.hp > 0 && FRAME % 5 === 0) { if (this.id === 'red') fireAt(this.x + rnd(-35, 35), this.y - rnd(0, 40), 1, 0.8); else if (this.id === 'dark') part({ x: this.x + rnd(-44, 44), y: this.y - rnd(0, 170), vy: rnd(-2.6, -1.2), life: 28, size: rnd(1.6, 3.2), type: 'dot', col: '#a884ff', glow: true }); else sparkAt(this.x + rnd(-40, 40), this.y - rnd(20, 200), 1); }
     if (this.slow > 0 && this.st % 7 === 0) part({ x: this.x + rnd(-20, 20), y: this.y - rnd(60, 200), vy: 1, grav: 0.25, life: 24, size: 4, col: '#ffc21a', type: 'dot' });
     if (this.qSk && this.state !== 'action' && this.state !== 'whiff' && this.state !== 'air' && !NEUTRAL.has(this.state)) this.qSk = null;

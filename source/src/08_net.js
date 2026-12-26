@@ -6,7 +6,7 @@
 // 同步方式是“帧锁定”：双方各自跑同一套模拟，只交换每一帧的按键；某一帧双方的按键都到了才往前算，
 // 所以两边结果完全一致。为了手感，对手按键没到时先猜着往前算，猜错了读档重算（“回滚”，见下面 rbRedo），
 // 自己的按键只延后 D 帧（通常 2 帧，网络特别慢时才加大）。
-const PROTO = 13;   // 2：回滚联机；3：按键码里带表情（发表情的那帧多一个字，和旧版本不互通）；4：第三个角色，进房后才选角色（见 08b_pick.js）；5：暗黑汶帝平A 不叠影痕；6：他的平A 缩短，影抓能用完美防御弹开；7：防守削弱（奥义防不住、防住技能多掉血、防守体力和破防），左右公平；8：三个新招（雷蝎尾、皮带飞膝、风火轮），焚天隆和惊雷安也能提前按下一招，火雷碰到就炸；9：惊雷安平A 和背摔重做（节奏、距离、停顿、伤害），接招和跳跃改了规矩；10：惊雷安 U 换成雷鲨；11：惊雷安奥义换成雷枪贯山；12：奥义打空，剩下的气最多留 10 点；13：跳起来躲不掉奥义
+const PROTO = 14;   // 2：回滚联机；3：按键码里带表情（发表情的那帧多一个字，和旧版本不互通）；4：第三个角色，进房后才选角色（见 08b_pick.js）；5：暗黑汶帝平A 不叠影痕；6：他的平A 缩短，影抓能用完美防御弹开；7：防守削弱（奥义防不住、防住技能多掉血、防守体力和破防），左右公平；8：三个新招（雷蝎尾、皮带飞膝、风火轮），焚天隆和惊雷安也能提前按下一招，火雷碰到就炸；9：惊雷安平A 和背摔重做（节奏、距离、停顿、伤害），接招和跳跃改了规矩；10：惊雷安 U 换成雷鲨；11：惊雷安奥义换成雷枪贯山；12：奥义打空，剩下的气最多留 10 点；13：跳起来躲不掉奥义；14：焚天隆奥义换成拽下夕阳
 const NET = {
   room: null, status: 'init', conn: false, err: null, me: null, peers: [], pres: {},
   role: null, phase: 'idle', code: null, opp: null, mt: null, mid: null, note: '', pk: null,
@@ -155,7 +155,7 @@ function netJoin(peer, code) {
 }
 function netReset() {
   NET.role = null; NET.phase = 'idle'; NET.code = null; NET.opp = null; NET.mt = null; NET.mid = null; NET.pk = null; NET.stream = false; NET.bot = null;
-  NET.rtts = []; NET.rtt = 0; NET.seenPi = NET.seenPo = 0; NET.note = '';
+  NET.rtts = []; NET.rtt = 0; NET.seenPi = NET.seenPo = 0; NET.note = ''; NET.from = null;   // from：从大厅点进来的，那个房间叫什么
 }
 function netLeave() {
   netReset();
@@ -382,7 +382,7 @@ function netRecv() {
 }
 function netPump(now) {
   if (!NET.role) return;
-  if (NET.phase === 'joining' && now - NET.joinT > (NET.mode === 'p2p' ? 20000 : 10000)) { netDrop(NET.mode === 'p2p' ? '连不上这个房间，请确认房间号，或者换个网络再试' : '房间已关闭'); return; }
+  if (NET.phase === 'joining' && now - NET.joinT > (NET.mode === 'p2p' ? 20000 : 10000)) { netDrop(NET.mode === 'p2p' ? NET.from ? `连不上${NET.from}，两边的网络可能不通，换个网络或换个房间试试` : '连不上这个房间，请确认房间号，或者换个网络再试' : '房间已关闭'); return; }
   if (!NET.room) return;
   if (NET.opp && now - NET.piT > 400) { NET.piT = now; netSet({ pi: Date.now() }); }
   pickTick(now); pickWait(now);
@@ -412,7 +412,7 @@ function netUI() {
   if (!scr.classList.contains('show')) return;
   const st = $('onStatus'), P2P = NET.mode === 'p2p';
   const others = NET.peers.filter(p => !p.sameTab).length;
-  if (P2P) st.textContent = NET.status === 'ready' ? '不需要账号 · 一人创建房间，把邀请链接发给朋友' : '这个浏览器不支持联机，换个浏览器试试';
+  if (P2P) st.textContent = NET.status === 'ready' ? '不需要账号 · 看到房间点一下就进，也可以自己开一个' : '这个浏览器不支持联机，换个浏览器试试';
   else if (NET.status === 'none') st.textContent = '当前无法联机';
   else if (NET.status !== 'ready') st.textContent = '正在连接联机服务…';
   else st.textContent = NET.conn ? `已连接 · 此页面还有 ${others} 人在线` : '正在连接联机服务…';
@@ -436,12 +436,13 @@ function netUI() {
   hb.style.display = NET.role ? 'none' : ''; hb.disabled = !ok;
   if (NET.role === 'host') {
     wait.style.display = '';
-    wait.querySelector('span').textContent = NET.phase === 'opening' ? '正在创建房间…' : NET.phase === 'wait' ? (P2P ? '房间已创建，把邀请链接发给朋友…' : '房间已创建，等待对手加入…') : '对手已加入…';
+    wait.querySelector('span').textContent = NET.phase === 'opening' ? '正在创建房间…' : NET.phase === 'wait' ? (P2P ? lbWaitText() : '房间已创建，等待对手加入…') : '对手已加入…';
   } else if (NET.role === 'guest') {
     wait.style.display = '';
-    wait.querySelector('span').textContent = P2P ? `正在连接房间 ${NET.code}…` : '正在加入房间…';
+    wait.querySelector('span').textContent = P2P ? `正在进入${NET.from || '房间 ' + NET.code}…` : '正在加入房间…';
   } else wait.style.display = 'none';
-  // 房间列表
+  // 房间列表：p2p 模式的在 08c_lobby.js
+  if (P2P) { lbSide(); lbDraw($('onList')); return; }
   const rooms = NET.peers.filter(p => !p.sameTab && p.presence && p.presence.v === PROTO && p.presence.host && typeof p.presence.host.c === 'string' && !p.presence.mt && !p.presence.sel);
   const odd = !rooms.length && NET.peers.find(p => !p.sameTab && p.presence && p.presence.host && p.presence.v && p.presence.v !== PROTO);
   const key = rooms.map(p => p.peer + p.presence.host.c + p.presence.nm).join('|') + '|' + !!NET.role + ok + !!odd;
@@ -528,7 +529,7 @@ function p2pRoom(myLabel) {
     if (conn.open) opened(); else conn.on('open', opened);
     conn.on('data', d => {
       if (R.conn === conn) R.lastRecv = performance.now();
-      if (R.conn === conn && d && d.busy) { netDrop('这个房间已经在对战了，请朋友另开一个房间'); return; }
+      if (R.conn === conn && d && d.busy) { netDrop(NET.from ? `慢了一步，${NET.from}刚刚有人进去了` : '这个房间已经在对战了，请朋友另开一个房间'); return; }
       if (R.conn !== conn || !d || typeof d !== 'object' || !d.p || typeof d.p !== 'object') return;
       const first = !R.opp;
       if (d.full || first) R.opp = {};
@@ -584,7 +585,12 @@ function p2pErr(pe, e) {
   if (t === 'unavailable-id' && NET.role === 'host' && !NET.stream) { p2pHost(); return; }   // 房间号撞车，换一个
   const server = t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed' || t === 'disconnected';
   if (server && (NET.stream || (NET.p2p && NET.p2p.conn && NET.p2p.conn.open))) return;      // 已经直连上了，配对服务器断开不影响
-  netDrop(t === 'peer-unavailable' ? '找不到这个房间：房间号不对，或者房主已经离开'
+  // 房间开着等人时断了一下（手机换网络常见）：房间留着自己接回来，半分钟还接不回来才散（重连在 p2pHost 的 disconnected 里）
+  if (server && NET.role === 'host' && NET.phase === 'wait' && !pe.destroyed) {
+    const now = performance.now(); if (!pe.lostAt) pe.lostAt = now;
+    if (now - pe.lostAt < 30000) { NET.note = '网络断了一下，正在重连，房间还留着'; netUI(); return; }
+  }
+  netDrop(t === 'peer-unavailable' ? NET.from ? `${NET.from}刚刚关了` : '找不到这个房间：房间号不对，或者房主已经离开'
     : server ? '连不上配对服务器，请检查网络后重试'
       : t === 'browser-incompatible' ? '这个浏览器不支持联机，换个浏览器试试' : '联机出错了，请重试');
 }
@@ -598,30 +604,35 @@ async function p2pHost() {
   const pe = new Peer(peerId(NET.code), peerOpts()); NET.peer = pe;
   pe.on('open', () => {
     if (NET.peer !== pe) return;
+    if (pe.lostAt) { pe.lostAt = 0; NET.note = ''; }
+    if (NET.phase !== 'opening') { netUI(); return; }   // 断线重连回来：房间还是原来那个
     NET.phase = 'wait';
     try { sessionStorage.setItem('ndHost', NET.code); } catch (e) { /* ignore */ }
     netSet({ v: PROTO, host: { c: NET.code, st: SETTINGS.stage } });
     netUI();
   });
-  pe.on('connection', conn => {
-    if (conn.label === FAST_LABEL) {   // 加入者开的按键通道
-      if (NET.peer === pe && R.conn && R.conn.peer === conn.peer) R.attachFast(conn); else setTimeout(() => { try { conn.close(); } catch (e) { /* ignore */ } }, 400);
-      return;
-    }
+  // 真正连通了才算进来，谁先连通谁进：两个人同时点同一个房间时，慢的那个马上知道，不会卡住
+  const take = conn => {
     if (NET.peer !== pe || (R.conn && R.conn.open)) {
-      conn.on('open', () => { try { conn.send({ busy: 1 }); } catch (e) { /* ignore */ } setTimeout(() => { try { conn.close(); } catch (e) { /* ignore */ } }, 400); });
+      try { conn.send({ busy: 1 }); } catch (e) { /* ignore */ }
+      setTimeout(() => { try { conn.close(); } catch (e) { /* ignore */ } }, 400);
       return;
     }
     R.attach(conn);
+  };
+  const takeFast = conn => { if (NET.peer === pe && R.conn && R.conn.peer === conn.peer) R.attachFast(conn); else setTimeout(() => { try { conn.close(); } catch (e) { /* ignore */ } }, 400); };   // 加入者开的按键通道
+  pe.on('connection', conn => {
+    const f = conn.label === FAST_LABEL ? takeFast : take;
+    if (conn.open) f(conn); else conn.on('open', () => f(conn));
   });
   pe.on('disconnected', () => { if (NET.peer === pe && !NET.stream && !pe.destroyed) setTimeout(() => { try { if (NET.peer === pe) pe.reconnect(); } catch (e) { /* ignore */ } }, 1500); });
   pe.on('error', e => p2pErr(pe, e));
 }
-async function p2pJoin(code) {
+async function p2pJoin(code, from) {
   code = String(code || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8);
   if (code.length < 4) { NET.note = '房间号不对，应该是 5 位字母或数字'; netUI(); return; }
   p2pClose(); netReset();
-  NET.role = 'guest'; NET.code = code; NET.opp = peerId(code); NET.phase = 'joining'; NET.joinT = performance.now(); NET.note = '';
+  NET.role = 'guest'; NET.code = code; NET.opp = peerId(code); NET.phase = 'joining'; NET.joinT = performance.now(); NET.note = ''; NET.from = from || null;
   netUI();
   let Peer;
   try { Peer = await loadPeerJS(); } catch (e) { netDrop('联机组件加载失败，请检查网络后重试'); return; }

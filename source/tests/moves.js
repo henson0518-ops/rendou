@@ -591,7 +591,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await ev(() => { window.__vlog = []; });
   let u = await ultRun('red');
   ok(await ev(() => window.__vlog[0] === 'redUlt'), '隆帝放奥义先喊「做么一直拍我的脸」 ' + await ev(() => window.__vlog.join()));
-  ok(u.box && u.held > 100 && u.top < -900 && u.view > 200 && Math.abs(u.hp - 500) < 20 && u.st !== 'held' && u.end && u.y1 === 615, '隆帝奥义·陨日：戴拳套连打 → 打上夜空 → 砸回地面，最后放手、自己站回地上 ' + JSON.stringify(u));
+  ok(u.box && u.held > 100 && u.top === 0 && u.view > 300 && Math.abs(u.hp - 500) < 20 && u.st !== 'held' && u.end && u.y1 === 615, '焚天隆奥义·拽下夕阳：戴拳套抓住 → 上勾打上天 → 拽下太阳连打二十下 → 抡着砸地 → 最后一拳打爆，最后放手、自己一直站在地上 ' + JSON.stringify(u));
   await ev(() => { window.__vlog = []; });
   u = await ultRun('gold');
   ok(await ev(() => window.__vlog[0] === 'goldUlt' && !window.__vlog.includes('goldBox')), '安皇放奥义先喊「妈的你」，奥义里爆衣不再喊 ' + await ev(() => window.__vlog.join()));
@@ -599,7 +599,7 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   // 奥义中间那几下打不死人，最后一击才 K.O.；靠墙、朝左放也正常收招
   for (const [pc, ax, bx] of [['red', 1180, 1060], ['gold', 90, 160], ['red', 60, 150], ['gold', 1220, 1130]]) {
     await setup(pc); await place({ ax, bx }); await ev(() => { __ND.game.p1.en = 100; __ND.game.p2.hp = 60; __ND.P1IN.press('ult'); });
-    let mid = 0, ko = false, bad = false; for (let i = 0; i < 620 && !ko; i++) { await step(); const r = await ev(() => { const g = __ND.game; return { hp: g.p2.hp, st: g.p2.state, x: [g.p1.x, g.p2.x], phase: g.phase }; }); if (r.st === 'held' && r.hp > 0) mid++; if (r.st === 'held' && r.hp <= 0) bad = true; if (r.x.some(v => !(v >= 48 && v <= 1232))) bad = true; if (r.hp <= 0) ko = true; }
+    let mid = 0, ko = false, bad = false; for (let i = 0; i < 760 && !ko; i++) { await step(); const r = await ev(() => { const g = __ND.game; return { hp: g.p2.hp, st: g.p2.state, x: [g.p1.x, g.p2.x], phase: g.phase }; }); if (r.st === 'held' && r.hp > 0) mid++; if (r.st === 'held' && r.hp <= 0) bad = true; if (r.x.some(v => !(v >= 48 && v <= 1232))) bad = true; if (r.hp <= 0) ko = true; }
     ok(ko && mid > 100 && !bad, pc + ' 奥义（站位 ' + ax + ' → ' + bx + '）演完最后一击才 K.O. ' + JSON.stringify({ mid, ko, bad }));
   }
   // 奥义冲空（对手跳起来）：不会抓到人，很快收招
