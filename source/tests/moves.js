@@ -705,10 +705,10 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await place({ ax: 500, bx: 800 });
   await ev(() => __ND.show(null));   // 测试里手动跳过了开场 VS，刷新一下按钮
   await p.click('#btnEmo'); await p.waitForTimeout(100);
-  q = await ev(() => ({ show: document.getElementById('emoPanel').classList.contains('show'), n: document.querySelectorAll('#emoPanel .emo').length }));
-  ok(q.show && q.n === 6, '表情：点表情键弹出 6 个照片表情 ' + JSON.stringify(q));
+  q = await ev(() => ({ show: document.getElementById('emoPanel').classList.contains('show'), n: document.querySelectorAll('#emoPanel .emo').length, g: [...document.querySelectorAll('#emoPanel .egrp')].map(e => e.querySelector('b').textContent + e.querySelectorAll('.emo').length).join() }));
+  ok(q.show && q.n === 14 && q.g === '焚天隆3,惊雷安3,暗黑汶帝8', '表情：点表情键弹出 14 个照片表情，按人分三组 ' + JSON.stringify(q));
   const emoHp = await ev(() => [__ND.game.p1.hp, __ND.game.p2.hp, __ND.game.p1.state]);
-  await p.click('#emoPanel .emo:nth-child(3)'); await step(2);
+  await p.click('#emoPanel .emo[data-n="3"]'); await step(2);
   q = await ev(() => ({ emo: __ND.game.p1.emo, t: __ND.game.p1.emoT, panel: document.getElementById('emoPanel').classList.contains('show'), hp: [__ND.game.p1.hp, __ND.game.p2.hp, __ND.game.p1.state] }));
   ok(q.emo === 3 && q.t > 140 && !q.panel && JSON.stringify(q.hp) === JSON.stringify(emoHp), '表情：选中后头上冒出表情、面板收起、不影响对战 ' + JSON.stringify(q));
   await step(10); await p.screenshot({ path: S + 'mv_emote.png' });
@@ -717,6 +717,27 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   await step(130); await p.keyboard.press('Digit5'); await step(2);
   q = await ev(() => ({ emo: __ND.game.p1.emo, t: __ND.game.p1.emoT }));
   ok(q.emo === 5 && q.t > 140, '表情：冷却过后数字键 5 直接发 ' + JSON.stringify(q));
+  // 新加的八个：每个都点一遍、按键再发一遍，头上冒出来的就是那个，面板自己收起
+  const emoCodes = ['Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal', 'BracketLeft', 'BracketRight'], emoGot = [];
+  for (let n = 7; n <= 14; n++) {
+    await step(130); await p.click('#btnEmo'); await p.click(`#emoPanel .emo[data-n="${n}"]`); await step(2);
+    const a = await ev(() => [__ND.game.p1.emo, __ND.game.p1.emoT > 140, !document.getElementById('emoPanel').classList.contains('show')]);
+    if (n === 8 || n === 9) { await step(12); await shot('emote' + n); }
+    await step(130); await p.keyboard.press(emoCodes[n - 7]); await step(2);
+    const k = await ev(() => [__ND.game.p1.emo, __ND.game.p1.emoT > 140]);
+    if (a[0] !== n || !a[1] || !a[2] || k[0] !== n || !k[1]) emoGot.push([n, a, k]);
+  }
+  ok(!emoGot.length, '表情：暗黑汶帝的八个，点面板和按键盘都发得出 ' + JSON.stringify(emoGot));
+  // 面板不压住右手的按键，也不出屏幕（手机横着，宽的和 16:9 的都看）
+  for (const [w, h] of [[844, 390], [667, 375]]) {
+    await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150);
+    const r = await ev(() => { __ND.SETTINGS.touch = true; __ND.show(null); __ND.game.vs = null; const P = document.getElementById('emoPanel'); if (!P.classList.contains('show')) document.getElementById('btnEmo').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+      const b = e => e.getBoundingClientRect(), a = b(P), hit = e => { const c = b(e); return c.width && c.left < a.right - 1 && c.right > a.left + 1 && c.top < a.bottom - 1 && c.bottom > a.top + 1; };
+      const out = [...document.querySelectorAll('#touch .tb, #touch .tstick, #btnPause, #btnEmo')].filter(hit).map(e => e.id || e.className), over = [...P.querySelectorAll('.emo')].filter(e => { const c = b(e); return c.left < a.left || c.right > a.right || c.bottom > a.bottom; }).length;
+      return { w: Math.round(a.width), left: Math.round(a.left), out, over }; });
+    ok(r.w > 0 && r.left >= 0 && !r.out.length && !r.over, `表情面板 ${w}×${h}：不压按键、不出屏幕、格子不溢出 ` + JSON.stringify(r)); await shot('emopanel_' + w);
+  }
+  await ev(() => { __ND.SETTINGS.touch = null; }); await p.setViewportSize({ width: 1280, height: 720 }); await p.waitForTimeout(150);
   await ev(() => { __ND.game.mode = 'boot'; __ND.game.vs = null; });
 
   // ================= 两个极限电脑对打 =================

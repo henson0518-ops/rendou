@@ -914,9 +914,9 @@ function bindUI() {
     if (game.vs && !e.repeat) skipVs();
     const a = KEYMAP[e.code];
     if (game.mode === 'fight' && a) e.preventDefault();
-    if (!a && game.mode === 'fight' && !game.paused && !game.vs && !e.repeat) {   // 表情：T 开关面板，数字键 1～6 直接发
+    if (!a && game.mode === 'fight' && !game.paused && !game.vs && !e.repeat) {   // 表情：T 开关面板，数字键那一排直接发（emoteKey）
       if (e.code === 'KeyT') { emoPanel(); return; }
-      const d = /^(Digit|Numpad)([1-9])$/.exec(e.code); if (d) { sendEmote(+d[2]); return; }
+      const n = e.ctrlKey || e.metaKey || e.altKey ? 0 : emoteKey(e.code); if (n) { sendEmote(n); return; }
     }
     if (!a && e.code === 'KeyR' && game.train && game.mode === 'fight' && !game.paused && !e.repeat) { startMatch(game.last); return; }   // 训练场：R 重置位置
     if (!a) { if (e.code === 'Enter') { if ($('scrTitle').classList.contains('show')) { if ($('titleHelp').classList.contains('show')) $('btnTHelpOk').click(); else $('btnStart').click(); } else if ($('scrSelect').classList.contains('show')) go(); } return; }
@@ -948,5 +948,5 @@ Promise.all([loadImages(ASSETS), loadFonts()]).then(() => {
   show('scrTitle'); doorShow();
   requestAnimationFrame(loop);
   netInit();
-  window.__ND = { game, tick, render, startMatch, startDemo, openSelect, setTrain, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, DR, doorHit, NET, netHost, netJoin, netLeave, netAgain, pickToggle, pickChoose, pickSend, pickView, seatShow, p2pJoin, LB, SRND, fit, IMG, ULT_COST, ULT_RULE, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, ELEM_SFX, ATK_KINDS, rbSave, rbLoad, NIN, FXQ, LIVE, LOOPN, HM, drawHome };
+  window.__ND = { game, tick, render, startMatch, startDemo, openSelect, setTrain, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, DR, doorHit, NET, netHost, netJoin, netLeave, netAgain, pickToggle, pickChoose, pickSend, pickView, seatShow, p2pJoin, LB, SRND, fit, IMG, ULT_COST, ULT_RULE, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, ELEM_SFX, ATK_KINDS, rbSave, rbLoad, NIN, FXQ, LIVE, LOOPN, HM, drawHome, EMOTES, emoteKey, KEYMAP };
 });

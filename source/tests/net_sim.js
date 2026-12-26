@@ -5,6 +5,7 @@
 //   mode：p2p（网页版的浏览器直连：按键走不排队的快通道，丢了就丢）/ room（claude.ai 实时房间：约 30 次/秒合并、按顺序到，丢包要重传）
 //   a / b：两边用谁（red / gold / dark），不写是安皇对隆帝；联机不能选同一个，写一样的话加入的那边会被换掉
 //   lat：单程延迟（毫秒），jit：额外随机抖动（0~jit 毫秒），loss：丢包率，spike：每 1000 条消息里几条突然多卡 0.3~1 秒，dur：对战秒数
+//   表情：两边轮流把每个表情都发一遍（故意有一半落在冷却里），比两边确认过的画面里是不是同一帧冒出同一个；OPT.emo = 0 关掉；OPT.hand = 1：甲方不用电脑、按真人发表情的那条路发
 // 只用来测联机同步：画面（render）换成空函数，声音没有
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const SRC = path.resolve(__dirname, '../src');
@@ -17,21 +18,22 @@ if (!process.argv[2]) {   // 不带参数：一组常见情况挨个跑，最后
     ['约 80ms + 偶尔卡 0.3~1 秒', { mode: 'p2p', lat: 40, jit: 60, loss: 0.02, spike: 3 }],
     ['claude.ai 房间 约 80ms', { mode: 'room', lat: 30, jit: 20 }], ['claude.ai 房间 约 80ms + 丢包 2%', { mode: 'room', lat: 30, jit: 20, loss: 0.02 }],
     ['暗 对 隆帝 约 150ms + 丢包 10%', { mode: 'p2p', lat: 75, jit: 30, loss: 0.1, a: 'dark', b: 'red' }], ['安皇 对 暗 约 150ms', { mode: 'p2p', lat: 75, jit: 30, a: 'gold', b: 'dark' }],
-    ['隆帝 对 暗 claude.ai 房间 + 丢包 2%', { mode: 'room', lat: 30, jit: 20, loss: 0.02, a: 'red', b: 'dark' }]
+    ['隆帝 对 暗 claude.ai 房间 + 丢包 2%', { mode: 'room', lat: 30, jit: 20, loss: 0.02, a: 'red', b: 'dark' }],
+    ['真人发表情 约 150ms + 丢包 10%', { mode: 'p2p', lat: 75, jit: 30, loss: 0.1, a: 'dark', b: 'red', hand: 1 }]
   ];
   let bad = 0;
-  console.log('网络情况 | 不同步 | 输入延迟(帧) | 回滚次数 / 最深 | 对战中画面停住的帧（不算 K.O. 收尾）| 最长连续停住（含 K.O. 收尾）');
+  console.log('网络情况 | 表情 | 不同步 | 输入延迟(帧) | 回滚次数 / 最深 | 对战中画面停住的帧（不算 K.O. 收尾）| 最长连续停住（含 K.O. 收尾）');
   for (const [name, o] of cases) {
     const d = JSON.parse(execFileSync(process.execPath, [__filename, JSON.stringify(Object.assign({ dur: 150 }, o))]).toString());
     const fz = id => Object.entries(d.why[id]).filter(([k]) => !/:ko$/.test(k)).reduce((a, [, v]) => a + v, 0);
     const fzN = Math.max(fz('A'), fz('B')), all = d.A.screenFrames;
-    if (d.mismatches || d.desync[0] || d.desync[1] || d.A.errs.length || d.B.errs.length) bad++;
-    console.log(`${name} | ${d.mismatches}/${d.hashChecks} | ${d.A.D} | ${d.A.rollbacks} / ${Math.max(d.A.maxRb, d.B.maxRb)} | ${fzN}（${(100 * fzN / all).toFixed(2)}%）| ${Math.max(d.A.maxFrozenRun, d.B.maxFrozenRun)} 帧`);
+    if (d.emoBad || d.emoKinds < d.emoN || d.mismatches || d.desync[0] || d.desync[1] || d.A.errs.length || d.B.errs.length) bad++;
+    console.log(`${name} | 表情 ${d.emo} 次、${d.emoKinds}/${d.emoN} 种、对不上 ${d.emoBad} | ${d.mismatches}/${d.hashChecks} | ${d.A.D} | ${d.A.rollbacks} / ${Math.max(d.A.maxRb, d.B.maxRb)} | ${fzN}（${(100 * fzN / all).toFixed(2)}%）| ${Math.max(d.A.maxFrozenRun, d.B.maxFrozenRun)} 帧`);
   }
   if (bad) { console.log('有不同步或报错'); process.exitCode = 1; } else console.log('全部同步');
   return;
 }
-const OPT = Object.assign({ mode: 'room', lat: 30, jit: 20, loss: 0, dur: 120, lv: 'hell', hz: 60, spike: 0, seed: 1 }, JSON.parse(process.argv[2] || '{}'));
+const OPT = Object.assign({ mode: 'room', lat: 30, jit: 20, loss: 0, dur: 120, lv: 'hell', hz: 60, spike: 0, seed: 1, emo: 1 }, JSON.parse(process.argv[2] || '{}'));
 // 可复现的随机（网络用）
 let rs = OPT.seed >>> 0 || 1; const R = () => { rs ^= rs << 13; rs >>>= 0; rs ^= rs >> 17; rs ^= rs << 5; rs >>>= 0; return rs / 4294967296; };
 // ---- 虚拟时间调度 ----
@@ -79,7 +81,7 @@ function mkClient(me) {
   });
   ctx.__hr = () => Number(process.hrtime.bigint()) / 1e6;
   ctx.claude = { use: async n => (n === 'room' ? room.api : null) };
-  if (OPT.lv) ctx.__NETBOT = OPT.lv;
+  if (OPT.lv && !(OPT.hand && me === 'A')) ctx.__NETBOT = OPT.lv;
   vm.createContext(ctx);
   vm.runInContext(code, ctx, { filename: 'game_' + me + '.js' });
   const C = { me, ctx, raf, room, warns: [], errs: [], frameMs: [] };
@@ -148,9 +150,16 @@ await runUntil(500);
 const NA = clients.A.ctx.__ND, NB = clients.B.ctx.__ND;
 if (!NA || !NB) { console.log('load fail', clients.A.errs, clients.B.errs); process.exit(1); }
 const DS = { A: new Map(), B: new Map() }; if (OPT.dbg) { for (const id of ['A', 'B']) clients[id].ctx.__NETCONF = (F, g, fr) => { if (F <= 400) DS[id].set(F, JSON.stringify([fr, g.round, g.timer, g.hitstop, g.vs && g.vs.t, ...[g.p1, g.p2].map(P => [P.hp, P.x, P.y, P.vx, P.state, P.en, P.actSerial])])); }; }
+// 表情：看确认过的画面，第几把 : 第几帧 : 哪边 : 几号
+const EM = { A: new Set(), B: new Set() }, emAt = { A: 0, B: 700 }, emI = { A: 0, B: 7 };
+for (const id of ['A', 'B']) { const c = clients[id].ctx, old = c.__NETCONF; c.__NETCONF = (F, g, fr) => { if (old) old(F, g, fr); for (const P of [g.p1, g.p2]) if (P.emoT === 150) EM[id].add(c.__ND.NET.mid + ':' + F + ':' + P.side + ':' + P.emo); }; }
+const emSend = id => {
+  const N = clients[id].ctx.__ND, b = N.NET.bot, hand = OPT.hand && id === 'A'; if (!OPT.emo || !(b || hand) || !N.game.online || T < emAt[id]) return;
+  emAt[id] = T + 1150; if (N.game.me.emoCd <= 0) emI[id]++; const e = emI[id] % N.EMOTES.length + 1; if (hand) N.NET.pendEmo = e; else b.inp.emo = e;
+};
 frameLoop(clients.A, OPT.hz, OPT.slowA); frameLoop(clients.B, OPT.hzB || OPT.hz, OPT.slowB);
 await runUntil(1500);
-NA.NET.botLv = NB.NET.botLv = OPT.lv;
+NA.NET.botLv = OPT.hand ? null : OPT.lv; NB.NET.botLv = OPT.lv;
 NA.SETTINGS.pc = OPT.a || 'gold'; NB.SETTINGS.pc = OPT.b || 'red'; NA.SETTINGS.stage = 'mall';
 NA.netHost(); await runUntil(2500);
 NB.netJoin('A', NA.NET.code);
@@ -169,7 +178,7 @@ const addTot = () => { for (const id of ['A', 'B']) { const n = clients[id].ctx.
 while (T - fightAt < OPT.dur * 1000) {
   await runUntil(T + 1000 / OPT.hz);
   for (const id of ['A', 'B']) {
-    const N = clients[id].ctx.__ND, n = N.NET, v = VF[id];
+    const N = clients[id].ctx.__ND, n = N.NET, v = VF[id]; emSend(id);
     for (const [f, h] of n.hashes) H[id].set(n.mid + ':' + f, h);   // 要带上是哪一把：再来一场帧号会从头数，只按帧号记会拿上一把的去比这一把的
     if (n.desync) DESYNC[id] = true;
     if (N.game.mode === 'fight' && N.game.online) {
@@ -192,6 +201,11 @@ for (const id of ['A', 'B']) {
   const n = clients[id].ctx.__ND.NET, v = VF[id];
   out[id] = { D: n.D, rtt: Math.round(n.rtt), rollbacks: TOT[id].rb, maxRb: TOT[id].mx, waits: TOT[id].w, slow: TOT[id].sl, maxStall: Math.round(ST[id].max), screenFrames: v.n, frozen: v.freeze, frozenPct: +(100 * v.freeze / Math.max(1, v.n)).toFixed(2), maxFrozenRun: v.maxRun, skip2: v.jump2, cpuP50: pct(clients[id].frameMs, 0.5), cpuP99: pct(clients[id].frameMs, 0.99), cpuMax: pct(clients[id].frameMs, 0.9999), errs: clients[id].errs.slice(0, 3), warns: clients[id].warns.slice(0, 3) };
 }
+// 每边最后一小段可能还没确认完，只比两边都确认过的那几把 / 那些帧
+const last = id => { const m = {}; for (const k of H[id].keys()) { const [a, f] = k.split(':'); m[a] = Math.max(m[a] || 0, +f); } return m; }, lA = last('A'), lB = last('B');
+const cut = s => new Set([...s].filter(k => { const [a, f] = k.split(':'); return +f <= Math.min(lA[a] || 0, lB[a] || 0); })), eA = cut(EM.A), eB = cut(EM.B);
+out.emo = eA.size; out.emoBad = [...eA].filter(k => !eB.has(k)).length + [...eB].filter(k => !eA.has(k)).length;
+out.emoN = OPT.emo ? NA.EMOTES.length : 0; out.emoKinds = Math.min(...['0', '1'].map(s => new Set([...eA].filter(k => k.split(':')[2] === s).map(k => k.split(':')[3])).size));
 out.net = NS;
 if (OPT.prof) { out.prof = {}; for (const id of ['A', 'B']) { const P = clients[id].ctx.__P; out.prof[id] = {}; for (const k in P) out.prof[id][k] = { n: P[k].length, p50: pct(P[k], 0.5), p99: pct(P[k], 0.99), max: pct(P[k], 0.9999) }; } } out.why = WHY;
 if (OPT.dbg) { for (let f = 1; f <= 400; f++) if (DS.A.get(f) !== DS.B.get(f)) { out.firstDiff = [f, DS.A.get(f - 1), DS.A.get(f), DS.B.get(f)]; break; } }

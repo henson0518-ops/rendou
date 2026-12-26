@@ -1,16 +1,31 @@
 // ================= 局内表情嘲讽 =================
 // 表情用的是项目里现成的真人照片（受击脸、奥义 / 胜负画面），画的时候按 crop 现场裁成方块，不另外加图片、页面不变大。
-// 同步方式：表情编号（1～7）放进每帧按键码的第 10～12 位，跟着按键一起走帧同步 + 回滚；
+// 同步方式：表情编号（1～31，见 EMO_MAX）放进每帧按键码的第 10～14 位，跟着按键一起走帧同步 + 回滚；
 // 收到后记在角色身上（emo / emoT / emoCd），存档自动带上，两边同一帧冒出来。表情只是画面，不影响胜负。
-// crop：[x, y, 边长]，原图像素；不写就是整张（已经抠好的头）
+// crop：[x, y, 边长]，原图像素；不写就是整张（已经抠好的头）。who：照片是谁的（面板按人分组；谁都可以发任何一个）
+// 编号 = 在表里的位置，联机两边靠它对上：新表情只能加在最后，不能插队、不能换顺序；加了要把 PROTO 加一
 const EMOTES = [
-  { img: 'hitHeadA', txt: '就这？' },
-  { img: 'hitHeadB', txt: '略略略' },
-  { img: 'ultA', crop: [10, 47, 720], txt: '菜' },
-  { img: 'hitB', crop: [110, 137, 655], txt: '困了' },
-  { img: 'winB', crop: [300, 0, 300], txt: '哈哈哈' },
-  { img: 'hitA', crop: [14, 110, 600], txt: '啊？' }
+  { who: 'red', img: 'hitHeadA', txt: '就这？' },
+  { who: 'gold', img: 'hitHeadB', txt: '略略略' },
+  { who: 'red', img: 'ultA', crop: [10, 47, 720], txt: '菜' },
+  { who: 'gold', img: 'hitB', crop: [110, 137, 655], txt: '困了' },
+  { who: 'gold', img: 'winB', crop: [300, 0, 300], txt: '哈哈哈' },
+  { who: 'red', img: 'hitA', crop: [14, 110, 600], txt: '啊？' },
+  // 暗黑汶帝：他的每张照片一个（cutD 和 headD2 是同一张照片，只用 headD2）
+  { who: 'dark', img: 'hitHeadD', txt: '再来啊' },
+  { who: 'dark', img: 'ultD', crop: [0, 112, 463], txt: '送你的' },
+  { who: 'dark', img: 'vsD', crop: [0, 122, 400], txt: '闭眼打你' },
+  { who: 'dark', img: 'hitD', crop: [30, 60, 680], txt: '你认真？' },
+  { who: 'dark', img: 'winD', crop: [0, 100, 695], txt: '往上看' },
+  { who: 'dark', img: 'loseD', crop: [60, 230, 590], txt: '你慢慢打' },
+  { who: 'dark', img: 'headD', txt: '真好玩' },
+  { who: 'dark', img: 'headD2', txt: '跑不掉' }
 ];
+const EMO_ROWS = [['red', 'gold'], ['dark']];   // 面板分两行：上面两个人各三个，下面暗黑汶帝八个
+// 电脑键盘：前九个是数字键 1～9，后面接着往右排：0 - = [ ]
+const EMO_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', '[', ']'];
+const EMO_CODE = { Minus: 11, Equal: 12, BracketLeft: 13, BracketRight: 14 };
+function emoteKey(code) { const d = /^(Digit|Numpad)([0-9])$/.exec(code); return d ? +d[2] || 10 : EMO_CODE[code] || 0; }
 const EMO_LEN = 150;   // 头上挂多久（帧，约 2.5 秒）
 const EMO_CD = 120;    // 两次表情至少隔多久，防刷屏
 
@@ -100,13 +115,21 @@ let emoBuilt = false;
 function buildEmoPanel() {
   if (emoBuilt) return;
   const p = $('emoPanel'); p.innerHTML = '';
-  EMOTES.forEach((E, k) => {
-    const pic = emotePic(k + 1); if (!pic) return;
-    const b = document.createElement('button'); b.className = 'emo';
-    b.innerHTML = `<img src="${pic.toDataURL('image/jpeg', 0.85)}" alt=""><span>${E.txt}</span>${IS_TOUCH ? '' : `<i>${k + 1}</i>`}`;
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AU.init(); sendEmote(k + 1); });
-    p.appendChild(b);
-  });
+  for (const row of EMO_ROWS) {
+    const R = document.createElement('div'); R.className = 'erow'; p.appendChild(R);
+    for (const who of row) {
+      const G = document.createElement('div'); G.className = 'egrp'; G.style.setProperty('--c', CHARS[who].col); R.appendChild(G);
+      const n = document.createElement('b'); n.textContent = CHARS[who].defName; G.appendChild(n);   // 组名竖着写在最左边
+      EMOTES.forEach((E, k) => {
+        if (E.who !== who) return;
+        const pic = emotePic(k + 1); if (!pic) return;
+        const b = document.createElement('button'); b.className = 'emo'; b.dataset.n = k + 1;
+        b.innerHTML = `<img src="${pic.toDataURL('image/jpeg', 0.85)}" alt=""><span>${E.txt}</span>${IS_TOUCH ? '' : `<i>${EMO_KEYS[k]}</i>`}`;
+        b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AU.init(); sendEmote(k + 1); });
+        G.appendChild(b);
+      });
+    }
+  }
   emoBuilt = true;
 }
 // 冷却中把面板压暗（每帧在主循环里调，很便宜）
