@@ -306,7 +306,7 @@ const ULT_WARM = {};
 function ultWarm(id) {
   if (id === 'dark' && duWarm()) return;   // 一刀要用的黑白场景和碎玻璃（换场地、换画质要重做，所以每次都问）
   if (ULT_WARM[id]) return; const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d');
-  const L = id === 'dark' ? [() => IMG.fx_flame, () => tintCell && fbCell('flame', 'dark', 0), () => dkBladeImg(1), () => dkBladeImg(0)] : id === 'red' ? [() => IMG.fx_flame, () => IMG.fx_boom, () => IMG.fx_ground, () => IMG.fx_sun, () => uCloudImg('#1a0509', '#6b2320'), () => uCloudImg('#12040a', '#8a2c22'), () => uCloudImg('#000000', '#a03410'), () => uCloudImg('#000000', '#c24412')]
+  const L = id === 'dark' ? [() => IMG.fx_flame, () => tintCell && fbCell('flame', 'dark', 0), () => dkBladeImg(1), () => dkBladeImg(0)] : id === 'red' ? [() => IMG.fx_flame, ...['hot', 'crust', 'fil', 'link', 'sky'].map(n => () => IMG['fx_rs_' + n]), () => IMG.fx_gl_puff, ...[0, 2, 3].map(i => () => rsCityIm(i)), () => gpkPuffT(RS_SMK[0]), () => gpkPuffT(RS_SMK[1]), () => rsBall(1, 0), () => rsBall(1, 0.5)]
     : [...['vtx', 'city', 'floor', 'lm', 'lt', 'lh', 'lr', 'ring', 'cone', 'shk', 'roof', 'lan', 'pk1', 'pk0', 'hole', 'met', 'puff'].map(n => () => IMG['fx_gl_' + n]), ...['night', 'deep', 'lit', 'near'].map(n => () => glClW(n)), ...GPK_TINT.map(c => () => gpkPuffT(c)), () => { gpkSim(); gpkVeins(); return null; }, ...['#ffd98a', '#07040c'].flatMap(c => ['lm', 'lt', 'lh'].map(n => [c, n])).concat([['#030208', 'pk0'], ['#030208', 'pk1']]).map(([c, n]) => () => { GL_SIL = c; const im = glIm(n); GL_SIL = null; return im; })];
   const i = ULT_WARM[id + 'n'] || 0; if (i >= L.length) { ULT_WARM[id] = true; return; }   // 一帧做一张
   const im = L[i](); if (im) x.drawImage(im, 0, 0, 8, 8); ULT_WARM[id + 'n'] = i + 1;
