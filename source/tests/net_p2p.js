@@ -1,10 +1,10 @@
-// 用法：先在 source/tests 里 npm install（装本机配对服务器 peer），再 node source/tests/net_p2p.js
+// 用法：node source/tests/net_p2p.js（要浏览器；配对服务器用跟线上一样严的 peer_strict.js）
 const path = require('path'), os = require('os'), fsx = require('fs');
 const ROOT = path.resolve(__dirname, '../..');            // 仓库根目录（打包好的 index.html 在这里）
 const S = path.join(os.tmpdir(), 'rendou-shots') + '/'; fsx.mkdirSync(S, { recursive: true });
 // 浏览器直连联机测试：本机 PeerServer + 静态网站服务器 + 两个（三个）Chromium 页面
 const { chromium } = require('playwright');
-const { PeerServer } = require('peer');
+const { PeerServer } = require('./peer_strict.js');
 const http = require('http'), fs = require('fs');
 const SITE = ROOT;
 const DUR = +(process.env.DUR || 60);
