@@ -14,7 +14,7 @@ const game = {
     this.koUlt = !!ult; this.koBy = att.id; if (!ult) sfx('kohit_' + att.id); this.koPend = true;
   }
 };
-const SETTINGS = { pc: 'red', foe: 'random', foeT: 'random', diff: 'normal', stage: 'roof', names: Object.fromEntries(Object.keys(CHARS).map(id => [id, CHARS[id].defName])), touch: null, res: 'high', mus: true, sfx: true, volM: 100, volS: 100, layout: {}, train: { dummy: 'stand', meter: 'inf', cd: 'off', hp: 'auto' } };
+const SETTINGS = { pc: 'red', foe: 'random', foeT: 'random', diff: 'normal', stage: 'roof', pub: true, names: Object.fromEntries(Object.keys(CHARS).map(id => [id, CHARS[id].defName])), touch: null, res: 'high', mus: true, sfx: true, volM: 100, volS: 100, layout: {}, train: { dummy: 'stand', meter: 'inf', cd: 'off', hp: 'auto' } };
 try { const s = JSON.parse(localStorage.getItem('ninja_duel') || '{}'); Object.assign(SETTINGS, s, { names: Object.assign(SETTINGS.names, s.names || {}), train: Object.assign(SETTINGS.train, s.train || {}) }); } catch (e) { /* ignore */ }
 // 旧版默认名（赤龙、隆帝 / 金雷、安皇 / 暗刃）存在本地设置里的，换成现在的默认名；玩家自己改过的名字不动
 { const OLD = { red: ['赤龙', '隆帝'], gold: ['金雷', '安皇'], dark: ['暗刃'] }; for (const id in OLD) if (OLD[id].includes(SETTINGS.names[id])) SETTINGS.names[id] = CHARS[id].defName; }
@@ -860,6 +860,7 @@ function bindUI() {
   $('btnOnBack').onclick = () => { sfx('back'); netLeave(); show('scrTitle'); };
   $('btnHost').onclick = () => { AU.init(); sfx('select'); NET.note = ''; netHost(); };
   $('btnCancel').onclick = () => { sfx('back'); netLeave(); netUI(); };
+  lbBind();
   $('btnCopy').onclick = () => { sfx('select'); copyInvite(); };
   $('btnWxShare').onclick = () => { sfx('select'); shareInvite(); };
   $('btnWxOk').onclick = () => { sfx('select'); wxGuide(false); };
@@ -947,5 +948,5 @@ Promise.all([loadImages(ASSETS), loadFonts()]).then(() => {
   show('scrTitle'); doorShow();
   requestAnimationFrame(loop);
   netInit();
-  window.__ND = { game, tick, render, startMatch, startDemo, openSelect, setTrain, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, DR, doorHit, NET, netHost, netJoin, netLeave, netAgain, pickToggle, pickChoose, pickSend, pickView, seatShow, p2pJoin, SRND, fit, IMG, ULT_COST, ULT_RULE, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, ELEM_SFX, ATK_KINDS, rbSave, rbLoad, NIN, FXQ, LIVE, LOOPN, HM, drawHome };
+  window.__ND = { game, tick, render, startMatch, startDemo, openSelect, setTrain, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, DR, doorHit, NET, netHost, netJoin, netLeave, netAgain, pickToggle, pickChoose, pickSend, pickView, seatShow, p2pJoin, LB, SRND, fit, IMG, ULT_COST, ULT_RULE, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, ELEM_SFX, ATK_KINDS, rbSave, rbLoad, NIN, FXQ, LIVE, LOOPN, HM, drawHome };
 });

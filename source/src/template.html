@@ -418,7 +418,7 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 .sel.duo.foe .fc.on.mine:after{background:linear-gradient(90deg,var(--sme) 50%,var(--sop) 50%)}
 .sel.solo .fc.gold:after{transform:none}
 #selMoves .rndt{padding:0 calc(var(--u)*1)}
-#onStage{align-self:flex-start;flex-wrap:wrap}
+#onStage,#onPub{align-self:flex-start;flex-wrap:wrap}
 #onWait{display:flex;align-items:center;gap:calc(var(--u)*1.2);font-size:calc(var(--u)*1.4);font-weight:700}
 #onWait span:before{content:"";display:inline-block;width:calc(var(--u)*.7);height:calc(var(--u)*.7);margin-right:calc(var(--u)*.8);transform:rotate(45deg);background:var(--brass);animation:blink 1s ease-in-out infinite;vertical-align:middle}
 @keyframes blink{50%{opacity:.2}}
@@ -429,13 +429,21 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 .room .tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .room .tx b{font-size:calc(var(--u)*1.6);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .room .tx span{font-size:calc(var(--u)*1.1);opacity:.65}
+.hosting .hint{display:none}
+.room.lb{width:100%;color:inherit;font:inherit;text-align:left;border:0;cursor:pointer;flex:none;padding:calc(var(--u)*.75) calc(var(--u)*1.2);transition:background .15s,box-shadow .15s}
+.room.lb i{font-style:normal;font-weight:700;font-size:calc(var(--u)*1.35);letter-spacing:.12em;color:var(--brass2)}
+.room.lb i:after{content:"›";margin-left:.35em}
+.room.lb:active,.room.lb:not(:disabled):hover{background:rgba(201,165,102,.13);box-shadow:inset 0 0 0 1px rgba(201,165,102,.45)}
+.room.lb:disabled{cursor:default}
+.room.lb.no{background:rgba(255,255,255,.02)}.room.lb.no b{opacity:.5}
+.room.lb.no i{color:inherit;opacity:.5;font-weight:500}.room.lb.no i:after{content:none}
 .tip{font-size:calc(var(--u)*1.1);line-height:1.55;opacity:.6}
 #onNo{display:none;font-size:calc(var(--u)*1.3);line-height:1.6;background:rgba(200,57,43,.1);border:1px solid rgba(200,80,60,.4);border-radius:0;padding:calc(var(--u)*.8) calc(var(--u)*1.2)}
 #onNo.show{display:block}
 #onNo b{color:var(--brass2)}
 .res-note{min-height:calc(var(--u)*1.8);font-size:calc(var(--u)*1.4);font-weight:700;color:#9fe6ff}
 #scrPause.online #btnRestart{display:none}
-#scrOnline.p2p #onList,#scrOnline.p2p .only-claude{display:none}
+#scrOnline.p2p .only-claude{display:none}
 #scrOnline:not(.p2p) .only-p2p{display:none}
 #onInvite{display:flex;flex-direction:column;gap:calc(var(--u)*.7);background:rgba(201,165,102,.07);border:1px solid rgba(201,165,102,.32);border-radius:0;padding:calc(var(--u)*.9) calc(var(--u)*1.1)}
 #onInvite .code{font-size:calc(var(--u)*1.3);font-weight:700}
@@ -673,7 +681,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
         <b>惊雷安·感电：</b>雷电招式叠感电，叠满3层后在地面被打中 → 「麻痹」1秒左右动不了。皮带看破能化解任何非奥义攻击，皮带飞膝勾到人才会飞过去，雷蝎尾专治跳过来的<br>
         <b><span data-nm="dark"></span>·影痕：</b>技能砍中一次留一道影痕（平A不算），叠满三道，对手自己的影子会从身后站起来砍他一刀（看得见，来得及防）。挡反只挡得住正面<br>
         <b>其他：</b>被连打时按「替身 / L」消耗25气发动替身术脱身 · 普攻打中后可以直接接技能（也能接进阶技）· 电脑难度「极限」会对空、看破和完美防御，「噩梦」更难：对手出招打空就马上反打，平A打中会再接一段，最后接奥义 · 3局2胜，每局99秒<br>
-        <b>联机：</b>标题页点「联机对战」，一人创建房间，另一人加入（或者直接点开邀请链接），两人一起选角色（15 秒）就开打
+        <b>联机：</b>标题页点「联机对战」，一人创建房间，另一人看到房间点一下就进（也可以点开邀请链接），两人一起选角色（15 秒）就开打
       </div>
     </div>
   </section>
@@ -689,6 +697,7 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
         <div class="pane">
           <h4>开一个房间</h4>
           <div class="seg" id="onStage"><span>场地</span><button data-v="roof">黄昏屋顶</button><button data-v="mall">美食广场</button><button data-v="random">随机</button></div>
+          <div class="seg only-p2p" id="onPub"><span>谁能进</span><button data-v="1">大家</button><button data-v="0">只给朋友</button></div>
           <div class="row" style="justify-content:flex-start"><button class="btn" id="btnHost">创建房间</button></div>
           <div id="onWait" style="display:none"><span></span><button class="btn small ghost" id="btnCancel">取消</button></div>
           <div id="onInvite" style="display:none">
@@ -696,14 +705,13 @@ a.btn{text-decoration:none;color:#fff;display:inline-block}
             <input id="onLink" readonly aria-label="邀请链接">
             <div class="row" style="justify-content:flex-start"><button class="btn small wx" id="btnWxShare">发给微信好友</button><button class="btn small ghost" id="btnCopy">复制链接</button><a class="btn small ghost" id="btnWxOpen" href="weixin://" style="display:none">打开微信</a></div>
           </div>
-          <div class="tip">朋友进来后，两个人一起选角色，有 15 秒。不能选同一个，先按「就选」的人拿到。发完链接记得回到这个页面等他。</div>
+          <div class="tip hint">有人进来后，两个人一起选角色，有 15 秒，不能选同一个。<span class="only-p2p">「只给朋友」的房间别人看不到，只能用链接或房间号进。</span></div>
         </div>
         <div class="pane">
-          <h4><span class="only-claude">等待对手的房间</span><span class="only-p2p">加入朋友的房间</span></h4>
+          <h4><span class="only-claude">等待对手的房间</span><span class="only-p2p">现在开着的房间</span></h4>
           <div id="onList"></div>
           <div id="onJoin" class="only-p2p">
-            <div class="joinrow"><input id="onCode" maxlength="8" placeholder="房间号" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="房间号"><button class="btn small" id="btnJoinCode">加入</button></div>
-            <div class="tip">朋友发来的邀请链接直接点开，就会自动进入房间，不用输房间号。</div>
+            <div class="joinrow"><span class="tip">朋友给了房间号</span><input id="onCode" maxlength="8" placeholder="房间号" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="房间号"><button class="btn small" id="btnJoinCode">加入</button></div>
           </div>
           <div class="tip only-claude">朋友要用 claude.ai 账号登录，并被你在「分享」里邀请后打开这个页面，才会看到你的房间。</div>
         </div>

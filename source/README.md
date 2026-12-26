@@ -61,6 +61,7 @@
 | `src/07i_solo.js` | 人机 / 训练场选双方：点顶上的位置换成选哪一边（`SOLO.side`），点人物就是选给那一边；对手记在 `SETTINGS.foe`（人机）/ `SETTINGS.foeT`（训练场），`'random'` = 开打才挑、不会跟自己同一个；画面借用 `07h_seats.js` |
 | `src/07j_door.js` | 开场「铁门」（用户从 3 张示例图里选的）：浏览器要人碰一下才让出声，所以打开网页先看到两扇关着的铁门和「点一下进入」，一碰就雷劈、音乐从第一拍响起、镜头一直往前走进门里（门从两边擦过去，主页分三层跟着同一个镜头变近，见 `07h_home.js` 的 `HM.cam`；标题从门上飞进黑日，停稳以后按键才升上来），每次打开网页只出现一次。画在单独的画布 `#door` 上，不碰对战。门关着时后台先把主页的图和声音备好（`doorPrep`、`AU.hold`）；邀请链接要碰了门才去连房间（`doorThen`）。门的图 `assets/fx/fx_doord/fx_doorl.webp` 由 `assets/fx/make/make_door.py` 算出来，声音 `assets/sfx_ui/door.mp3` 由 `make_door.py` 生成，时间要和 `DR_T` 对上。浏览器测试里设 `window.__NODOOR = 1` 可以跳过 |
 | `src/07i_same.js` | 两边是同一个角色时分清谁是谁：自己头上的金色小箭头「你」、报胜负时加上「你·」「电脑·」（联机也一样；纯画面） |
+| `src/08c_lobby.js` | 联机大厅（只有浏览器直连用）：打开联机就看到别人开的房间，点一下就进。没有自己的服务器：约好 20 个公开的「格子」编号，公开房间的房主占一格，看的人经 PeerJS 配对服务器挨个问，房主的页面自己回答，答不出来的就不显示。「只给朋友」的房间不占格子（`SETTINGS.pub`）。点进去以后就是 `p2pJoin`，不影响模拟；消息格式写在文件开头，改格式把 `lb` 加一，不用动 `PROTO` |
 | `src/08b_pick.js` | 联机进房后一起选角色：15 秒倒数、谁选定了、切出去 / 掉线怎么办。借用选人页（`.sel.net`）。房主的倒数说了算，双方按键同步从开打才开始 |
 | `assets/voice*.mp3`、`assets/voice.json` | 角色语音（真人录音，mp3 的 data URI 放在 `voice.json`，改了 mp3 要同步更新）。两个变身的蓄力帧数 `BOX_CHG` / `BULK_CHG`（`03_combat.js`）等于变身语音最后一个字最响的时间，换变身语音要跟着改（不能读本机音频长度，否则联机不同步）。`voiceRedWin.mp3` 隆帝胜利语音处理过：去底噪、轻压缩、响度对齐安皇的胜利语音（约 -14 LUFS，峰值 -1.5 dB）、尾巴加一点很短的混响和 0.3 秒淡出，听起来不会突然断掉；两个变身语音 `voiceRedBox.mp3`（「真是的」，剪短了开头的小声铺垫）/ `voiceGoldBox.mp3` 也做了同样处理：开头淡入、去底噪、响度对齐（约 -15 LUFS）、尾巴加短混响和 0.45 秒淡出，原始录音一开一关太硬会有断层感 |
 | `assets/sfx_atk/`、`assets/sfx_atk.json` | 平A / 技能属性音效：16 种 × 2 份 mp3（32kHz 立体声 48kbps，响度约 -15 LUFS），用 [BigSoundBank](https://bigsoundbank.com) 的 CC0 真实录音拼成（素材编号和拼法见 `make_sfx_atk.py`）。改了 mp3 要重新生成 `sfx_atk.json`。约 200 KB。雷鲨的 `g[afqt]` 是 `make_sfx_shark.py`、安皇其他招式的 `w*` 是 `make_sfx_beast.py` 算的（龙吟、甲壳、虎吼、鼓、钟、石头，不下载素材） |
@@ -149,6 +150,7 @@ node source/tests/net_sim.js      # 联机网速测试（不用浏览器，约 1
 node source/tests/feel.js         # 手感表：逐招实测出招帧、全长、打中 / 被防后优势、停顿、震屏（只打印，不判通过与否）
 cd source/tests && npm install && cd ../..
 node source/tests/net_p2p.js      # 联机（浏览器直连，本机配对服务器）：邀请链接、房间已满、房间号错误、对手离开
+node source/tests/net_lobby.js    # 联机大厅（不用浏览器，本机配对服务器）：同时开房、房主走了多久消失、版本不同、只给朋友、乱消息
 ```
 
 截图保存在系统临时目录的 `rendou-shots` 文件夹里。
