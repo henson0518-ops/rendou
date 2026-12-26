@@ -87,7 +87,7 @@ const MOCK = ME => `(() => {
   while (Date.now() - t0 < DUR * 1000) {
     await A.waitForTimeout(1000);
     // 两边的机器人隔一阵发个表情（和按键一起走帧同步），最后比两边看到的表情是不是同一帧、同一个
-    for (const id of ['A', 'B']) await pages[id].evaluate(() => { const b = __ND.NET.bot; if (b && Math.random() < 0.5) b.inp.emo = 1 + (Math.random() * 6 | 0); }).catch(() => {});
+    for (const id of ['A', 'B']) await pages[id].evaluate(() => { const b = __ND.NET.bot; if (b && Math.random() < 0.5) b.inp.emo = 1 + (Math.random() * __ND.EMOTES.length | 0); }).catch(() => {});
     for (const id of ['A', 'B']) {
       const r = await pages[id].evaluate(() => ({ h: Array.from(__ND.NET.hashes), mode: __ND.game.mode, nf: __ND.NET.nf, stall: __ND.NET.stall, round: __ND.game.round, w: [__ND.game.p1.wins, __ND.game.p2.wins], hp: [__ND.game.p1.hp, __ND.game.p2.hp], ds: __ND.NET.desync }));
       for (const [f, h] of r.h) H[id].set(f, h);

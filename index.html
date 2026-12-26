@@ -234,17 +234,24 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 #btnEmo.show{display:block}
 #btnEmo:active,#btnEmo.on{background:linear-gradient(180deg,rgba(214,70,52,.95),rgba(150,32,24,.95))}
 #btnEmo.on b,#btnEmo:active b{color:var(--paper)}
-#emoPanel{position:absolute;top:calc(var(--u)*17.2);right:calc(var(--u)*2.2);z-index:7;display:none;gap:calc(var(--u)*.6);
-  padding:calc(var(--u)*.7);background:rgba(12,10,15,.86);box-shadow:inset 0 0 0 1px rgba(201,165,102,.5),0 calc(var(--u)*.5) calc(var(--u)*1.6) rgba(0,0,0,.6);
+/* 表情面板：摆在表情键左边、血条下面到右手按键上面那一条，两行，不压按键也不盖住站着的人；按人分组，组名竖着写 */
+#emoPanel{position:absolute;width:calc(var(--u)*47.3);top:calc(var(--u)*11.9);right:calc(var(--u)*7.8);z-index:7;display:none;flex-direction:column;gap:calc(var(--u)*.4);
+  padding:calc(var(--u)*.5);background:rgba(12,10,15,.8);box-shadow:inset 0 0 0 1px rgba(201,165,102,.5),0 calc(var(--u)*.5) calc(var(--u)*1.6) rgba(0,0,0,.6);
   clip-path:polygon(calc(var(--u)*.9) 0,100% 0,100% calc(100% - var(--u)*.9),calc(100% - var(--u)*.9) 100%,0 100%,0 calc(var(--u)*.9))}
 #emoPanel.show{display:flex}
 #emoPanel.cd .emo{opacity:.4;filter:grayscale(.6)}
-.emo{position:relative;display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*.25);padding:calc(var(--u)*.3);border-radius:0;
+.erow{display:flex;justify-content:space-between}
+.erow:first-child .egrp{width:calc(var(--u)*22.65)}
+.erow:first-child .emo{width:calc(var(--u)*6.75)}   /* 上面一行只有六个，放宽一点，和下面八个两头对齐 */
+.egrp{flex:none;width:calc(var(--u)*46.3);display:flex;gap:calc(var(--u)*.3)}
+.egrp b{flex:none;display:flex;align-items:center;justify-content:center;width:calc(var(--u)*1.5);writing-mode:vertical-rl;font-family:var(--fd);font-weight:900;font-size:calc(var(--u)*1.05);line-height:1;
+  letter-spacing:.12em;color:var(--brass2);border-left:calc(var(--u)*.16) solid var(--c)}
+.emo{position:relative;flex:none;width:calc(var(--u)*5.3);display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*.15);padding:calc(var(--u)*.25) 0 calc(var(--u)*.3);border-radius:0;
   background:rgba(243,236,223,.04);box-shadow:inset 0 0 0 1px rgba(201,165,102,.3);color:var(--paper);touch-action:none}
 .emo:hover,.emo:active{background:rgba(200,57,43,.3);box-shadow:inset 0 0 0 1px rgba(226,195,138,.8)}
-.emo img{width:calc(var(--u)*5.6);height:calc(var(--u)*5.6);display:block}
-.emo span{font-family:var(--fd);font-weight:900;font-size:calc(var(--u)*1.05);letter-spacing:.08em}
-.emo i{position:absolute;top:calc(var(--u)*.35);left:calc(var(--u)*.5);font-style:normal;font-family:var(--fn);font-size:calc(var(--u)*.95);color:var(--brass2);text-shadow:0 1px 2px #000}
+.emo img{width:calc(var(--u)*4.8);height:calc(var(--u)*4.8);display:block}
+.emo span{font-family:var(--fd);font-weight:900;font-size:calc(var(--u)*1.05);line-height:1.15;letter-spacing:.04em;white-space:nowrap}
+.emo i{position:absolute;top:calc(var(--u)*.3);left:calc(var(--u)*.45);font-style:normal;font-family:var(--fn);font-size:calc(var(--u)*.95);color:var(--brass2);text-shadow:0 1px 2px #000}
 #btnFullF svg{width:56%;height:56%;display:block;margin:auto}
 #btnFullF.show{display:block}
 .btn.fullsel{position:absolute;right:0;top:0;z-index:1;font-size:calc(var(--u)*1.15);padding:calc(var(--u)*.4) calc(var(--u)*1.1);letter-spacing:.05em}
@@ -1526,12 +1533,12 @@ const ULT_RULE = { keep: 10 };
 const ULT_DMG = 0.92;   // 奥义伤害倍率（原来八折，用户要求再提高 15%：0.8 × 1.15）
 const ULT_EN_DEF = 0.5;   // 被奥义打中时，挨打方涨的气 ×0.5（防止对面接着放奥义）
 const IBITS = { left: 1, right: 2, down: 4, jump: 8, atk: 16, dash: 32, s1: 64, s2: 128, s3: 256, ult: 512 };
-const EMO_SHIFT = 10;   // 按键码第 10～12 位是表情编号（见 07c_emote.js）
+const EMO_SHIFT = 10, EMO_MAX = 31;   // 按键码第 10～14 位是表情编号（见 07c_emote.js）。最大的码 32767，三位 36 进制（46655）装得下
 const PRESS_KEYS = ['jump', 'atk', 'dash', 's1', 's2', 's3', 'ult'];
 function applyCode(inp, c) {
   inp.left = !!(c & 1); inp.right = !!(c & 2); inp.down = !!(c & 4);
   for (const k of PRESS_KEYS) if (c & IBITS[k]) inp.press(k);
-  const e = (c >> EMO_SHIFT) & 7; if (e) inp.emo = e;   // 表情编号：攒着，等 tick 真正往前走时再用掉（打击停顿时不丢）
+  const e = (c >> EMO_SHIFT) & EMO_MAX; if (e) inp.emo = e;   // 表情编号：攒着，等 tick 真正往前走时再用掉（打击停顿时不丢）
 }
 const KEYMAP = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyS: 'down', ArrowDown: 'down',
@@ -12703,9 +12710,9 @@ function bindUI() {
     if (game.vs && !e.repeat) skipVs();
     const a = KEYMAP[e.code];
     if (game.mode === 'fight' && a) e.preventDefault();
-    if (!a && game.mode === 'fight' && !game.paused && !game.vs && !e.repeat) {   // 表情：T 开关面板，数字键 1～6 直接发
+    if (!a && game.mode === 'fight' && !game.paused && !game.vs && !e.repeat) {   // 表情：T 开关面板，数字键那一排直接发（emoteKey）
       if (e.code === 'KeyT') { emoPanel(); return; }
-      const d = /^(Digit|Numpad)([1-9])$/.exec(e.code); if (d) { sendEmote(+d[2]); return; }
+      const n = e.ctrlKey || e.metaKey || e.altKey ? 0 : emoteKey(e.code); if (n) { sendEmote(n); return; }
     }
     if (!a && e.code === 'KeyR' && game.train && game.mode === 'fight' && !game.paused && !e.repeat) { startMatch(game.last); return; }   // 训练场：R 重置位置
     if (!a) { if (e.code === 'Enter') { if ($('scrTitle').classList.contains('show')) { if ($('titleHelp').classList.contains('show')) $('btnTHelpOk').click(); else $('btnStart').click(); } else if ($('scrSelect').classList.contains('show')) go(); } return; }
@@ -12737,7 +12744,7 @@ Promise.all([loadImages(ASSETS), loadFonts()]).then(() => {
   show('scrTitle'); doorShow();
   requestAnimationFrame(loop);
   netInit();
-  window.__ND = { game, tick, render, startMatch, startDemo, openSelect, setTrain, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, DR, doorHit, NET, netHost, netJoin, netLeave, netAgain, pickToggle, pickChoose, pickSend, pickView, seatShow, p2pJoin, LB, SRND, fit, IMG, ULT_COST, ULT_RULE, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, ELEM_SFX, ATK_KINDS, rbSave, rbLoad, NIN, FXQ, LIVE, LOOPN, HM, drawHome };
+  window.__ND = { game, tick, render, startMatch, startDemo, openSelect, setTrain, P1IN, KB, AU, SETTINGS, go, show, CHARS, ACT, applyHit, DR, doorHit, NET, netHost, netJoin, netLeave, netAgain, pickToggle, pickChoose, pickSend, pickView, seatShow, p2pJoin, LB, SRND, fit, IMG, ULT_COST, ULT_RULE, ULT_DMG, ULT_EN_DEF, VFX2, RES, resScale, get FRAME() { return FRAME; }, set FRAME(v) { FRAME = v; }, get UID() { return UID; }, set UID(v) { UID = v; }, get ROT() { return ROT; }, AI, ELEM_SFX, ATK_KINDS, rbSave, rbLoad, NIN, FXQ, LIVE, LOOPN, HM, drawHome, EMOTES, emoteKey, KEYMAP };
 });
 
 // ================= 照片演出：开场 VS 画面 / 奥义画面 / 受击画面 / 胜利画面 / 失败画面 =================
@@ -13415,17 +13422,32 @@ function drawLoseCard(ctx, l, t) {
 
 // ================= 局内表情嘲讽 =================
 // 表情用的是项目里现成的真人照片（受击脸、奥义 / 胜负画面），画的时候按 crop 现场裁成方块，不另外加图片、页面不变大。
-// 同步方式：表情编号（1～7）放进每帧按键码的第 10～12 位，跟着按键一起走帧同步 + 回滚；
+// 同步方式：表情编号（1～31，见 EMO_MAX）放进每帧按键码的第 10～14 位，跟着按键一起走帧同步 + 回滚；
 // 收到后记在角色身上（emo / emoT / emoCd），存档自动带上，两边同一帧冒出来。表情只是画面，不影响胜负。
-// crop：[x, y, 边长]，原图像素；不写就是整张（已经抠好的头）
+// crop：[x, y, 边长]，原图像素；不写就是整张（已经抠好的头）。who：照片是谁的（面板按人分组；谁都可以发任何一个）
+// 编号 = 在表里的位置，联机两边靠它对上：新表情只能加在最后，不能插队、不能换顺序；加了要把 PROTO 加一
 const EMOTES = [
-  { img: 'hitHeadA', txt: '就这？' },
-  { img: 'hitHeadB', txt: '略略略' },
-  { img: 'ultA', crop: [10, 47, 720], txt: '菜' },
-  { img: 'hitB', crop: [110, 137, 655], txt: '困了' },
-  { img: 'winB', crop: [300, 0, 300], txt: '哈哈哈' },
-  { img: 'hitA', crop: [14, 110, 600], txt: '啊？' }
+  { who: 'red', img: 'hitHeadA', txt: '就这？' },
+  { who: 'gold', img: 'hitHeadB', txt: '略略略' },
+  { who: 'red', img: 'ultA', crop: [10, 47, 720], txt: '菜' },
+  { who: 'gold', img: 'hitB', crop: [110, 137, 655], txt: '困了' },
+  { who: 'gold', img: 'winB', crop: [300, 0, 300], txt: '哈哈哈' },
+  { who: 'red', img: 'hitA', crop: [14, 110, 600], txt: '啊？' },
+  // 暗黑汶帝：他的每张照片一个（cutD 和 headD2 是同一张照片，只用 headD2）
+  { who: 'dark', img: 'hitHeadD', txt: '再来啊' },
+  { who: 'dark', img: 'ultD', crop: [0, 112, 463], txt: '送你的' },
+  { who: 'dark', img: 'vsD', crop: [0, 122, 400], txt: '闭眼打你' },
+  { who: 'dark', img: 'hitD', crop: [30, 60, 680], txt: '你认真？' },
+  { who: 'dark', img: 'winD', crop: [0, 100, 695], txt: '往上看' },
+  { who: 'dark', img: 'loseD', crop: [60, 230, 590], txt: '你慢慢打' },
+  { who: 'dark', img: 'headD', txt: '真好玩' },
+  { who: 'dark', img: 'headD2', txt: '跑不掉' }
 ];
+const EMO_ROWS = [['red', 'gold'], ['dark']];   // 面板分两行：上面两个人各三个，下面暗黑汶帝八个
+// 电脑键盘：前九个是数字键 1～9，后面接着往右排：0 - = [ ]
+const EMO_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', '[', ']'];
+const EMO_CODE = { Minus: 11, Equal: 12, BracketLeft: 13, BracketRight: 14 };
+function emoteKey(code) { const d = /^(Digit|Numpad)([0-9])$/.exec(code); return d ? +d[2] || 10 : EMO_CODE[code] || 0; }
 const EMO_LEN = 150;   // 头上挂多久（帧，约 2.5 秒）
 const EMO_CD = 120;    // 两次表情至少隔多久，防刷屏
 
@@ -13515,13 +13537,21 @@ let emoBuilt = false;
 function buildEmoPanel() {
   if (emoBuilt) return;
   const p = $('emoPanel'); p.innerHTML = '';
-  EMOTES.forEach((E, k) => {
-    const pic = emotePic(k + 1); if (!pic) return;
-    const b = document.createElement('button'); b.className = 'emo';
-    b.innerHTML = `<img src="${pic.toDataURL('image/jpeg', 0.85)}" alt=""><span>${E.txt}</span>${IS_TOUCH ? '' : `<i>${k + 1}</i>`}`;
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AU.init(); sendEmote(k + 1); });
-    p.appendChild(b);
-  });
+  for (const row of EMO_ROWS) {
+    const R = document.createElement('div'); R.className = 'erow'; p.appendChild(R);
+    for (const who of row) {
+      const G = document.createElement('div'); G.className = 'egrp'; G.style.setProperty('--c', CHARS[who].col); R.appendChild(G);
+      const n = document.createElement('b'); n.textContent = CHARS[who].defName; G.appendChild(n);   // 组名竖着写在最左边
+      EMOTES.forEach((E, k) => {
+        if (E.who !== who) return;
+        const pic = emotePic(k + 1); if (!pic) return;
+        const b = document.createElement('button'); b.className = 'emo'; b.dataset.n = k + 1;
+        b.innerHTML = `<img src="${pic.toDataURL('image/jpeg', 0.85)}" alt=""><span>${E.txt}</span>${IS_TOUCH ? '' : `<i>${EMO_KEYS[k]}</i>`}`;
+        b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); AU.init(); sendEmote(k + 1); });
+        G.appendChild(b);
+      });
+    }
+  }
   emoBuilt = true;
 }
 // 冷却中把面板压暗（每帧在主循环里调，很便宜）
@@ -14376,7 +14406,7 @@ function doorOpen(c, t) {
 // 同步方式是“帧锁定”：双方各自跑同一套模拟，只交换每一帧的按键；某一帧双方的按键都到了才往前算，
 // 所以两边结果完全一致。为了手感，对手按键没到时先猜着往前算，猜错了读档重算（“回滚”，见下面 rbRedo），
 // 自己的按键只延后 D 帧（通常 2 帧，网络特别慢时才加大）。
-const PROTO = 14;   // 2：回滚联机；3：按键码里带表情（发表情的那帧多一个字，和旧版本不互通）；4：第三个角色，进房后才选角色（见 08b_pick.js）；5：暗黑汶帝平A 不叠影痕；6：他的平A 缩短，影抓能用完美防御弹开；7：防守削弱（奥义防不住、防住技能多掉血、防守体力和破防），左右公平；8：三个新招（雷蝎尾、皮带飞膝、风火轮），焚天隆和惊雷安也能提前按下一招，火雷碰到就炸；9：惊雷安平A 和背摔重做（节奏、距离、停顿、伤害），接招和跳跃改了规矩；10：惊雷安 U 换成雷鲨；11：惊雷安奥义换成雷枪贯山；12：奥义打空，剩下的气最多留 10 点；13：跳起来躲不掉奥义；14：焚天隆奥义换成拽下夕阳
+const PROTO = 15;   // 2：回滚联机；3：按键码里带表情（发表情的那帧多一个字，和旧版本不互通）；4：第三个角色，进房后才选角色（见 08b_pick.js）；5：暗黑汶帝平A 不叠影痕；6：他的平A 缩短，影抓能用完美防御弹开；7：防守削弱（奥义防不住、防住技能多掉血、防守体力和破防），左右公平；8：三个新招（雷蝎尾、皮带飞膝、风火轮），焚天隆和惊雷安也能提前按下一招，火雷碰到就炸；9：惊雷安平A 和背摔重做（节奏、距离、停顿、伤害），接招和跳跃改了规矩；10：惊雷安 U 换成雷鲨；11：惊雷安奥义换成雷枪贯山；12：奥义打空，剩下的气最多留 10 点；13：跳起来躲不掉奥义；14：焚天隆奥义换成拽下夕阳；15：表情加到 14 个，按键码里表情编号从 3 位变 5 位
 const NET = {
   room: null, status: 'init', conn: false, err: null, me: null, peers: [], pres: {},
   role: null, phase: 'idle', code: null, opp: null, mt: null, mid: null, note: '', pk: null,
@@ -14740,7 +14770,7 @@ function netRecv() {
       at += w + (w === 3 ? 1 : 0);
       const fr = n.s + k; if (fr <= NET.ack) continue;
       if (fr !== NET.ack + 1) break;
-      if (!(c >= 0 && c < (8 << EMO_SHIFT))) break;
+      if (!(c >= 0 && c < ((EMO_MAX + 1) << EMO_SHIFT))) break;
       NET.theirs.set(fr, c); NET.ack = fr;
       // 这一帧已经按猜的算过了，猜错了就记下来，下一次画面刷新前重算
       if (fr < NET.nf && NET.used.get(fr) !== c && fr < NET.rbFrom) NET.rbFrom = fr;

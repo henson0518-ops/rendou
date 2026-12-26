@@ -721,12 +721,12 @@ const ULT_RULE = { keep: 10 };
 const ULT_DMG = 0.92;   // 奥义伤害倍率（原来八折，用户要求再提高 15%：0.8 × 1.15）
 const ULT_EN_DEF = 0.5;   // 被奥义打中时，挨打方涨的气 ×0.5（防止对面接着放奥义）
 const IBITS = { left: 1, right: 2, down: 4, jump: 8, atk: 16, dash: 32, s1: 64, s2: 128, s3: 256, ult: 512 };
-const EMO_SHIFT = 10;   // 按键码第 10～12 位是表情编号（见 07c_emote.js）
+const EMO_SHIFT = 10, EMO_MAX = 31;   // 按键码第 10～14 位是表情编号（见 07c_emote.js）。最大的码 32767，三位 36 进制（46655）装得下
 const PRESS_KEYS = ['jump', 'atk', 'dash', 's1', 's2', 's3', 'ult'];
 function applyCode(inp, c) {
   inp.left = !!(c & 1); inp.right = !!(c & 2); inp.down = !!(c & 4);
   for (const k of PRESS_KEYS) if (c & IBITS[k]) inp.press(k);
-  const e = (c >> EMO_SHIFT) & 7; if (e) inp.emo = e;   // 表情编号：攒着，等 tick 真正往前走时再用掉（打击停顿时不丢）
+  const e = (c >> EMO_SHIFT) & EMO_MAX; if (e) inp.emo = e;   // 表情编号：攒着，等 tick 真正往前走时再用掉（打击停顿时不丢）
 }
 const KEYMAP = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyS: 'down', ArrowDown: 'down',

@@ -234,17 +234,24 @@ button:focus-visible{outline:2px solid var(--brass2);outline-offset:2px}
 #btnEmo.show{display:block}
 #btnEmo:active,#btnEmo.on{background:linear-gradient(180deg,rgba(214,70,52,.95),rgba(150,32,24,.95))}
 #btnEmo.on b,#btnEmo:active b{color:var(--paper)}
-#emoPanel{position:absolute;top:calc(var(--u)*17.2);right:calc(var(--u)*2.2);z-index:7;display:none;gap:calc(var(--u)*.6);
-  padding:calc(var(--u)*.7);background:rgba(12,10,15,.86);box-shadow:inset 0 0 0 1px rgba(201,165,102,.5),0 calc(var(--u)*.5) calc(var(--u)*1.6) rgba(0,0,0,.6);
+/* 表情面板：摆在表情键左边、血条下面到右手按键上面那一条，两行，不压按键也不盖住站着的人；按人分组，组名竖着写 */
+#emoPanel{position:absolute;width:calc(var(--u)*47.3);top:calc(var(--u)*11.9);right:calc(var(--u)*7.8);z-index:7;display:none;flex-direction:column;gap:calc(var(--u)*.4);
+  padding:calc(var(--u)*.5);background:rgba(12,10,15,.8);box-shadow:inset 0 0 0 1px rgba(201,165,102,.5),0 calc(var(--u)*.5) calc(var(--u)*1.6) rgba(0,0,0,.6);
   clip-path:polygon(calc(var(--u)*.9) 0,100% 0,100% calc(100% - var(--u)*.9),calc(100% - var(--u)*.9) 100%,0 100%,0 calc(var(--u)*.9))}
 #emoPanel.show{display:flex}
 #emoPanel.cd .emo{opacity:.4;filter:grayscale(.6)}
-.emo{position:relative;display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*.25);padding:calc(var(--u)*.3);border-radius:0;
+.erow{display:flex;justify-content:space-between}
+.erow:first-child .egrp{width:calc(var(--u)*22.65)}
+.erow:first-child .emo{width:calc(var(--u)*6.75)}   /* 上面一行只有六个，放宽一点，和下面八个两头对齐 */
+.egrp{flex:none;width:calc(var(--u)*46.3);display:flex;gap:calc(var(--u)*.3)}
+.egrp b{flex:none;display:flex;align-items:center;justify-content:center;width:calc(var(--u)*1.5);writing-mode:vertical-rl;font-family:var(--fd);font-weight:900;font-size:calc(var(--u)*1.05);line-height:1;
+  letter-spacing:.12em;color:var(--brass2);border-left:calc(var(--u)*.16) solid var(--c)}
+.emo{position:relative;flex:none;width:calc(var(--u)*5.3);display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*.15);padding:calc(var(--u)*.25) 0 calc(var(--u)*.3);border-radius:0;
   background:rgba(243,236,223,.04);box-shadow:inset 0 0 0 1px rgba(201,165,102,.3);color:var(--paper);touch-action:none}
 .emo:hover,.emo:active{background:rgba(200,57,43,.3);box-shadow:inset 0 0 0 1px rgba(226,195,138,.8)}
-.emo img{width:calc(var(--u)*5.6);height:calc(var(--u)*5.6);display:block}
-.emo span{font-family:var(--fd);font-weight:900;font-size:calc(var(--u)*1.05);letter-spacing:.08em}
-.emo i{position:absolute;top:calc(var(--u)*.35);left:calc(var(--u)*.5);font-style:normal;font-family:var(--fn);font-size:calc(var(--u)*.95);color:var(--brass2);text-shadow:0 1px 2px #000}
+.emo img{width:calc(var(--u)*4.8);height:calc(var(--u)*4.8);display:block}
+.emo span{font-family:var(--fd);font-weight:900;font-size:calc(var(--u)*1.05);line-height:1.15;letter-spacing:.04em;white-space:nowrap}
+.emo i{position:absolute;top:calc(var(--u)*.3);left:calc(var(--u)*.45);font-style:normal;font-family:var(--fn);font-size:calc(var(--u)*.95);color:var(--brass2);text-shadow:0 1px 2px #000}
 #btnFullF svg{width:56%;height:56%;display:block;margin:auto}
 #btnFullF.show{display:block}
 .btn.fullsel{position:absolute;right:0;top:0;z-index:1;font-size:calc(var(--u)*1.15);padding:calc(var(--u)*.4) calc(var(--u)*1.1);letter-spacing:.05em}
