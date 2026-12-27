@@ -4,18 +4,22 @@ const LEVELS = {
   easy: { think: [30, 52], react: 26, block: 0.12, sub: 0.06, skill: 0.22, combo: 0.45, aggr: 0.45, ult: 0.3, dodge: 0.12, cancel: 0, anti: 0.06, parry: 0, jg: 0, cl: 0.01, adv: 0.15 },
   normal: { think: [16, 30], react: 15, block: 0.36, sub: 0.25, skill: 0.42, combo: 0.8, aggr: 0.62, ult: 0.6, dodge: 0.35, cancel: 0.3, dk: -5, anti: 0.28, parry: 0.1, jg: 0.03, cl: 0.05, adv: 0.35 },
   hard: { think: [7, 15], react: 8, block: 0.64, sub: 0.5, skill: 0.6, combo: 1, aggr: 0.78, ult: 0.9, dodge: 0.6, cancel: 0.75, dk: 1, anti: 0.6, parry: 0.25, jg: 0.1, cl: 0.12, adv: 0.55 },
-  hell: { think: [4, 9], react: 5, block: 0.78, sub: 0.7, skill: 0.7, combo: 1, aggr: 0.84, ult: 1, dodge: 0.75, cancel: 0.95, dk: -1, anti: 0.85, parry: 0.4, jg: 0.2, cl: 0.18, adv: 0.7 },
-  // 噩梦：反应更快，而且会动脑子（smart）：看打中没有再决定连不连、第六下打中再接一轮、对手出招落空或被防住就马上反打、奥义只在打中后接
-  nightmare: { think: [2, 6], react: 3, block: 0.94, sub: 0.9, skill: 0.75, combo: 1, aggr: 0.86, ult: 1, dodge: 0.92, cancel: 1, dk: -2, anti: 1, parry: 0.55, jg: 0.3, cl: 0.26, adv: 0.8, smart: true }
+  // 极限（12-27 起）＝以前的「噩梦」：反应更快，而且会动脑子（smart）：看打中没有再决定连不连、第六下打中再接一轮、对手出招落空或被防住就马上反打、奥义只在打中后接
+  hell: { think: [2, 6], react: 3, block: 0.94, sub: 0.9, skill: 0.75, combo: 1, aggr: 0.86, ult: 1, dodge: 0.92, cancel: 1, dk: -2, anti: 1, parry: 0.55, jg: 0.3, cl: 0.26, adv: 0.8, smart: true },
+  // 旧极限：玩家选不到，只给量强弱的测试用（以后调角色平衡还是看 hard 和 hell_old，跟以前的数字才比得起来）
+  hell_old: { think: [4, 9], react: 5, block: 0.78, sub: 0.7, skill: 0.7, combo: 1, aggr: 0.84, ult: 1, dodge: 0.75, cancel: 0.95, dk: -1, anti: 0.85, parry: 0.4, jg: 0.2, cl: 0.18, adv: 0.7 },
+  // 噩梦：换成 05b_night.js 的脑子，下面这些旧参数用不到。see 看到对手出招最快第几帧反应；jg 卡得准完美防御的机会；sub 挨打时按得出替身的机会；crack 被防住时接防不住的招的机会；poke 每帧隔着距离出手的机会
+  nightmare: { think: [2, 6], react: 3, combo: 1, dodge: 1, anti: 1, adv: 1, smart: true, brain: true, see: 1, jg: 0.95, sub: 1, crack: 0.9, poke: 0.06 }
 };
 class AI {
   constructor(me, lv) {
-    this.me = me; this.L = LEVELS[lv] || LEVELS.normal; this.inp = new Input(); this.plan = null; this.wait = 30; this.threat = null; this.subDone = false;
+    this.me = me; this.L = LEVELS[lv] || LEVELS.normal; this.inp = new Input(); this.plan = null; this.wait = 30; this.threat = null; this.subDone = false; this.brain = this.L.brain ? new Night(this) : null;
     this.aaRoll = null; this.trapSeen = {}; this.stanceSeen = -1; this.ur = -1; this.us = -1; this.tur = 0; me.isAI = true;
     this.near = me.id === 'dark' ? 152 : 92; this.keep = me.id === 'dark' ? 133 : 80;   // 多近开始平A、离多远要跟上去：拿巨刀的人不用贴那么近
   }
   can(k) { const me = this.me, [, sk] = me.skillOf(k); if (me.cd[sk.cdKey || k] > 0) return false; return me.en >= me.costOf(sk, me.id + '_' + me.skillOf(k)[0]); }
   tick() {
+    if (this.brain) { this.brain.tick(); return; }
     const me = this.me, op = me.opp, L = this.L, inp = this.inp;
     inp.left = inp.right = inp.down = false;
     if (game.phase !== 'fight') { this.plan = null; return; }

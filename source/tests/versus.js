@@ -1,7 +1,7 @@
 // 不同难度电脑对打：A 难度 vs B 难度打 N 局，统计 A 的局胜率、回合胜率。
 // 不用浏览器：把 src/0*.js 拼起来放进 Node 的沙盒，页面、画布、声音都用空壳代替，只跑模拟（tick）。
 // 四种情况轮流：A 当隆帝 / 安皇 × A 在 1P / 2P；场地在屋顶和美食广场之间换。
-// 用法：node source/tests/versus.js [A难度] [B难度] [局数] [角色1 角色2]   例：node source/tests/versus.js nightmare hell 600
+// 用法：node source/tests/versus.js [A难度] [B难度] [局数] [角色1 角色2]   例：node source/tests/versus.js nightmare hell 600（量角色强弱用 hard 和 hell_old：旧极限，玩家选不到）
 // 角色不写是隆帝和安皇；看新角色强不强：node source/tests/versus.js hard hard 200 dark red（A 轮流用这两个人）
 const [A, B, N] = [process.argv[2] || 'nightmare', process.argv[3] || 'hell', +(process.argv[4] || 200)], [C1, C2] = [process.argv[5] || 'red', process.argv[6] || 'gold'];
 

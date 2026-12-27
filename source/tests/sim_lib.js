@@ -21,7 +21,7 @@ function stub(name) {
     has() { return true; }
   });
 }
-function load() {
+function loadAll() {
   const code = fs.readdirSync(SRC).filter(f => /^0.*\.js$/.test(f)).sort().map(f => fs.readFileSync(path.join(SRC, f), 'utf8')).join('\n');
   const keys = Object.keys(JSON.parse(fs.readFileSync(path.join(SRC, '../assets/assets.json'), 'utf8')));
   const win = {
@@ -41,6 +41,7 @@ function load() {
   });
   vm.createContext(ctx);
   vm.runInContext(code, ctx, { filename: 'game.js' });
-  return new Promise(r => setTimeout(() => r(ctx.__ND), 50));   // 等图片“加载完”、__ND 挂上
+  return new Promise(r => setTimeout(() => r({ ND: ctx.__ND, ev: c => vm.runInContext(c, ctx) }), 50));   // 等图片“加载完”、__ND 挂上；ev 读得到游戏里没挂在 __ND 上的东西
 }
-module.exports = { load };
+const load = () => loadAll().then(o => o.ND);
+module.exports = { load, loadAll };

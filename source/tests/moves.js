@@ -757,9 +757,9 @@ const ok = (c, m) => { if (!c) { console.log('FAIL', m); process.exitCode = 1; }
   console.log('极限电脑用过的进阶技:', adv.join(' '));
   console.log('出现过的提示:', Object.keys(used).filter(k => k.startsWith('txt:') && !/^txt:-\d/.test(k)).map(k => k.slice(4)).join(' '));
   ok(adv.length >= 4, '极限电脑会用进阶技（' + adv.length + ' 种）');
-  // 噩梦难度：选人页有这个按钮，电脑带 smart（会接第二轮、抓破绽）。胜率用 versus.js 测
+  // 噩梦难度：选人页有这个按钮，用的是 05b_night.js 的脑子；极限是以前的噩梦（带 smart）。胜率用 versus.js、night.js 测，本事用 night_check.js 测
   await ev(() => __ND.show('scrSelect'));
-  q = await ev(() => { const b = document.querySelector('#segDiff [data-v="nightmare"]'), h = document.querySelector('#segDiff [data-v="hell"]'); return { btn: b && b.textContent, smart: !!new __ND.AI({}, 'nightmare').L.smart, w: b.offsetWidth, hw: h.offsetWidth, hh: h.offsetHeight, bh: b.offsetHeight }; });
+  q = await ev(() => { const b = document.querySelector('#segDiff [data-v="nightmare"]'), h = document.querySelector('#segDiff [data-v="hell"]'); return { btn: b && b.textContent, smart: !!new __ND.AI({}, 'nightmare').brain && !!new __ND.AI({}, 'hell').L.smart, w: b.offsetWidth, hw: h.offsetWidth, hh: h.offsetHeight, bh: b.offsetHeight }; });
   ok(q.btn === '噩梦' && q.smart, '电脑难度有「噩梦」 ' + JSON.stringify(q));
   ok(q.w < q.hw * 1.5 && q.hh === q.bh, '「噩梦」按钮和别的难度按钮一样宽、别的按钮没被挤成竖排 ' + JSON.stringify(q));
   // 打击 / 喷血 / 骨裂 / 跳跃音效在后台线程里算：开声音那一下主线程不卡（以前要卡两三秒），几秒内全部补齐
